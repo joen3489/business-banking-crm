@@ -1,0 +1,147 @@
+import type { DatabaseSync } from 'node:sqlite';
+import { PRODUCTS } from '../../domain/vocab.ts';
+import { formatCents, formatRate } from '../../money.ts';
+import type { Cell, Control, ReportDefinition, Section } from '../../reports/table.ts';
+import { html, layout } from '../html.ts';
+import type { SafeHtml } from '../html.ts';
+import { pipelineOptions } from './deal-data.ts';
+import { card, listCard, pageHeader } from './layout-widgets.ts';
+import { dateField, selectField, table, userOptions, vocabOptions } from './widgets.ts';
+import type { Option } from './widgets.ts';
+
+const CLOSE_OPTIONS: Option[] = [
+  ['month', 'This month'],
+  ['quarter', 'This quarter'],
+];
+
+function branchOptions(db: DatabaseSync): Option[] {
+  const rows = db
+    .prepare('SELECT id, name FROM branches WHERE archived = 0 ORDER BY name COLLATE NOCASE, id')
+    .all() as Array<{ id: string; name: string }>;
+  return rows.map((row) => [row.id, row.name] as const);
+}
+
+type FormState = { from: string; to: string; params: URLSearchParams };
+
+function controlField(db: DatabaseSync, control: Control, state: FormState): SafeHtml[] {
+  const value = (name: string) => state.params.get(name) ?? '';
+  switch (control) {
+    case 'range':
+      return [dateField('From', 'from', state.from), dateField('To', 'to', state.to)];
+    case 'pipeline':
+      return [selectField('Pipeline', 'pipeline', pipelineOptions(db), value('pipeline'), 'All')];
+    case 'owner': {
+      const owners: Option[] = [['mine', 'Mine'], ['unassigned', 'Unassigned'], ...userOptions(db)];
+      return [selectField('Owner', 'owner', owners, value('owner'), 'Anyone')];
+    }
+    case 'banker':
+      return [selectField('Banker', 'banker', userOptions(db), value('banker'), 'Everyone')];
+    case 'branch':
+      return [selectField('Branch', 'branch', branchOptions(db), value('branch'), 'All')];
+    case 'product':
+      return [
+        selectField('Product', 'product', vocabOptions(PRODUCTS), value('product'), 'All products'),
+      ];
+    case 'close':
+      return [selectField('Expected close', 'close', CLOSE_OPTIONS, value('close'), 'Any time')];
+  }
+}
+
+function filterForm(db: DatabaseSync, report: ReportDefinition, state: FormState): SafeHtml {
+  const fields = report.controls.flatMap((control) => controlField(db, control, state));
+  return html`<form class="filters" method="get" action="/reports/${report.slug}">
+    ${fields}
+    <button type="submit">Filter</button>
+  </form>`;
+}
+
+/** Bars grow in 5 percent steps through classes, since inline styles are not allowed. */
+function rateCell(bps: number): SafeHtml {
+  const step = Math.min(20, Math.round(bps / 500));
+  return html`<span class="report-rate">${formatRate(bps)}</span
+    ><span class="report-bar"><span class="report-bar-fill bar-${step}"></span></span>`;
+}
+
+function cellHtml(cell: Cell): SafeHtml | string | number {
+  if (cell === null) {
+    return '';
+  }
+  if (typeof cell !== 'object') {
+    return cell;
+  }
+  if ('cents' in cell) {
+    return formatCents(cell.cents);
+  }
+  return 'bps' in cell ? rateCell(cell.bps) : html`<a href="${cell.href}">${cell.text}</a>`;
+}
+
+function sectionTable(section: Section): SafeHtml {
+  const rows = section.rows.map((row) => {
+    const total = row[1] === 'Total';
+    const cells = row.map((cell) => html`<td>${cellHtml(cell)}</td>`);
+    return total
+      ? html`<tr class="report-total">
+          ${cells}
+        </tr>`
+      : html`<tr>
+          ${cells}
+        </tr>`;
+  });
+  return table(section.headers, rows, section.empty, section.numeric);
+}
+
+function csvLink(report: ReportDefinition, section: Section, first: boolean, query: string) {
+  const params = new URLSearchParams(query);
+  if (!first) {
+    params.set('section', section.slug);
+  }
+  const text = params.toString();
+  return html`<a
+    class="button secondary"
+    href="/reports/${report.slug}.csv${text ? `?${text}` : ''}"
+    >Download CSV</a
+  >`;
+}
+
+/** One report: its filter form, then each section as a table with a CSV link. */
+export function reportPage(
+  db: DatabaseSync,
+  report: ReportDefinition,
+  sections: Section[],
+  state: FormState,
+  query: string,
+): SafeHtml {
+  const header = pageHeader(report.title, report.summary, html`<a href="/reports">All reports</a>`);
+  const [firstSection] = sections;
+  const body = sections.map((section) => {
+    const download = csvLink(report, section, section === firstSection, query);
+    const content = html`${sectionTable(section)}
+      <p class="card-link">${download}</p>`;
+    return sections.length === 1 && firstSection
+      ? listCard(content, filterForm(db, report, state))
+      : card(section.title, content);
+  });
+  const separate = sections.length === 1 ? '' : filterForm(db, report, state);
+  return layout(report.title, html`${header}${separate}${body}`);
+}
+
+/** The list of built-in reports. */
+export function reportIndexPage(reports: readonly ReportDefinition[]): SafeHtml {
+  const items = reports.map(
+    (report) =>
+      html`<li>
+        <a class="report-link" href="/reports/${report.slug}">${report.title}</a>
+        <div class="sub">${report.summary}</div>
+      </li>`,
+  );
+  return layout(
+    'Reports',
+    html`${pageHeader('Reports', 'Built-in reports on the pipeline, loans and bankers’ work.')}
+    ${card(
+      'Built-in reports',
+      html`<ul class="report-list">
+        ${items}
+      </ul>`,
+    )}`,
+  );
+}

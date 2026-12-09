@@ -1,0 +1,52 @@
+import { activitySections } from './activity.ts';
+import { conversionSections } from './conversion.ts';
+import { cycleTimeSections } from './cycle-time.ts';
+import { maturitySections } from './maturities.ts';
+import { pipelineSections } from './pipeline.ts';
+import { referralSections } from './referrals.ts';
+import type { ReportDefinition } from './table.ts';
+
+export const REPORTS: readonly ReportDefinition[] = [
+  {
+    slug: 'pipeline',
+    title: 'Pipeline',
+    summary: 'Open deals by pipeline and stage: count, amount and weighted amount.',
+    controls: ['pipeline', 'owner', 'product', 'close'],
+    build: pipelineSections,
+  },
+  {
+    slug: 'conversion',
+    title: 'Conversion',
+    summary: 'Deals created, won and lost, win rate, days to close and why deals were lost.',
+    controls: ['range', 'pipeline', 'owner', 'branch'],
+    build: conversionSections,
+  },
+  {
+    slug: 'cycle-time',
+    title: 'Cycle time',
+    summary: 'Average days deals spend in each stage.',
+    controls: ['range', 'pipeline', 'owner', 'branch'],
+    build: cycleTimeSections,
+  },
+  {
+    slug: 'referrals',
+    title: 'Referral sources',
+    summary: 'Deals referred, won and booked loan balances by referral source.',
+    controls: ['range', 'pipeline', 'owner', 'branch'],
+    build: referralSections,
+  },
+  {
+    slug: 'maturities',
+    title: 'Maturities and reviews',
+    summary: 'Booked loans maturing and annual reviews due in 30, 60, 90 and 180 days.',
+    controls: ['owner', 'branch'],
+    build: maturitySections,
+  },
+  {
+    slug: 'activity',
+    title: 'Banker activity',
+    summary: 'Calls, meetings, emails logged and notes, tasks completed, deals created and won.',
+    controls: ['range', 'banker'],
+    build: activitySections,
+  },
+];

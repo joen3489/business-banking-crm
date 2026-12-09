@@ -1,0 +1,108 @@
+import type { DatabaseSync } from 'node:sqlite';
+import { addDays } from '../domain/key-dates.ts';
+import { closeWindow } from '../http/pages/board-data.ts';
+
+export type ReportFilters = {
+  from: string;
+  to: string;
+  pipelineId: string;
+  /** `mine`, `unassigned` or a user id, as the board writes it. */
+  owner: string;
+  /** The user the owner filter names; empty for everyone and for unassigned. */
+  ownerId: string;
+  branchId: string;
+};
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+function validDate(value: string | null): string {
+  return value !== null && ISO_DATE.test(value) && !Number.isNaN(Date.parse(value)) ? value : '';
+}
+
+/** First and last day (inclusive) of the quarter holding `today`. */
+export function thisQuarter(today: string): [string, string] {
+  const [start, after] = closeWindow('quarter', today) ?? [today, today];
+  return [start, addDays(after, -1)];
+}
+
+function ownerUserId(owner: string, actorId: string): string {
+  if (owner === 'mine') {
+    return actorId;
+  }
+  return owner === 'unassigned' ? '' : owner;
+}
+
+/** Reads the shared filters; a missing or bad date range falls back to this quarter. */
+export function reportFilters(
+  params: URLSearchParams,
+  today: string,
+  actorId: string,
+): ReportFilters {
+  const [quarterStart, quarterEnd] = thisQuarter(today);
+  let from = validDate(params.get('from')) || quarterStart;
+  let to = validDate(params.get('to')) || quarterEnd;
+  if (from > to) {
+    [from, to] = [quarterStart, quarterEnd];
+  }
+  const owner = params.get('owner') ?? '';
+  return {
+    from,
+    to,
+    pipelineId: params.get('pipeline') ?? '',
+    owner,
+    ownerId: ownerUserId(owner, actorId),
+    branchId: params.get('branch') ?? '',
+  };
+}
+
+export type Clauses = { sql: string[]; params: string[] };
+
+/** Pipeline, owner and branch conditions on deals aliased `d`. */
+export function dealClauses(filters: ReportFilters): Clauses {
+  const clauses: Clauses = { sql: [], params: [] };
+  if (filters.pipelineId) {
+    clauses.sql.push('d.pipeline_id = ?');
+    clauses.params.push(filters.pipelineId);
+  }
+  if (filters.owner === 'unassigned') {
+    clauses.sql.push('d.owner_id IS NULL');
+  } else if (filters.ownerId) {
+    clauses.sql.push('d.owner_id = ?');
+    clauses.params.push(filters.ownerId);
+  }
+  if (filters.branchId) {
+    clauses.sql.push(
+      'EXISTS (SELECT 1 FROM companies bc WHERE bc.id = d.company_id AND bc.branch_id = ?)',
+    );
+    clauses.params.push(filters.branchId);
+  }
+  return clauses;
+}
+
+export type PipelineStage = { id: string; name: string; pipelineName: string };
+
+/** Unarchived pipelines (only the one chosen, when a pipeline filter is set), in board order. */
+export function reportPipelines(
+  db: DatabaseSync,
+  pipelineId: string,
+): Array<{ id: string; name: string }> {
+  const rows = db
+    .prepare('SELECT id, name FROM pipelines WHERE archived = 0 ORDER BY position')
+    .all() as Array<{ id: string; name: string }>;
+  return pipelineId ? rows.filter((row) => row.id === pipelineId) : rows;
+}
+
+/** Open stages of the unarchived pipelines, in board order. */
+export function openStages(db: DatabaseSync, pipelineId: string): PipelineStage[] {
+  const rows = db
+    .prepare(
+      `SELECT s.id, s.name, s.pipeline_id, p.name AS pipeline_name
+       FROM pipeline_stages s JOIN pipelines p ON p.id = s.pipeline_id
+       WHERE s.kind = 'open' AND s.archived = 0 AND p.archived = 0
+       ORDER BY p.position, s.position`,
+    )
+    .all() as Array<{ id: string; name: string; pipeline_id: string; pipeline_name: string }>;
+  return rows
+    .filter((row) => !pipelineId || row.pipeline_id === pipelineId)
+    .map((row) => ({ id: row.id, name: row.name, pipelineName: row.pipeline_name }));
+}

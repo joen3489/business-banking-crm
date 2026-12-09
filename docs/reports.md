@@ -1,0 +1,18 @@
+# Reports
+
+Built-in reports, all read-only (no commands). Every signed-in role can open them. `/reports` lists them. Each report has a page with a GET filter form and a CSV twin at `/reports/<name>.csv` that takes the same query string. The CSV holds the same rows as the table: money in dollars, rates in percent. Reports with several tables take `?section=<slug>` on the CSV (the first table is the default).
+
+Date range filters (`from`, `to`, both inclusive) default to the current quarter; a missing, malformed or reversed range falls back to it. Owner is `mine`, `unassigned` or a user id; branch is the borrower company's branch.
+
+| Report | Page | What it counts |
+| --- | --- | --- |
+| Pipeline | `/reports/pipeline` | Open deals per pipeline and stage: count, amount, weighted amount, share of weighted. Filters: pipeline, owner, product, expected close. It uses the board's own query, so each pipeline's total row equals its board for the same filters. |
+| Conversion | `/reports/conversion` | Per pipeline: deals created in the range; deals won and lost (closed in the range); win rate; average and median days from creation to close. A second table (`lost-reasons`) breaks lost deals down by the member's outcome. |
+| Cycle time | `/reports/cycle-time` | Per open stage: deals that entered it in the range and the average days they stayed, from `deal_events` (a deal still in a stage counts to today). |
+| Referral sources | `/reports/referrals` | Per source: deals referred (by referral date, else creation date), wins and won amount, booked loans (pending excluded) and their current balance. |
+| Maturities | `/reports/maturities` | Booked, open loans maturing or with an annual review due: past due, within 30, 31 to 60, 61 to 90 and 91 to 180 days, by officer and branch (the borrower's branch, else the officer's). A third table (`loans`) lists the loans behind the counts. The date range does not apply. |
+| Banker activity | `/reports/activity` | Per banker: calls, meetings, emails logged and notes (hidden activities excluded), tasks completed, deals created and deals won in the range. Counts only; no message content. Bankers see their own row; admins, managers and analysts see every banker's. |
+
+Rates show a bar made of CSS classes (`bar-0` to `bar-20`, in 5 percent steps) in `src/http/static/reports.css`.
+
+Code: queries in `src/reports/` (one file per report, `registry.ts` lists them), pages in `src/http/pages/report-shell.ts`, routes in `src/http/report-routes.ts`. Tests: `test/reports-pages.test.ts`, `test/reports-data.test.ts`.
