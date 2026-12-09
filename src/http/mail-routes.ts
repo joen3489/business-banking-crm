@@ -15,6 +15,10 @@ import {
   outlookAvailable,
 } from '../mail/consent.ts';
 import { page, redirect } from './forms.ts';
+import { beginConsent, completeConsent, outlookAvailable } from '../mail/consent.ts';
+import { syncConnection } from '../mail/sync-runner.ts';
+import { page, redirect, runForm } from './forms.ts';
+import { SYNC_NOTICES } from './pages/mail-sync.ts';
 import { adminOutlookPage, connectionFor, outlookPage } from './pages/mail.ts';
 import type { Route, RouteContext } from './router.ts';
 
@@ -57,12 +61,54 @@ function disconnectRoute(context: RouteContext) {
   return redirect('/me/outlook');
 }
 
+/** Runs a sync for the signed-in user's own connection only, then returns to the page. */
+async function syncRoute(context: RouteContext) {
+  const connection = connectionFor(context.db, context.actor.id);
+  const { entra, fetch, mailKey } = context.auth;
+  if (!connection || !entra || !fetch || !mailKey) {
+    throw new AppError(404, 'Outlook connection not found');
+  }
+  const staffDomains = context.auth.staffDomains ?? [];
+  const outcome = await syncConnection(context.db, connection.id, {
+    entra,
+    fetch,
+    mailKey,
+    staffDomains,
+  });
+  return redirect(`/me/outlook?sync=${outcome}`);
+}
+
+async function addExclusionRoute(context: RouteContext) {
+  await runForm(context, 'mailExclusion.add', { value: 'text' });
+  return redirect('/me/outlook');
+}
+
+async function removeExclusionRoute(context: RouteContext) {
+  await runForm(context, 'mailExclusion.remove', {}, { id: context.params.id });
+  return redirect('/me/outlook');
+}
+
 export const mailRoutes: Route[] = [
   {
     method: 'GET',
     pattern: '/me/outlook',
-    handler: (context) =>
-      page(outlookPage(context.db, context.actor, outlookAvailable(context.auth))),
+    handler: (context) => {
+      const notice = SYNC_NOTICES[context.url.searchParams.get('sync') ?? ''];
+      return page(outlookPage(context.db, context.actor, outlookAvailable(context.auth), notice));
+    },
+  },
+  { method: 'POST', pattern: '/me/outlook/sync', access: 'writer', handler: syncRoute },
+  {
+    method: 'POST',
+    pattern: '/me/outlook/exclusions',
+    access: 'writer',
+    handler: addExclusionRoute,
+  },
+  {
+    method: 'POST',
+    pattern: '/me/outlook/exclusions/:id/remove',
+    access: 'writer',
+    handler: removeExclusionRoute,
   },
   { method: 'POST', pattern: '/me/outlook/connect', access: 'writer', handler: connectRoute },
   { method: 'GET', pattern: '/me/outlook/callback', access: 'writer', handler: callbackRoute },

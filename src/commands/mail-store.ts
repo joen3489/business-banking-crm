@@ -1,10 +1,29 @@
+import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../auth/actor.ts';
+import { emailDomain } from '../domain/normalize.ts';
+import {
+  currentCompanies,
+  isExcluded,
+  loadExclusions,
+  matchContacts,
+  onlyOpenDeal,
+  outsideAddresses,
+} from '../mail/match.ts';
+import type { Exclusions } from '../mail/match.ts';
+import { sensitiveReason } from '../mail/sensitive.ts';
+import { insertActivity, linkActivity } from './activity-store.ts';
+import type { LinkKey } from './activity-store.ts';
 import type { AuditEntry } from './gateway.ts';
-import type { StoredMessageInput } from './mail.ts';
+import type { StoredMessageInput } from './mail-sync.ts';
+import { updateRow } from './shared.ts';
 
 export type SkipReason =
   'draft' | 'invitation' | 'private' | 'excluded' | 'sensitive' | 'no_contact' | 'internal_only';
+
+export const PRIVATE_CATEGORY = 'crm private';
+const EXCERPT_CHARS = 20_000;
+const PRIVATE_REASON = 'Marked CRM private in Outlook';
 
 export type StoreContext = {
   db: DatabaseSync;
@@ -17,10 +36,20 @@ export type StoreContext = {
   staffDomains: string[];
 };
 
-export type PageTally = { stored: number; skipped: Partial<Record<SkipReason, number>> };
+type PageState = StoreContext & {
+  ownDomains: Set<string>;
+  exclusions: Exclusions;
+  related: AuditEntry[];
+};
+
+export type PageResult = {
+  stored: number;
+  skipped: Partial<Record<SkipReason, number>>;
+  related: AuditEntry[];
+};
 
 /** Counts a skipped message by reason and day. Nothing about the message itself is kept. */
-export function countSkip(context: StoreContext, reason: SkipReason): void {
+function countSkip(context: StoreContext, reason: SkipReason): void {
   context.db
     .prepare(
       `INSERT INTO mail_skip_counts (connection_id, day, reason, count) VALUES (?, ?, ?, 1)
@@ -44,14 +73,212 @@ export function saveCursor(
   ).run(connectionId, folder, deltaLink, now);
 }
 
-export type PageResult = PageTally & { related: AuditEntry[] };
+function isPrivate(message: StoredMessageInput): boolean {
+  return message.categories.some((category) => category.trim().toLowerCase() === PRIVATE_CATEGORY);
+}
 
-/** Decides and stores each message of a page. */
-export function storePage(context: StoreContext, messages: StoredMessageInput[]): PageResult {
-  const tally: PageResult = { stored: 0, skipped: {}, related: [] };
-  for (let index = 0; index < messages.length; index += 1) {
-    countSkip(context, 'no_contact');
-    tally.skipped.no_contact = (tally.skipped.no_contact ?? 0) + 1;
+type Logged = { id: string; version: number; hidden_at: string | null };
+
+/** The activity of a message this mailbox, or any mailbox, already logged. */
+function loggedActivity(state: PageState, message: StoredMessageInput): Logged | undefined {
+  return state.db
+    .prepare(
+      `SELECT a.id, a.version, a.hidden_at FROM activities a
+       WHERE a.mail_message_id IN (
+         SELECT message_id FROM mail_sightings WHERE connection_id = ? AND graph_id = ?
+         UNION
+         SELECT id FROM mail_messages WHERE internet_message_id = ?)`,
+    )
+    .get(state.connectionId, message.graphId, message.internetMessageId) as Logged | undefined;
+}
+
+/** A message that became CRM private after it was logged hides its activity; the row stays. */
+function hideLogged(state: PageState, message: StoredMessageInput): void {
+  const logged = loggedActivity(state, message);
+  if (!logged || logged.hidden_at) {
+    return;
   }
-  return tally;
+  updateRow(state.db, 'activities', logged.id, state.now, {
+    hidden_at: state.now,
+    hidden_by: state.actor.id,
+    hidden_reason: PRIVATE_REASON,
+  });
+  state.related.push({
+    recordType: 'activity',
+    recordId: logged.id,
+    before: { id: logged.id, version: logged.version, hidden_at: null },
+    after: { id: logged.id, version: logged.version + 1, hidden_reason: PRIVATE_REASON },
+  });
+}
+
+type Decision = { skip: SkipReason } | { contacts: string[] };
+
+function decide(state: PageState, message: StoredMessageInput): Decision {
+  if (message.isDraft) {
+    return { skip: 'draft' };
+  }
+  if (message.isInvitation) {
+    return { skip: 'invitation' };
+  }
+  if (isPrivate(message)) {
+    hideLogged(state, message);
+    return { skip: 'private' };
+  }
+  const addresses = outsideAddresses(message, state.ownDomains);
+  if (isExcluded(state.exclusions, addresses)) {
+    return { skip: 'excluded' };
+  }
+  if (sensitiveReason(message.subject) || sensitiveReason(message.body)) {
+    return { skip: 'sensitive' };
+  }
+  if (!addresses.length) {
+    return { skip: 'internal_only' };
+  }
+  const contacts = matchContacts(state.db, addresses);
+  return contacts.length ? { contacts } : { skip: 'no_contact' };
+}
+
+function existingMessageId(state: PageState, message: StoredMessageInput): string | undefined {
+  const row = state.db
+    .prepare(
+      `SELECT message_id AS id FROM mail_sightings WHERE connection_id = ? AND graph_id = ?
+       UNION
+       SELECT id FROM mail_messages WHERE internet_message_id = ?`,
+    )
+    .get(state.connectionId, message.graphId, message.internetMessageId) as
+    { id: string } | undefined;
+  return row?.id;
+}
+
+function insertMessage(state: PageState, message: StoredMessageInput): string {
+  const { db } = state;
+  const id = randomUUID();
+  db.prepare(
+    `INSERT INTO mail_messages
+       (id, internet_message_id, conversation_id, sent_at, from_address, from_name, subject,
+        body_text, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    id,
+    message.internetMessageId,
+    message.conversationId,
+    message.sentAt,
+    message.from?.address ?? '',
+    message.from?.name ?? null,
+    message.subject,
+    message.body,
+    state.now,
+  );
+  const recipient = db.prepare(
+    'INSERT OR IGNORE INTO mail_recipients (message_id, address, name, role) VALUES (?, ?, ?, ?)',
+  );
+  for (const person of message.to) {
+    recipient.run(id, person.address, person.name, 'to');
+  }
+  for (const person of message.cc) {
+    recipient.run(id, person.address, person.name, 'cc');
+  }
+  state.related.push({
+    recordType: 'mail_message',
+    recordId: id,
+    before: null,
+    after: { id, conversation_id: message.conversationId, sent_at: message.sentAt },
+  });
+  return id;
+}
+
+function addLink(
+  state: PageState,
+  activityId: string,
+  key: LinkKey,
+  recordId: string | null,
+): void {
+  if (!recordId) {
+    return;
+  }
+  const linkId = linkActivity(
+    state.db,
+    state.actor,
+    state.now,
+    activityId,
+    key,
+    recordId,
+    'participant',
+  );
+  if (linkId) {
+    state.related.push({
+      recordType: 'activity_link',
+      recordId: linkId,
+      before: null,
+      after: { id: linkId, activity_id: activityId, [key]: recordId },
+    });
+  }
+}
+
+function linkContacts(state: PageState, activityId: string, contacts: string[]): void {
+  for (const contactId of contacts) {
+    addLink(state, activityId, 'contactId', contactId);
+    for (const companyId of currentCompanies(state.db, contactId)) {
+      addLink(state, activityId, 'companyId', companyId);
+    }
+    addLink(state, activityId, 'dealId', onlyOpenDeal(state.db, contactId));
+  }
+}
+
+function newActivity(state: PageState, message: StoredMessageInput, contacts: string[]): string {
+  const messageId = insertMessage(state, message);
+  const outbound = state.folder === 'sentitems';
+  const activityId = insertActivity(state.db, state.actor, state.now, {
+    kind: 'email',
+    occurredAt: outbound ? message.sentAt : message.receivedAt,
+    subject: message.subject,
+    body: message.body.slice(0, EXCERPT_CHARS),
+    direction: outbound ? 'outbound' : 'inbound',
+    origin: 'outlook',
+    linkSource: 'participant',
+    mailMessageId: messageId,
+    targets: { contactId: contacts[0] },
+  });
+  state.related.push({
+    recordType: 'activity',
+    recordId: activityId,
+    before: null,
+    after: { id: activityId, kind: 'email', mail_message_id: messageId },
+  });
+  return messageId;
+}
+
+/** Stores a matched message once, however many mailboxes saw it; each mailbox adds its sighting. */
+function storeMatched(state: PageState, message: StoredMessageInput, contacts: string[]): boolean {
+  const existing = existingMessageId(state, message);
+  const messageId = existing ?? newActivity(state, message, contacts);
+  state.db
+    .prepare(
+      `INSERT OR IGNORE INTO mail_sightings (connection_id, graph_id, folder, message_id, seen_at)
+       VALUES (?, ?, ?, ?, ?)`,
+    )
+    .run(state.connectionId, message.graphId, state.folder, messageId, state.now);
+  const activity = state.db
+    .prepare('SELECT id FROM activities WHERE mail_message_id = ?')
+    .get(messageId) as { id: string };
+  linkContacts(state, activity.id, contacts);
+  return existing === undefined;
+}
+
+/** Decides and stores each message of a page; skips are counted and nothing else kept. */
+export function storePage(context: StoreContext, messages: StoredMessageInput[]): PageResult {
+  const ownDomains = new Set([...context.staffDomains, emailDomain(context.mailbox)]);
+  const exclusions = loadExclusions(context.db, context.userId);
+  const state: PageState = { ...context, ownDomains, exclusions, related: [] };
+  const result: PageResult = { stored: 0, skipped: {}, related: state.related };
+  for (const message of messages) {
+    const decision = decide(state, message);
+    if ('skip' in decision) {
+      countSkip(context, decision.skip);
+      result.skipped[decision.skip] = (result.skipped[decision.skip] ?? 0) + 1;
+    } else if (storeMatched(state, message, decision.contacts)) {
+      result.stored += 1;
+    }
+  }
+  return result;
 }

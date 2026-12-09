@@ -4,6 +4,7 @@ import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { card, listCard, pageHeader, pill, words } from './layout-widgets.ts';
 import type { Tone } from './layout-widgets.ts';
+import { exclusionCard, skipCard, syncCard } from './mail-sync.ts';
 import { postForm, table } from './widgets.ts';
 
 export type ConnectionView = {
@@ -105,7 +106,9 @@ export function outlookPage(
     html`${pageHeader('Outlook connection', 'Log email with your contacts on their timelines.')}
     ${notice ? html`<p class="notice">${notice}</p>` : ''}
     ${card('Your connection', html`${state}${canConnect ? buttons(connection, available) : ''}`)}
-    ${card('What is logged', RULES)}`,
+    ${connection?.status === 'active' ? syncCard(canConnect && available) : ''}
+    ${connection ? skipCard(db, connection.id, new Date().toISOString().slice(0, 10)) : ''}
+    ${exclusionCard(db, actor.id, canConnect)} ${card('What is logged', RULES)}`,
   );
 }
 

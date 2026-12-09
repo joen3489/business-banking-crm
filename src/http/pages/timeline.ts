@@ -182,7 +182,8 @@ function bodyBlock(body: string | null): SafeHtml | '' {
 }
 
 function metaText(row: TimelineRow): string {
-  const parts = [whenText(row.occurred_at), row.author ?? row.created_by];
+  const system = row.origin === 'outlook' ? 'Logged from Outlook' : row.created_by;
+  const parts = [whenText(row.occurred_at), row.author ?? system];
   if (row.direction) {
     parts.push(words(row.direction));
   }

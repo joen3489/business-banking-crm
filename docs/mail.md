@@ -1,6 +1,6 @@
 # Outlook connection
 
-Each banker connects their own mailbox once, through Microsoft Graph with delegated permissions. There is no tenant-wide mailbox access. This page describes the connection; logging mail onto timelines is a separate module.
+Each banker connects their own mailbox once, through Microsoft Graph with delegated permissions. There is no tenant-wide mailbox access. Once connected, mail with known contacts is logged onto their timelines (sections below).
 
 ## Settings
 
@@ -34,3 +34,41 @@ Another banker's connection reads as 404 in every command. `/admin/outlook` (adm
 ## Access tokens
 
 `accessTokenFor(db, connectionId, { entra, fetch, mailKey })` in `src/mail/access-token.ts` unseals the refresh token, posts a `refresh_token` grant with the same scopes to the tenant's token endpoint, and returns `{ accessToken, expiresAt }`. The stored-row read joins `users.status = 'active'`, so a disabled user gets no token. A rotated refresh token is sealed and stored only if the stored sealed value is still the one that was used (`UPDATE ... WHERE sealed_refresh_token = <old>`). On `invalid_grant`, `interaction_required` or `consent_required` it runs `mail.pause` as `system:mail` with the reason "Reconnect needed" and throws `ReconnectNeededError`; a stored token that cannot be unsealed pauses with "Stored token unreadable" and throws the same error. Pausing a connection that is already paused or disconnected is a no-op. Disabling a user (`user.disable`) pauses the connection with "User disabled" and deletes its tokens and delta links. A connection that is not active, or a failed token request, throws `AccessTokenUnavailableError`.
+`accessTokenFor(db, connectionId, { entra, fetch, mailKey })` in `src/mail/access-token.ts` unseals the refresh token, posts a `refresh_token` grant with the same scopes to the tenant's token endpoint, and returns `{ accessToken, expiresAt }`. A rotated refresh token is sealed and stored. On `invalid_grant` it runs `mail.pause` as `system:mail` with the reason "Reconnect needed" and throws `ReconnectNeededError`. A connection that is not active, or a failed token request, throws `AccessTokenUnavailableError`.
+
+## Sync
+
+`CRM_MAIL_SYNC=1` (entra mode, with `CRM_MAIL_KEY`) starts `startMailSync` from `server.ts`. `CRM_STAFF_EMAIL_DOMAINS` (comma-separated, required in entra mode) lists the credit union's own domains, which never match a contact; the connected mailbox's own domain is added too.
+
+Every five minutes each active connection whose `next_attempt_at` has passed takes a lease (`lease_until` = now + 4 minutes, set by one conditional UPDATE, so only one runner proceeds). `syncConnection(db, connectionId, deps)` in `src/mail/sync-runner.ts` also serves Sync now. It gets an access token with `accessTokenFor`, syncs `inbox` then `sentitems`, and ends with `mail.recordSync` (releases the lease, sets `last_success_at` and `backfill_done_at`, or `last_error`). A `ReconnectNeededError` ends the run quietly: the connection is already paused.
+
+Graph client (`src/mail/graph.ts`, `fetch` injectable): `GET /me/mailFolders/{folder}/messages/delta` with `$select` (id, internetMessageId, conversationId, subject, from, toRecipients, ccRecipients, sentDateTime, receivedDateTime, body, categories, isDraft) and `Prefer: outlook.body-content-type="text", odata.maxpagesize=50`. A folder's first sync adds `$filter=receivedDateTime ge <now - 30 days>`. Next links are followed (only on the Graph origin). The delta link is saved in the same transaction that stores the final page. `@removed` items are ignored. A 410 or `SyncStateNotFound` deletes the cursor and restarts the 30-day window; messages are deduplicated by internet message id and by sighting. 429 and 503 set `next_attempt_at` from `Retry-After` (60 seconds when absent) and stop the run. A 401 gets one new access token and one retry. Calendar invitations are recognised by `@odata.type` `#microsoft.graph.eventMessage*`.
+
+## Matching and storing
+
+`mail.storeMessages` (system actor `system:mail` only) stores one page. Per message, in order, the first rule that applies decides:
+
+1. Skipped and counted: draft, calendar invitation, category `CRM private` (any case), an address or domain the banker excluded, subject or body refused by `sensitiveReason` (`src/mail/sensitive.ts`), no matching contact, internal only.
+2. Otherwise it is stored.
+
+Outside addresses are those on from, to and cc that are not on a staff domain or the mailbox's domain. An address matches a contact only when it equals the `email` `value_normalized` of exactly one non-archived contact; an address on two or more contacts never matches. One message is one `mail_messages` row (unique by internet message id), its `mail_recipients`, a `mail_sightings` row for each mailbox and Graph id, and one `email` activity (origin `outlook`, inbound for Inbox, outbound for Sent Items, body excerpt up to 20,000 characters) linked as `participant` to each matched contact, to every company they currently work at, and to a deal only when the contact is on exactly one open deal (through `deal_contacts` or as primary contact). A company implied by the one contact's single employer is a `system` link. The same message seen in a second banker's mailbox adds only a sighting and any new links.
+
+A message already logged that arrives again with `CRM private` hides its activity (`hidden_by` `system:mail`, reason "Marked CRM private in Outlook"); the stored copy stays.
+
+`sensitiveReason` refuses bare runs of 9 or 12 to 17 digits (10 and 11 are phone numbers), `###-##-####`, "Social Security" or "SSN" followed by digits, a date of birth only when "DOB", "date of birth", "birthdate" or "born" is within 40 characters of a date, and the wording "routing number", "account number", "wire instructions".
+
+Skips are kept as counts in `mail_skip_counts` by connection, day and reason: reasons `draft`, `invitation`, `private`, `excluded`, `sensitive`, `no_contact`, `internal_only`. No subject, sender or body is kept for them. Audit rows of sync carry counts and ids only; message bodies, subjects and addresses never reach `audit_log`.
+
+## Commands
+
+- `mail.storeMessages`, `mail.recordSync`: `system:mail` only (other actors get 403).
+- `mailExclusion.add` (`value`: an address or a domain, lowercased, `@` prefix allowed) and `mailExclusion.remove` (`id`): admins, managers and bankers, for their own exclusions only; another banker's row reads as 404.
+
+## Page and routes
+
+`/me/outlook` also shows Sync now (active connection), the last sync result, skip counts for the last 14 days by reason (counts only), and the exclusion list with add and remove forms. Everything is the signed-in user's own.
+
+- `POST /me/outlook/sync`: runs `syncConnection` for the user's own connection and redirects with `?sync=<result>`.
+- `POST /me/outlook/exclusions`, `POST /me/outlook/exclusions/:id/remove`.
+
+Logged email appears on contact, company and deal timelines like any activity, marked "Logged from Outlook".
