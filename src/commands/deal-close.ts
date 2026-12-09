@@ -4,6 +4,7 @@ import { configuredToday } from '../dates.ts';
 import { LOST_REASONS, vocabField } from '../domain/vocab.ts';
 import { closingStageOf, openStageOf, recordDealEvent, requireOpenDeal } from './deal-support.ts';
 import type { DealRow } from './deal-support.ts';
+import { openReferralThanks } from './referrals.ts';
 import { defineCommand } from './gateway.ts';
 import type { CommandRegistry } from './gateway.ts';
 import {
@@ -51,7 +52,9 @@ const win = defineCommand({
       actorId: actor.id,
       at: now,
     });
-    return reload(db, 'deals', 'deal', input.id, before);
+    const thanks = openReferralThanks(db, input.id, actor.id, now);
+    const outcome = reload(db, 'deals', 'deal', input.id, before);
+    return thanks ? { ...outcome, related: [thanks] } : outcome;
   },
 });
 

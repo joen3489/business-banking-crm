@@ -1,0 +1,186 @@
+import type { DatabaseSync } from 'node:sqlite';
+import type { Actor } from '../../auth/actor.ts';
+import { AppError } from '../../errors.ts';
+import { configuredToday } from '../../dates.ts';
+import { REFERRAL_KINDS, labelOf } from '../../domain/vocab.ts';
+import { formatCents } from '../../money.ts';
+import { html, layout } from '../html.ts';
+import type { SafeHtml } from '../html.ts';
+import { companyPath, dealPath, referralSourcePath } from '../paths.ts';
+import { NO_METRICS, findSource, metricsBySource, windowStart } from './referral-data.ts';
+import type { Metrics, SourceRow } from './referral-data.ts';
+import { statusPill } from './deals.ts';
+import { card, pageHeader, pill } from './layout-widgets.ts';
+import {
+  addDetails,
+  breadcrumb,
+  recordColumns,
+  recordHeader,
+  summaryList,
+} from './record-layout.ts';
+import {
+  companyOptions,
+  contactOptions,
+  postForm,
+  selectField,
+  table,
+  textAreaField,
+  textField,
+  userOptions,
+  vocabOptions,
+} from './widgets.ts';
+import type { Option } from './widgets.ts';
+
+function kindOptions(source: Partial<SourceRow>): Option[] {
+  return source.system_key
+    ? [[source.kind ?? '', labelOf(REFERRAL_KINDS, source.kind ?? null)]]
+    : vocabOptions(REFERRAL_KINDS);
+}
+
+function sourceFields(db: DatabaseSync, source: Partial<SourceRow>, actor: Actor): SafeHtml[] {
+  const owner = source.id ? (source.owner_id ?? '') : actor.id;
+  return [
+    selectField('Kind', 'kind', kindOptions(source), source.kind ?? 'cpa'),
+    textField('Name (default: the linked record)', 'name', source.name ?? '', { max: 200 }),
+    selectField('Contact', 'contactId', contactOptions(db), source.contact_id ?? '', 'None'),
+    selectField('Company', 'companyId', companyOptions(db), source.company_id ?? '', 'None'),
+    selectField('User', 'userId', userOptions(db), source.user_id ?? '', 'None'),
+    selectField('Owner', 'ownerId', userOptions(db), owner, 'Unassigned'),
+    textAreaField('Notes', 'notes', source.notes ?? '', 2000),
+  ];
+}
+
+export function newReferralSourcePage(db: DatabaseSync, actor: Actor): SafeHtml {
+  const form = postForm('/referral-sources', 'Create source', sourceFields(db, {}, actor));
+  return layout(
+    'New referral source',
+    html`${breadcrumb('Referral sources', '/referral-sources', 'New source')}
+    ${pageHeader('New referral source')} ${card('Source', form)}`,
+  );
+}
+
+function metricsRows(all: Metrics, recent: Metrics): SafeHtml[] {
+  const line = (label: string, pick: (metrics: Metrics) => string | number) =>
+    html`<tr>
+      <td>${label}</td>
+      <td>${pick(all)}</td>
+      <td>${pick(recent)}</td>
+    </tr>`;
+  return [
+    line('Deals referred', (metrics) => metrics.referred),
+    line('Deals won', (metrics) => metrics.won),
+    line('Won amount', (metrics) => formatCents(metrics.wonCents)),
+    line('Loans booked', (metrics) => metrics.loans),
+    line('Loan original amount', (metrics) => formatCents(metrics.loanCents)),
+  ];
+}
+
+type ReferredDeal = {
+  id: string;
+  name: string;
+  company_id: string;
+  legal_name: string;
+  status: string;
+  amount: number | null;
+};
+
+function dealsCard(db: DatabaseSync, sourceId: string): SafeHtml {
+  const deals = db
+    .prepare(
+      `SELECT d.id, d.name, d.company_id, c.legal_name, d.status,
+              CASE WHEN d.status = 'won' THEN d.closed_amount_cents ELSE d.amount_cents END AS amount
+       FROM deals d JOIN companies c ON c.id = d.company_id
+       WHERE d.referral_source_id = ?
+       ORDER BY coalesce(d.referred_on, substr(d.created_at, 1, 10)) DESC, d.id`,
+    )
+    .all(sourceId) as ReferredDeal[];
+  const rows = deals.map(
+    (deal) =>
+      html`<tr>
+        <td><a href="${dealPath(deal.id)}">${deal.name}</a></td>
+        <td><a href="${companyPath(deal.company_id)}">${deal.legal_name}</a></td>
+        <td>${statusPill(deal.status)}</td>
+        <td>${deal.amount === null ? '' : formatCents(deal.amount)}</td>
+      </tr>`,
+  );
+  return card(
+    'Deals referred',
+    table(['Deal', 'Company', 'Status', 'Amount'], rows, 'No deals referred yet.', [4]),
+  );
+}
+
+function companiesCard(db: DatabaseSync, sourceId: string): SafeHtml {
+  const companies = db
+    .prepare(
+      `SELECT id, legal_name FROM companies WHERE first_referral_source_id = ?
+       ORDER BY legal_name COLLATE NOCASE, id`,
+    )
+    .all(sourceId) as Array<{ id: string; legal_name: string }>;
+  const rows = companies.map(
+    (company) =>
+      html`<tr>
+        <td><a href="${companyPath(company.id)}">${company.legal_name}</a></td>
+      </tr>`,
+  );
+  return card('Companies first referred', table(['Company'], rows, 'No companies yet.'));
+}
+
+function linkedLine(source: SourceRow): string {
+  return source.linked_name ?? '';
+}
+
+function summaryCard(db: DatabaseSync, source: SourceRow): SafeHtml {
+  const recent = metricsBySource(db, windowStart(configuredToday())).get(source.id) ?? NO_METRICS;
+  const all = metricsBySource(db, '0000-01-01').get(source.id) ?? NO_METRICS;
+  return card(
+    'Summary',
+    html`${summaryList([
+      { label: 'Kind', value: labelOf(REFERRAL_KINDS, source.kind) },
+      { label: 'Linked to', value: linkedLine(source) },
+      { label: 'Owner', value: source.owner_name ?? 'Unassigned' },
+      { label: 'Notes', value: source.notes ?? '' },
+    ])}
+    ${table(['', 'All time', 'Last 12 months'], metricsRows(all, recent), '', [2, 3])}`,
+  );
+}
+
+function sidePanel(db: DatabaseSync, actor: Actor, source: SourceRow): SafeHtml {
+  if (actor.role === 'analyst') {
+    return html``;
+  }
+  const base = referralSourcePath(source.id);
+  const edit = addDetails({
+    id: 'edit',
+    summary: 'Edit source',
+    formAction: `${base}/update`,
+    body: postForm(`${base}/update`, 'Save', sourceFields(db, source, actor), source.version),
+  });
+  const toggle = source.active
+    ? source.system_key
+      ? html`<p class="sub">Built-in source: it stays active.</p>`
+      : postForm(`${base}/deactivate`, 'Deactivate', [], source.version)
+    : postForm(`${base}/activate`, 'Activate', [], source.version);
+  return card('Manage', html`${edit}${toggle}`);
+}
+
+export function referralSourcePage(db: DatabaseSync, actor: Actor, id: string): SafeHtml {
+  const source = findSource(db, id);
+  if (!source) {
+    throw new AppError(404, 'Referral source not found');
+  }
+  const badge = source.active ? undefined : pill('Inactive', 'warn');
+  return layout(
+    source.name,
+    html`${recordHeader({
+      collection: { label: 'Referral sources', href: '/referral-sources' },
+      title: source.name,
+      subtitle: labelOf(REFERRAL_KINDS, source.kind),
+      badge,
+      symbol: 'handshake',
+    })}
+    ${recordColumns(
+      [summaryCard(db, source), dealsCard(db, id), companiesCard(db, id)],
+      sidePanel(db, actor, source),
+    )}`,
+  );
+}

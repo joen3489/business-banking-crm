@@ -94,4 +94,7 @@
   gap: 4px;
   align-items: center;
   margin-right: 8px;
+/* Referral sources */
+.card .sub {
+  color: var(--muted);
 }

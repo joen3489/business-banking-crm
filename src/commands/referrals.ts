@@ -1,4 +1,291 @@
-import type { CommandRegistry } from './gateway.ts';
+import { randomUUID } from 'node:crypto';
+import type { DatabaseSync } from 'node:sqlite';
+import { z } from 'zod';
+import { AppError } from '../errors.ts';
+import { configuredToday } from '../dates.ts';
+import { addDays } from '../domain/key-dates.ts';
+import { REFERRAL_KINDS, vocabField } from '../domain/vocab.ts';
+import { defineCommand } from './gateway.ts';
+import type { AuditEntry, CommandRegistry } from './gateway.ts';
+import type { DealRow } from './deal-support.ts';
+import {
+  MANAGERS,
+  WRITERS,
+  findRow,
+  idField,
+  insertRow,
+  optionalDate,
+  optionalId,
+  optionalText,
+  reload,
+  requireRow,
+  updateRow,
+  versionOf,
+} from './shared.ts';
+import type { Row } from './shared.ts';
+
+/** Kinds that are not a person or firm to thank. */
+const UNTHANKED_KINDS = ['website', 'campaign', 'event'];
+const THANK_YOU_DAYS = 3;
+
+export type ReferralSourceRow = Row & {
+  kind: string;
+  name: string;
+  contact_id: string | null;
+  company_id: string | null;
+  user_id: string | null;
+  owner_id: string | null;
+  system_key: string | null;
+  active: number;
+  notes: string | null;
+};
+
+const kindField = vocabField(REFERRAL_KINDS);
+const linkFields = { contactId: optionalId, companyId: optionalId, userId: optionalId };
+
+type Links = { contactId: string | null; companyId: string | null; userId: string | null };
+
+/** At most one link, and it must exist; returns the linked record's name. */
+function linkedName(db: DatabaseSync, links: Links): string | null {
+  const given = [links.contactId, links.companyId, links.userId].filter(Boolean);
+  if (given.length > 1) {
+    throw new AppError(
+      400,
+      'Link a referral source to a contact, a company or a user, not several',
+    );
+  }
+  if (links.contactId) {
+    return requireRow<{ display_name: string }>(db, 'contacts', links.contactId, 'Contact')
+      .display_name;
+  }
+  if (links.companyId) {
+    return requireRow<{ legal_name: string }>(db, 'companies', links.companyId, 'Company')
+      .legal_name;
+  }
+  if (links.userId) {
+    return requireRow<{ display_name: string }>(db, 'users', links.userId, 'User').display_name;
+  }
+  return null;
+}
+
+function requireOwner(db: DatabaseSync, ownerId: string | null): void {
+  if (ownerId) {
+    requireRow(db, 'users', ownerId, 'Owner');
+  }
+}
+
+const create = defineCommand({
+  schema: z.strictObject({
+    kind: kindField,
+    name: optionalText(200),
+    ...linkFields,
+    // Left out: the actor owns it. Empty or null: Unassigned.
+    ownerId: z.string().nullish(),
+    notes: optionalText(2000),
+  }),
+  roles: WRITERS,
+  handler: ({ db, actor, input, now }) => {
+    const name = input.name ?? linkedName(db, input);
+    if (!name) {
+      throw new AppError(400, 'Enter a name, or link a contact, company or user to take it from');
+    }
+    const ownerId = input.ownerId === undefined ? actor.id : input.ownerId || null;
+    requireOwner(db, ownerId);
+    const id = insertRow(db, 'referral_sources', now, {
+      kind: input.kind,
+      name,
+      contact_id: input.contactId,
+      company_id: input.companyId,
+      user_id: input.userId,
+      owner_id: ownerId,
+      notes: input.notes,
+      created_by: actor.id,
+    });
+    return reload(db, 'referral_sources', 'referral_source', id, null);
+  },
+});
+
+const update = defineCommand({
+  schema: z.strictObject({
+    id: idField,
+    kind: kindField,
+    name: z.string().trim().min(1).max(200),
+    ...linkFields,
+    ownerId: optionalId,
+    notes: optionalText(2000),
+  }),
+  roles: WRITERS,
+  currentVersion: versionOf('referral_sources'),
+  handler: ({ db, actor, input, now }) => {
+    const before = requireRow<ReferralSourceRow>(
+      db,
+      'referral_sources',
+      input.id,
+      'Referral source',
+    );
+    if (before.system_key && input.kind !== before.kind) {
+      throw new AppError(409, 'The kind of a built-in source cannot be changed');
+    }
+    linkedName(db, input);
+    const isManager = actor.role === 'admin' || actor.role === 'manager';
+    if (!isManager && input.ownerId !== before.owner_id) {
+      throw new AppError(403, 'A manager reassigns the owner of a referral source');
+    }
+    requireOwner(db, input.ownerId);
+    updateRow(db, 'referral_sources', input.id, now, {
+      kind: input.kind,
+      name: input.name,
+      contact_id: input.contactId,
+      company_id: input.companyId,
+      user_id: input.userId,
+      owner_id: input.ownerId,
+      notes: input.notes,
+    });
+    return reload(db, 'referral_sources', 'referral_source', input.id, before);
+  },
+});
+
+function setActive(active: boolean) {
+  return defineCommand({
+    schema: z.strictObject({ id: idField }),
+    roles: WRITERS,
+    currentVersion: versionOf('referral_sources'),
+    handler: ({ db, input, now }) => {
+      const before = requireRow<ReferralSourceRow>(
+        db,
+        'referral_sources',
+        input.id,
+        'Referral source',
+      );
+      if (!active && before.system_key) {
+        throw new AppError(409, 'A built-in referral source cannot be deactivated');
+      }
+      if (Boolean(before.active) === active) {
+        throw new AppError(
+          409,
+          `This referral source is already ${active ? 'active' : 'inactive'}`,
+        );
+      }
+      updateRow(db, 'referral_sources', input.id, now, { active: active ? 1 : 0 });
+      return reload(db, 'referral_sources', 'referral_source', input.id, before);
+    },
+  });
+}
+
+function activeSource(db: DatabaseSync, id: string): ReferralSourceRow {
+  const source = requireRow<ReferralSourceRow>(db, 'referral_sources', id, 'Referral source');
+  if (!source.active) {
+    throw new AppError(409, 'That referral source is inactive');
+  }
+  return source;
+}
+
+const setReferral = defineCommand({
+  schema: z.strictObject({ id: idField, referralSourceId: idField, referredOn: optionalDate }),
+  roles: WRITERS,
+  currentVersion: versionOf('deals'),
+  handler: ({ db, input, now }) => {
+    const before = requireRow<DealRow>(db, 'deals', input.id, 'Deal');
+    activeSource(db, input.referralSourceId);
+    updateRow(db, 'deals', input.id, now, {
+      referral_source_id: input.referralSourceId,
+      referred_on: input.referredOn ?? configuredToday(),
+    });
+    const outcome = reload(db, 'deals', 'deal', input.id, before);
+    const company = requireRow<{ first_referral_source_id: string | null } & Row>(
+      db,
+      'companies',
+      before.company_id,
+      'Company',
+    );
+    if (company.first_referral_source_id) {
+      return outcome;
+    }
+    updateRow(db, 'companies', company.id, now, {
+      first_referral_source_id: input.referralSourceId,
+    });
+    const after = requireRow<Row>(db, 'companies', company.id, 'Company');
+    return { ...outcome, related: [companyAudit(company.id, company, after)] };
+  },
+});
+
+function companyAudit(id: string, before: Row, after: Row): AuditEntry {
+  return { recordType: 'company', recordId: id, before, after };
+}
+
+const setFirstReferral = defineCommand({
+  schema: z.strictObject({ id: idField, referralSourceId: optionalId }),
+  roles: MANAGERS,
+  currentVersion: versionOf('companies'),
+  handler: ({ db, input, now }) => {
+    const before = requireRow<Row>(db, 'companies', input.id, 'Company');
+    if (input.referralSourceId) {
+      requireRow(db, 'referral_sources', input.referralSourceId, 'Referral source');
+    }
+    updateRow(db, 'companies', input.id, now, { first_referral_source_id: input.referralSourceId });
+    return reload(db, 'companies', 'company', input.id, before);
+  },
+});
+
+type ThanksDeal = DealRow & { closed_on: string | null; referral_source_id: string | null };
+
+/**
+ * Opens the "thank the referrer" task for a deal that was just won with an outside referral source
+ * (not website, campaign or event). It opens once per deal: a reopened and re-won deal adds none.
+ * Returns the task as an audit entry, or null when none was opened.
+ */
+export function openReferralThanks(
+  db: DatabaseSync,
+  dealId: string,
+  actorId: string,
+  now: string,
+): AuditEntry | null {
+  const deal = requireRow<ThanksDeal>(db, 'deals', dealId, 'Deal');
+  const source = deal.referral_source_id
+    ? findRow<ReferralSourceRow>(db, 'referral_sources', deal.referral_source_id)
+    : undefined;
+  if (!source || UNTHANKED_KINDS.includes(source.kind) || !deal.closed_on) {
+    return null;
+  }
+  const company = requireRow<{ legal_name: string } & Row>(
+    db,
+    'companies',
+    deal.company_id,
+    'Company',
+  );
+  const id = randomUUID();
+  const inserted = db
+    .prepare(
+      `INSERT OR IGNORE INTO tasks
+         (id, title, type, owner_id, due_on, company_id, deal_id, system_key, created_by,
+          version, created_at, updated_at)
+       VALUES (?, ?, 'referral_thanks', ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+    )
+    .run(
+      id,
+      `Thank ${source.name} for referring ${company.legal_name}`,
+      deal.owner_id ?? actorId,
+      addDays(deal.closed_on, THANK_YOU_DAYS),
+      deal.company_id,
+      dealId,
+      `referral_thanks:${dealId}`,
+      actorId,
+      now,
+      now,
+    );
+  if (inserted.changes === 0) {
+    return null;
+  }
+  const task = requireRow<Row>(db, 'tasks', id, 'Task');
+  return { recordType: 'task', recordId: id, before: null, after: task };
+}
 
 /** B4: this module's commands, spread into the registry in index.ts. */
-export const referralCommands: CommandRegistry = {};
+export const referralCommands: CommandRegistry = {
+  'referralSource.create': create,
+  'referralSource.update': update,
+  'referralSource.deactivate': setActive(false),
+  'referralSource.activate': setActive(true),
+  'deal.setReferral': setReferral,
+  'company.setFirstReferral': setFirstReferral,
+};

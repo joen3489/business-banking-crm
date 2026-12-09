@@ -6,6 +6,7 @@ import { contactDealsPanel, dealContactsPanel } from './deal-contacts.ts';
 import { companyDealsPanel } from './deal-panels.ts';
 import { companyMembershipPanel, contactMembershipPanel } from './membership-panel.ts';
 import { keyDatesSection } from './key-dates.ts';
+import { companyReferralPanel, dealReferralPanel } from './referral-panels.ts';
 import { companyLoansPanel, contactLoansPanel, dealLoansPanel } from './loan-panels.ts';
 
 /**
@@ -19,6 +20,7 @@ export const companyPanels: RecordPanel[] = [
   companyMembershipPanel,
   companyDealsPanel,
   companyLoansPanel,
+  companyReferralPanel,
   timeline.companyTimelinePanel,
 ];
 export const contactPanels: RecordPanel[] = [
@@ -36,6 +38,12 @@ export const dealPanels: RecordPanel[] = [
   timeline.contactTimelinePanel,
 ];
 export const dealPanels: RecordPanel[] = [dealLoansPanel, timeline.dealTimelinePanel];
+export const contactPanels: RecordPanel[] = [contactLoansPanel, timeline.contactTimelinePanel];
+export const dealPanels: RecordPanel[] = [
+  dealLoansPanel,
+  dealReferralPanel,
+  timeline.dealTimelinePanel,
+];
 export const loanPanels: RecordPanel[] = [timeline.loanTimelinePanel];
 
 /** Sections of the Today page, drawn for the signed-in user in order. */
