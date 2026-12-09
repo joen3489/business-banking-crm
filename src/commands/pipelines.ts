@@ -1,4 +1,159 @@
+import type { DatabaseSync } from 'node:sqlite';
+import { z } from 'zod';
+import { AppError } from '../errors.ts';
+import { defineCommand } from './gateway.ts';
 import type { CommandRegistry } from './gateway.ts';
+import type { StageRow } from './deal-support.ts';
+import {
+  MANAGERS,
+  idField,
+  insertRow,
+  reload,
+  requireRow,
+  updateRow,
+  versionOf,
+} from './shared.ts';
+import type { Row } from './shared.ts';
+
+const DEFAULT_STAGE_PROBABILITY_BPS = 5000;
+const stageName = z.string().trim().min(1).max(60);
+const probability = z.number().int().min(0).max(10000);
+
+/** "Credit approval" becomes "credit_approval": a stage's stable key, made once from its name. */
+function keyOf(name: string): string {
+  return name
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9]+/g, '_')
+    .replaceAll(/^_|_$/g, '')
+    .slice(0, 40);
+}
+
+function stagesOfPipeline(db: DatabaseSync, pipelineId: string): StageRow[] {
+  return db
+    .prepare('SELECT * FROM pipeline_stages WHERE pipeline_id = ? ORDER BY position, id')
+    .all(pipelineId) as StageRow[];
+}
+
+const addStage = defineCommand({
+  schema: z.strictObject({
+    pipelineId: idField,
+    name: stageName,
+    afterStageId: z
+      .string()
+      .nullish()
+      .transform((value) => value || null),
+    defaultProbabilityBasisPoints: probability.nullish(),
+  }),
+  roles: MANAGERS,
+  handler: ({ db, input, now }) => {
+    const pipeline = requireRow<Row & { archived: number }>(
+      db,
+      'pipelines',
+      input.pipelineId,
+      'Pipeline',
+    );
+    if (pipeline.archived) {
+      throw new AppError(409, 'This pipeline is archived');
+    }
+    const key = keyOf(input.name);
+    if (!key) {
+      throw new AppError(400, 'Give the stage a name with letters or numbers');
+    }
+    const stages = stagesOfPipeline(db, input.pipelineId);
+    if (stages.some((stage) => stage.key === key)) {
+      throw new AppError(409, 'That pipeline already has a stage with this name');
+    }
+    const openStages = stages.filter((stage) => stage.kind === 'open');
+    const after = input.afterStageId
+      ? stages.find((stage) => stage.id === input.afterStageId)
+      : openStages.at(-1);
+    if (!after || after.kind !== 'open') {
+      throw new AppError(400, 'A new stage goes after an open stage of this pipeline');
+    }
+    const position = after.position + 1;
+    db.prepare(
+      'UPDATE pipeline_stages SET position = position + 1 WHERE pipeline_id = ? AND position >= ?',
+    ).run(input.pipelineId, position);
+    const id = insertRow(db, 'pipeline_stages', now, {
+      pipeline_id: input.pipelineId,
+      key,
+      name: input.name,
+      position,
+      kind: 'open',
+      default_probability_bps: input.defaultProbabilityBasisPoints ?? DEFAULT_STAGE_PROBABILITY_BPS,
+      built_in: 0,
+    });
+    return reload(db, 'pipeline_stages', 'pipeline_stage', id, null);
+  },
+});
+
+const updateStage = defineCommand({
+  schema: z.strictObject({
+    id: idField,
+    name: stageName,
+    defaultProbabilityBasisPoints: probability.nullish(),
+  }),
+  roles: MANAGERS,
+  currentVersion: versionOf('pipeline_stages'),
+  handler: ({ db, input, now }) => {
+    const before = requireRow<StageRow>(db, 'pipeline_stages', input.id, 'Stage');
+    const wanted = input.defaultProbabilityBasisPoints ?? before.default_probability_bps;
+    if (before.kind !== 'open' && wanted !== before.default_probability_bps) {
+      throw new AppError(409, 'The probability of a won or lost stage is fixed');
+    }
+    updateRow(db, 'pipeline_stages', input.id, now, {
+      name: input.name,
+      default_probability_bps: wanted,
+    });
+    return reload(db, 'pipeline_stages', 'pipeline_stage', input.id, before);
+  },
+});
+
+const moveStage = defineCommand({
+  schema: z.strictObject({ id: idField, direction: z.enum(['up', 'down']) }),
+  roles: MANAGERS,
+  currentVersion: versionOf('pipeline_stages'),
+  handler: ({ db, input, now }) => {
+    const before = requireRow<StageRow>(db, 'pipeline_stages', input.id, 'Stage');
+    const active = stagesOfPipeline(db, before.pipeline_id).filter((stage) => !stage.archived);
+    const index = active.findIndex((stage) => stage.id === input.id);
+    const target = input.direction === 'up' ? index - 1 : index + 1;
+    const other = active[target];
+    // The first stage stays first, and won and lost stay last.
+    const movable = before.kind === 'open' && index > 0 && target > 0;
+    if (!movable || !other || other.kind !== 'open') {
+      throw new AppError(409, 'The stage cannot move that way');
+    }
+    updateRow(db, 'pipeline_stages', other.id, now, { position: before.position });
+    updateRow(db, 'pipeline_stages', input.id, now, { position: other.position });
+    return reload(db, 'pipeline_stages', 'pipeline_stage', input.id, before);
+  },
+});
+
+const archiveStage = defineCommand({
+  schema: z.strictObject({ id: idField }),
+  roles: MANAGERS,
+  currentVersion: versionOf('pipeline_stages'),
+  handler: ({ db, input, now }) => {
+    const before = requireRow<StageRow>(db, 'pipeline_stages', input.id, 'Stage');
+    if (before.built_in) {
+      throw new AppError(409, 'This stage is built in and cannot be archived');
+    }
+    const open = db
+      .prepare("SELECT count(*) AS n FROM deals WHERE stage_id = ? AND status = 'open'")
+      .get(input.id) as { n: number };
+    if (open.n > 0) {
+      throw new AppError(409, `${open.n} open deal(s) are in this stage; move them first`);
+    }
+    updateRow(db, 'pipeline_stages', input.id, now, { archived: 1 });
+    return reload(db, 'pipeline_stages', 'pipeline_stage', input.id, before);
+  },
+});
 
 /** B3a: this module's commands, spread into the registry in index.ts. */
-export const pipelineCommands: CommandRegistry = {};
+export const pipelineCommands: CommandRegistry = {
+  'pipeline.addStage': addStage,
+  'pipeline.updateStage': updateStage,
+  'pipeline.moveStage': moveStage,
+  'pipeline.archiveStage': archiveStage,
+};

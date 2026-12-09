@@ -16,3 +16,4 @@ The credit union's internal CRM for business banking: companies, contacts and th
 - [mail](docs/mail.md): the Outlook connection, sealed tokens and the access-token helper.
 - [activities](docs/activities.md): the timeline of calls, meetings and notes.
 - [directory](docs/directory.md): companies, contacts, emails and phones, and roles at companies.
+- [deals](docs/deals.md): pipelines, stages, deals and deal history.

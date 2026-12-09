@@ -1,4 +1,57 @@
-import type { Route } from './router.ts';
+import { page, redirect, runForm } from './forms.ts';
+import type { FieldSpec } from './forms.ts';
+import { pipelineAdminPage } from './pages/pipeline-admin.ts';
+import type { Route, RouteContext } from './router.ts';
 
-/** B3a: this module's routes, spread into the route table in routes.ts. */
-export const pipelineRoutes: Route[] = [];
+const BACK = '/admin/pipelines';
+
+function stageAction(command: string, spec: FieldSpec) {
+  return async (context: RouteContext) => {
+    await runForm(context, command, spec, { id: context.params.id });
+    return redirect(BACK);
+  };
+}
+
+export const pipelineRoutes: Route[] = [
+  {
+    method: 'GET',
+    pattern: BACK,
+    access: 'manager',
+    handler: (context) => page(pipelineAdminPage(context.db)),
+  },
+  {
+    method: 'POST',
+    pattern: '/admin/pipelines/:id/stages',
+    access: 'manager',
+    handler: async (context) => {
+      const spec: FieldSpec = {
+        name: 'text',
+        afterStageId: 'text',
+        defaultProbabilityBasisPoints: 'percent',
+      };
+      await runForm(context, 'pipeline.addStage', spec, { pipelineId: context.params.id });
+      return redirect(BACK);
+    },
+  },
+  {
+    method: 'POST',
+    pattern: '/admin/pipelines/stages/:id/update',
+    access: 'manager',
+    handler: stageAction('pipeline.updateStage', {
+      name: 'text',
+      defaultProbabilityBasisPoints: 'percent',
+    }),
+  },
+  {
+    method: 'POST',
+    pattern: '/admin/pipelines/stages/:id/move',
+    access: 'manager',
+    handler: stageAction('pipeline.moveStage', { direction: 'text' }),
+  },
+  {
+    method: 'POST',
+    pattern: '/admin/pipelines/stages/:id/archive',
+    access: 'manager',
+    handler: stageAction('pipeline.archiveStage', {}),
+  },
+];

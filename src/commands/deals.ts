@@ -1,4 +1,230 @@
+import type { DatabaseSync } from 'node:sqlite';
+import { z } from 'zod';
+import { AppError } from '../errors.ts';
+import { PRODUCTS, labelOf, vocabField } from '../domain/vocab.ts';
+import { dealCloseCommands } from './deal-close.ts';
+import { firstStageOf, openStageOf, recordDealEvent, requireOpenDeal } from './deal-support.ts';
+import type { DealRow } from './deal-support.ts';
+import { defineCommand } from './gateway.ts';
 import type { CommandRegistry } from './gateway.ts';
+import {
+  WRITERS,
+  idField,
+  insertRow,
+  optionalCount,
+  optionalDate,
+  optionalId,
+  optionalText,
+  reload,
+  requireRow,
+  updateRow,
+  versionOf,
+} from './shared.ts';
+
+const productField = vocabField(PRODUCTS);
+
+/** Every link a deal writes must name a record that exists. */
+function requireLinks(db: DatabaseSync, links: Record<string, string | null>): void {
+  const tables: Record<string, [string, string]> = {
+    primaryContactId: ['contacts', 'Contact'],
+    referralSourceId: ['referral_sources', 'Referral source'],
+    ownerId: ['users', 'Owner'],
+  };
+  for (const [field, id] of Object.entries(links)) {
+    const [table, label] = tables[field] ?? [];
+    if (id && table && label) {
+      requireRow(db, table, id, label);
+    }
+  }
+}
+
+function requireReferralDate(sourceId: string | null, referredOn: string | null): void {
+  if (referredOn && !sourceId) {
+    throw new AppError(400, 'Choose the referral source for the referral date');
+  }
+}
+
+const create = defineCommand({
+  schema: z.strictObject({
+    companyId: idField,
+    pipelineId: idField,
+    name: optionalText(200),
+    product: productField,
+    requestedAmountCents: optionalCount,
+    expectedCloseOn: optionalDate,
+    // Left out: the actor owns it. Empty or null: Unassigned.
+    ownerId: z.string().nullish(),
+    primaryContactId: optionalId,
+    referralSourceId: optionalId,
+    referredOn: optionalDate,
+  }),
+  roles: WRITERS,
+  handler: ({ db, actor, input, now }) => {
+    const company = requireRow<{ id: string; legal_name: string; archived_at: string | null }>(
+      db,
+      'companies',
+      input.companyId,
+      'Company',
+    );
+    if (company.archived_at) {
+      throw new AppError(409, 'This company is archived');
+    }
+    const pipeline = requireRow<{ archived: number }>(
+      db,
+      'pipelines',
+      input.pipelineId,
+      'Pipeline',
+    );
+    if (pipeline.archived) {
+      throw new AppError(409, 'This pipeline is archived');
+    }
+    const ownerId = input.ownerId === undefined ? actor.id : input.ownerId || null;
+    requireLinks(db, {
+      primaryContactId: input.primaryContactId,
+      referralSourceId: input.referralSourceId,
+      ownerId,
+    });
+    requireReferralDate(input.referralSourceId, input.referredOn);
+    const stage = firstStageOf(db, input.pipelineId);
+    const id = insertRow(db, 'deals', now, {
+      name: input.name ?? `${company.legal_name} ${labelOf(PRODUCTS, input.product)}`,
+      company_id: company.id,
+      pipeline_id: input.pipelineId,
+      stage_id: stage.id,
+      product: input.product,
+      requested_amount_cents: input.requestedAmountCents,
+      amount_cents: input.requestedAmountCents,
+      probability_bps: stage.default_probability_bps,
+      expected_close_on: input.expectedCloseOn,
+      stage_entered_at: now,
+      owner_id: ownerId,
+      primary_contact_id: input.primaryContactId,
+      referral_source_id: input.referralSourceId,
+      referred_on: input.referredOn,
+      origin: 'manual',
+      created_by: actor.id,
+    });
+    recordDealEvent(db, {
+      dealId: id,
+      kind: 'created',
+      fromStageId: null,
+      toStageId: stage.id,
+      actorId: actor.id,
+      at: now,
+    });
+    return reload(db, 'deals', 'deal', id, null);
+  },
+});
+
+const update = defineCommand({
+  schema: z.strictObject({
+    id: idField,
+    name: z.string().trim().min(1).max(200),
+    product: productField,
+    expectedCloseOn: optionalDate,
+    primaryContactId: optionalId,
+    referralSourceId: optionalId,
+    referredOn: optionalDate,
+    amountCents: optionalCount,
+  }),
+  roles: WRITERS,
+  currentVersion: versionOf('deals'),
+  handler: ({ db, actor, input, now }) => {
+    const before = requireRow<DealRow>(db, 'deals', input.id, 'Deal');
+    requireLinks(db, {
+      primaryContactId: input.primaryContactId,
+      referralSourceId: input.referralSourceId,
+    });
+    requireReferralDate(input.referralSourceId, input.referredOn);
+    const amountChanged = input.amountCents !== before.amount_cents;
+    if (amountChanged) {
+      requireOpenDeal(before);
+    }
+    updateRow(db, 'deals', input.id, now, {
+      name: input.name,
+      product: input.product,
+      expected_close_on: input.expectedCloseOn,
+      primary_contact_id: input.primaryContactId,
+      referral_source_id: input.referralSourceId,
+      referred_on: input.referredOn,
+      amount_cents: input.amountCents,
+    });
+    if (amountChanged) {
+      recordDealEvent(db, {
+        dealId: input.id,
+        kind: 'amount',
+        fromStageId: null,
+        toStageId: null,
+        actorId: actor.id,
+        at: now,
+      });
+    }
+    return reload(db, 'deals', 'deal', input.id, before);
+  },
+});
+
+const setOwner = defineCommand({
+  schema: z.strictObject({ id: idField, ownerId: optionalId }),
+  roles: WRITERS,
+  currentVersion: versionOf('deals'),
+  handler: ({ db, actor, input, now }) => {
+    const before = requireRow<DealRow>(db, 'deals', input.id, 'Deal');
+    const isManager = actor.role === 'admin' || actor.role === 'manager';
+    if (!isManager && (before.owner_id !== null || input.ownerId !== actor.id)) {
+      throw new AppError(403, 'Bankers can only take a deal nobody owns; a manager reassigns it');
+    }
+    if (input.ownerId === before.owner_id) {
+      throw new AppError(409, 'The deal already has that owner');
+    }
+    requireLinks(db, { ownerId: input.ownerId });
+    updateRow(db, 'deals', input.id, now, { owner_id: input.ownerId });
+    recordDealEvent(db, {
+      dealId: input.id,
+      kind: 'owner',
+      fromStageId: null,
+      toStageId: null,
+      actorId: actor.id,
+      at: now,
+    });
+    return reload(db, 'deals', 'deal', input.id, before);
+  },
+});
+
+const move = defineCommand({
+  schema: z.strictObject({ id: idField, stageId: idField }),
+  roles: WRITERS,
+  currentVersion: versionOf('deals'),
+  handler: ({ db, actor, input, now }) => {
+    const before = requireRow<DealRow>(db, 'deals', input.id, 'Deal');
+    requireOpenDeal(before);
+    const stage = openStageOf(db, before.pipeline_id, input.stageId);
+    if (stage.id === before.stage_id) {
+      throw new AppError(409, 'The deal is already on that stage');
+    }
+    updateRow(db, 'deals', input.id, now, {
+      stage_id: stage.id,
+      stage_entered_at: now,
+      probability_bps: stage.default_probability_bps,
+    });
+    recordDealEvent(db, {
+      dealId: input.id,
+      kind: 'stage',
+      fromStageId: before.stage_id,
+      toStageId: stage.id,
+      actorId: actor.id,
+      at: now,
+    });
+    return reload(db, 'deals', 'deal', input.id, before);
+  },
+});
 
 /** B3a: this module's commands, spread into the registry in index.ts. */
-export const dealCommands: CommandRegistry = {};
+export const dealCommands: CommandRegistry = {
+  'deal.create': create,
+  'deal.update': update,
+  'deal.setOwner': setOwner,
+  'deal.move': move,
+  ...dealCloseCommands,
+};
+
+export { recordDealEvent } from './deal-support.ts';

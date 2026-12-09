@@ -1,4 +1,90 @@
-import type { Route } from './router.ts';
+import { page, redirect, runForm } from './forms.ts';
+import type { FieldSpec } from './forms.ts';
+import { csvResult } from './pages/widgets.ts';
+import { dealPage } from './pages/deal-record.ts';
+import { newDealPage } from './pages/deal-forms.ts';
+import { dealsCsvRows, dealsPage } from './pages/deals.ts';
+import { dealPath } from './paths.ts';
+import type { Route, RouteContext } from './router.ts';
 
-/** B3a: this module's routes, spread into the route table in routes.ts. */
-export const dealRoutes: Route[] = [];
+/** A POST about one deal: run the command, then return to the deal. */
+function dealAction(
+  command: string,
+  verb: string,
+  spec: FieldSpec,
+  access: Route['access'] = 'writer',
+): Route {
+  return {
+    method: 'POST',
+    pattern: `/deals/:id/${verb}`,
+    access,
+    handler: async (context: RouteContext) => {
+      await runForm(context, command, spec, { id: context.params.id });
+      return redirect(dealPath(context.params.id ?? ''));
+    },
+  };
+}
+
+const CREATE_FIELDS: FieldSpec = {
+  companyId: 'text',
+  pipelineId: 'text',
+  name: 'text',
+  product: 'text',
+  requestedAmountCents: 'dollars',
+  expectedCloseOn: 'text',
+  ownerId: 'text',
+  primaryContactId: 'text',
+  referralSourceId: 'text',
+  referredOn: 'text',
+};
+
+const UPDATE_FIELDS: FieldSpec = {
+  name: 'text',
+  product: 'text',
+  expectedCloseOn: 'text',
+  primaryContactId: 'text',
+  referralSourceId: 'text',
+  referredOn: 'text',
+  amountCents: 'dollars',
+};
+
+export const dealRoutes: Route[] = [
+  {
+    method: 'GET',
+    pattern: '/deals',
+    handler: (context) => page(dealsPage(context.db, context.actor, context.url.searchParams)),
+  },
+  {
+    method: 'GET',
+    pattern: '/deals.csv',
+    handler: (context) =>
+      csvResult('deals.csv', dealsCsvRows(context.db, context.actor, context.url.searchParams)),
+  },
+  {
+    method: 'GET',
+    pattern: '/deals/new',
+    access: 'writer',
+    handler: (context) =>
+      page(newDealPage(context.db, context.actor, context.url.searchParams.get('companyId') ?? '')),
+  },
+  {
+    method: 'POST',
+    pattern: '/deals',
+    access: 'writer',
+    handler: async (context) => {
+      const created = await runForm(context, 'deal.create', CREATE_FIELDS);
+      return redirect(dealPath(created.id));
+    },
+  },
+  {
+    method: 'GET',
+    pattern: '/deals/:id',
+    handler: (context) => page(dealPage(context.db, context.actor, context.params.id ?? '')),
+  },
+  dealAction('deal.update', 'update', UPDATE_FIELDS),
+  dealAction('deal.setOwner', 'owner', { ownerId: 'text' }),
+  dealAction('deal.move', 'move', { stageId: 'text' }),
+  dealAction('deal.win', 'win', { closedAmountCents: 'dollars', closedOn: 'text' }),
+  dealAction('deal.lose', 'lose', { lostReason: 'text', lostDetail: 'text', closedOn: 'text' }),
+  dealAction('deal.reopen', 'reopen', { stageId: 'text' }, 'manager'),
+];
