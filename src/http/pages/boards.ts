@@ -1,0 +1,187 @@
+import type { DatabaseSync } from 'node:sqlite';
+import type { Actor } from '../../auth/actor.ts';
+import { configuredToday } from '../../dates.ts';
+import { PRODUCTS } from '../../domain/vocab.ts';
+import { AppError } from '../../errors.ts';
+import { formatCents } from '../../money.ts';
+import { html, layout } from '../html.ts';
+import type { SafeHtml } from '../html.ts';
+import { companyPath, dealPath } from '../paths.ts';
+import { activeStages } from './deal-data.ts';
+import type { StageInfo } from './deal-data.ts';
+import { activePipelines, boardFilters, closedSummary, openBoardDeals } from './board-data.ts';
+import type { BoardDeal, BoardFilters, BoardPipeline } from './board-data.ts';
+import { pageHeader, pill } from './layout-widgets.ts';
+import { daysUntil, longDate } from './record-layout.ts';
+import { postForm, selectField, userOptions, vocabOptions } from './widgets.ts';
+import type { Option } from './widgets.ts';
+
+const STALE_DAYS = 30;
+const RECENT_DAYS = 30;
+
+function initials(name: string | null): string {
+  if (!name) {
+    return 'Unassigned';
+  }
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word.charAt(0).toUpperCase())
+    .join('');
+}
+
+function weighted(deal: BoardDeal): number {
+  return Math.round(((deal.amount_cents ?? 0) * deal.probability_bps) / 10_000);
+}
+
+function dateDaysBefore(today: string, days: number): string {
+  return new Date(Date.parse(today) - days * 86_400_000).toISOString().slice(0, 10);
+}
+
+function moveForm(pipeline: BoardPipeline, deal: BoardDeal, stages: StageInfo[]): SafeHtml {
+  const options: Option[] = stages
+    .filter((stage) => stage.kind === 'open')
+    .map((stage) => [stage.id, stage.name] as const);
+  const returnTo = html`<input
+    type="hidden"
+    name="returnTo"
+    value="/boards/${encodeURIComponent(pipeline.key)}"
+  />`;
+  return postForm(
+    dealPath(deal.id, '/move'),
+    'Move',
+    [selectField('Stage', 'stageId', options, deal.stage_id), returnTo],
+    deal.version,
+  );
+}
+
+function card(
+  pipeline: BoardPipeline,
+  deal: BoardDeal,
+  stages: StageInfo[],
+  context: { today: string; writable: boolean },
+): SafeHtml {
+  const days = daysUntil(deal.stage_entered_at.slice(0, 10), context.today);
+  const pastClose = deal.expected_close_on !== null && deal.expected_close_on < context.today;
+  const amount = deal.amount_cents === null ? 'No amount' : formatCents(deal.amount_cents);
+  return html`<article class="board-card">
+    <a class="board-card-name" href="${dealPath(deal.id)}">${deal.name}</a>
+    <div class="sub"><a href="${companyPath(deal.company_id)}">${deal.company_name}</a></div>
+    <div class="board-card-line">
+      <strong>${amount}</strong> <span>${initials(deal.owner_name)}</span>
+    </div>
+    <div class="board-card-line">
+      ${days > STALE_DAYS ? pill(`${days} days in stage`, 'warn') : html`<span>${days} days in stage</span>`}
+    </div>
+    <div class="board-card-line">
+      ${deal.expected_close_on ? html`<span>Close ${longDate(deal.expected_close_on)}</span>` : ''}
+      ${pastClose ? pill('Past due', 'warn') : ''}
+    </div>
+    ${context.writable ? moveForm(pipeline, deal, stages) : ''}
+  </article>`;
+}
+
+function column(
+  pipeline: BoardPipeline,
+  stage: StageInfo,
+  deals: BoardDeal[],
+  context: { today: string; writable: boolean; stages: StageInfo[] },
+): SafeHtml {
+  const total = deals.reduce((sum, deal) => sum + (deal.amount_cents ?? 0), 0);
+  const weightedTotal = deals.reduce((sum, deal) => sum + weighted(deal), 0);
+  const cards = deals.map((deal) => card(pipeline, deal, context.stages, context));
+  return html`<section class="board-column">
+    <h2>${stage.name}</h2>
+    <p class="board-totals">
+      ${deals.length} deals · ${formatCents(total)}
+      <span class="sub">Weighted ${formatCents(weightedTotal)}</span>
+    </p>
+    ${cards}
+  </section>`;
+}
+
+function closedColumn(
+  pipeline: BoardPipeline,
+  status: 'won' | 'lost',
+  summary: { count: number; cents: number },
+): SafeHtml {
+  const href = `/deals?status=${status}&pipelineId=${encodeURIComponent(pipeline.id)}`;
+  return html`<section class="board-column board-closed">
+    <h2>${status === 'won' ? 'Won' : 'Lost'}, last ${RECENT_DAYS} days</h2>
+    <p class="board-totals">${summary.count} deals · ${formatCents(summary.cents)}</p>
+    <a href="${href}">See these deals</a>
+  </section>`;
+}
+
+const CLOSE_OPTIONS: Option[] = [
+  ['month', 'This month'],
+  ['quarter', 'This quarter'],
+];
+
+function filterForm(db: DatabaseSync, filters: BoardFilters): SafeHtml {
+  const owners: Option[] = [['mine', 'Mine'], ['unassigned', 'Unassigned'], ...userOptions(db)];
+  return html`<form class="filters" method="get">
+    ${selectField('Owner', 'owner', owners, filters.owner, 'Anyone')}
+    ${selectField('Product', 'product', vocabOptions(PRODUCTS), filters.product, 'All products')}
+    ${selectField('Expected close', 'close', CLOSE_OPTIONS, filters.close, 'Any time')}
+    <button type="submit">Filter</button>
+  </form>`;
+}
+
+function tabs(pipelines: BoardPipeline[], current: BoardPipeline): SafeHtml {
+  const links = pipelines.map(
+    (pipeline) =>
+      html`<a
+        href="/boards/${encodeURIComponent(pipeline.key)}"
+        ${pipeline.id === current.id ? html`aria-current="page"` : ''}
+        >${pipeline.name}</a
+      >`,
+  );
+  return html`<nav class="record-tabs" aria-label="Pipelines">${links}</nav>`;
+}
+
+/** The key of the first pipeline that is not archived, or undefined when there is none. */
+export function firstBoardKey(db: DatabaseSync): string | undefined {
+  return activePipelines(db)[0]?.key;
+}
+
+export function boardPage(
+  db: DatabaseSync,
+  actor: Actor,
+  pipelineKey: string,
+  params: URLSearchParams,
+): SafeHtml {
+  const pipelines = activePipelines(db);
+  const pipeline = pipelines.find((item) => item.key === pipelineKey);
+  if (!pipeline) {
+    throw new AppError(404, 'Pipeline not found');
+  }
+  const filters = boardFilters(params);
+  const today = configuredToday();
+  const stages = activeStages(db, pipeline.id);
+  const deals = openBoardDeals(db, pipeline.id, filters, actor.id, today);
+  const context = { today, writable: actor.role !== 'analyst', stages };
+  const columns = stages
+    .filter((stage) => stage.kind === 'open')
+    .map((stage) =>
+      column(
+        pipeline,
+        stage,
+        deals.filter((deal) => deal.stage_id === stage.id),
+        context,
+      ),
+    );
+  const since = dateDaysBefore(today, RECENT_DAYS);
+  const won = closedSummary(db, pipeline.id, 'won', since, filters, actor.id);
+  const lost = closedSummary(db, pipeline.id, 'lost', since, filters, actor.id);
+  return layout(
+    `${pipeline.name} board`,
+    html`${pageHeader('Boards')} ${tabs(pipelines, pipeline)} ${filterForm(db, filters)}
+      <div class="scroll-x">
+        <div class="board">
+          ${columns} ${closedColumn(pipeline, 'won', won)} ${closedColumn(pipeline, 'lost', lost)}
+        </div>
+      </div>`,
+  );
+}

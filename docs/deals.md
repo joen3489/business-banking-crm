@@ -35,3 +35,17 @@ Commands (admins, managers and bankers unless noted):
 - `/deals/new` (`?companyId=` preselects the company).
 - `/deals/:id`: summary with "stage N of M", amount, requested, probability, weighted amount, links to the company, contact and referral source, and the concept room and memo when set; move, win, lose and (managers) reopen actions; history in words; every registered deal panel; details and owner on the side.
 - The company page has a Deals panel, open deals first, with a New deal link.
+
+## Boards
+
+`/boards` redirects to the first unarchived pipeline; `/boards/:pipelineKey` shows it, with a tab per pipeline. Each unarchived open stage is a column whose header gives the deal count, total amount and weighted total. A card shows the deal (linked), company, amount, owner initials or "Unassigned", days in stage (a warning past 30) and expected close (a warning once past). Filters (GET): owner (mine, unassigned or a person), product, and expected close this month or quarter. Two compact columns at the end count and total the deals won and lost in the last 30 days, linking to `/deals?status=won&pipelineId=` and `status=lost`. Writers get a stage select and Move button on each card; it posts to `/deals/:id/move` with `returnTo=/boards/<key>`, and the move route returns there (any `returnTo` not starting with `/boards/` is ignored). Columns scroll horizontally.
+
+## Deal contacts
+
+`deal_contacts` links a deal, a contact and a role from the deal roles vocabulary; a contact may hold several roles on one deal.
+
+- `dealContact.add` (writers): the contact must exist and not be archived; an exact duplicate is refused with 409. `makePrimary` also makes them the deal's primary contact.
+- `dealContact.remove` (writers): removes one role. Removing the primary contact's last role clears `primary_contact_id`, with its own audit entry for the deal.
+- `deal.setPrimaryContact` (writers, versioned on the deal): the contact must already be on the deal; with `addIfMissing` they are added as decision maker.
+
+The deal page opens with "People on this deal": contacts grouped with role pills, the primary marked, their primary email and phone, remove buttons, a make-primary button, the add form and a link to create a contact for the company. The contact page has a Deals panel listing deals they are on (with roles) or are primary on, open first. Routes: `POST /deals/:id/contacts`, `/deals/:id/contacts/remove`, `/deals/:id/primary-contact`.

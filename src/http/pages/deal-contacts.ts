@@ -1,0 +1,157 @@
+import type { DatabaseSync } from 'node:sqlite';
+import type { Actor } from '../../auth/actor.ts';
+import { DEAL_ROLES, labelOf } from '../../domain/vocab.ts';
+import { html } from '../html.ts';
+import type { SafeHtml } from '../html.ts';
+import { contactPath, dealPath } from '../paths.ts';
+import { card, pill } from './layout-widgets.ts';
+import { addDetails } from './record-layout.ts';
+import { checkboxField, contactOptions, postForm, selectField, vocabOptions } from './widgets.ts';
+
+type PersonRole = {
+  contact_id: string;
+  display_name: string;
+  role: string;
+  email: string | null;
+  phone: string | null;
+};
+
+type Person = { row: PersonRole; roles: string[] };
+
+const METHOD = `(SELECT value FROM contact_methods m WHERE m.contact_id = k.id AND m.kind = ?
+                 ORDER BY m.is_primary DESC, m.created_at LIMIT 1)`;
+
+function peopleOnDeal(db: DatabaseSync, dealId: string): Person[] {
+  const rows = db
+    .prepare(
+      `SELECT k.id AS contact_id, k.display_name, dc.role, ${METHOD} AS email, ${METHOD} AS phone
+       FROM deal_contacts dc JOIN contacts k ON k.id = dc.contact_id
+       WHERE dc.deal_id = ? ORDER BY k.display_name COLLATE NOCASE, k.id, dc.created_at, dc.role`,
+    )
+    .all('email', 'phone', dealId) as PersonRole[];
+  const people = new Map<string, Person>();
+  for (const row of rows) {
+    const person = people.get(row.contact_id) ?? { row, roles: [] };
+    person.roles.push(row.role);
+    people.set(row.contact_id, person);
+  }
+  return [...people.values()];
+}
+
+function hiddenValue(name: string, value: string): SafeHtml {
+  return html`<input type="hidden" name="${name}" value="${value}" />`;
+}
+
+function rolePills(dealId: string, contactId: string, roles: string[], writable: boolean) {
+  return roles.map((role) => {
+    const label = pill(labelOf(DEAL_ROLES, role));
+    const remove = writable
+      ? postForm(dealPath(dealId, '/contacts/remove'), 'Remove', [
+          hiddenValue('contactId', contactId),
+          hiddenValue('role', role),
+        ])
+      : '';
+    return html`<div class="deal-role">${label}${remove}</div>`;
+  });
+}
+
+function personItem(deal: DealInfo, person: Person, writable: boolean): SafeHtml {
+  const { row } = person;
+  const primary = deal.primary_contact_id === row.contact_id;
+  const makePrimary =
+    writable && !primary
+      ? postForm(
+          dealPath(deal.id, '/primary-contact'),
+          'Make primary',
+          [hiddenValue('contactId', row.contact_id)],
+          deal.version,
+        )
+      : '';
+  const reach = [row.email, row.phone].filter(Boolean).join(' · ');
+  return html`<li class="deal-person">
+    <a href="${contactPath(row.contact_id)}">${row.display_name}</a>
+    ${primary ? pill('Primary', 'info') : ''} ${reach ? html`<div class="sub">${reach}</div>` : ''}
+    ${rolePills(deal.id, row.contact_id, person.roles, writable)} ${makePrimary}
+  </li>`;
+}
+
+type DealInfo = {
+  id: string;
+  version: number;
+  company_id: string;
+  primary_contact_id: string | null;
+};
+
+function addForm(db: DatabaseSync, deal: DealInfo): SafeHtml {
+  const action = dealPath(deal.id, '/contacts');
+  const form = postForm(action, 'Add person', [
+    selectField('Contact', 'contactId', contactOptions(db), '', 'Choose a contact'),
+    selectField('Role', 'role', vocabOptions(DEAL_ROLES), 'decision_maker'),
+    checkboxField('Make primary contact', 'makePrimary', false),
+  ]);
+  const create = html`<p>
+    <a href="/contacts/new?companyId=${encodeURIComponent(deal.company_id)}"
+      >New contact for this company</a
+    >
+  </p>`;
+  const body = html`${form}${create}`;
+  return addDetails({ id: 'add-person', summary: 'Add a person', formAction: action, body });
+}
+
+/** The people on a deal, grouped by contact with their roles, and the form to add more. */
+export function dealContactsPanel(db: DatabaseSync, actor: Actor, dealId: string): SafeHtml | '' {
+  const deal = db
+    .prepare('SELECT id, version, company_id, primary_contact_id FROM deals WHERE id = ?')
+    .get(dealId) as DealInfo | undefined;
+  if (!deal) {
+    return '';
+  }
+  const writable = actor.role !== 'analyst';
+  const people = peopleOnDeal(db, dealId).map((person) => personItem(deal, person, writable));
+  const list = people.length
+    ? html`<ul class="deal-people">
+        ${people}
+      </ul>`
+    : html`<p class="note">Nobody is on this deal yet.</p>`;
+  return card('People on this deal', html`${list}${writable ? addForm(db, deal) : ''}`);
+}
+
+type ContactDeal = {
+  id: string;
+  name: string;
+  status: string;
+  stage_name: string;
+  roles: string | null;
+  is_primary: number;
+};
+
+/** The deals a contact is on, with their roles, and those where they are primary; open first. */
+export function contactDealsPanel(db: DatabaseSync, _actor: Actor, contactId: string): SafeHtml {
+  const deals = db
+    .prepare(
+      `SELECT d.id, d.name, d.status, s.name AS stage_name,
+              (SELECT group_concat(role) FROM deal_contacts x
+               WHERE x.deal_id = d.id AND x.contact_id = ?1) AS roles,
+              d.primary_contact_id = ?1 AS is_primary
+       FROM deals d JOIN pipeline_stages s ON s.id = d.stage_id
+       WHERE d.primary_contact_id = ?1
+          OR d.id IN (SELECT deal_id FROM deal_contacts WHERE contact_id = ?1)
+       ORDER BY d.status <> 'open', d.created_at DESC, d.id`,
+    )
+    .all(contactId) as ContactDeal[];
+  const items = deals.map((deal) => {
+    const roles = (deal.roles ?? '').split(',').filter(Boolean);
+    const pills = roles.map((role) => pill(labelOf(DEAL_ROLES, role)));
+    return html`<li>
+      <a href="${dealPath(deal.id)}">${deal.name}</a>
+      <span class="sub">${deal.stage_name} · ${deal.status}</span>
+      ${deal.is_primary ? pill('Primary', 'info') : ''}${pills}
+    </li>`;
+  });
+  const body = items.length
+    ? html`<ul class="deal-people">
+        ${items}
+      </ul>`
+    : html`<p class="note">Not on any deal.</p>`;
+  return card('Deals', body);
+}

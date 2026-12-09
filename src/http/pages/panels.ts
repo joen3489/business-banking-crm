@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import type { SafeHtml } from '../html.ts';
 import * as timeline from './timeline.ts';
+import { contactDealsPanel, dealContactsPanel } from './deal-contacts.ts';
 import { companyDealsPanel } from './deal-panels.ts';
 import { keyDatesSection } from './key-dates.ts';
 import { companyLoansPanel, contactLoansPanel, dealLoansPanel } from './loan-panels.ts';
@@ -18,8 +19,16 @@ export const companyPanels: RecordPanel[] = [
   companyLoansPanel,
   timeline.companyTimelinePanel,
 ];
-export const contactPanels: RecordPanel[] = [contactLoansPanel, timeline.contactTimelinePanel];
-export const dealPanels: RecordPanel[] = [dealLoansPanel, timeline.dealTimelinePanel];
+export const contactPanels: RecordPanel[] = [
+  contactDealsPanel,
+  contactLoansPanel,
+  timeline.contactTimelinePanel,
+];
+export const dealPanels: RecordPanel[] = [
+  dealContactsPanel,
+  dealLoansPanel,
+  timeline.dealTimelinePanel,
+];
 export const loanPanels: RecordPanel[] = [timeline.loanTimelinePanel];
 
 /** Sections of the Today page, drawn for the signed-in user in order. */

@@ -1,4 +1,4 @@
-import { page, redirect, runForm } from './forms.ts';
+import { page, readForm, redirect, runForm } from './forms.ts';
 import type { FieldSpec } from './forms.ts';
 import { csvResult } from './pages/widgets.ts';
 import { dealPage } from './pages/deal-record.ts';
@@ -6,6 +6,11 @@ import { newDealPage } from './pages/deal-forms.ts';
 import { dealsCsvRows, dealsPage } from './pages/deals.ts';
 import { dealPath } from './paths.ts';
 import type { Route, RouteContext } from './router.ts';
+
+/** A board to return to after an action: a local path under /boards/, nothing else. */
+function isBoardPath(path: string): boolean {
+  return path.startsWith('/boards/') && !path.includes('//') && !path.includes('\\');
+}
 
 /** A POST about one deal: run the command, then return to the deal. */
 function dealAction(
@@ -20,7 +25,8 @@ function dealAction(
     access,
     handler: async (context: RouteContext) => {
       await runForm(context, command, spec, { id: context.params.id });
-      return redirect(dealPath(context.params.id ?? ''));
+      const returnTo = (await readForm(context)).get('returnTo') ?? '';
+      return redirect(isBoardPath(returnTo) ? returnTo : dealPath(context.params.id ?? ''));
     },
   };
 }

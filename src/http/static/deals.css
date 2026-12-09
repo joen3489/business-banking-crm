@@ -24,3 +24,74 @@
   color: var(--muted);
   font-size: 0.9em;
 }
+
+/* Boards */
+.board {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding-bottom: 8px;
+}
+
+.board-column {
+  flex: 0 0 240px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.board-column h2 {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+
+.board-totals {
+  margin: 0 0 8px;
+  font-weight: 600;
+}
+
+.board-closed {
+  flex-basis: 180px;
+}
+
+.board-card {
+  margin-bottom: 8px;
+  padding: 8px;
+  border: 1px solid var(--row-line);
+  border-radius: 6px;
+}
+
+.board-card-name {
+  font-weight: 600;
+}
+
+.board-card-line {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+.board-card form {
+  margin-top: 6px;
+}
+
+/* Deal contacts */
+.deal-people {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.deal-people li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--row-line);
+}
+
+.deal-role {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  margin-right: 8px;
+}

@@ -1,0 +1,116 @@
+import type { DatabaseSync } from 'node:sqlite';
+import { addMonths } from '../../dates.ts';
+
+export type BoardFilters = { owner: string; product: string; close: string };
+
+export type BoardDeal = {
+  id: string;
+  name: string;
+  stage_id: string;
+  version: number;
+  company_id: string;
+  company_name: string;
+  amount_cents: number | null;
+  probability_bps: number;
+  owner_name: string | null;
+  stage_entered_at: string;
+  expected_close_on: string | null;
+};
+
+export type BoardPipeline = { id: string; key: string; name: string };
+
+export function boardFilters(params: URLSearchParams): BoardFilters {
+  return {
+    owner: params.get('owner') ?? '',
+    product: params.get('product') ?? '',
+    close: params.get('close') ?? '',
+  };
+}
+
+export function activePipelines(db: DatabaseSync): BoardPipeline[] {
+  return db
+    .prepare('SELECT id, key, name FROM pipelines WHERE archived = 0 ORDER BY position')
+    .all() as BoardPipeline[];
+}
+
+/** The first and the exclusive last day of the month or quarter holding `today`, or null. */
+export function closeWindow(close: string, today: string): [string, string] | null {
+  if (close !== 'month' && close !== 'quarter') {
+    return null;
+  }
+  const month = Number(today.slice(5, 7));
+  const startMonth = close === 'month' ? month : Math.floor((month - 1) / 3) * 3 + 1;
+  const start = `${today.slice(0, 4)}-${String(startMonth).padStart(2, '0')}-01`;
+  return [start, addMonths(start, close === 'month' ? 1 : 3)];
+}
+
+function ownerClause(owner: string, actorId: string): { sql: string; params: string[] } | null {
+  if (owner === 'unassigned') {
+    return { sql: 'd.owner_id IS NULL', params: [] };
+  }
+  return owner ? { sql: 'd.owner_id = ?', params: [owner === 'mine' ? actorId : owner] } : null;
+}
+
+function sharedWhere(filters: BoardFilters, actorId: string) {
+  const sql = ['d.pipeline_id = ?'];
+  const params: string[] = [];
+  const owner = ownerClause(filters.owner, actorId);
+  if (owner) {
+    sql.push(owner.sql);
+    params.push(...owner.params);
+  }
+  if (filters.product) {
+    sql.push('d.product = ?');
+    params.push(filters.product);
+  }
+  return { sql, params };
+}
+
+/** Open deals of a pipeline that match the filters, oldest expected close first. */
+export function openBoardDeals(
+  db: DatabaseSync,
+  pipelineId: string,
+  filters: BoardFilters,
+  actorId: string,
+  today: string,
+): BoardDeal[] {
+  const { sql, params } = sharedWhere(filters, actorId);
+  const window = closeWindow(filters.close, today);
+  if (window) {
+    sql.push('d.expected_close_on >= ? AND d.expected_close_on < ?');
+    params.push(...window);
+  }
+  return db
+    .prepare(
+      `SELECT d.id, d.name, d.stage_id, d.version, d.company_id, c.legal_name AS company_name,
+              d.amount_cents, d.probability_bps, u.display_name AS owner_name,
+              d.stage_entered_at, d.expected_close_on
+       FROM deals d JOIN companies c ON c.id = d.company_id
+       LEFT JOIN users u ON u.id = d.owner_id
+       WHERE d.status = 'open' AND ${sql.join(' AND ')}
+       ORDER BY d.expected_close_on IS NULL, d.expected_close_on, d.name COLLATE NOCASE, d.id`,
+    )
+    .all(pipelineId, ...params) as BoardDeal[];
+}
+
+export type ClosedSummary = { count: number; cents: number };
+
+/** Count and amount of deals closed with `status` on or after `since`. */
+export function closedSummary(
+  db: DatabaseSync,
+  pipelineId: string,
+  status: 'won' | 'lost',
+  since: string,
+  filters: BoardFilters,
+  actorId: string,
+): ClosedSummary {
+  const { sql, params } = sharedWhere(filters, actorId);
+  const row = db
+    .prepare(
+      `SELECT count(*) AS count,
+              COALESCE(sum(COALESCE(d.closed_amount_cents, d.amount_cents)), 0) AS cents
+       FROM deals d WHERE d.status = ? AND d.closed_on >= ? AND ${sql.join(' AND ')}`,
+    )
+    .get(status, since, pipelineId, ...params) as ClosedSummary;
+  return row;
+}
