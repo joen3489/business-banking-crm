@@ -12,17 +12,15 @@ import { companyLoansPanel, contactLoansPanel, dealLoansPanel } from './loan-pan
  */
 export type RecordPanel = (db: DatabaseSync, actor: Actor, recordId: string) => SafeHtml | '';
 
-export const companyPanels: RecordPanel[] = [timeline.companyTimelinePanel];
-export const contactPanels: RecordPanel[] = [timeline.contactTimelinePanel];
-export const dealPanels: RecordPanel[] = [timeline.dealTimelinePanel];
+// One entry per line, so slices adding panels in parallel merge cleanly. Timelines go last.
+export const companyPanels: RecordPanel[] = [
+  companyDealsPanel,
+  companyLoansPanel,
+  timeline.companyTimelinePanel,
+];
+export const contactPanels: RecordPanel[] = [contactLoansPanel, timeline.contactTimelinePanel];
+export const dealPanels: RecordPanel[] = [dealLoansPanel, timeline.dealTimelinePanel];
 export const loanPanels: RecordPanel[] = [timeline.loanTimelinePanel];
-export const companyPanels: RecordPanel[] = [companyDealsPanel];
-export const contactPanels: RecordPanel[] = [];
-export const dealPanels: RecordPanel[] = [];
-export const companyPanels: RecordPanel[] = [companyLoansPanel];
-export const contactPanels: RecordPanel[] = [contactLoansPanel];
-export const dealPanels: RecordPanel[] = [dealLoansPanel];
-export const loanPanels: RecordPanel[] = [];
 
 /** Sections of the Today page, drawn for the signed-in user in order. */
 export type TodaySection = (db: DatabaseSync, actor: Actor, today: string) => SafeHtml | '';

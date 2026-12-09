@@ -17,6 +17,8 @@
 
 .deal-history .sub {
   display: block;
+}
+
 /* Loans */
 .loans-note {
   color: var(--muted);
