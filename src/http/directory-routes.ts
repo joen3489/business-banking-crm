@@ -1,4 +1,132 @@
-import type { Route } from './router.ts';
+import type { FieldSpec } from './forms.ts';
+import { page, redirect, runForm } from './forms.ts';
+import { companyPath, contactPath } from './paths.ts';
+import {
+  companiesCsv,
+  companiesPage,
+  companyPage,
+  COMPANY_SPEC,
+  newCompanyPage,
+} from './pages/companies.ts';
+import {
+  contactPage,
+  contactsPage,
+  CONTACT_SPEC,
+  NEW_CONTACT_SPEC,
+  newContactPage,
+} from './pages/contacts.ts';
+import { AppError } from '../errors.ts';
+import type { Route, RouteContext } from './router.ts';
 
-/** B2a: this module's routes, spread into the route table in routes.ts. */
-export const directoryRoutes: Route[] = [];
+type Parent = { table: string; column: string; paramName: string; path: (id: string) => string };
+
+const COMPANY_LINK: Parent = {
+  table: 'company_contacts',
+  column: 'company_id',
+  paramName: 'id',
+  path: companyPath,
+};
+const CONTACT_LINK: Parent = { ...COMPANY_LINK, column: 'contact_id', path: contactPath };
+const CONTACT_METHOD: Parent = { ...CONTACT_LINK, table: 'contact_methods' };
+
+/** Runs a command on a child row (`:child`) and returns to its parent's page; 404 if not under it. */
+function childAction(command: string, spec: FieldSpec, parent: Parent) {
+  return async (context: RouteContext) => {
+    const parentId = context.params[parent.paramName] ?? '';
+    const found = context.db
+      .prepare(`SELECT 1 FROM ${parent.table} WHERE id = ? AND ${parent.column} = ?`)
+      .get(context.params.child ?? '', parentId);
+    if (!found) {
+      throw new AppError(404, 'Not found');
+    }
+    await runForm(context, command, spec, { id: context.params.child });
+    return redirect(parent.path(parentId));
+  };
+}
+
+function recordAction(command: string, spec: FieldSpec, path: (id: string) => string) {
+  return async (context: RouteContext) => {
+    const id = context.params.id ?? '';
+    await runForm(context, command, spec, { id });
+    return redirect(path(id));
+  };
+}
+
+function createAction(command: string, spec: FieldSpec, path: (id: string) => string) {
+  return async (context: RouteContext) => {
+    const created = await runForm(context, command, spec);
+    return redirect(path(created.id));
+  };
+}
+
+function addChild(command: string, spec: FieldSpec, key: string, path: (id: string) => string) {
+  return async (context: RouteContext) => {
+    const id = context.params.id ?? '';
+    await runForm(context, command, spec, { [key]: id });
+    return redirect(path(id));
+  };
+}
+
+const post = (pattern: string, handler: Route['handler']): Route => ({
+  method: 'POST',
+  pattern,
+  access: 'writer',
+  handler,
+});
+const get = (pattern: string, handler: Route['handler'], access: Route['access'] = 'staff') =>
+  ({ method: 'GET', pattern, access, handler }) satisfies Route;
+
+const OWNER: FieldSpec = { ownerId: 'text' };
+const METHOD_ADD: FieldSpec = { kind: 'text', value: 'text', label: 'text' };
+const METHOD_EDIT: FieldSpec = { value: 'text', label: 'text' };
+const PERSON_ADD: FieldSpec = {
+  contactId: 'text',
+  role: 'text',
+  ownershipBps: 'percent',
+  startedOn: 'text',
+};
+
+export const directoryRoutes: Route[] = [
+  get('/companies', (c) => page(companiesPage(c.db, c.actor, c.url))),
+  get('/companies.csv', (c) => companiesCsv(c.db, c.actor, c.url)),
+  get('/companies/new', (c) => page(newCompanyPage(c.db)), 'writer'),
+  get('/companies/:id', (c) => page(companyPage(c.db, c.actor, c.params.id ?? ''))),
+  post(
+    '/companies',
+    createAction('company.create', { ...COMPANY_SPEC, confirmDuplicate: 'flag' }, companyPath),
+  ),
+  post('/companies/:id/update', recordAction('company.update', COMPANY_SPEC, companyPath)),
+  post('/companies/:id/owner', recordAction('company.setOwner', OWNER, companyPath)),
+  post('/companies/:id/archive', recordAction('company.archive', {}, companyPath)),
+  post('/companies/:id/restore', recordAction('company.restore', {}, companyPath)),
+  post(
+    '/companies/:id/people',
+    addChild('companyContact.add', PERSON_ADD, 'companyId', companyPath),
+  ),
+  post('/companies/:id/people/:child/end', childAction('companyContact.end', {}, COMPANY_LINK)),
+  get('/contacts', (c) => page(contactsPage(c.db, c.actor, c.url))),
+  get('/contacts/new', (c) => page(newContactPage(c.db, c.url)), 'writer'),
+  get('/contacts/:id', (c) => page(contactPage(c.db, c.actor, c.params.id ?? ''))),
+  post('/contacts', createAction('contact.create', NEW_CONTACT_SPEC, contactPath)),
+  post('/contacts/:id/update', recordAction('contact.update', CONTACT_SPEC, contactPath)),
+  post('/contacts/:id/owner', recordAction('contact.setOwner', OWNER, contactPath)),
+  post('/contacts/:id/archive', recordAction('contact.archive', {}, contactPath)),
+  post('/contacts/:id/restore', recordAction('contact.restore', {}, contactPath)),
+  post(
+    '/contacts/:id/methods',
+    addChild('contactMethod.add', METHOD_ADD, 'contactId', contactPath),
+  ),
+  post(
+    '/contacts/:id/methods/:child/update',
+    childAction('contactMethod.update', METHOD_EDIT, CONTACT_METHOD),
+  ),
+  post(
+    '/contacts/:id/methods/:child/primary',
+    childAction('contactMethod.makePrimary', {}, CONTACT_METHOD),
+  ),
+  post(
+    '/contacts/:id/methods/:child/remove',
+    childAction('contactMethod.remove', {}, CONTACT_METHOD),
+  ),
+  post('/contacts/:id/roles/:child/end', childAction('companyContact.end', {}, CONTACT_LINK)),
+];

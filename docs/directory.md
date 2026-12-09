@@ -1,0 +1,24 @@
+# Directory: companies and contacts
+
+Companies, the people at them, and how to reach those people. Tables: `companies`, `contacts`, `contact_methods`, `company_contacts` (migration `0003_directory.sql`).
+
+## Commands
+
+All writes need admin, manager or banker; analysts read only. Updates take `expectedVersion` and return 409 when stale.
+
+- `company.create`, `company.update`: legal name, DBA, entity type (vocabulary), NAICS, industry, revenue (cents), employees, website, phone, address, branch, notes. `name_normalized` is always computed with `normalizeName`. `lifecycle` is never written here; membership commands own it. A banker who creates a record becomes its owner; others leave it unowned.
+- `contact.create`, `contact.update`: first and last name (one is required), title, notes. `contact.create` may also take a first email, a first phone, and a company with a role, all in one transaction.
+- `company.setOwner`, `contact.setOwner`: managers and admins assign anyone or clear the owner; a banker may only take a record that has no owner, for themselves.
+- `company.archive`, `company.restore`, `contact.archive`, `contact.restore`: archived records leave lists and duplicate checks; nothing is deleted.
+- `contactMethod.add`, `.update`, `.remove`, `.makePrimary`: emails (validated) and phones, stored with a normalized value. The first of a kind is primary; at most one primary per contact and kind; removing the primary promotes the oldest remaining one. The same value twice on one contact is a 409.
+- `companyContact.add`, `.update`, `.end`: a contact's role at a company (vocabulary), optional ownership in basis points, start date; `.end` sets `ended_on`. One current row per company, contact and role.
+
+Duplicates are allowed but never silent: `company.create` refuses with 409 when a non-archived company has the same normalized name, and `contact.create` when a non-archived contact has the same normalized email, unless `confirmDuplicate` is true. Records are never merged.
+
+## Pages
+
+- `/companies`: name, lifecycle, owner, branch, city. Filters: text, owner (including Mine and Unowned), lifecycle, branch, show archived. `/companies.csv` exports the same filtered rows.
+- `/companies/new`, `/companies/:id`: the record page shows a summary, the people with role, ownership, dates and primary email and phone, then every `companyPanels` entry; the side column has details, owner, edit and archive. A refused duplicate re-renders the form with a "Create anyway" checkbox.
+- `/contacts`, `/contacts/new` (`?companyId=` preselects the company), `/contacts/:id`: emails and phones with add, edit, make primary and remove; companies with roles and an end button; then every `contactPanels` entry; the side column has owner, edit and archive.
+
+Company and contact pages are the only place that draw `companyPanels` and `contactPanels`. Styles are in `src/http/static/directory.css`.

@@ -1,0 +1,279 @@
+import type { DatabaseSync } from 'node:sqlite';
+import type { Actor } from '../../auth/actor.ts';
+import { COMPANY_ROLES, labelOf } from '../../domain/vocab.ts';
+import { AppError } from '../../errors.ts';
+import { formatRate } from '../../money.ts';
+import type { FieldSpec } from '../forms.ts';
+import { html, layout } from '../html.ts';
+import type { SafeHtml } from '../html.ts';
+import { companyPath, contactPath } from '../paths.ts';
+import { contactPanels } from './panels.ts';
+import { card, listCard, pageHeader, pill } from './layout-widgets.ts';
+import {
+  addDetails,
+  panel,
+  recordColumns,
+  recordHeader,
+  recordIdentity,
+  summaryList,
+} from './record-layout.ts';
+import {
+  companyOptions,
+  postForm,
+  selectField,
+  table,
+  textAreaField,
+  textField,
+  vocabOptions,
+} from './widgets.ts';
+import {
+  companiesOfContact,
+  listContacts,
+  methodsOfContact,
+  readFilters,
+} from './directory-data.ts';
+import type { ContactListRow, MethodRow } from './directory-data.ts';
+import {
+  archiveForm,
+  canWrite,
+  createAnywayField,
+  filterForm,
+  lifecyclePill,
+  ownerForm,
+} from './directory-widgets.ts';
+
+type ContactRow = {
+  id: string;
+  first_name: string;
+  last_name: string;
+  display_name: string;
+  title: string | null;
+  notes: string | null;
+  lifecycle: string;
+  owner_id: string | null;
+  owner_name: string | null;
+  archived_at: string | null;
+  version: number;
+};
+
+export const CONTACT_SPEC: FieldSpec = {
+  firstName: 'text',
+  lastName: 'text',
+  title: 'text',
+  notes: 'text',
+};
+export const NEW_CONTACT_SPEC: FieldSpec = {
+  ...CONTACT_SPEC,
+  email: 'text',
+  phone: 'text',
+  companyId: 'text',
+  role: 'text',
+  confirmDuplicate: 'flag',
+};
+
+function contactFields(contact?: ContactRow): SafeHtml[] {
+  return [
+    textField('First name', 'firstName', contact?.first_name, { max: 80 }),
+    textField('Last name', 'lastName', contact?.last_name, { max: 80 }),
+    textField('Title', 'title', contact?.title, { max: 120 }),
+    textAreaField('Notes', 'notes', contact?.notes, 4000),
+  ];
+}
+
+function contactRow(contact: ContactListRow): SafeHtml {
+  const archived = contact.archived_at ? pill('Archived', 'warn') : '';
+  return html`<tr>
+    <td>
+      ${recordIdentity(contactPath(contact.id), contact.display_name, contact.title ?? '')}
+      ${archived}
+    </td>
+    <td>${contact.companies ?? ''}</td>
+    <td>${contact.email ?? ''}</td>
+    <td>${contact.phone ?? ''}</td>
+    <td>${contact.owner_name ?? ''}</td>
+  </tr>`;
+}
+
+export function contactsPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtml {
+  const filters = readFilters(url);
+  const rows = listContacts(db, actor, filters).map(contactRow);
+  const add = canWrite(actor)
+    ? html`<a class="button" href="/contacts/new">New contact</a>`
+    : html``;
+  return layout(
+    'Contacts',
+    html`${pageHeader('Contacts', undefined, add)}
+    ${listCard(
+      table(['Contact', 'Company', 'Email', 'Phone', 'Owner'], rows, 'No contacts match.'),
+      filterForm(db, filters, []),
+    )}`,
+  );
+}
+
+export function newContactPage(db: DatabaseSync, url: URL): SafeHtml {
+  const companyId = url.searchParams.get('companyId') ?? '';
+  const fields = [
+    ...contactFields(),
+    textField('Email', 'email', '', { type: 'email', max: 200 }),
+    textField('Phone', 'phone', '', { max: 40 }),
+    selectField('Company', 'companyId', companyOptions(db), companyId, 'No company'),
+    selectField('Role at company', 'role', vocabOptions(COMPANY_ROLES), 'employee'),
+    ...createAnywayField('/contacts'),
+  ];
+  return layout(
+    'New contact',
+    html`${pageHeader('New contact')}
+    ${card('Contact', postForm('/contacts', 'Create contact', fields))}`,
+  );
+}
+
+function loadContact(db: DatabaseSync, id: string): ContactRow {
+  const row = db
+    .prepare(
+      `SELECT t.*, u.display_name AS owner_name FROM contacts t
+       LEFT JOIN users u ON u.id = t.owner_id WHERE t.id = ?`,
+    )
+    .get(id) as ContactRow | undefined;
+  if (!row) {
+    throw new AppError(404, 'Contact not found');
+  }
+  return row;
+}
+
+function methodItem(contact: ContactRow, method: MethodRow, writable: boolean): SafeHtml {
+  const base = contactPath(contact.id, `/methods/${encodeURIComponent(method.id)}`);
+  const primary = method.is_primary ? pill('Primary', 'good') : '';
+  const label = method.label ? html` <span class="sub">${method.label}</span>` : '';
+  if (!writable) {
+    return html`<li>${method.value}${label} ${primary}</li>`;
+  }
+  const makePrimary = method.is_primary
+    ? ''
+    : postForm(`${base}/primary`, 'Make primary', [], method.version);
+  const edit = addDetails({
+    id: `edit-${method.id}`,
+    summary: 'Edit',
+    formAction: `${base}/update`,
+    body: postForm(
+      `${base}/update`,
+      'Save',
+      [
+        textField('Value', 'value', method.value, { required: true, max: 200 }),
+        textField('Label', 'label', method.label, { max: 40 }),
+      ],
+      method.version,
+    ),
+  });
+  const remove = postForm(`${base}/remove`, 'Remove', [], method.version);
+  return html`<li>${method.value}${label} ${primary} ${makePrimary} ${edit} ${remove}</li>`;
+}
+
+function contactMethodsCard(db: DatabaseSync, actor: Actor, contact: ContactRow): SafeHtml {
+  const writable = canWrite(actor);
+  const methods = methodsOfContact(db, contact.id);
+  const group = (kind: string, title: string) => {
+    const items = methods
+      .filter((method) => method.kind === kind)
+      .map((method) => methodItem(contact, method, writable));
+    return html`<h3>${title}</h3>
+      ${
+        items.length
+          ? html`<ul>
+              ${items}
+            </ul>`
+          : html`<p class="sub">None yet.</p>`
+      }`;
+  };
+  const action = contactPath(contact.id, '/methods');
+  const add = writable
+    ? addDetails({
+        id: 'add-method',
+        summary: 'Add an email or phone',
+        formAction: action,
+        body: postForm(action, 'Add', [
+          selectField(
+            'Kind',
+            'kind',
+            [
+              ['email', 'Email'],
+              ['phone', 'Phone'],
+            ],
+            'email',
+          ),
+          textField('Value', 'value', '', { required: true, max: 200 }),
+          textField('Label', 'label', '', { max: 40 }),
+        ]),
+      })
+    : '';
+  return card(
+    'Emails and phones',
+    html`${group('email', 'Emails')}${group('phone', 'Phones')}${add}`,
+  );
+}
+
+function companiesCard(db: DatabaseSync, actor: Actor, contact: ContactRow): SafeHtml {
+  const writable = canWrite(actor);
+  const rows = companiesOfContact(db, contact.id).map((role) => {
+    const base = contactPath(contact.id, `/roles/${encodeURIComponent(role.link_id)}`);
+    const end =
+      writable && !role.ended_on ? postForm(`${base}/end`, 'End role', [], role.version) : '';
+    const share = role.ownership_bps === null ? '' : ` (${formatRate(role.ownership_bps)})`;
+    const period = role.ended_on ? `Ended ${role.ended_on}` : (role.started_on ?? '');
+    return html`<tr>
+      <td>${recordIdentity(companyPath(role.company_id), role.legal_name)}</td>
+      <td>${labelOf(COMPANY_ROLES, role.role)}${share}</td>
+      <td>${period}</td>
+      ${writable ? html`<td>${end}</td>` : ''}
+    </tr>`;
+  });
+  const headers = ['Company', 'Role', 'Since'];
+  return card(
+    'Companies',
+    table(writable ? [...headers, ''] : headers, rows, 'Not linked to a company.'),
+  );
+}
+
+function sideColumn(db: DatabaseSync, actor: Actor, contact: ContactRow): SafeHtml[] {
+  const details = card(
+    'Details',
+    summaryList([
+      { label: 'Owner', value: contact.owner_name ?? 'Unowned' },
+      { label: 'Title', value: contact.title ?? '' },
+      { label: 'Notes', value: contact.notes ?? '' },
+    ]),
+  );
+  if (!canWrite(actor)) {
+    return [details];
+  }
+  const base = contactPath(contact.id);
+  const edit = addDetails({
+    id: 'edit',
+    summary: 'Edit contact',
+    formAction: `${base}/update`,
+    body: postForm(`${base}/update`, 'Save', contactFields(contact), contact.version),
+  });
+  return [
+    details,
+    panel(html`${ownerForm(db, actor, base, contact)}${edit}${archiveForm(base, contact)}`),
+  ];
+}
+
+export function contactPage(db: DatabaseSync, actor: Actor, id: string): SafeHtml {
+  const contact = loadContact(db, id);
+  const badges = html`${lifecyclePill(contact.lifecycle)}${contact.archived_at ? pill('Archived', 'warn') : ''}`;
+  const panels = contactPanels.map((draw) => html`${draw(db, actor, id)}`);
+  return layout(
+    contact.display_name,
+    html`${recordHeader({
+      collection: { label: 'Contacts', href: '/contacts' },
+      title: contact.display_name,
+      subtitle: contact.title ?? undefined,
+      badge: badges,
+      symbol: 'people',
+    })}
+    ${recordColumns(
+      [contactMethodsCard(db, actor, contact), companiesCard(db, actor, contact), ...panels],
+      sideColumn(db, actor, contact),
+    )}`,
+  );
+}

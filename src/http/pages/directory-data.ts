@@ -1,0 +1,212 @@
+import type { DatabaseSync } from 'node:sqlite';
+import type { Actor } from '../../auth/actor.ts';
+import { normalizeName } from '../../domain/normalize.ts';
+
+export type CompanyListRow = {
+  id: string;
+  legal_name: string;
+  dba_name: string | null;
+  lifecycle: string;
+  owner_name: string | null;
+  branch_name: string | null;
+  city: string | null;
+  state: string | null;
+  entity_type: string | null;
+  industry: string | null;
+  archived_at: string | null;
+};
+
+export type ContactListRow = {
+  id: string;
+  display_name: string;
+  title: string | null;
+  owner_name: string | null;
+  archived_at: string | null;
+  companies: string | null;
+  email: string | null;
+  phone: string | null;
+};
+
+export type ListFilters = {
+  q: string;
+  owner: string;
+  lifecycle: string;
+  branch: string;
+  archived: boolean;
+};
+
+export function readFilters(url: URL): ListFilters {
+  const get = (name: string) => url.searchParams.get(name)?.trim() ?? '';
+  return {
+    q: get('q'),
+    owner: get('owner'),
+    lifecycle: get('lifecycle'),
+    branch: get('branch'),
+    archived: get('archived') === '1',
+  };
+}
+
+type Where = { clauses: string[]; params: string[] };
+
+function likePattern(text: string): string {
+  return `%${text.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+}
+
+function ownerClause(where: Where, owner: string, actor: Actor): void {
+  if (owner === 'mine') {
+    where.clauses.push('t.owner_id = ?');
+    where.params.push(actor.id);
+  } else if (owner === 'none') {
+    where.clauses.push('t.owner_id IS NULL');
+  } else if (owner) {
+    where.clauses.push('t.owner_id = ?');
+    where.params.push(owner);
+  }
+}
+
+function sharedClauses(filters: ListFilters, actor: Actor): Where {
+  const where: Where = { clauses: [], params: [] };
+  if (!filters.archived) {
+    where.clauses.push('t.archived_at IS NULL');
+  }
+  ownerClause(where, filters.owner, actor);
+  return where;
+}
+
+export function listCompanies(
+  db: DatabaseSync,
+  actor: Actor,
+  filters: ListFilters,
+): CompanyListRow[] {
+  const where = sharedClauses(filters, actor);
+  if (filters.q) {
+    where.clauses.push(
+      `(t.name_normalized LIKE ? ESCAPE '\\' OR lower(t.dba_name) LIKE ? ESCAPE '\\'
+        OR lower(t.city) LIKE ? ESCAPE '\\')`,
+    );
+    const pattern = likePattern(normalizeName(filters.q) || filters.q.toLowerCase());
+    where.params.push(pattern, pattern, pattern);
+  }
+  if (filters.lifecycle) {
+    where.clauses.push('t.lifecycle = ?');
+    where.params.push(filters.lifecycle);
+  }
+  if (filters.branch) {
+    where.clauses.push('t.branch_id = ?');
+    where.params.push(filters.branch);
+  }
+  const conditions = where.clauses.length ? `WHERE ${where.clauses.join(' AND ')}` : '';
+  return db
+    .prepare(
+      `SELECT t.id, t.legal_name, t.dba_name, t.lifecycle, u.display_name AS owner_name,
+              b.name AS branch_name, t.city, t.state, t.entity_type, t.industry, t.archived_at
+       FROM companies t LEFT JOIN users u ON u.id = t.owner_id
+       LEFT JOIN branches b ON b.id = t.branch_id ${conditions}
+       ORDER BY t.legal_name COLLATE NOCASE, t.id`,
+    )
+    .all(...where.params) as CompanyListRow[];
+}
+
+const PRIMARY_METHOD = `(SELECT value FROM contact_methods m WHERE m.contact_id = t.id
+  AND m.kind = '%KIND%' AND m.is_primary = 1)`;
+
+export function listContacts(
+  db: DatabaseSync,
+  actor: Actor,
+  filters: ListFilters,
+): ContactListRow[] {
+  const where = sharedClauses(filters, actor);
+  if (filters.q) {
+    where.clauses.push(
+      `(t.name_normalized LIKE ? ESCAPE '\\' OR EXISTS (SELECT 1 FROM contact_methods m
+        WHERE m.contact_id = t.id AND m.value_normalized LIKE ? ESCAPE '\\'))`,
+    );
+    where.params.push(
+      likePattern(normalizeName(filters.q) || filters.q.toLowerCase()),
+      likePattern(filters.q.toLowerCase()),
+    );
+  }
+  const conditions = where.clauses.length ? `WHERE ${where.clauses.join(' AND ')}` : '';
+  return db
+    .prepare(
+      `SELECT t.id, t.display_name, t.title, u.display_name AS owner_name, t.archived_at,
+        (SELECT group_concat(c.legal_name, ', ') FROM company_contacts l
+          JOIN companies c ON c.id = l.company_id
+          WHERE l.contact_id = t.id AND l.ended_on IS NULL) AS companies,
+        ${PRIMARY_METHOD.replace('%KIND%', 'email')} AS email,
+        ${PRIMARY_METHOD.replace('%KIND%', 'phone')} AS phone
+       FROM contacts t LEFT JOIN users u ON u.id = t.owner_id ${conditions}
+       ORDER BY t.display_name COLLATE NOCASE, t.id`,
+    )
+    .all(...where.params) as ContactListRow[];
+}
+
+export type PersonRow = {
+  link_id: string;
+  contact_id: string;
+  display_name: string;
+  role: string;
+  ownership_bps: number | null;
+  started_on: string | null;
+  ended_on: string | null;
+  version: number;
+  email: string | null;
+  phone: string | null;
+};
+
+/** The people at a company, current first, with their primary email and phone. */
+export function peopleAtCompany(db: DatabaseSync, companyId: string): PersonRow[] {
+  return db
+    .prepare(
+      `SELECT l.id AS link_id, t.id AS contact_id, t.display_name, l.role, l.ownership_bps,
+        l.started_on, l.ended_on, l.version,
+        ${PRIMARY_METHOD.replace('%KIND%', 'email')} AS email,
+        ${PRIMARY_METHOD.replace('%KIND%', 'phone')} AS phone
+       FROM company_contacts l JOIN contacts t ON t.id = l.contact_id
+       WHERE l.company_id = ?
+       ORDER BY l.ended_on IS NOT NULL, t.display_name COLLATE NOCASE, l.id`,
+    )
+    .all(companyId) as PersonRow[];
+}
+
+export type RoleRow = {
+  link_id: string;
+  company_id: string;
+  legal_name: string;
+  role: string;
+  ownership_bps: number | null;
+  started_on: string | null;
+  ended_on: string | null;
+  version: number;
+};
+
+/** The companies a contact works or worked at. */
+export function companiesOfContact(db: DatabaseSync, contactId: string): RoleRow[] {
+  return db
+    .prepare(
+      `SELECT l.id AS link_id, c.id AS company_id, c.legal_name, l.role, l.ownership_bps,
+        l.started_on, l.ended_on, l.version
+       FROM company_contacts l JOIN companies c ON c.id = l.company_id
+       WHERE l.contact_id = ?
+       ORDER BY l.ended_on IS NOT NULL, c.legal_name COLLATE NOCASE, l.id`,
+    )
+    .all(contactId) as RoleRow[];
+}
+
+export type MethodRow = {
+  id: string;
+  kind: string;
+  label: string | null;
+  value: string;
+  is_primary: number;
+  version: number;
+};
+
+export function methodsOfContact(db: DatabaseSync, contactId: string): MethodRow[] {
+  return db
+    .prepare(
+      `SELECT id, kind, label, value, is_primary, version FROM contact_methods
+       WHERE contact_id = ? ORDER BY kind, is_primary DESC, created_at, id`,
+    )
+    .all(contactId) as MethodRow[];
+}
