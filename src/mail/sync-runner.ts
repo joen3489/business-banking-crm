@@ -2,11 +2,13 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { MAIL_ACTOR } from '../commands/mail.ts';
 import { runCommand } from '../commands/index.ts';
+import { messageSchema } from '../commands/mail-sync.ts';
+import type { StoredMessageInput } from '../commands/mail-sync.ts';
 import { saveCursor } from '../commands/mail-store.ts';
 import { ReconnectNeededError, accessTokenFor } from './access-token.ts';
 import type { MailDeps } from './access-token.ts';
 import { FOLDERS, GraphGoneError, GraphThrottledError, firstDeltaUrl, readDelta } from './graph.ts';
-import type { Folder, GraphAuth } from './graph.ts';
+import type { DeltaPage, Folder, GraphAuth } from './graph.ts';
 
 export const SYNC_INTERVAL_MS = 5 * 60 * 1000;
 const LEASE_MS = 4 * 60 * 1000;
@@ -18,44 +20,106 @@ export type SyncDeps = MailDeps & {
   clock?: () => Date;
 };
 
-export type SyncOutcome = 'synced' | 'busy' | 'not-due' | 'throttled' | 'reconnect' | 'failed';
+export type SyncOutcome =
+  'synced' | 'busy' | 'not-due' | 'paused' | 'throttled' | 'reconnect' | 'failed';
 
-type Due = { id: string; next_attempt_at: string | null };
+/** The run lost its lease or its connection was paused or disconnected: it stops without recording. */
+class RunStoppedError extends Error {
+  readonly outcome: 'busy' | 'paused';
 
-/** The conditional UPDATE is the lease: only one runner sees a changed row. */
+  constructor(outcome: 'busy' | 'paused') {
+    super('The sync run was stopped');
+    this.name = 'RunStoppedError';
+    this.outcome = outcome;
+  }
+}
+
+const BACKOFF_FIRST_MINUTES = 5;
+const BACKOFF_MAX_MINUTES = 6 * 60;
+
+type Due = { status: string; next_attempt_at: string | null; failure_count: number };
+
+function readDue(db: DatabaseSync, connectionId: string): Due | undefined {
+  return db
+    .prepare('SELECT status, next_attempt_at, failure_count FROM mail_connections WHERE id = ?')
+    .get(connectionId) as Due | undefined;
+}
+
+/** The conditional UPDATE is the lease: only one runner sees a changed row, and it gets the token. */
 function takeLease(
   db: DatabaseSync,
   connectionId: string,
   now: Date,
-): 'taken' | 'busy' | 'not-due' {
+): { token: string } | 'busy' | 'not-due' | 'paused' {
   const stamp = now.toISOString();
-  const row = db
-    .prepare("SELECT next_attempt_at FROM mail_connections WHERE id = ? AND status = 'active'")
-    .get(connectionId) as Due | undefined;
-  if (!row || (row.next_attempt_at && row.next_attempt_at > stamp)) {
+  const row = readDue(db, connectionId);
+  if (row?.status === 'paused') {
+    return 'paused';
+  }
+  if (row?.status !== 'active' || (row.next_attempt_at && row.next_attempt_at > stamp)) {
     return 'not-due';
   }
+  const token = randomUUID();
+  const leaseUntil = new Date(now.getTime() + LEASE_MS).toISOString();
+  const result = db
+    .prepare(
+      `UPDATE mail_connections SET lease_until = ?, lease_token = ?
+       WHERE id = ? AND status = 'active' AND (lease_until IS NULL OR lease_until < ?)`,
+    )
+    .run(leaseUntil, token, connectionId, stamp);
+  return result.changes === 1 ? { token } : 'busy';
+}
+
+type RunContext = { db: DatabaseSync; connectionId: string; leaseToken: string; deps: SyncDeps };
+
+/** Extends the lease for another page; stops the run if the lease was lost or the connection ended. */
+function extendLease(run: RunContext): void {
+  const { db, connectionId, leaseToken, deps } = run;
+  const now = deps.clock?.() ?? new Date();
   const leaseUntil = new Date(now.getTime() + LEASE_MS).toISOString();
   const result = db
     .prepare(
       `UPDATE mail_connections SET lease_until = ?
-       WHERE id = ? AND status = 'active' AND (lease_until IS NULL OR lease_until < ?)`,
+       WHERE id = ? AND lease_token = ? AND status = 'active'`,
     )
-    .run(leaseUntil, connectionId, stamp);
-  return result.changes === 1 ? 'taken' : 'busy';
+    .run(leaseUntil, connectionId, leaseToken);
+  if (result.changes !== 1) {
+    throw new RunStoppedError(readDue(db, connectionId)?.status === 'active' ? 'busy' : 'paused');
+  }
 }
 
-function currentCursor(db: DatabaseSync, connectionId: string, folder: Folder): string | null {
+type SavedPosition = { delta_link: string | null; next_link: string | null };
+
+function currentCursor(db: DatabaseSync, connectionId: string, folder: Folder): SavedPosition {
   const row = db
-    .prepare('SELECT delta_link FROM mail_cursors WHERE connection_id = ? AND folder = ?')
-    .get(connectionId, folder) as { delta_link: string | null } | undefined;
-  return row?.delta_link ?? null;
+    .prepare(
+      'SELECT delta_link, next_link FROM mail_cursors WHERE connection_id = ? AND folder = ?',
+    )
+    .get(connectionId, folder) as SavedPosition | undefined;
+  return row ?? { delta_link: null, next_link: null };
 }
 
-function storePageFor(db: DatabaseSync, connectionId: string, folder: Folder, deps: SyncDeps) {
-  return (page: { messages: unknown[]; deltaLink: string | null }): void => {
-    if (!page.messages.length && page.deltaLink) {
-      saveCursor(db, connectionId, folder, page.deltaLink, new Date().toISOString());
+function splitValid(messages: unknown[]): { valid: StoredMessageInput[]; malformed: number } {
+  const valid: StoredMessageInput[] = [];
+  for (const message of messages) {
+    const parsed = messageSchema.safeParse(message);
+    if (parsed.success) {
+      valid.push(parsed.data);
+    }
+  }
+  return { valid, malformed: messages.length - valid.length };
+}
+
+function storePageFor(run: RunContext, folder: Folder) {
+  const { db, connectionId, deps } = run;
+  return (page: DeltaPage): void => {
+    extendLease(run);
+    const { valid, malformed } = splitValid(page.messages);
+    const position = { connectionId, folder, deltaLink: page.deltaLink, nextLink: page.nextLink };
+    if (!valid.length && !malformed) {
+      if (!saveCursor(db, position, new Date().toISOString())) {
+        throw new RunStoppedError('paused');
+      }
       return;
     }
     runCommand(db, MAIL_ACTOR, {
@@ -64,25 +128,28 @@ function storePageFor(db: DatabaseSync, connectionId: string, folder: Folder, de
       input: {
         connectionId,
         folder,
-        messages: page.messages,
+        messages: valid,
+        malformed,
         deltaLink: page.deltaLink,
+        nextLink: page.nextLink,
         staffDomains: deps.staffDomains,
       },
     });
   };
 }
 
-type FolderRun = { db: DatabaseSync; connectionId: string; auth: GraphAuth; deps: SyncDeps };
+type FolderRun = { run: RunContext; auth: GraphAuth };
 
-async function syncFolder(run: FolderRun, folder: Folder): Promise<void> {
-  const { db, connectionId, auth, deps } = run;
+async function syncFolder({ run, auth }: FolderRun, folder: Folder): Promise<void> {
+  const { db, connectionId, deps } = run;
   const now = deps.clock?.() ?? new Date();
-  const onPage = storePageFor(db, connectionId, folder, deps);
+  const onPage = storePageFor(run, folder);
   const saved = currentCursor(db, connectionId, folder);
+  const resumeFrom = saved.next_link ?? saved.delta_link;
   try {
-    await readDelta(auth, saved ?? firstDeltaUrl(folder, now), onPage);
+    await readDelta(auth, resumeFrom ?? firstDeltaUrl(folder, now), onPage);
   } catch (error) {
-    if (!(error instanceof GraphGoneError) || !saved) {
+    if (!(error instanceof GraphGoneError) || !resumeFrom) {
       throw error;
     }
     db.prepare('DELETE FROM mail_cursors WHERE connection_id = ? AND folder = ?').run(
@@ -93,46 +160,70 @@ async function syncFolder(run: FolderRun, folder: Folder): Promise<void> {
   }
 }
 
-function record(
-  db: DatabaseSync,
-  connectionId: string,
-  result: { ok: boolean; error?: string; nextAttemptAt?: string },
-): void {
-  runCommand(db, MAIL_ACTOR, {
-    command: 'mail.recordSync',
-    idempotencyKey: randomUUID(),
-    input: {
-      id: connectionId,
-      ok: result.ok,
-      error: result.error ?? null,
-      nextAttemptAt: result.nextAttemptAt ?? null,
-      backfillDone: result.ok,
-    },
-  });
+type Failure = {
+  outcome: SyncOutcome;
+  error: string;
+  nextAttemptAt: string;
+  countFailure: boolean;
+};
+
+function backoffMinutes(failureCount: number): number {
+  return Math.min(BACKOFF_FIRST_MINUTES * 2 ** failureCount, BACKOFF_MAX_MINUTES);
 }
 
-async function syncFolders(db: DatabaseSync, connectionId: string, deps: SyncDeps): Promise<void> {
-  const renew = async () => (await accessTokenFor(db, connectionId, deps)).accessToken;
-  const auth: GraphAuth = { fetch: deps.fetch, accessToken: await renew(), renew };
-  for (const folder of FOLDERS) {
-    await syncFolder({ db, connectionId, auth, deps }, folder);
-  }
-}
-
-function failureOf(
-  error: unknown,
-  now: Date,
-): { outcome: SyncOutcome; error: string; nextAttemptAt?: string } {
+function failureOf(error: unknown, now: Date, failureCount: number): Failure {
   if (error instanceof GraphThrottledError) {
     const wait = now.getTime() + error.retryAfterSeconds * 1000;
     return {
       outcome: 'throttled',
       error: error.message,
       nextAttemptAt: new Date(wait).toISOString(),
+      countFailure: false,
     };
   }
   const message = error instanceof Error ? error.message : 'Sync failed';
-  return { outcome: 'failed', error: message.slice(0, 300) };
+  const wait = now.getTime() + backoffMinutes(failureCount) * 60_000;
+  return {
+    outcome: 'failed',
+    error: message.slice(0, 300),
+    nextAttemptAt: new Date(wait).toISOString(),
+    countFailure: true,
+  };
+}
+
+type RecordResult = { ok: boolean; error?: string; nextAttemptAt?: string; countFailure?: boolean };
+
+function record(run: RunContext, result: RecordResult): void {
+  runCommand(run.db, MAIL_ACTOR, {
+    command: 'mail.recordSync',
+    idempotencyKey: randomUUID(),
+    input: {
+      id: run.connectionId,
+      leaseToken: run.leaseToken,
+      ok: result.ok,
+      error: result.error ?? null,
+      nextAttemptAt: result.nextAttemptAt ?? null,
+      countFailure: result.countFailure ?? false,
+      backfillDone: result.ok,
+    },
+  });
+}
+
+async function syncFolders(run: RunContext): Promise<void> {
+  const { db, connectionId, deps } = run;
+  const renew = async () => (await accessTokenFor(db, connectionId, deps)).accessToken;
+  const auth: GraphAuth = { fetch: deps.fetch, accessToken: await renew(), renew };
+  for (const folder of FOLDERS) {
+    await syncFolder({ run, auth }, folder);
+  }
+}
+
+function recordFailure(run: RunContext, error: unknown): SyncOutcome {
+  const now = run.deps.clock?.() ?? new Date();
+  const count = readDue(run.db, run.connectionId)?.failure_count ?? 0;
+  const failure = failureOf(error, now, count);
+  record(run, { ok: false, ...failure });
+  return readDue(run.db, run.connectionId)?.status === 'paused' ? 'paused' : failure.outcome;
 }
 
 /**
@@ -145,20 +236,22 @@ export async function syncConnection(
   deps: SyncDeps,
 ): Promise<SyncOutcome> {
   const lease = takeLease(db, connectionId, deps.clock?.() ?? new Date());
-  if (lease !== 'taken') {
+  if (typeof lease === 'string') {
     return lease;
   }
+  const run: RunContext = { db, connectionId, leaseToken: lease.token, deps };
   try {
-    await syncFolders(db, connectionId, deps);
-    record(db, connectionId, { ok: true });
+    await syncFolders(run);
+    record(run, { ok: true });
     return 'synced';
   } catch (error) {
     if (error instanceof ReconnectNeededError) {
       return 'reconnect';
     }
-    const failure = failureOf(error, deps.clock?.() ?? new Date());
-    record(db, connectionId, { ok: false, ...failure });
-    return failure.outcome;
+    if (error instanceof RunStoppedError) {
+      return error.outcome;
+    }
+    return recordFailure(run, error);
   }
 }
 
@@ -186,9 +279,13 @@ export function startMailSync(db: DatabaseSync, deps: SyncDeps): () => void {
       return;
     }
     running = true;
-    void syncAllDue(db, deps).finally(() => {
-      running = false;
-    });
+    void syncAllDue(db, deps)
+      .catch((error: unknown) => {
+        console.error('Outlook sync failed', error);
+      })
+      .finally(() => {
+        running = false;
+      });
   }, SYNC_INTERVAL_MS);
   timer.unref();
   return () => clearInterval(timer);

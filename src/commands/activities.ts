@@ -31,6 +31,8 @@ type ActivityRow = Row & {
   origin: string;
   created_by: string;
   hidden_at: string | null;
+  hidden_by: string | null;
+  hidden_reason: string | null;
 };
 
 type LinkRow = { id: string; activity_id: string };
@@ -237,6 +239,22 @@ export const activityUnlink = defineCommand({
   },
 });
 
+/** Logged mail keeps its subject and body out of the audit log: only ids, version and hide fields. */
+function hideAudit(db: DatabaseSync, id: string, before: ActivityRow): HandlerOutcome {
+  const pick = (row: ActivityRow) => ({
+    id: row.id,
+    version: row.version,
+    hidden_at: row.hidden_at,
+    hidden_by: row.hidden_by,
+    hidden_reason: row.hidden_reason,
+  });
+  const after = requireRow<ActivityRow>(db, 'activities', id, 'Activity');
+  if (before.origin === 'manual') {
+    return outcome('activity', id, before, after);
+  }
+  return outcome('activity', id, pick(before), pick(after));
+}
+
 export const activityHide = defineCommand({
   schema: z.strictObject({ id: idField, reason: z.string().trim().min(1).max(500) }),
   roles: WRITERS,
@@ -251,7 +269,7 @@ export const activityHide = defineCommand({
       hidden_by: actor.id,
       hidden_reason: input.reason,
     });
-    return reload(db, 'activities', 'activity', input.id, before);
+    return hideAudit(db, input.id, before);
   },
 });
 
@@ -269,7 +287,7 @@ export const activityUnhide = defineCommand({
       hidden_by: null,
       hidden_reason: null,
     });
-    return reload(db, 'activities', 'activity', input.id, before);
+    return hideAudit(db, input.id, before);
   },
 });
 

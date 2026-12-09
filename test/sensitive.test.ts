@@ -95,3 +95,45 @@ test('ordinary business mail with amounts and dates passes', () => {
     '',
   ]);
 });
+
+test('account numbers near account words, in any grouping, are refused', () => {
+  refused([
+    'my account is 1234567890',
+    'acct 1234567890',
+    'checking 4455667788',
+    'acct-123456789',
+    'routing 0210-0002-1',
+    '021 000 021',
+    'Account: 1234 5678 9012',
+    'the number 1234 5678 9012 is my account',
+    'savings a/c 998877',
+    'Member number 4456123',
+    'Move it from checking\n\n4455667788 please',
+  ]);
+});
+
+test('Social Security numbers with other separators or keywords are refused', () => {
+  refused([
+    '123 45 6789',
+    '123.45.6789',
+    '123–45–6789',
+    '123‑45‑6789',
+    '123 45 6789',
+    'ss# 123 45 6789',
+    'social: 123 45 6789',
+    'SSN:\n123-45-6789',
+  ]);
+});
+
+test('ordinary numbers are not refused', () => {
+  allowed([
+    'Call (555) 123-4567',
+    'Closing on 2026-12-09',
+    'Invoice INV-2026-0042 is attached',
+    'The loan is $1,250,000',
+    'ZIP 60601-1234',
+    'Review your account in 2026',
+    'Account review on 12/09/2026',
+    'Your account manager is out Friday',
+  ]);
+});

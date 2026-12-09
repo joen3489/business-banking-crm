@@ -14,6 +14,9 @@ type ConnectionRow = Row & {
   user_id: string;
   mailbox: string;
   backfill_done_at: string | null;
+  status: string;
+  lease_token: string | null;
+  failure_count: number;
 };
 
 function requireConnection(db: DatabaseSync, id: string): ConnectionRow {
@@ -27,7 +30,7 @@ function requireConnection(db: DatabaseSync, id: string): ConnectionRow {
 
 const personSchema = z.strictObject({ address: z.string().max(320), name: z.string().nullable() });
 
-const messageSchema = z.strictObject({
+export const messageSchema = z.strictObject({
   graphId: z.string().min(1).max(500),
   internetMessageId: z.string().max(998).nullable(),
   conversationId: z.string().max(500).nullable(),
@@ -49,6 +52,10 @@ const storeSchema = z.strictObject({
   connectionId: idField,
   folder: z.enum(['inbox', 'sentitems']),
   messages: z.array(messageSchema).max(500),
+  /** Messages the runner dropped because they did not parse; counted as skipped. */
+  malformed: z.number().int().min(0).max(500).default(0),
+  /** Set on a page that is not the last: where a stopped backfill resumes. */
+  nextLink: z.string().nullable().default(null),
   /** Set on the final page of a delta query: saved in this same transaction. */
   deltaLink: z.string().nullable(),
   staffDomains: z.array(z.string().max(255)).max(100),
@@ -66,6 +73,9 @@ export const mailStoreMessages = defineCommand({
       throw new AppError(403, 'Only mail sync stores messages');
     }
     const connection = requireConnection(db, input.connectionId);
+    if (connection.status !== 'active') {
+      throw new AppError(409, 'The Outlook connection is not active');
+    }
     const context: StoreContext = {
       db,
       actor,
@@ -76,10 +86,8 @@ export const mailStoreMessages = defineCommand({
       folder: input.folder,
       staffDomains: input.staffDomains,
     };
-    const { related, ...counts } = storePage(context, input.messages);
-    if (input.deltaLink) {
-      saveCursor(db, connection.id, input.folder, input.deltaLink, now);
-    }
+    const { related, ...counts } = storePage(context, input.messages, input.malformed);
+    saveCursor(db, { ...input, connectionId: connection.id }, now);
     const after = {
       id: connection.id,
       version: connection.version,
@@ -92,14 +100,51 @@ export const mailStoreMessages = defineCommand({
 
 const recordSchema = z.strictObject({
   id: idField,
+  /** The token of the lease this run took; a run that lost its lease records nothing. */
+  leaseToken: z.string().min(1),
   ok: z.boolean(),
   error: z.string().trim().max(300).nullable(),
-  /** Throttled by Microsoft: no attempt before this time. */
+  /** No attempt before this time: Microsoft's Retry-After, or the failure backoff. */
   nextAttemptAt: z.string().nullable(),
+  /** False for a throttle: waiting is not a failure. */
+  countFailure: z.boolean(),
   backfillDone: z.boolean(),
 });
 
-/** Ends a sync run: releases the lease and records success or the last error. */
+/** Consecutive failures after which the connection is paused with a reason the banker can read. */
+export const MAX_FAILURES = 8;
+
+type RecordInput = z.infer<typeof recordSchema>;
+
+/** The eighth failure in a row pauses the connection and deletes its token, like any pause. */
+function pauseAfterFailures(db: DatabaseSync, row: ConnectionRow, input: RecordInput, now: string) {
+  updateRow(db, 'mail_connections', row.id, now, {
+    status: 'paused',
+    paused_reason:
+      `Sync failed ${MAX_FAILURES} times in a row: ${input.error ?? 'unknown error'}`.slice(0, 500),
+    last_error: input.error,
+    failure_count: 0,
+    lease_until: null,
+    lease_token: null,
+  });
+  db.prepare('DELETE FROM mail_tokens WHERE connection_id = ?').run(row.id);
+}
+
+/** The columns a finished run changes: the lease is released whatever the result. */
+function recordedColumns(before: ConnectionRow, input: RecordInput, failures: number, now: string) {
+  const backfill = input.ok && !before.backfill_done_at && input.backfillDone;
+  return {
+    lease_until: null,
+    lease_token: null,
+    failure_count: failures,
+    next_attempt_at: input.nextAttemptAt,
+    last_error: input.ok ? null : input.error,
+    ...(input.ok ? { last_success_at: now } : {}),
+    ...(backfill ? { backfill_done_at: now } : {}),
+  };
+}
+
+/** Ends a sync run: releases the lease and records success, the last error and the failure count. */
 export const mailRecordSync = defineCommand({
   schema: recordSchema,
   roles: WRITERS,
@@ -108,14 +153,21 @@ export const mailRecordSync = defineCommand({
       throw new AppError(403, 'Only mail sync records a sync');
     }
     const before = requireConnection(db, input.id);
-    const backfill = input.ok && !before.backfill_done_at && input.backfillDone;
-    updateRow(db, 'mail_connections', input.id, now, {
-      lease_until: null,
-      next_attempt_at: input.nextAttemptAt,
-      last_error: input.ok ? null : input.error,
-      ...(input.ok ? { last_success_at: now } : {}),
-      ...(backfill ? { backfill_done_at: now } : {}),
-    });
+    if (before.lease_token !== input.leaseToken || before.status !== 'active') {
+      return outcome('mail_connection', before.id, before, before);
+    }
+    const failures = input.ok ? 0 : before.failure_count + (input.countFailure ? 1 : 0);
+    if (failures >= MAX_FAILURES) {
+      pauseAfterFailures(db, before, input, now);
+    } else {
+      updateRow(
+        db,
+        'mail_connections',
+        input.id,
+        now,
+        recordedColumns(before, input, failures, now),
+      );
+    }
     return reload(db, 'mail_connections', 'mail_connection', input.id, before);
   },
 });

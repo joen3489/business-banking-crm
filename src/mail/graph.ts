@@ -10,7 +10,8 @@ const MAX_SUBJECT_CHARS = 1000;
 const DEFAULT_RETRY_SECONDS = 60;
 const SELECT =
   'id,internetMessageId,conversationId,subject,from,toRecipients,ccRecipients,sentDateTime,receivedDateTime,body,categories,isDraft';
-const PREFER = 'outlook.body-content-type="text", odata.maxpagesize=50';
+const PREFER = 'outlook.body-content-type="text", IdType="ImmutableId", odata.maxpagesize=50';
+const REQUEST_TIMEOUT_MS = 30_000;
 
 /** Microsoft asked us to wait: 429 or 503. */
 export class GraphThrottledError extends Error {
@@ -66,7 +67,12 @@ export type GraphMessage = {
   isInvitation: boolean;
 };
 
-export type DeltaPage = { messages: GraphMessage[]; deltaLink: string | null };
+export type DeltaPage = {
+  messages: GraphMessage[];
+  deltaLink: string | null;
+  /** Where to continue if this run stops before the final page. */
+  nextLink: string | null;
+};
 
 /** The first request for a folder: everything received in the last 30 days. */
 export function firstDeltaUrl(folder: Folder, now: Date): string {
@@ -99,6 +105,7 @@ async function isSyncStateGone(response: Response): Promise<boolean> {
 function requestOnce(auth: GraphAuth, url: string): Promise<Response> {
   return auth.fetch(url, {
     headers: { Authorization: `Bearer ${auth.accessToken}`, Prefer: PREFER },
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
 }
 
@@ -175,6 +182,7 @@ function parsePage(body: Record<string, unknown>): DeltaPage {
   return {
     messages: items.flatMap((item) => parseMessage(item) ?? []),
     deltaLink: typeof delta === 'string' ? delta : null,
+    nextLink: typeof body['@odata.nextLink'] === 'string' ? body['@odata.nextLink'] : null,
   };
 }
 
@@ -192,10 +200,9 @@ export async function readDelta(
     const body = await getJson(auth, url);
     const page = parsePage(body);
     onPage(page);
-    const next = body['@odata.nextLink'];
-    if (typeof next !== 'string' && !page.deltaLink) {
+    if (!page.nextLink && !page.deltaLink) {
       throw new GraphHttpError(502);
     }
-    url = typeof next === 'string' ? next : null;
+    url = page.nextLink;
   }
 }

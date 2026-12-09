@@ -46,7 +46,15 @@ test('storeMessages and recordSync refuse anyone but the mail system actor', () 
     statusOf(() => run(db, BANKER, 'mail.storeMessages', input)),
     403,
   );
-  const record = { id: 'x', ok: true, error: null, nextAttemptAt: null, backfillDone: true };
+  const record = {
+    id: 'x',
+    leaseToken: 't',
+    ok: true,
+    error: null,
+    nextAttemptAt: null,
+    countFailure: false,
+    backfillDone: true,
+  };
   assert.equal(
     statusOf(() => run(db, BANKER, 'mail.recordSync', record)),
     403,

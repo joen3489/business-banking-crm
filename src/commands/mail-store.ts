@@ -19,7 +19,14 @@ import type { StoredMessageInput } from './mail-sync.ts';
 import { updateRow } from './shared.ts';
 
 export type SkipReason =
-  'draft' | 'invitation' | 'private' | 'excluded' | 'sensitive' | 'no_contact' | 'internal_only';
+  | 'draft'
+  | 'invitation'
+  | 'private'
+  | 'excluded'
+  | 'sensitive'
+  | 'no_contact'
+  | 'internal_only'
+  | 'malformed';
 
 export const PRIVATE_CATEGORY = 'crm private';
 const EXCERPT_CHARS = 20_000;
@@ -58,19 +65,42 @@ function countSkip(context: StoreContext, reason: SkipReason): void {
     .run(context.connectionId, context.now.slice(0, 10), reason);
 }
 
-/** Saves the folder's delta link; part of the transaction that stores the final page. */
-export function saveCursor(
-  db: DatabaseSync,
-  connectionId: string,
-  folder: string,
-  deltaLink: string,
-  now: string,
-): void {
-  db.prepare(
-    `INSERT INTO mail_cursors (connection_id, folder, delta_link, updated_at) VALUES (?, ?, ?, ?)
-     ON CONFLICT (connection_id, folder) DO UPDATE SET
-       delta_link = excluded.delta_link, updated_at = excluded.updated_at`,
-  ).run(connectionId, folder, deltaLink, now);
+/** Only an active connection may store mail or a position; a disconnect or pause stops it. */
+export function isActiveConnection(db: DatabaseSync, connectionId: string): boolean {
+  const row = db
+    .prepare("SELECT 1 AS found FROM mail_connections WHERE id = ? AND status = 'active'")
+    .get(connectionId);
+  return row !== undefined;
+}
+
+export type Position = {
+  connectionId: string;
+  folder: string;
+  deltaLink: string | null;
+  nextLink: string | null;
+};
+
+/**
+ * Saves the folder's delta link (the end of a delta query) or, with no delta link, the next link a
+ * stopped backfill resumes from. Writes nothing, and returns false, unless the connection is active,
+ * so a deleted cursor is never recreated.
+ */
+export function saveCursor(db: DatabaseSync, position: Position, now: string): boolean {
+  const { connectionId, folder, deltaLink, nextLink } = position;
+  if (!deltaLink && !nextLink) {
+    return isActiveConnection(db, connectionId);
+  }
+  const result = db
+    .prepare(
+      `INSERT INTO mail_cursors (connection_id, folder, delta_link, next_link, updated_at)
+       SELECT ?, ?, ?, ?, ? WHERE EXISTS
+         (SELECT 1 FROM mail_connections WHERE id = ? AND status = 'active')
+       ON CONFLICT (connection_id, folder) DO UPDATE SET
+         delta_link = COALESCE(excluded.delta_link, mail_cursors.delta_link),
+         next_link = excluded.next_link, updated_at = excluded.updated_at`,
+    )
+    .run(connectionId, folder, deltaLink, deltaLink ? null : nextLink, now, connectionId);
+  return result.changes === 1;
 }
 
 function isPrivate(message: StoredMessageInput): boolean {
@@ -128,7 +158,7 @@ function decide(state: PageState, message: StoredMessageInput): Decision {
   if (isExcluded(state.exclusions, addresses)) {
     return { skip: 'excluded' };
   }
-  if (sensitiveReason(message.subject) || sensitiveReason(message.body)) {
+  if (sensitiveReason(`${message.subject}\n${message.body}`)) {
     return { skip: 'sensitive' };
   }
   if (!addresses.length) {
@@ -252,25 +282,35 @@ function newActivity(state: PageState, message: StoredMessageInput, contacts: st
 function storeMatched(state: PageState, message: StoredMessageInput, contacts: string[]): boolean {
   const existing = existingMessageId(state, message);
   const messageId = existing ?? newActivity(state, message, contacts);
-  state.db
+  const sighting = state.db
     .prepare(
       `INSERT OR IGNORE INTO mail_sightings (connection_id, graph_id, folder, message_id, seen_at)
        VALUES (?, ?, ?, ?, ?)`,
     )
     .run(state.connectionId, message.graphId, state.folder, messageId, state.now);
-  const activity = state.db
-    .prepare('SELECT id FROM activities WHERE mail_message_id = ?')
-    .get(messageId) as { id: string };
-  linkContacts(state, activity.id, contacts);
+  if (existing === undefined || sighting.changes === 1) {
+    const activity = state.db
+      .prepare('SELECT id FROM activities WHERE mail_message_id = ?')
+      .get(messageId) as { id: string };
+    linkContacts(state, activity.id, contacts);
+  }
   return existing === undefined;
 }
 
 /** Decides and stores each message of a page; skips are counted and nothing else kept. */
-export function storePage(context: StoreContext, messages: StoredMessageInput[]): PageResult {
+export function storePage(
+  context: StoreContext,
+  messages: StoredMessageInput[],
+  malformed = 0,
+): PageResult {
   const ownDomains = new Set([...context.staffDomains, emailDomain(context.mailbox)]);
   const exclusions = loadExclusions(context.db, context.userId);
   const state: PageState = { ...context, ownDomains, exclusions, related: [] };
   const result: PageResult = { stored: 0, skipped: {}, related: state.related };
+  for (let index = 0; index < malformed; index += 1) {
+    countSkip(context, 'malformed');
+    result.skipped.malformed = (result.skipped.malformed ?? 0) + 1;
+  }
   for (const message of messages) {
     const decision = decide(state, message);
     if ('skip' in decision) {

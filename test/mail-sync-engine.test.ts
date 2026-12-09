@@ -19,7 +19,7 @@ function setup() {
 function cursor(db: DatabaseSync, folder: string): string | undefined {
   const row = db.prepare('SELECT delta_link FROM mail_cursors WHERE folder = ?').get(folder) as
     { delta_link: string } | undefined;
-  return row?.delta_link;
+  return row?.delta_link ?? undefined;
 }
 
 function connectionRow(db: DatabaseSync) {
@@ -61,10 +61,8 @@ test('next links are followed and the delta link is kept only after the final pa
   );
   assert.equal(await syncConnection(db, id, deps), 'failed');
   assert.equal(cursor(db, 'inbox'), undefined);
+  deps.clock = () => new Date(NOW.getTime() + 6 * 60_000);
   assert.match(String(connectionRow(db).last_error), /500/);
-  graph.on('inbox/messages/delta?', () =>
-    deltaPage([graphMessage()], { next: `${DELTA}/inbox/messages/delta?page=2` }),
-  );
   graph.on('page=2', () => deltaPage([graphMessage()], { delta: `${DELTA}/inbox/d2` }));
   graph.on('sentitems', () => deltaPage([], { delta: `${DELTA}/sentitems/d2` }));
   assert.equal(await syncConnection(db, id, deps), 'synced');
@@ -168,7 +166,7 @@ test('a revoked refresh token pauses the connection and ends the run quietly', a
   assert.equal(row.status, 'paused');
   assert.equal(row.paused_reason, 'Reconnect needed');
   assert.equal(graph.requests.length, 0);
-  assert.equal(await syncConnection(db, id, deps), 'not-due');
+  assert.equal(await syncConnection(db, id, deps), 'paused');
 });
 
 test('removed items are ignored and the stored sync audit holds no message content', async () => {

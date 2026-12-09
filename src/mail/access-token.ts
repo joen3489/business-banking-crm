@@ -8,6 +8,8 @@ import { runCommand } from '../commands/index.ts';
 import { OUTLOOK_SCOPES } from './consent.ts';
 import { mailAad, openSecret, sealSecret } from './seal.ts';
 
+const TOKEN_TIMEOUT_MS = 30_000;
+
 export const RECONNECT_REASON = 'Reconnect needed';
 
 export type MailDeps = { entra: EntraConfig; fetch: Fetcher; mailKey: Buffer };
@@ -46,10 +48,25 @@ function readStored(db: DatabaseSync, connectionId: string): Stored | undefined 
     .get(connectionId) as Stored | undefined;
 }
 
-/** Pauses an active connection; one already paused or disconnected is left as it is. */
-function pauseForReconnect(db: DatabaseSync, connectionId: string, reason: string): never {
-  const row = db.prepare('SELECT status FROM mail_connections WHERE id = ?').get(connectionId) as
-    { status: string } | undefined;
+/**
+ * Pauses an active connection that still holds the token that was used; one already paused or
+ * disconnected is left as it is, and one reconnected in the meantime is not paused.
+ */
+function pauseForReconnect(
+  db: DatabaseSync,
+  stored: Stored,
+  connectionId: string,
+  reason: string,
+): never {
+  const row = db
+    .prepare(
+      `SELECT c.status, t.sealed_refresh_token AS sealed FROM mail_connections c
+       LEFT JOIN mail_tokens t ON t.connection_id = c.id WHERE c.id = ?`,
+    )
+    .get(connectionId) as { status: string; sealed: string | null } | undefined;
+  if (row?.status === 'active' && row.sealed !== stored.sealed_refresh_token) {
+    throw new AccessTokenUnavailableError('The Outlook connection changed during sync; try again');
+  }
   if (row?.status === 'active') {
     runCommand(db, MAIL_ACTOR, {
       command: 'mail.pause',
@@ -96,7 +113,7 @@ function unsealOrPause(db: DatabaseSync, connectionId: string, stored: Stored, k
       mailAad(stored.user_id, connectionId),
     );
   } catch {
-    return pauseForReconnect(db, connectionId, UNREADABLE_REASON);
+    return pauseForReconnect(db, stored, connectionId, UNREADABLE_REASON);
   }
 }
 
@@ -115,13 +132,18 @@ export async function accessTokenFor(
     throw new AccessTokenUnavailableError('The Outlook connection is not active');
   }
   const refreshToken = unsealOrPause(db, connectionId, stored, deps.mailKey);
-  const { ok, body } = await postToTokenEndpoint(deps, {
+  const timed: typeof deps = {
+    ...deps,
+    fetch: (url, init) =>
+      deps.fetch(url, { ...init, signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS) }),
+  };
+  const { ok, body } = await postToTokenEndpoint(timed, {
     grant_type: 'refresh_token',
     refresh_token: refreshToken,
     scope: OUTLOOK_SCOPES,
   });
   if (needsReauth(body)) {
-    return pauseForReconnect(db, connectionId, RECONNECT_REASON);
+    return pauseForReconnect(db, stored, connectionId, RECONNECT_REASON);
   }
   if (!ok || typeof body?.access_token !== 'string') {
     throw new AccessTokenUnavailableError('Microsoft did not return an access token');

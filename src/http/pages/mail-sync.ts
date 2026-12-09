@@ -12,12 +12,14 @@ const SKIP_LABELS: Record<string, string> = {
   sensitive: 'Account, routing, Social Security or birth date',
   no_contact: 'No matching contact',
   internal_only: 'Only credit union addresses',
+  malformed: 'Messages Outlook sent in an unreadable form',
 };
 
 export const SYNC_NOTICES: Record<string, string> = {
   synced: 'Sync finished.',
   busy: 'A sync is already running. Try again in a minute.',
-  'not-due': 'Microsoft asked us to wait. Sync will resume on its own.',
+  'not-due': 'The next sync is not due yet. It will run on its own.',
+  paused: 'Outlook connection is paused: the reason is shown below. Reconnect to resume.',
   throttled: 'Microsoft asked us to slow down. Sync will resume on its own.',
   reconnect: 'Reconnect your Outlook mailbox to continue.',
   failed: 'The sync did not finish. The last error is shown below.',
