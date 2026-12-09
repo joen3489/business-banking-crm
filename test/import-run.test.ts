@@ -133,6 +133,14 @@ test('deals import with their company, contact, owner and stage; unknown stages 
   assert.ok(deals[0]?.primary_contact_id);
   assert.equal(deals[1]?.status, 'won');
   assert.ok(deals.every((deal) => deal.source_record_id));
+  const people = db
+    .prepare(
+      `SELECT dc.contact_id FROM deal_contacts dc JOIN deals d ON d.id = dc.deal_id
+       WHERE d.name = 'Acme equipment line'`,
+    )
+    .all() as { contact_id: string }[];
+  assert.equal(people.length, 2, 'both associated contacts are on the deal');
+  assert.ok(people.some((row) => row.contact_id === deals[0]?.primary_contact_id));
 });
 
 test('a deal whose company was not imported is an error row', () => {

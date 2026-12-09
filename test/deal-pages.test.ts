@@ -230,3 +230,20 @@ test('the pipelines admin page is for managers and its forms run the stage comma
     harness.server.close();
   }
 });
+
+test('the move form starts on the stage after the current one', async () => {
+  const db = freshDatabase();
+  const pipeline = pipelineId(db);
+  const deal = run(db, BANKER, 'deal.create', {
+    companyId: addCompany(db),
+    pipelineId: pipeline,
+    product: 'term_loan',
+    name: 'Next stage deal',
+    requestedAmountCents: 100_000,
+  });
+  const { stageActions } = await import('../src/http/pages/deal-forms.ts');
+  const { loadDealDetail } = await import('../src/http/pages/deal-data.ts');
+  const form = stageActions(db, BANKER, loadDealDetail(db, deal.id)!).toString();
+  const discovery = stageId(db, pipeline, 'discovery');
+  assert.match(form, new RegExp(`<option value="${discovery}" selected`));
+});

@@ -53,6 +53,13 @@ function stageChoices(db: DatabaseSync, deal: DealDetail, skipCurrent: boolean):
     .map((stage) => [stage.id, stage.name] as const);
 }
 
+/** The open stage after the deal's current one, which is the usual next move. */
+function nextStageId(db: DatabaseSync, deal: DealDetail): string {
+  const open = activeStages(db, deal.pipeline_id).filter((stage) => stage.kind === 'open');
+  const index = open.findIndex((stage) => stage.id === deal.stage_id);
+  return open[index + 1]?.id ?? '';
+}
+
 function action(deal: DealDetail, verb: string): string {
   return dealPath(deal.id, `/${verb}`);
 }
@@ -140,7 +147,14 @@ export function stageActions(db: DatabaseSync, actor: Actor, deal: DealDetail): 
     const move = postForm(
       action(deal, 'move'),
       'Move',
-      [selectField('Move to stage', 'stageId', stageChoices(db, deal, true), '')],
+      [
+        selectField(
+          'Move to stage',
+          'stageId',
+          stageChoices(db, deal, true),
+          nextStageId(db, deal),
+        ),
+      ],
       deal.version,
     );
     return html`${move} ${closeForms(deal)}`;

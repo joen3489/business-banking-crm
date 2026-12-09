@@ -182,12 +182,15 @@ function dealData(context: ResolveContext, values: Values): Resolved {
     throw new CellError(`Company ${companyKey} has not been imported`);
   }
   const contactKeys = (values.contactSourceKeys as string[] | null) ?? [];
-  const contactId = linkedRecord(db, contactKeys[0] ?? null, 'contact', warnings);
+  const contactIds = [
+    ...new Set(contactKeys.map((key) => linkedRecord(db, key, 'contact', warnings))),
+  ].filter((id): id is string => Boolean(id));
   return {
     data: {
       ...stage,
       companyId,
-      primaryContactId: contactId,
+      primaryContactId: contactIds[0] ?? null,
+      contactIds,
       name: values.name,
       amountCents: values.amountCents,
       closeDate: values.closeDate,

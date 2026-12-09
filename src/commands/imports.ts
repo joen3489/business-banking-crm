@@ -53,6 +53,10 @@ function dealSteps(data: Data, run: Run): string {
     ownerId: data.ownerId ?? null,
     primaryContactId: data.primaryContactId,
   });
+  // Every associated contact goes on the deal; the first is also its primary contact.
+  for (const contactId of (data.contactIds as string[] | undefined) ?? []) {
+    run('dealContact.add', { dealId: created.id, contactId, role: 'other' });
+  }
   if (data.stageKind === 'won') {
     run('deal.win', { id: created.id, closedOn: data.closeDate }, created.version);
   } else {
