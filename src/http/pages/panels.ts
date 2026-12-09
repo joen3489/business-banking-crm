@@ -29,40 +29,20 @@ export const companyPanels: RecordPanel[] = [
   companyDealsPanel,
   companyLoansPanel,
   companyReferralPanel,
-  timeline.companyTimelinePanel,
-];
-export const contactPanels: RecordPanel[] = [
-  contactDealsPanel,
-  contactLoansPanel,
-  timeline.contactTimelinePanel,
-];
-export const dealPanels: RecordPanel[] = [
-  dealContactsPanel,
-  dealLoansPanel,
-  timeline.dealTimelinePanel,
-];
-  contactMembershipPanel,
-  contactLoansPanel,
-  timeline.contactTimelinePanel,
-];
-export const dealPanels: RecordPanel[] = [dealLoansPanel, timeline.dealTimelinePanel];
-export const contactPanels: RecordPanel[] = [contactLoansPanel, timeline.contactTimelinePanel];
-export const dealPanels: RecordPanel[] = [
-  dealLoansPanel,
-  dealReferralPanel,
-  timeline.dealTimelinePanel,
-];
-export const loanPanels: RecordPanel[] = [timeline.loanTimelinePanel];
   companyTasksPanel,
   timeline.companyTimelinePanel,
 ];
 export const contactPanels: RecordPanel[] = [
+  contactMembershipPanel,
+  contactDealsPanel,
   contactLoansPanel,
   contactTasksPanel,
   timeline.contactTimelinePanel,
 ];
 export const dealPanels: RecordPanel[] = [
+  dealContactsPanel,
   dealLoansPanel,
+  dealReferralPanel,
   dealTasksPanel,
   timeline.dealTimelinePanel,
 ];
