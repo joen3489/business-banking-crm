@@ -170,3 +170,18 @@ Each slice is one pull request within the diff budget. B0's diff is almost all d
 | B11 CSV import | Companies, contacts, memberships, deals and loans, dry run first | A HubSpot export loads with duplicates listed, not merged |
 
 Order: B1 and B2a in parallel; then B2b, B3a, B5a and B6 (loans without booking); then B3b, B4, B5b and B6's booking from a won deal; B7a after B1 and B7b after B5a; B8 after B3a, B4 and B5a; B9 to B11 last.
+
+Every slice above has landed, plus two fix slices from advisor reviews: B7c (Outlook sync) and B12 (intake and import).
+
+## Next briefs
+
+Collected from the slices' `NEEDS BRIEF` lines, roughly in priority order:
+
+- Search box in the page header; register `/companies/duplicates` in `directory-routes.ts` and drop the splice in `search-routes.ts`.
+- Staff controls to unlink a logged email from a record and to view a stored message; prune `mail_skip_counts` older than 14 days; show the paused reason in the sync notice.
+- Import: apply changed source rows, lost HubSpot deals with a reason mapping, a product column for deals and loans, HubSpot owners as users, contact associations beyond the first.
+- `deal.create` and `deal.update` set the company's first referral source; concept and import paths that create won deals open the referral thank-you task.
+- Activities list page, `companyContact.update` form, contacts CSV, loan auto-link to the borrower company.
+- Pipeline create and archive, unarchiving stages, branch archive.
+- Report builder: switch objects without Preview, pickers for vocabulary and user filters, record links in results.
+- Activity report visibility for bankers (today they see only their own row).
