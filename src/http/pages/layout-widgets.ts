@@ -1,0 +1,83 @@
+import { SafeHtml, html } from '../html.ts';
+
+export type Tone = 'neutral' | 'warn' | 'good' | 'bad' | 'info';
+export type StatTile = {
+  label: string;
+  value: string | number;
+  note?: string;
+  warn?: boolean;
+  /** A tile that opens a report links to it; `current` marks the open one. */
+  href?: string;
+  current?: boolean;
+};
+
+/** The page title row: a heading with an optional badge, an optional subtitle and an optional group of buttons. */
+export function pageHeader(
+  title: string,
+  subtitle?: string | SafeHtml,
+  actions?: SafeHtml | SafeHtml[],
+  badge?: SafeHtml,
+  leading?: SafeHtml,
+): SafeHtml {
+  const sub = subtitle ? html`<p class="subtitle">${subtitle}</p>` : '';
+  const buttons = actions ? html`<div class="actions">${actions}</div>` : '';
+  return html`<div class="page-head">
+    <div>
+      <div class="title-row">
+        ${leading ?? ''}
+        <h1>${title}</h1>
+        ${badge ?? ''}
+      </div>
+      ${sub}
+    </div>
+    ${buttons}
+  </div>`;
+}
+
+/** A responsive row of summary figures. */
+/** Whole dollars read faster in a tile: "$650,000.00" becomes "$650,000"; real cents stay. */
+function tileValue(value: string | number): string | number {
+  return typeof value === 'string' ? value.replace(/^(-?\$[\d,]+)\.00$/, '$1') : value;
+}
+
+export function statTiles(tiles: StatTile[]): SafeHtml {
+  const items = tiles.map((tile) => {
+    const noteClass = tile.warn ? 'note warn' : 'note';
+    const note = tile.note ? html`<div class="${noteClass}">${tile.note}</div>` : '';
+    const body = html`<div class="label">${tile.label}</div>
+      <div class="value">${tileValue(tile.value)}</div>
+      ${note}`;
+    return tile.href
+      ? html`<a class="tile" href="${tile.href}" aria-current="${tile.current ? 'true' : 'false'}"
+          >${body}</a
+        >`
+      : html`<div class="tile">${body}</div>`;
+  });
+  return html`<div class="tiles">${items}</div>`;
+}
+
+/** A white panel with a header row. */
+export function card(title: string, body: SafeHtml): SafeHtml {
+  return html`<section class="card">
+    <h2>${title}</h2>
+    <div class="card-body">${body}</div>
+  </section>`;
+}
+
+/** A small rounded label. `warn` is for things that need attention. */
+/** A stored value as words: "under_contract" becomes "Under contract". */
+export function words(value: string): string {
+  const text = value.replaceAll('_', ' ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+export function pill(text: string, tone: Tone = 'neutral'): SafeHtml {
+  return tone === 'neutral'
+    ? html`<span class="pill">${text}</span>`
+    : html`<span class="pill ${tone}">${text}</span>`;
+}
+
+/** A list page's card: an optional filter row above the table, both inside one panel. */
+export function listCard(table: SafeHtml, filters?: SafeHtml): SafeHtml {
+  return html`<section class="card list-card">${filters ?? ''}${table}</section>`;
+}

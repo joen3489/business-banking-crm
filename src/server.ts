@@ -1,0 +1,23 @@
+import { loadEntraConfig, resolveAuthMode } from './auth/actor.ts';
+import { openDatabase } from './db/connection.ts';
+import { migrate } from './db/migrate.ts';
+import { createApp } from './http/app.ts';
+
+const mode = resolveAuthMode(process.env);
+if (mode === 'local') {
+  console.warn(
+    'WARNING: local auth mode is ON. Every request is a signed-in admin. Never expose this server.',
+  );
+}
+const db = openDatabase(process.env.CRM_DB_PATH ?? 'data/crm.db');
+migrate(db);
+const port = Number(process.env.CRM_PORT ?? process.env.PORT ?? 4410);
+const host = process.env.CRM_HOST ?? '127.0.0.1';
+const entra = mode === 'entra' ? loadEntraConfig(process.env) : undefined;
+const server = createApp(db, mode, { entra });
+server.listen(port, host, () => {
+  console.log(`CRM listening on http://${host}:${port} (auth: ${mode})`);
+});
+process.on('SIGTERM', () => {
+  server.close(() => process.exit(0));
+});

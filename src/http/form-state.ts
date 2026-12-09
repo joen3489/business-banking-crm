@@ -1,0 +1,74 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { joinSentences } from '../commands/messages.ts';
+
+/** What a failed form POST leaves behind for the re-rendered page. */
+export type FormState = {
+  formId: string;
+  values: URLSearchParams;
+  message: string;
+  /** Per-field problems from validation, composed with the form's labels in the banner. */
+  issues: ReadonlyArray<{ path: string; text: string }>;
+  /** The record changed under the user: their edits are kept, saving again replaces the newer version. */
+  stale: boolean;
+  /** Field name to label, filled in by `postForm` while the page renders. */
+  labels: Map<string, string>;
+};
+
+type RequestScope = { pagePath: string; form?: FormState };
+
+const scope = new AsyncLocalStorage<RequestScope>();
+
+export function withScope<Result>(
+  pagePath: string,
+  form: FormState | undefined,
+  run: () => Result,
+): Result {
+  return scope.run({ pagePath, form }, run);
+}
+
+export function currentPagePath(): string | undefined {
+  return scope.getStore()?.pagePath;
+}
+
+/** The failed form's state, when `formId` is the form that was submitted. */
+export function submittedForm(formId: string): FormState | undefined {
+  const form = scope.getStore()?.form;
+  return form?.formId === formId ? form : undefined;
+}
+
+function formLabel(path: string, labels: Map<string, string>): string | undefined {
+  return (
+    labels.get(path) ??
+    labels.get(path.replace(/Cents$/, 'Dollars')) ??
+    labels.get(path.replace(/BasisPoints$/, 'Percent'))
+  );
+}
+
+/** The error text with each field named by the form's own label, falling back to the plain message. */
+function labelled(form: FormState): string {
+  const named = form.issues.map(({ path, text }) => {
+    const label = formLabel(path, form.labels);
+    return path === '' ? text : label && `${label} ${text}`;
+  });
+  return named.length > 0 && named.every(Boolean) ? joinSentences(named as string[]) : form.message;
+}
+
+const STALE_MESSAGE =
+  'This record changed since you opened it. Your edits are kept below. Saving again will replace the newer version.';
+
+export type Banner = { message: string; discardHref?: string };
+
+/** The error banner for the page being rendered, if a form just failed. */
+export function currentBanner(): Banner | undefined {
+  const store = scope.getStore();
+  const form = store?.form;
+  if (!form) {
+    return undefined;
+  }
+  if (form.stale) {
+    // A command may explain the change itself; the gateway's own version message is generic.
+    const specific = form.message.startsWith('Stale version') ? STALE_MESSAGE : form.message;
+    return { message: specific, discardHref: store.pagePath };
+  }
+  return { message: `Couldn't save: ${labelled(form)}` };
+}

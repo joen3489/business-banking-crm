@@ -1,0 +1,87 @@
+import { currentBanner } from './form-state.ts';
+
+const ESCAPES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+};
+
+export class SafeHtml {
+  readonly value: string;
+
+  constructor(value: string) {
+    this.value = value;
+  }
+
+  toString(): string {
+    return this.value;
+  }
+}
+
+export function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (char) => ESCAPES[char] ?? char);
+}
+
+function render(value: unknown): string {
+  if (value instanceof SafeHtml) {
+    return value.value;
+  }
+  if (Array.isArray(value)) {
+    return value.map(render).join('');
+  }
+  if (value === null || value === undefined || value === false) {
+    return '';
+  }
+  return escapeHtml(String(value));
+}
+
+export function html(strings: TemplateStringsArray, ...values: unknown[]): SafeHtml {
+  let out = strings[0] ?? '';
+  values.forEach((value, index) => {
+    out += render(value) + (strings[index + 1] ?? '');
+  });
+  return new SafeHtml(out);
+}
+
+/** Written into every form; the response step swaps in the session's CSRF token. */
+export const CSRF_PLACEHOLDER = '<fa-csrf>';
+/** Marks where the response step opens the shell: sidebar and top bar for the role, or a plain frame. */
+export const SESSION_CONTROLS_MARKER = '<!--session-controls-->';
+
+export function csrfField(): SafeHtml {
+  return new SafeHtml(`<input type="hidden" name="_csrf" value="${CSRF_PLACEHOLDER}" />`);
+}
+
+function formBanner(): SafeHtml | string {
+  const banner = currentBanner();
+  if (!banner) {
+    return '';
+  }
+  const discard = banner.discardHref
+    ? html` <a href="${banner.discardHref}">Discard my edits</a>`
+    : '';
+  return html`<p class="error" role="alert">${banner.message}${discard}</p>`;
+}
+
+/**
+ * Every page opens two wrapper divs at the session-controls marker (the response step fills in the
+ * sidebar and top bar for the signed-in role) and closes them after `<main>`.
+ */
+export function layout(title: string, body: SafeHtml): SafeHtml {
+  return html`<!doctype html>
+    <html lang="en">
+      <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>${title} - Business CRM</title>
+        <link rel="stylesheet" href="/static/styles.css" />
+      </head>
+      <body>
+        ${new SafeHtml(SESSION_CONTROLS_MARKER)}
+        <main>${formBanner()}${body}</main>
+        </div></div>
+      </body>
+    </html>`;
+}

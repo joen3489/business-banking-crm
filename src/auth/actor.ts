@@ -1,0 +1,97 @@
+import { randomBytes } from 'node:crypto';
+
+/** Every signed-in user is credit union staff; the role decides what they may change. */
+export type Role = 'admin' | 'manager' | 'banker' | 'analyst';
+
+export const ROLES: readonly Role[] = ['admin', 'manager', 'banker', 'analyst'];
+
+export function isRole(value: string): value is Role {
+  return (ROLES as readonly string[]).includes(value);
+}
+
+/** `anonymous` is held only by the signed-out actor and is in no access level. */
+export type Actor = {
+  id: string;
+  name: string;
+  role: Role | 'anonymous';
+  /** How the request arrived when not through the app itself, e.g. `system:mail-sync`; kept in the audit log. */
+  via?: string;
+};
+
+export type AuthMode = 'local' | 'entra';
+
+/** Microsoft Entra ID sign-in for one tenant. */
+export type EntraConfig = {
+  tenantId: string;
+  clientId: string;
+  clientSecret: string;
+  publicOrigin: string;
+};
+
+/** What a request needs to know about authentication: the mode and, in entra mode, its config. */
+export type AuthRuntime = {
+  mode: AuthMode;
+  entra: EntraConfig | null;
+};
+
+const LOCAL_ACTOR: Actor = { id: 'local-admin', name: 'Local Admin', role: 'admin' };
+
+/** Stands in for the actor on public routes, where no handler reads it. No access level includes its role. */
+export const ANONYMOUS_ACTOR: Actor = { id: 'anonymous', name: 'Anonymous', role: 'anonymous' };
+
+/** The CSRF token every local-mode request uses; fixed for the life of the process. */
+export const LOCAL_CSRF_TOKEN = randomBytes(32).toString('hex');
+
+const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function envText(env: Record<string, string | undefined>, name: string): string {
+  return env[name]?.trim() ?? '';
+}
+
+export function loadEntraConfig(env: Record<string, string | undefined>): EntraConfig {
+  const tenantId = envText(env, 'ENTRA_TENANT_ID');
+  const clientId = envText(env, 'ENTRA_CLIENT_ID');
+  const clientSecret = envText(env, 'ENTRA_CLIENT_SECRET');
+  const publicOrigin = envText(env, 'CRM_PUBLIC_ORIGIN');
+  if (!tenantId || !clientId || !clientSecret || !publicOrigin) {
+    throw new Error(
+      'CRM_AUTH_MODE=entra requires ENTRA_TENANT_ID, ENTRA_CLIENT_ID, ENTRA_CLIENT_SECRET and CRM_PUBLIC_ORIGIN',
+    );
+  }
+  if (!GUID.test(tenantId) || !GUID.test(clientId)) {
+    throw new Error(
+      'ENTRA_TENANT_ID and ENTRA_CLIENT_ID must be GUIDs (a single tenant, not common)',
+    );
+  }
+  const origin = new URL(publicOrigin);
+  if (origin.protocol !== 'https:' && env.NODE_ENV === 'production') {
+    throw new Error('CRM_PUBLIC_ORIGIN must be https in production');
+  }
+  return { tenantId: tenantId.toLowerCase(), clientId, clientSecret, publicOrigin: origin.origin };
+}
+
+export function resolveAuthMode(env: Record<string, string | undefined>): AuthMode {
+  const mode = env.CRM_AUTH_MODE;
+  if (mode === 'entra') {
+    loadEntraConfig(env);
+    return mode;
+  }
+  if (mode !== 'local') {
+    const got = mode === undefined ? 'unset' : mode;
+    throw new Error(`CRM_AUTH_MODE must be "local" or "entra" (got ${got})`);
+  }
+  if (env.NODE_ENV === 'production') {
+    throw new Error('CRM_AUTH_MODE=local is refused when NODE_ENV=production');
+  }
+  const allowed = ['test', 'development'].includes(env.NODE_ENV ?? '');
+  if (!allowed && env.CRM_ALLOW_LOCAL_AUTH !== '1') {
+    throw new Error(
+      'CRM_AUTH_MODE=local needs NODE_ENV=test or development, or CRM_ALLOW_LOCAL_AUTH=1',
+    );
+  }
+  return mode;
+}
+
+export function localActor(): Actor {
+  return LOCAL_ACTOR;
+}

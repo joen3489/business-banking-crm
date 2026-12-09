@@ -1,0 +1,247 @@
+import http from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { DatabaseSync } from 'node:sqlite';
+import { ANONYMOUS_ACTOR, LOCAL_CSRF_TOKEN, localActor } from '../auth/actor.ts';
+import type { AuthMode, AuthRuntime, EntraConfig } from '../auth/actor.ts';
+import { SESSION_COOKIE, findSession, readCookie, tokensMatch } from '../auth/sessions.ts';
+import type { CurrentSession } from '../auth/sessions.ts';
+import { AppError } from '../errors.ts';
+import { configuredToday } from '../dates.ts';
+import { assertCsrf, fillPage } from './csrf.ts';
+import { navCounts } from './nav.ts';
+import { rerenderForm } from './form-errors.ts';
+import { withScope } from './form-state.ts';
+import { redirect } from './forms.ts';
+import { errorPage, forbiddenPage } from './pages.ts';
+import { routes } from './routes.ts';
+import { compileRoutes, htmlResult, matchRoute, roleMayAccess } from './router.ts';
+import type { Route, RouteContext, RouteResult } from './router.ts';
+import { SECURITY_HEADERS, assertSameOrigin, readLimitedBody } from './security.ts';
+
+const compiled = compileRoutes(routes);
+const LOCAL_SESSION: CurrentSession = {
+  actor: localActor(),
+  csrfToken: LOCAL_CSRF_TOKEN,
+  tokenHash: null,
+};
+
+export type AppOptions = {
+  /** Microsoft Entra ID sign-in; required in entra mode. */
+  entra?: EntraConfig;
+};
+
+function toErrorResult(error: unknown, isApi: boolean): RouteResult {
+  const status = error instanceof AppError ? error.status : 500;
+  if (status === 500) {
+    console.error(error);
+  }
+  const message = error instanceof AppError ? error.message : 'Internal server error';
+  if (isApi) {
+    return { status, type: 'application/json', body: JSON.stringify({ error: message }) };
+  }
+  return htmlResult(status, errorPage(status, message));
+}
+
+async function resolveSession(
+  db: DatabaseSync,
+  auth: AuthRuntime,
+  req: IncomingMessage,
+): Promise<CurrentSession | null> {
+  if (auth.mode === 'local') {
+    return LOCAL_SESSION;
+  }
+  return findSession(db, readCookie(req.headers.cookie, SESSION_COOKIE));
+}
+
+function isApiPath(path: string): boolean {
+  return path.startsWith('/api/');
+}
+
+function findRoute(url: URL, method: string) {
+  const match = matchRoute(compiled, method, url.pathname);
+  if (match === undefined) {
+    throw new AppError(404, 'Not found');
+  }
+  if (match === 'method-not-allowed') {
+    throw new AppError(405, 'Method not allowed');
+  }
+  return match;
+}
+
+async function checkPost(
+  req: IncomingMessage,
+  url: URL,
+  session: CurrentSession,
+  readBody: () => Promise<string>,
+  raw: boolean,
+): Promise<void> {
+  assertSameOrigin(req);
+  if (!raw) {
+    await assertCsrf(session, req, isApiPath(url.pathname), readBody);
+  }
+}
+
+type PostRequest = {
+  req: IncomingMessage;
+  url: URL;
+  session: CurrentSession | null;
+  readBody: () => Promise<string>;
+};
+
+/**
+ * Origin and CSRF checks for a POST. A webhook and a bearer route are exempt: they carry neither,
+ * and verify their sender or token.
+ */
+async function guardPost(route: Route, post: PostRequest): Promise<void> {
+  if (route.webhook || route.bearer) {
+    return;
+  }
+  const { req, url, session, readBody } = post;
+  await (session
+    ? checkPost(req, url, session, readBody, route.raw === true)
+    : assertSameOrigin(req));
+}
+
+/** Form POSTs that fail with 400 or 409 re-render their page; everything else answers as the route does. */
+function runRoute(route: Route, context: RouteContext): Promise<RouteResult> {
+  const { url } = context;
+  if (route.method !== 'POST' || isApiPath(url.pathname)) {
+    const scoped = () => route.handler(context);
+    return Promise.resolve(withScope(`${url.pathname}${url.search}`, undefined, scoped));
+  }
+  return Promise.resolve(route.handler(context)).catch((error: unknown) =>
+    rerenderForm(error, context, compiled).catch((failure: unknown) => {
+      throw failure === error && error instanceof Error && error.cause instanceof AppError
+        ? error.cause
+        : failure;
+    }),
+  );
+}
+
+/** What a signed-out request gets for anything but a public route, so unknown paths are not discoverable. */
+function signInRequired(url: URL): RouteResult {
+  if (isApiPath(url.pathname)) {
+    throw new AppError(401, 'Sign in required');
+  }
+  return redirect('/sign-in');
+}
+
+/** Runs before any handler: sign-in redirect, 401 for the API, or 403 for the wrong role. */
+function accessDenial(route: Route, session: CurrentSession | null, url: URL): RouteResult | null {
+  if (!session) {
+    return route.access === 'public' ? null : signInRequired(url);
+  }
+  if (roleMayAccess(route.access, session.actor.role)) {
+    return null;
+  }
+  const body = JSON.stringify({ error: 'Not allowed for your role' });
+  return isApiPath(url.pathname)
+    ? { status: 403, type: 'application/json', body }
+    : htmlResult(403, forbiddenPage());
+}
+
+/** For raw routes, which read the `_csrf` field themselves once the body is in. */
+function csrfVerifier(session: CurrentSession | null) {
+  return (supplied: string | null | undefined): void => {
+    if (!session || !supplied || !tokensMatch(supplied, session.csrfToken)) {
+      throw new AppError(403, 'Invalid CSRF token');
+    }
+  };
+}
+
+async function handle(
+  db: DatabaseSync,
+  auth: AuthRuntime,
+  req: IncomingMessage,
+  session: CurrentSession | null,
+): Promise<RouteResult> {
+  const url = new URL(req.url ?? '/', 'http://localhost');
+  const method = req.method ?? 'GET';
+  let match: ReturnType<typeof findRoute>;
+  try {
+    match = findRoute(url, method);
+  } catch (error) {
+    if (session) {
+      throw error;
+    }
+    return signInRequired(url);
+  }
+  const denial = accessDenial(match.route, session, url);
+  if (denial) {
+    return denial;
+  }
+  let body: Promise<string> | undefined;
+  const readBody = () => (body ??= readLimitedBody(req));
+  if (method === 'POST') {
+    await guardPost(match.route, { req, url, session, readBody });
+  }
+  const actor = session?.actor ?? ANONYMOUS_ACTOR;
+  const verifyCsrf = csrfVerifier(session);
+  const params = match.params;
+  const context = { db, actor, auth, session, params, url, readBody, req, verifyCsrf };
+  return runRoute(match.route, context);
+}
+
+async function dispatch(
+  db: DatabaseSync,
+  auth: AuthRuntime,
+  req: IncomingMessage,
+): Promise<RouteResult> {
+  let session: CurrentSession | null = null;
+  let result: RouteResult;
+  try {
+    session = await resolveSession(db, auth, req);
+    result = await handle(db, auth, req, session);
+  } catch (error) {
+    result = toErrorResult(error, isApiPath(req.url?.split('?')[0] ?? ''));
+  }
+  // Badge counts never stop a page: on a failure the sidebar shows no badges.
+  const counts = () => {
+    try {
+      return session ? navCounts(db, session.actor, configuredToday()) : null;
+    } catch {
+      return null;
+    }
+  };
+  return fillPage(result, session, req.url?.split('?')[0] ?? '/', counts);
+}
+
+function send(req: IncomingMessage, res: ServerResponse, result: RouteResult): void {
+  const headers: Record<string, string> = { ...SECURITY_HEADERS, ...result.headers };
+  if (result.type) {
+    headers['Content-Type'] = result.type;
+  }
+  if (result.status === 413) {
+    headers.Connection = 'close';
+    res.on('finish', () => req.destroy());
+  }
+  res.writeHead(result.status, headers);
+  res.end(result.bodyBytes ?? result.body ?? '');
+}
+
+/** The local actor needs a user row so records it owns satisfy their foreign keys. */
+function ensureLocalUser(db: DatabaseSync): void {
+  const actor = localActor();
+  db.prepare(
+    `INSERT OR IGNORE INTO users (id, email, display_name, role, status, created_at, updated_at)
+     VALUES (?, 'local-admin@localhost', ?, 'admin', 'active', ?, ?)`,
+  ).run(actor.id, actor.name, new Date().toISOString(), new Date().toISOString());
+}
+
+function buildRuntime(db: DatabaseSync, mode: AuthMode, options: AppOptions): AuthRuntime {
+  if (mode === 'local') {
+    ensureLocalUser(db);
+    return { mode, entra: null };
+  }
+  if (!options.entra) {
+    throw new Error('entra mode needs an Entra config');
+  }
+  return { mode, entra: options.entra };
+}
+
+export function createApp(db: DatabaseSync, mode: AuthMode, options: AppOptions = {}): http.Server {
+  const auth = buildRuntime(db, mode, options);
+  return http.createServer(async (req, res) => {
+    send(req, res, await dispatch(db, auth, req));
+  });
+}

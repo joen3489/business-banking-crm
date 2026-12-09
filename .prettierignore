@@ -1,0 +1,9 @@
+docs/
+data/
+node_modules/
+package-lock.json
+.railway/
+CLAUDE.md
+README.md
+Dockerfile
+.claude/

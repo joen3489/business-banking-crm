@@ -1,0 +1,14 @@
+# Business banking CRM
+
+The credit union's internal CRM for business banking: companies, contacts and their roles, memberships, deals in lending and deposit pipelines, booked loans, referral sources, activity logged from Outlook, and reports. It receives conversations from the Business Banking Concept. It lives in `crm/` of the Business Banking Concept repository and is its own Node project: run commands from `crm/`. The design and slice plan are in [docs/spine.md](docs/spine.md); the build rules are in [CLAUDE.md](CLAUDE.md).
+
+## Run
+
+- Checks: `npm ci`, then `npm run verify` (format, lint, type check, tests). Node 24.
+- Local server, signed in as a fixed admin: `npm run dev`, then open http://127.0.0.1:4410.
+- Production settings: [docs/deploy.md](docs/deploy.md).
+
+## Docs
+
+- [foundation](docs/foundation.md): migrations, the command gateway, the page shell.
+- [deploy](docs/deploy.md): the Railway service and backups.

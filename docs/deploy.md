@@ -1,0 +1,23 @@
+# Deploy
+
+The pilot runs as its own Railway service (root directory `crm`, separate from the concept's service) built from `deploy/Dockerfile` (`deploy/railway.json`), on a volume at `/data`, with Litestream streaming the SQLite database to an S3-compatible bucket. It holds fictional data only until the credit union's vendor and security review approves real member data and a hosting decision is made.
+
+## Build and start
+
+- `deploy/Dockerfile` builds from `node:24-bookworm-slim` in three stages: fetch Litestream 0.5.17 and check its pinned SHA-256; `npm ci`, `npm run verify` (a failing check fails the build) and prune dev dependencies; a runtime image holding `src/`, production `node_modules`, Litestream and the deploy scripts.
+- `deploy/entrypoint.sh` fixes ownership of `/data`, drops to the `node` user, restores the latest replica into an empty volume, then runs `node src/server.ts` under `litestream replicate`. In production it refuses to start without the Litestream variables.
+
+## Settings
+
+| Variable | Required | Value |
+| --- | --- | --- |
+| `NODE_ENV` | yes | `production` (set by the image). |
+| `CRM_AUTH_MODE` | yes | `entra`. `local` is refused in production. |
+| `CRM_PUBLIC_ORIGIN` | yes | The service's https origin, for example `https://crm-pilot.example.org`. |
+| `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET` | yes | From the credit union's Entra app registration (see `docs/auth.md`). |
+| `CRM_DB_PATH` | no | `/data/workspace.db` (set by the image). |
+| `LITESTREAM_BUCKET`, `LITESTREAM_ENDPOINT`, `LITESTREAM_ACCESS_KEY_ID`, `LITESTREAM_SECRET_ACCESS_KEY` | yes | The backup bucket and an API token for it. `LITESTREAM_PATH` defaults to `workspace`. |
+
+## Restore drill
+
+`npm run restore-drill` (inside the container) restores the latest replica to a temporary file and runs `deploy/check-db.mjs` on it: integrity check, foreign key check, and the latest migration applied.

@@ -1,0 +1,54 @@
+# Foundation
+
+A runnable server in `src/` with migrations, a command gateway, local-dev auth and a server-rendered page shell. Branches prove the path end to end.
+
+## Run it
+
+```
+npm run dev
+```
+
+Environment: `CRM_AUTH_MODE` (`local` or `entra`), `CRM_PORT` (default 4410), `CRM_HOST` (default 127.0.0.1), `CRM_DB_PATH` (default `data/crm.db`). The server exits at startup when `CRM_AUTH_MODE` is unset or unknown, when local runs with `NODE_ENV=production`, or when local runs outside `NODE_ENV=test`/`development` without `CRM_ALLOW_LOCAL_AUTH=1`. Local mode signs every request in as a fixed admin and creates that user's row.
+
+Checks: `npm run verify` (Prettier, ESLint, `tsc --noEmit`, tests). Tests alone: `npm test`.
+
+## What exists
+
+- `src/db/`: `connection.ts` opens SQLite (WAL, foreign keys on). `migrate.ts` applies `migrations/NNNN_*.sql` in order, each in a transaction, tracked by `PRAGMA user_version`. A migration whose first line is `-- rebuilds-referenced-table` rebuilds a table others reference: foreign keys are off around it and it commits only if `PRAGMA foreign_key_check` finds nothing. `0001_core.sql` creates `audit_log` (append-only by triggers), `receipts`, `branches`, `users` (role `admin`, `manager`, `banker` or `analyst`; Entra object id), `sessions`, `import_batches` and `source_records` (append-only except claiming).
+- `src/commands/`: `gateway.ts` runs a command in one `BEGIN IMMEDIATE` transaction: envelope validation (400), receipt replay (same actor, key and hash) or 409 (same actor and key, different hash), zod validation (400), role check (403), `expectedVersion` check (409), the handler, an audit row and the receipt. Any error rolls everything back. `SOURCED_TABLES` lists tables whose rows may claim a source record. `index.ts` is the registry. `branches.ts` holds `branch.create` and `branch.rename` (admins).
+- `src/auth/`: `actor.ts` (roles, auth mode, Entra config), `sessions.ts` (cookie sessions stored by token hash, CSRF token per session).
+- `src/http/`: `app.ts` (dispatch, sign-in redirect, role gate, CSRF), `router.ts` (route type and access levels), `routes.ts` (the route table), `forms.ts`, `form-errors.ts`, `form-state.ts`, `security.ts` (headers, 64KB body limit, same-origin POSTs), `html.ts` (the escaping `html` template and `layout`), `csrf.ts` (fills the shell), `nav.ts` (sidebar and top bar), `pages/` (widgets and the Today page) and the stylesheet in four parts under `static/`, served as one file at `/static/styles.css`.
+
+Routes: `GET /healthz`, `GET /static/styles.css`, `POST /api/commands` (JSON), `GET /` (Today).
+
+## Access levels
+
+A route's `access` is `public`, `staff` (every signed-in role, the default), `writer` (admins, managers, bankers), `manager` (admins and managers) or `admin`. A signed-out request to anything but a public route is sent to `/sign-in` (401 for `/api/*`); the wrong role gets 403.
+
+A POST needs an `Origin` header matching the host (or `Sec-Fetch-Site: same-origin`) and the session's CSRF token (`_csrf` form field, or `X-CSRF-Token` for `/api/*`). Forms get the field from `postForm`, or `csrfField()` in a hand-written form.
+
+## Form errors
+
+A form POST that fails with 400 or 409 answers with the page the form lives on, status 400 or 409, instead of a bare error page. Success still redirects (303); 401, 403, 404 and `/api/*` JSON are unchanged.
+
+- `postForm` writes two hidden fields: `_form` (its action, which identifies the form) and `_page` (the GET path and query it was rendered on, taken from a request-scoped store in `form-state.ts`).
+- `runRoute` in `app.ts` catches the AppError, and `rerenderForm` (`form-errors.ts`) re-runs the GET handler for `_page` with a request-scoped `FormState` `{ formId, values, message }`. `_page` must be a local path that matches a GET route; otherwise, or if the re-render fails, the original error page is sent.
+- Chosen over fill-in markers: field helpers (`textField`, `selectField`, `checkboxField`, `textAreaField`, `moneyField`, `dateField`) return a `FieldHtml`, a `SafeHtml` that can draw itself again with posted values. `postForm` redraws only its own fields, and only when its `_form` matches, so there is no HTML parsing and values pass through the same `html` escaping. Pages need no change as long as their fields come from the helpers and the form from `postForm`.
+- `layout` puts `<p class="error" role="alert">Couldn't save: ...</p>` at the top of `<main>`. The gateway turns zod issues into short plain-English sentences (`src/commands/messages.ts`, for example "Purchase price must be a dollar amount like 1,500.00."; the first three are shown, then "(and N more)"). The API `{ error }` labels fields from their names (`purchasePriceCents` is "Purchase price"); the AppError also carries `issues` (`{ path, text }`), and the banner swaps in the form's own label for each path when it knows one (for example "Interest rate (%)"), falling back to the message.
+- `_csrf` is never read from the submitted values; the session token fills the placeholder as always. A `type="password"` text field is never redrawn with a posted value.
+- Stale version (409 with `AppError.code === 'stale_version'`, set by the gateway): the submitted values stay in the form, the hidden `expectedVersion` is the current version, and the banner says "This record changed since you opened it. Your edits are kept below. Saving again will replace the newer version." with a "Discard my edits" link to the plain page. For other 400 and 409 failures the submitted values and the submitted `expectedVersion` are kept; a non-integer `expectedVersion` falls back to the current version.
+- Only a 200 `text/html` re-render is used, and only its body and type: its headers (such as the sign-in page's CSP) are dropped. If the target throws (a 403 for the role, a 404) or is not an HTML page, the original error page is sent; non-AppError failures are logged.
+- Pass fields directly in the `postForm` array. Wrapping them in another `html` template turns them into plain markup and loses pre-fill.
+
+## Add a command
+
+1. Add a migration if the command needs a table or column: `src/db/migrations/NNNN_name.sql`.
+2. In a file under `src/commands/`, call `defineCommand({ schema, roles, handler })`. Add `currentVersion` when the command changes an existing row, so the gateway enforces `expectedVersion`. The handler returns `{ recordType, recordId, before, after, result }`, and may add `related: [{ recordType, recordId, before, after }]` for other records it changed; the gateway writes one audit row for each in the same transaction.
+3. Register it in `src/commands/index.ts`.
+4. Add a test in `test/` that covers the success path and the role refusal.
+5. Reuse `src/commands/shared.ts` (`insertRow`, `updateRow`, `requireRow`, `reload`, `versionOf`, and the role lists `ALL_STAFF`, `WRITERS`, `MANAGERS`, `ADMIN_ONLY`) for new commands.
+6. For pages, export a `Route[]` from the module's `src/http/<module>-routes.ts` and spread it into `routes` in `src/http/routes.ts`. Handlers call `runCommand` (usually through `runForm`). Build HTML only with the `html` template.
+
+## App shell
+
+`layout` opens every page at `SESSION_CONTROLS_MARKER`, which `fillPage` replaces with the sidebar and top bar, and closes after `<main>`. The sidebar groups: Today, Tasks, Key dates; Sales (Deals, Pipeline boards, Referral sources); Relationships (Companies, Contacts, Members, Loans); Insights (Reports); and, for admins and managers, Settings (Users, Branches, Pipelines, Imports), folded. Tasks carries a badge with the user's overdue open tasks once the `tasks` table exists. The top bar has a search box (GET `/search`), a New menu (not for analysts) and an account menu with the Outlook connection, Settings for managers, and Sign out. Helpers: `pageHeader`, `statTiles`, `card`, `pill`, `table` in `pages/layout-widgets.ts`; `breadcrumb`, `recordColumns`, `summaryList`, `panel`, `addDetails` in `pages/record-layout.ts`; form fields and `postForm` in `pages/widgets.ts`.

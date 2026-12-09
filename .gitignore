@@ -1,0 +1,11 @@
+node_modules/
+data/
+.env
+*.log
+artifacts/
+*.db
+*.db-shm
+*.db-wal
+
+# Agent worktrees
+.claude/worktrees/

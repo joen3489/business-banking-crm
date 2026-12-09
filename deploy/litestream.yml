@@ -1,0 +1,31 @@
+# Litestream 0.5 config. ${VAR} values are expanded from the environment at load time.
+
+# Snapshot settings apply to every database.
+snapshot:
+  # Take a full snapshot every 6 hours so restores replay little WAL.
+  interval: 6h
+  # Keep snapshots and WAL for 30 days, then delete older generations.
+  retention: 720h
+
+dbs:
+  # The one workspace database, on the Railway volume.
+  - path: /data/workspace.db
+    replica:
+      # R2 and other S3-compatible stores use the s3 type.
+      type: s3
+      # Bucket name, for example finest-workspace-backups.
+      bucket: ${LITESTREAM_BUCKET}
+      # Folder inside the bucket. Litestream expands only plain ${VAR}, so the
+      # deploy scripts export LITESTREAM_PATH=workspace when it is unset.
+      path: ${LITESTREAM_PATH}
+      # R2 S3 endpoint, https://<account-id>.r2.cloudflarestorage.com.
+      endpoint: ${LITESTREAM_ENDPOINT}
+      # R2 documents "auto" as its region.
+      region: auto
+      # R2 needs path-style requests.
+      force-path-style: true
+      # Credentials of the bucket-scoped R2 API token.
+      access-key-id: ${LITESTREAM_ACCESS_KEY_ID}
+      secret-access-key: ${LITESTREAM_SECRET_ACCESS_KEY}
+      # Push new WAL frames to the bucket every second.
+      sync-interval: 1s
