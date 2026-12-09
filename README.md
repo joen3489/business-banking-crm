@@ -24,3 +24,4 @@ The credit union's internal CRM for business banking: companies, contacts and th
 - [referral-sources](docs/referral-sources.md): referral sources, attribution on deals and companies, and the thank-you task.
 - [reports](docs/reports.md): the built-in pipeline, conversion, cycle time, referral, maturity and activity reports.
 - [concept-intake](docs/concept-intake.md): the signed endpoint the Business Banking Concept posts conversations to.
+- [reports](docs/reports.md): the built-in reports, saved reports and the report builder.

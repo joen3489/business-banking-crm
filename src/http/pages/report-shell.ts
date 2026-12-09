@@ -75,7 +75,7 @@ function cellHtml(cell: Cell): SafeHtml | string | number {
   return 'bps' in cell ? rateCell(cell.bps) : html`<a href="${cell.href}">${cell.text}</a>`;
 }
 
-function sectionTable(section: Section): SafeHtml {
+export function sectionTable(section: Section): SafeHtml {
   const rows = section.rows.map((row) => {
     const total = row[1] === 'Total';
     const cells = row.map((cell) => html`<td>${cellHtml(cell)}</td>`);
@@ -126,7 +126,10 @@ export function reportPage(
 }
 
 /** The list of built-in reports. */
-export function reportIndexPage(reports: readonly ReportDefinition[]): SafeHtml {
+export function reportIndexPage(
+  reports: readonly ReportDefinition[],
+  saved: SafeHtml | '' = '',
+): SafeHtml {
   const items = reports.map(
     (report) =>
       html`<li>
@@ -142,6 +145,6 @@ export function reportIndexPage(reports: readonly ReportDefinition[]): SafeHtml 
       html`<ul class="report-list">
         ${items}
       </ul>`,
-    )}`,
+    )}${saved}`,
   );
 }

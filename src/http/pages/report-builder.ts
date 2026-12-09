@@ -1,0 +1,183 @@
+import {
+  definitionQuery,
+  FILTER_OPERATORS,
+  MAX_FILTERS,
+} from '../../reports/builder-definition.ts';
+import type { BuilderDefinition } from '../../reports/builder-definition.ts';
+import { BUILDER_OBJECTS, builderObject } from '../../reports/builder-fields.ts';
+import type { BuilderObject } from '../../reports/builder-fields.ts';
+import { mayChange } from '../../reports/builder-saved.ts';
+import type { SavedReport } from '../../reports/builder-saved.ts';
+import { COUNT_SORT } from '../../reports/builder-definition.ts';
+import type { Section } from '../../reports/table.ts';
+import type { Actor } from '../../auth/actor.ts';
+import { html, layout } from '../html.ts';
+import type { SafeHtml } from '../html.ts';
+import { card, pageHeader, words } from './layout-widgets.ts';
+import { sectionTable } from './report-shell.ts';
+import { checkboxField, postForm, selectField, textField } from './widgets.ts';
+import type { Option } from './widgets.ts';
+
+const OPERATOR_OPTIONS: Option[] = FILTER_OPERATORS.map(
+  (operator) => [operator, words(operator.replace('_', ' '))] as const,
+);
+
+function fieldOptions(object: BuilderObject): Option[] {
+  return object.fields.map((item) => [item.key, item.label] as const);
+}
+
+function columnBoxes(object: BuilderObject, chosen: string[]): SafeHtml {
+  const boxes = object.fields.map(
+    (item) =>
+      html`<label class="builder-column"
+        ><input
+          type="checkbox"
+          name="col"
+          value="${item.key}"
+          ${chosen.includes(item.key) ? 'checked' : ''}
+        />
+        ${item.label}</label
+      >`,
+  );
+  return html`<fieldset class="builder-columns">
+    <legend>Columns</legend>
+    ${boxes}
+  </fieldset>`;
+}
+
+function filterRows(object: BuilderObject, definition: BuilderDefinition): SafeHtml[] {
+  const fields = fieldOptions(object);
+  return Array.from({ length: MAX_FILTERS }, (_unused, index) => {
+    const filter = definition.filters[index];
+    return html`<div class="builder-filter">
+      ${selectField('Filter', `f${index}field`, fields, filter?.field ?? '', 'No filter')}
+      ${selectField('Operator', `f${index}op`, OPERATOR_OPTIONS, filter?.op ?? 'eq')}
+      ${textField('Value', `f${index}value`, filter?.value ?? '', { max: 500 })}
+      ${textField('And (between)', `f${index}value2`, filter?.value2 ?? '', { max: 100 })}
+    </div>`;
+  });
+}
+
+function builderForm(definition: BuilderDefinition, object: BuilderObject, savedId: string) {
+  const objects: Option[] = BUILDER_OBJECTS.map((item) => [item.key, item.label] as const);
+  const fields = fieldOptions(object);
+  const sorts: Option[] = [[COUNT_SORT, 'Count (grouped)'], ...fields];
+  return html`<form class="builder-form" method="get" action="/reports/builder">
+    ${savedId ? html`<input type="hidden" name="saved" value="${savedId}" />` : ''}
+    <div class="builder-row">
+      ${selectField('Report on', 'object', objects, definition.object)}
+      ${selectField('Group by', 'group', fields, definition.groupBy ?? '', 'No grouping')}
+      ${selectField('Sort by', 'sort', sorts, definition.sort?.field ?? '', 'Default order')}
+      ${selectField(
+        'Direction',
+        'dir',
+        [
+          ['asc', 'Ascending'],
+          ['desc', 'Descending'],
+        ],
+        definition.sort?.direction ?? 'asc',
+      )}
+      ${textField('Row limit', 'limit', definition.limit, { max: 4, type: 'number' })}
+    </div>
+    ${columnBoxes(object, definition.columns)} ${filterRows(object, definition)}
+    <button type="submit">Preview</button>
+  </form>`;
+}
+
+function definitionInput(definition: BuilderDefinition): SafeHtml {
+  return html`<input type="hidden" name="definition" value="${JSON.stringify(definition)}" />`;
+}
+
+function saveForms(definition: BuilderDefinition, actor: Actor, saved: SavedReport | null) {
+  const hidden = definitionInput(definition);
+  if (saved && mayChange(actor, saved)) {
+    const base = `/reports/saved/${encodeURIComponent(saved.id)}`;
+    const update = postForm(
+      `${base}/update`,
+      'Save changes',
+      [
+        textField('Name', 'name', saved.name, { max: 120, required: true }),
+        checkboxField('Shared with all staff', 'shared', saved.shared),
+        hidden,
+      ],
+      saved.version,
+    );
+    const archive = postForm(`${base}/archive`, 'Archive report', [], saved.version);
+    return html`${update}${archive}`;
+  }
+  return postForm('/reports/saved', 'Save report', [
+    textField('Name', 'name', '', { max: 120, required: true }),
+    checkboxField('Shared with all staff', 'shared', false),
+    hidden,
+  ]);
+}
+
+/** The builder: its GET form, a preview of the current definition and the save form. */
+export function builderPage(
+  definition: BuilderDefinition,
+  preview: Section,
+  actor: Actor,
+  saved: SavedReport | null,
+): SafeHtml {
+  const object = builderObject(definition.object) ?? BUILDER_OBJECTS[0];
+  if (!object) {
+    throw new Error('No builder objects');
+  }
+  const header = pageHeader(
+    saved ? `Edit ${saved.name}` : 'Report builder',
+    'Choose an object, columns, up to three filters and an optional grouping.',
+    html`<a href="/reports">All reports</a>`,
+  );
+  return layout(
+    'Report builder',
+    html`${header}${card('Definition', builderForm(definition, object, saved?.id ?? ''))}
+    ${card('Preview', sectionTable(preview))}
+    ${card(saved ? 'Saved report' : 'Save this report', saveForms(definition, actor, saved))}`,
+  );
+}
+
+/** A saved report run: its table, a CSV link and, for the owner and admins, an edit link. */
+export function savedReportPage(report: SavedReport, section: Section, actor: Actor): SafeHtml {
+  const base = `/reports/saved/${encodeURIComponent(report.id)}`;
+  const editQuery = definitionQuery(report.definition);
+  editQuery.set('saved', report.id);
+  const actions = html`<a class="button secondary" href="${base}.csv">Download CSV</a> ${
+      mayChange(actor, report)
+        ? html`<a class="button secondary" href="/reports/builder?${editQuery.toString()}">Edit</a>`
+        : ''
+    }`;
+  const object = builderObject(report.definition.object);
+  const subtitle = `${object?.label ?? ''} · ${report.shared ? 'Shared' : 'Private'} · ${report.ownerName}`;
+  return layout(
+    report.name,
+    html`${pageHeader(report.name, subtitle, actions)} ${card(report.name, sectionTable(section))}`,
+  );
+}
+
+/** The "Saved reports" card on the reports index. */
+export function savedListCard(reports: SavedReport[], actor: Actor): SafeHtml {
+  const items = reports.map(
+    (report) =>
+      html`<li>
+        <a class="report-link" href="/reports/saved/${encodeURIComponent(report.id)}"
+          >${report.name}</a
+        >
+        <div class="sub">
+          ${report.shared ? 'Shared' : 'Private'} ·
+          ${report.ownerId === actor.id ? 'Mine' : report.ownerName}
+        </div>
+      </li>`,
+  );
+  const empty = html`<p class="sub">No saved reports yet.</p>`;
+  const list =
+    items.length > 0
+      ? html`<ul class="report-list">
+          ${items}
+        </ul>`
+      : empty;
+  return card(
+    'Saved reports',
+    html`${list}
+      <p class="card-link"><a class="button secondary" href="/reports/builder">New report</a></p>`,
+  );
+}

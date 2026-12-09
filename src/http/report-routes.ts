@@ -1,10 +1,14 @@
+import { definitionFromQuery } from '../reports/builder-definition.ts';
+import { runBuilder } from '../reports/builder-sql.ts';
 import { AppError } from '../errors.ts';
 import { configuredToday } from '../dates.ts';
 import { reportFilters } from '../reports/filters.ts';
 import { REPORTS } from '../reports/registry.ts';
 import { csvRows } from '../reports/table.ts';
 import type { ReportContext, ReportDefinition, Section } from '../reports/table.ts';
-import { page } from './forms.ts';
+import { listSavedReports, loadSavedReport } from '../reports/builder-saved.ts';
+import { page, readForm, redirect, runForm } from './forms.ts';
+import { builderPage, savedListCard, savedReportPage } from './pages/report-builder.ts';
 import { reportIndexPage, reportPage } from './pages/report-shell.ts';
 import { csvResult } from './pages/widgets.ts';
 import type { Route, RouteContext } from './router.ts';
@@ -48,8 +52,88 @@ function reportRoutesFor(report: ReportDefinition): Route[] {
   ];
 }
 
+function savedSection(context: RouteContext) {
+  const report = loadSavedReport(context.db, context.actor, context.params.id ?? '');
+  return { report, section: runBuilder(context.db, report.definition) };
+}
+
+function definitionOf(form: URLSearchParams): unknown {
+  try {
+    return JSON.parse(form.get('definition') ?? '');
+  } catch {
+    throw new AppError(400, 'The report definition could not be read.');
+  }
+}
+
+async function saveAction(context: RouteContext, command: string, extra: Record<string, unknown>) {
+  const form = await readForm(context);
+  const spec = { name: 'text', shared: 'flag' } as const;
+  return runForm(context, command, spec, { ...extra, definition: definitionOf(form) });
+}
+
+const builderRoutes: Route[] = [
+  {
+    method: 'GET',
+    pattern: '/reports/builder',
+    handler: (context) => {
+      const definition = definitionFromQuery(context.url.searchParams);
+      const savedId = context.url.searchParams.get('saved');
+      const saved = savedId ? loadSavedReport(context.db, context.actor, savedId) : null;
+      const preview = runBuilder(context.db, definition);
+      return page(builderPage(definition, preview, context.actor, saved));
+    },
+  },
+  {
+    method: 'GET',
+    pattern: '/reports/saved/:id.csv',
+    handler: (context) => {
+      const { report, section } = savedSection(context);
+      return csvResult(`${report.name}.csv`, csvRows(section));
+    },
+  },
+  {
+    method: 'GET',
+    pattern: '/reports/saved/:id',
+    handler: (context) => {
+      const { report, section } = savedSection(context);
+      return page(savedReportPage(report, section, context.actor));
+    },
+  },
+  {
+    method: 'POST',
+    pattern: '/reports/saved',
+    handler: async (context) => {
+      const saved = await saveAction(context, 'report.save', {});
+      return redirect(`/reports/saved/${encodeURIComponent(saved.id)}`);
+    },
+  },
+  {
+    method: 'POST',
+    pattern: '/reports/saved/:id/update',
+    handler: async (context) => {
+      const id = context.params.id ?? '';
+      await saveAction(context, 'report.update', { id });
+      return redirect(`/reports/saved/${encodeURIComponent(id)}`);
+    },
+  },
+  {
+    method: 'POST',
+    pattern: '/reports/saved/:id/archive',
+    handler: async (context) => {
+      await runForm(context, 'report.archive', {}, { id: context.params.id ?? '' });
+      return redirect('/reports');
+    },
+  },
+];
+
 /** B9: this module's routes, spread into the route table in routes.ts. */
 export const reportRoutes: Route[] = [
-  { method: 'GET', pattern: '/reports', handler: () => page(reportIndexPage(REPORTS)) },
+  {
+    method: 'GET',
+    pattern: '/reports',
+    handler: ({ db, actor }) =>
+      page(reportIndexPage(REPORTS, savedListCard(listSavedReports(db, actor), actor))),
+  },
+  ...builderRoutes,
   ...REPORTS.flatMap(reportRoutesFor),
 ];

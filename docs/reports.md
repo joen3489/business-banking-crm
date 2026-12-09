@@ -16,3 +16,18 @@ Date range filters (`from`, `to`, both inclusive) default to the current quarter
 Rates show a bar made of CSS classes (`bar-0` to `bar-20`, in 5 percent steps) in `src/http/static/reports.css`.
 
 Code: queries in `src/reports/` (one file per report, `registry.ts` lists them), pages in `src/http/pages/report-shell.ts`, routes in `src/http/report-routes.ts`. Tests: `test/reports-pages.test.ts`, `test/reports-data.test.ts`.
+
+## Saved reports and the report builder
+
+`/reports/builder` (every staff role) builds a report on one object: deals, companies, contacts, loans, memberships, activities, tasks or referral sources. The query string holds the definition (`object`, repeated `col`, up to three filters `f0field`/`f0op`/`f0value`/`f0value2`, `group`, `sort`, `dir`, `limit`) and the page previews it.
+
+- **Allow-list.** `src/reports/builder-fields.ts` holds one table per object: key, label, SQL expression, type (money, bps, date, text, number, user, vocab). Joined fields such as the deal's company, pipeline, stage, owner and referral source name and kind are included. All SQL is assembled from these literals; filter values are bound parameters. Mail tables, tokens, sessions, the audit log and Entra ids are not reachable. Activities offer kind, date, origin, direction, call outcome, minutes, who logged it and linked record names, never a subject or body. Hidden activities and archived companies and contacts are left out.
+- **Filters.** Operators `eq`, `neq`, `in` (comma-separated, up to 20), `gte`, `lte`, `between`, `empty`, `not_empty`. Money is typed in dollars, rates in percent, dates as YYYY-MM-DD; a value that does not fit is refused with 400. Text comparisons ignore case.
+- **Grouping.** One group field gives a count and a total for each selected money column. Sorting is by the group, the count or a money total. Rows are limited to 5000 (1000 by default).
+- **Definition.** JSON with `schemaVersion: 1`, stored in `saved_reports.definition`. A definition naming an unknown object or field is refused with 400.
+
+Commands: `report.save` (every staff role; the owner is the actor), `report.update` and `report.archive` (owner or admin, versioned). Shared reports are visible to all staff; private ones to the owner and admins, and to everyone else they are 404.
+
+Pages: the `/reports` index lists saved reports (mine and shared); `/reports/saved/:id` runs one, with an Edit link for the owner and admins; `/reports/saved/:id.csv` downloads it (money in dollars). Posts: `/reports/saved`, `/reports/saved/:id/update`, `/reports/saved/:id/archive`.
+
+Code: `src/reports/builder-*.ts`, `src/commands/reports.ts`, `src/http/pages/report-builder.ts`. Tests: `test/report-builder.test.ts`.
