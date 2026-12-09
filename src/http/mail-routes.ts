@@ -14,8 +14,6 @@ import {
   completeConsent,
   outlookAvailable,
 } from '../mail/consent.ts';
-import { page, redirect } from './forms.ts';
-import { beginConsent, completeConsent, outlookAvailable } from '../mail/consent.ts';
 import { syncConnection } from '../mail/sync-runner.ts';
 import { page, redirect, runForm } from './forms.ts';
 import { SYNC_NOTICES } from './pages/mail-sync.ts';

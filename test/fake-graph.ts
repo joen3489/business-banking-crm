@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../src/auth/actor.ts';
-import { MAIL_ACTOR } from '../src/commands/mail.ts';
+import { MAIL_ACTOR, MAIL_CONNECT_ACTOR } from '../src/commands/mail.ts';
 import type { SyncDeps } from '../src/mail/sync-runner.ts';
 import { mailAad, sealSecret } from '../src/mail/seal.ts';
 import { ENTRA, FakeIdp } from './fake-idp.ts';
@@ -86,7 +86,8 @@ export function connectMailbox(
   const connectionId = randomUUID();
   const refresh = `seed-${connectionId}`;
   graph.idp.validRefreshTokens.add(refresh);
-  run(db, actor, 'mail.connect', {
+  db.prepare('UPDATE users SET entra_oid = ? WHERE id = ?').run(`oid-${actor.id}`, actor.id);
+  run(db, MAIL_CONNECT_ACTOR, 'mail.connect', {
     id: connectionId,
     userId: actor.id,
     mailbox,

@@ -4,12 +4,8 @@ import type { Actor } from '../auth/actor.ts';
 import { AppError } from '../errors.ts';
 import { defineCommand } from './gateway.ts';
 import { ADMIN_ONLY, WRITERS, idField, reload, updateRow } from './shared.ts';
-import { saveCursor, storePage } from './mail-store.ts';
-import type { StoreContext } from './mail-store.ts';
-import { WRITERS, idField, outcome, reload, updateRow } from './shared.ts';
 import { mailExclusionCommands } from './mail-exclusions.ts';
 import { mailSyncCommands } from './mail-sync.ts';
-import { WRITERS, idField, reload, updateRow } from './shared.ts';
 import type { Row } from './shared.ts';
 
 /** The actor token refresh and sync run as; its admin role lets it pause any connection. */

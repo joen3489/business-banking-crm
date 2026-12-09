@@ -20,9 +20,6 @@ const entra = mode === 'entra' ? loadEntraConfig(process.env) : undefined;
 const remoteOrigin = entra !== undefined && !isLocalOrigin(entra.publicOrigin);
 const mailKeyRequired = process.env.NODE_ENV === 'production' || remoteOrigin;
 const mailKey = mode === 'entra' ? loadMailKey(process.env, mailKeyRequired) : null;
-const server = createApp(db, mode, { entra, mailKey });
-const mailKey =
-  mode === 'entra' ? loadMailKey(process.env, process.env.NODE_ENV === 'production') : null;
 const staffDomains = mode === 'entra' ? loadStaffDomains(process.env) : [];
 const server = createApp(db, mode, { entra, mailKey, staffDomains });
 if (entra && mailKey && process.env.CRM_MAIL_SYNC === '1') {

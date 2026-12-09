@@ -16,6 +16,8 @@ The pilot runs as its own Railway service (root directory `crm`, separate from t
 | `CRM_PUBLIC_ORIGIN` | yes | The service's https origin, for example `https://crm-pilot.example.org`. |
 | `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET` | yes | From the credit union's Entra app registration (see `docs/auth.md`). |
 | `CRM_MAIL_KEY` | yes | Base64 of 32 random bytes (`openssl rand -base64 32`); seals Outlook refresh tokens. The service refuses to start without it (see `docs/mail.md`). |
+| `CRM_STAFF_EMAIL_DOMAINS` | yes | Comma-separated credit union email domains; mail only among these is internal and never logged. The service refuses to start in Entra mode without it. |
+| `CRM_MAIL_SYNC` | no | `1` starts the five-minute Outlook sync. |
 | `CRM_DB_PATH` | no | `/data/workspace.db` (set by the image). |
 | `LITESTREAM_BUCKET`, `LITESTREAM_ENDPOINT`, `LITESTREAM_ACCESS_KEY_ID`, `LITESTREAM_SECRET_ACCESS_KEY` | yes | The backup bucket and an API token for it. `LITESTREAM_PATH` defaults to `workspace`. |
 
