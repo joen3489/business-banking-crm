@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { DatabaseSync } from 'node:sqlite';
 import { ANONYMOUS_ACTOR, LOCAL_CSRF_TOKEN, localActor } from '../auth/actor.ts';
 import type { AuthMode, AuthRuntime, EntraConfig } from '../auth/actor.ts';
+import type { ConceptConfig } from '../intake/concept-signature.ts';
 import { createKeyCache } from '../auth/jwks.ts';
 import type { Fetcher } from '../auth/jwks.ts';
 import { SESSION_COOKIE, findSession, readCookie, tokensMatch } from '../auth/sessions.ts';
@@ -36,6 +37,8 @@ export type AppOptions = {
   mailKey?: Buffer | null;
   /** The credit union's own email domains, which mail sync never matches to contacts. */
   staffDomains?: string[];
+  /** The concept intake's secrets and https origin; absent means the endpoint answers 503. */
+  concept?: ConceptConfig;
 };
 
 function toErrorResult(error: unknown, isApi: boolean): RouteResult {
@@ -242,7 +245,7 @@ function ensureLocalUser(db: DatabaseSync): void {
 function buildRuntime(db: DatabaseSync, mode: AuthMode, options: AppOptions): AuthRuntime {
   if (mode === 'local') {
     ensureLocalUser(db);
-    return { mode, entra: null };
+    return { mode, entra: null, concept: options.concept };
   }
   if (!options.entra) {
     throw new Error('entra mode needs an Entra config');
@@ -255,6 +258,7 @@ function buildRuntime(db: DatabaseSync, mode: AuthMode, options: AppOptions): Au
     keys: createKeyCache(options.entra.tenantId, fetcher),
     mailKey: options.mailKey ?? undefined,
     staffDomains: options.staffDomains ?? [],
+    concept: options.concept,
   };
 }
 

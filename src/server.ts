@@ -2,6 +2,7 @@ import { isLocalOrigin, loadEntraConfig, resolveAuthMode } from './auth/actor.ts
 import { openDatabase } from './db/connection.ts';
 import { migrate } from './db/migrate.ts';
 import { createApp } from './http/app.ts';
+import { loadConceptConfig } from './intake/concept-signature.ts';
 import { loadMailKey } from './mail/seal.ts';
 import { loadStaffDomains } from './mail/staff-domains.ts';
 import { startMailSync } from './mail/sync-runner.ts';
@@ -21,7 +22,8 @@ const remoteOrigin = entra !== undefined && !isLocalOrigin(entra.publicOrigin);
 const mailKeyRequired = process.env.NODE_ENV === 'production' || remoteOrigin;
 const mailKey = mode === 'entra' ? loadMailKey(process.env, mailKeyRequired) : null;
 const staffDomains = mode === 'entra' ? loadStaffDomains(process.env) : [];
-const server = createApp(db, mode, { entra, mailKey, staffDomains });
+const concept = loadConceptConfig(process.env) ?? undefined;
+const server = createApp(db, mode, { entra, mailKey, staffDomains, concept });
 if (entra && mailKey && process.env.CRM_MAIL_SYNC === '1') {
   startMailSync(db, { entra, fetch, mailKey, staffDomains });
 }
