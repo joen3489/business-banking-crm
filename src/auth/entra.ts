@@ -33,7 +33,7 @@ export function roleFromClaims(roles: readonly string[]): Role | null {
   return found;
 }
 
-function authority(entra: EntraConfig): string {
+export function authority(entra: EntraConfig): string {
   return `https://login.microsoftonline.com/${entra.tenantId}`;
 }
 
@@ -54,8 +54,20 @@ export function safeReturnTo(value: string | null | undefined): string {
   return local && !path.startsWith('/auth/') && !path.startsWith('/sign-in') ? path : '/';
 }
 
-/** Records a sign-in in flight and returns the Microsoft authorize URL to send the browser to. */
-export function beginLogin(db: DatabaseSync, entra: EntraConfig, returnTo: string): string {
+export type AuthorizeRequest = {
+  /** Stored with the login so the callback can tell which flow started it. */
+  returnTo: string;
+  scope: string;
+  redirectPath: string;
+  extra?: Record<string, string>;
+};
+
+/** Records a login in flight (sign-in or Outlook consent) and returns the Microsoft authorize URL. */
+export function beginAuthorize(
+  db: DatabaseSync,
+  entra: EntraConfig,
+  request: AuthorizeRequest,
+): string {
   const state = randomBytes(32).toString('base64url');
   const nonce = randomBytes(32).toString('base64url');
   const verifier = randomBytes(48).toString('base64url');
@@ -69,61 +81,110 @@ export function beginLogin(db: DatabaseSync, entra: EntraConfig, returnTo: strin
     hashToken(state),
     nonce,
     verifier,
-    safeReturnTo(returnTo),
+    request.returnTo,
     now.toISOString(),
     expires.toISOString(),
   );
   const query = new URLSearchParams({
     client_id: entra.clientId,
     response_type: 'code',
-    redirect_uri: redirectUri(entra),
+    redirect_uri: `${entra.publicOrigin}${request.redirectPath}`,
     response_mode: 'query',
-    scope: SCOPES,
+    scope: request.scope,
     state,
     nonce,
     code_challenge: createHash('sha256').update(verifier).digest('base64url'),
     code_challenge_method: 'S256',
+    ...request.extra,
   });
   return `${authority(entra)}/oauth2/v2.0/authorize?${query.toString()}`;
 }
 
-type StoredLogin = { nonce: string; code_verifier: string; return_to: string; expires_at: string };
+/** Records a sign-in in flight and returns the Microsoft authorize URL to send the browser to. */
+export function beginLogin(db: DatabaseSync, entra: EntraConfig, returnTo: string): string {
+  return beginAuthorize(db, entra, {
+    returnTo: safeReturnTo(returnTo),
+    scope: SCOPES,
+    redirectPath: '/auth/callback',
+  });
+}
 
-/** Uses up a login: the row is deleted whether or not it has expired, so a state works once. */
-function consumeLogin(db: DatabaseSync, state: string): StoredLogin {
+export type StoredLogin = {
+  nonce: string;
+  code_verifier: string;
+  return_to: string;
+  expires_at: string;
+};
+
+/** An Outlook consent login stores `outlook:<user id>`; a sign-in stores a local path. */
+export const OUTLOOK_RETURN_PREFIX = 'outlook:';
+
+/**
+ * Uses up a login: the row is deleted whether or not it has expired, so a state works once. A state
+ * started by the other flow is refused.
+ */
+export function consumeLogin(
+  db: DatabaseSync,
+  state: string,
+  purpose: 'sign-in' | 'outlook' = 'sign-in',
+): StoredLogin {
   const row = db
     .prepare('DELETE FROM oidc_logins WHERE state_hash = ? RETURNING *')
     .get(hashToken(state)) as StoredLogin | undefined;
-  if (!row || row.expires_at <= new Date().toISOString()) {
+  const isOutlook = row?.return_to.startsWith(OUTLOOK_RETURN_PREFIX) === true;
+  if (!row || isOutlook !== (purpose === 'outlook') || row.expires_at <= new Date().toISOString()) {
     throw new AppError(400, 'This sign-in has expired. Please start again.', 'bad_state');
   }
   return row;
 }
 
-type Idp = { entra: EntraConfig; fetch: Fetcher; keys: KeyCache };
+export type Idp = { entra: EntraConfig; fetch: Fetcher; keys: KeyCache };
 
-function requireIdp(auth: AuthRuntime): Idp {
+export function requireIdp(auth: AuthRuntime): Idp {
   if (!auth.entra || !auth.fetch || !auth.keys) {
     throw new AppError(404, 'Not found');
   }
   return { entra: auth.entra, fetch: auth.fetch, keys: auth.keys };
 }
 
-async function exchangeCode(idp: Idp, code: string, verifier: string): Promise<string> {
+export type TokenResponse = { ok: boolean; body: Record<string, unknown> | null };
+
+/** Posts a form to the tenant's token endpoint, adding the client id and secret. */
+export async function postToTokenEndpoint(
+  idp: Pick<Idp, 'entra' | 'fetch'>,
+  form: Record<string, string>,
+): Promise<TokenResponse> {
   const response = await idp.fetch(`${authority(idp.entra)}/oauth2/v2.0/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
       client_id: idp.entra.clientId,
       client_secret: idp.entra.clientSecret,
-      grant_type: 'authorization_code',
-      code,
-      redirect_uri: redirectUri(idp.entra),
-      code_verifier: verifier,
+      ...form,
     }).toString(),
   });
-  const body = (await response.json().catch(() => null)) as { id_token?: unknown } | null;
-  if (!response.ok || typeof body?.id_token !== 'string') {
+  const body = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+  return { ok: response.ok, body };
+}
+
+/** Redeems an authorization code for the token response. */
+export function redeemCode(
+  idp: Idp,
+  code: string,
+  verifier: string,
+  redirectPath = '/auth/callback',
+): Promise<TokenResponse> {
+  return postToTokenEndpoint(idp, {
+    grant_type: 'authorization_code',
+    code,
+    redirect_uri: `${idp.entra.publicOrigin}${redirectPath}`,
+    code_verifier: verifier,
+  });
+}
+
+async function exchangeCode(idp: Idp, code: string, verifier: string): Promise<string> {
+  const { ok, body } = await redeemCode(idp, code, verifier);
+  if (!ok || typeof body?.id_token !== 'string') {
     throw new AppError(400, 'Microsoft did not complete the sign-in', 'token_exchange_failed');
   }
   return body.id_token;

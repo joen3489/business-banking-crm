@@ -34,7 +34,7 @@ Commands (admins only): `user.setBranch`, `user.disable` (also deletes the user'
 ## Entra app registration
 
 1. In the Entra admin center, App registrations, New registration: single tenant ("Accounts in this organizational directory only").
-2. Authentication: add a Web platform redirect URI `https://<your host>/auth/callback`. No implicit grant.
+2. Authentication: add Web platform redirect URIs `https://<your host>/auth/callback` and `https://<your host>/me/outlook/callback`. No implicit grant. API permissions: delegated `User.Read` and `Mail.Read` (see `docs/mail.md`).
 3. Certificates and secrets: create a client secret and set it as `ENTRA_CLIENT_SECRET`. The Directory (tenant) ID and Application (client) ID are `ENTRA_TENANT_ID` and `ENTRA_CLIENT_ID`.
 4. App roles: create four roles for Users/Groups with values `CRM.Admin`, `CRM.Manager`, `CRM.Banker` and `CRM.Analyst`.
 5. Enterprise applications, the app, Users and groups: assign users or groups to a role. Under Properties set "Assignment required" to Yes, so unassigned accounts cannot sign in at all.

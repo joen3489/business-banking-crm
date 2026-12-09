@@ -2,6 +2,7 @@ import { loadEntraConfig, resolveAuthMode } from './auth/actor.ts';
 import { openDatabase } from './db/connection.ts';
 import { migrate } from './db/migrate.ts';
 import { createApp } from './http/app.ts';
+import { loadMailKey } from './mail/seal.ts';
 
 const mode = resolveAuthMode(process.env);
 if (mode === 'local') {
@@ -14,7 +15,9 @@ migrate(db);
 const port = Number(process.env.CRM_PORT ?? process.env.PORT ?? 4410);
 const host = process.env.CRM_HOST ?? '127.0.0.1';
 const entra = mode === 'entra' ? loadEntraConfig(process.env) : undefined;
-const server = createApp(db, mode, { entra });
+const mailKey =
+  mode === 'entra' ? loadMailKey(process.env, process.env.NODE_ENV === 'production') : null;
+const server = createApp(db, mode, { entra, mailKey });
 server.listen(port, host, () => {
   console.log(`CRM listening on http://${host}:${port} (auth: ${mode})`);
 });

@@ -36,6 +36,8 @@ export type AuthRuntime = {
   /** Entra mode: the HTTP client for Microsoft and the tenant's signing keys. */
   fetch?: Fetcher;
   keys?: KeyCache;
+  /** The 32-byte key that seals mailbox refresh tokens (CRM_MAIL_KEY); absent means Outlook connection is unavailable. */
+  mailKey?: Buffer;
 };
 
 /** Writes the sign-in upsert as a command so it is audited; only `user.signIn` accepts it. */

@@ -1,0 +1,128 @@
+import { randomUUID } from 'node:crypto';
+import type { DatabaseSync } from 'node:sqlite';
+import type { Actor, AuthRuntime } from '../auth/actor.ts';
+import { OUTLOOK_RETURN_PREFIX, beginAuthorize, consumeLogin, redeemCode } from '../auth/entra.ts';
+import { requireIdp } from '../auth/entra.ts';
+import type { Idp } from '../auth/entra.ts';
+import { verifyIdToken } from '../auth/id-token.ts';
+import { runCommand } from '../commands/index.ts';
+import { AppError } from '../errors.ts';
+import { mailAad, sealSecret } from './seal.ts';
+
+/** Read-only mail, and nothing that sends. */
+export const OUTLOOK_SCOPES = 'openid profile offline_access User.Read Mail.Read';
+export const CONSENT_CALLBACK_PATH = '/me/outlook/callback';
+const GRAPH_ME = 'https://graph.microsoft.com/v1.0/me?$select=mail,userPrincipalName';
+
+export const UNAVAILABLE_MESSAGE = 'Outlook connection is not available on this server.';
+
+/** True when this server can run the consent flow: Entra sign-in plus a mail key. */
+export function outlookAvailable(auth: AuthRuntime): boolean {
+  return Boolean(auth.entra && auth.fetch && auth.keys && auth.mailKey);
+}
+
+function requireAvailable(auth: AuthRuntime): void {
+  if (!outlookAvailable(auth)) {
+    throw new AppError(404, UNAVAILABLE_MESSAGE);
+  }
+}
+
+function userEmail(db: DatabaseSync, userId: string): string {
+  const row = db.prepare('SELECT email FROM users WHERE id = ?').get(userId) as
+    { email: string } | undefined;
+  return row?.email ?? '';
+}
+
+/** Starts consent for the signed-in user: its own state, nonce and PKCE row, tagged to that user. */
+export function beginConsent(db: DatabaseSync, auth: AuthRuntime, actor: Actor): string {
+  requireAvailable(auth);
+  return beginAuthorize(db, auth.entra!, {
+    returnTo: `${OUTLOOK_RETURN_PREFIX}${actor.id}`,
+    scope: OUTLOOK_SCOPES,
+    redirectPath: CONSENT_CALLBACK_PATH,
+    extra: { prompt: 'select_account', login_hint: userEmail(db, actor.id) },
+  });
+}
+
+type GraphMe = { mail?: unknown; userPrincipalName?: unknown };
+
+/** The mailbox address, read with the new access token. */
+async function readMailbox(fetcher: typeof fetch, accessToken: string): Promise<string> {
+  const response = await fetcher(GRAPH_ME, { headers: { Authorization: `Bearer ${accessToken}` } });
+  const body = (await response.json().catch(() => null)) as GraphMe | null;
+  const address = [body?.mail, body?.userPrincipalName].find(
+    (value): value is string => typeof value === 'string' && value.includes('@'),
+  );
+  if (!response.ok || !address) {
+    throw new AppError(502, 'Microsoft did not return your mailbox address. Please try again.');
+  }
+  return address.toLowerCase();
+}
+
+function ownOid(db: DatabaseSync, userId: string): string | null {
+  const row = db.prepare('SELECT entra_oid FROM users WHERE id = ?').get(userId) as
+    { entra_oid: string | null } | undefined;
+  return row?.entra_oid ?? null;
+}
+
+function text(value: unknown): string | null {
+  return typeof value === 'string' && value !== '' ? value : null;
+}
+
+type ConsentTokens = { idToken: string; accessToken: string; refreshToken: string };
+
+/** Redeems the code; a refresh token (offline_access) is required. */
+async function redeemTokens(idp: Idp, code: string, verifier: string): Promise<ConsentTokens> {
+  const { ok, body } = await redeemCode(idp, code, verifier, CONSENT_CALLBACK_PATH);
+  const idToken = text(body?.id_token);
+  const accessToken = text(body?.access_token);
+  const refreshToken = text(body?.refresh_token);
+  if (!ok || !idToken || !accessToken || !refreshToken) {
+    throw new AppError(400, 'Microsoft did not complete the connection', 'token_exchange_failed');
+  }
+  return { idToken, accessToken, refreshToken };
+}
+
+/** The callback: state, code exchange, id_token checks, own-account check, then `mail.connect`. */
+export async function completeConsent(
+  db: DatabaseSync,
+  auth: AuthRuntime,
+  actor: Actor,
+  params: { state: string; code: string },
+): Promise<void> {
+  requireAvailable(auth);
+  const idp = requireIdp(auth);
+  const login = consumeLogin(db, params.state, 'outlook');
+  if (login.return_to !== `${OUTLOOK_RETURN_PREFIX}${actor.id}`) {
+    throw new AppError(400, 'This sign-in has expired. Please start again.', 'bad_state');
+  }
+  const tokens = await redeemTokens(idp, params.code, login.code_verifier);
+  const { tenantId, clientId } = idp.entra;
+  const claims = await verifyIdToken(tokens.idToken, idp.keys, {
+    tenantId,
+    clientId,
+    nonce: login.nonce,
+  });
+  if (ownOid(db, actor.id) !== claims.oid) {
+    throw new AppError(
+      403,
+      'Connect your own mailbox: the Microsoft account you chose is not the one you signed in with.',
+      'wrong_account',
+    );
+  }
+  const mailbox = await readMailbox(idp.fetch, tokens.accessToken);
+  const existing = db.prepare('SELECT id FROM mail_connections WHERE user_id = ?').get(actor.id) as
+    { id: string } | undefined;
+  const id = existing?.id ?? randomUUID();
+  runCommand(db, actor, {
+    command: 'mail.connect',
+    idempotencyKey: randomUUID(),
+    input: {
+      id,
+      userId: actor.id,
+      mailbox,
+      entraOid: claims.oid,
+      sealedRefreshToken: sealSecret(tokens.refreshToken, auth.mailKey!, mailAad(actor.id, id)),
+    },
+  });
+}

@@ -32,6 +32,8 @@ export type AppOptions = {
   entra?: EntraConfig;
   /** The HTTP client for Microsoft; tests inject a fake identity provider. */
   fetch?: Fetcher;
+  /** The key that seals mailbox refresh tokens; without it the Outlook connection is unavailable. */
+  mailKey?: Buffer | null;
 };
 
 function toErrorResult(error: unknown, isApi: boolean): RouteResult {
@@ -246,6 +248,7 @@ function buildRuntime(db: DatabaseSync, mode: AuthMode, options: AppOptions): Au
     entra: options.entra,
     fetch: fetcher,
     keys: createKeyCache(options.entra.tenantId, fetcher),
+    mailKey: options.mailKey ?? undefined,
   };
 }
 

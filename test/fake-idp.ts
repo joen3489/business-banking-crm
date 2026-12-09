@@ -65,6 +65,13 @@ export class FakeIdp {
   signer: Signer;
   keysFetched = 0;
   tokenRequests = 0;
+  /** What Graph `/me` reports as the mailbox. */
+  mailbox = 'pat.banker@cu.example';
+  /** Refresh tokens Microsoft still honours; a refresh answers with a new one when `rotate` is on. */
+  validRefreshTokens = new Set<string>();
+  rotate = true;
+  lastRefreshScope = '';
+  private issued = 0;
   private readonly codes = new Map<string, { idToken: string; challenge: string }>();
 
   constructor(signer: Signer = makeSigner()) {
@@ -91,10 +98,37 @@ export class FakeIdp {
       this.tokenRequests += 1;
       return this.token(new URLSearchParams(String(init?.body ?? '')));
     }
+    if (url.startsWith('https://graph.microsoft.com/v1.0/me?')) {
+      return Response.json({ mail: this.mailbox, userPrincipalName: this.mailbox });
+    }
     return new Response('not found', { status: 404 });
   };
 
+  private nextRefreshToken(): string {
+    this.issued += 1;
+    const token = `refresh-token-${this.issued}`;
+    this.validRefreshTokens.add(token);
+    return token;
+  }
+
+  private refresh(form: URLSearchParams): Response {
+    const old = form.get('refresh_token') ?? '';
+    this.lastRefreshScope = form.get('scope') ?? '';
+    if (!this.validRefreshTokens.has(old)) {
+      return Response.json({ error: 'invalid_grant' }, { status: 400 });
+    }
+    const body: Record<string, unknown> = { access_token: `access-${old}`, expires_in: 3600 };
+    if (this.rotate) {
+      this.validRefreshTokens.delete(old);
+      body.refresh_token = this.nextRefreshToken();
+    }
+    return Response.json(body);
+  }
+
   private token(form: URLSearchParams): Response {
+    if (form.get('grant_type') === 'refresh_token') {
+      return this.refresh(form);
+    }
     const entry = this.codes.get(form.get('code') ?? '');
     const verifier = form.get('code_verifier') ?? '';
     const challenge = createHash('sha256').update(verifier).digest('base64url');
@@ -102,10 +136,16 @@ export class FakeIdp {
       entry !== undefined &&
       form.get('client_secret') === CLIENT_SECRET &&
       form.get('client_id') === CLIENT_ID &&
-      form.get('redirect_uri') === `${ORIGIN}/auth/callback` &&
+      [`${ORIGIN}/auth/callback`, `${ORIGIN}/me/outlook/callback`].includes(
+        form.get('redirect_uri') ?? '',
+      ) &&
       entry.challenge === challenge;
     return valid
-      ? Response.json({ id_token: entry.idToken })
+      ? Response.json({
+          id_token: entry.idToken,
+          access_token: 'access-token-1',
+          refresh_token: this.nextRefreshToken(),
+        })
       : Response.json({ error: 'invalid_grant' }, { status: 400 });
   }
 }
