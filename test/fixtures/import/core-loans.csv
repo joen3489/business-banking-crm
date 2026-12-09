@@ -1,0 +1,3 @@
+loan_number,borrower_member_number,borrower_name,original_amount,balance,rate,maturity,status,closed_on,officer_email,account_number
+L-1001,0001234,,"$500,000","$420,500.25",6.25%,2030-01-01,active,,test-banker@example.test,000111222
+L-1002,,Birch & Sons Inc,"$75,000",,7,2026-06-30,paid_off,2026-05-01,,000333444

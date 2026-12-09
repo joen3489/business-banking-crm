@@ -17,6 +17,7 @@ The credit union's internal CRM for business banking: companies, contacts and th
 - [activities](docs/activities.md): the timeline of calls, meetings and notes.
 - [tasks](docs/tasks.md): tasks, the task queue and the Today page.
 - [directory](docs/directory.md): companies, contacts, emails and phones, and roles at companies.
+- [import](docs/import.md): CSV import with dry run, source records and duplicate listing.
 - [deals](docs/deals.md): pipelines, stages, deals and deal history.
 - [loans](docs/loans.md): loans, guarantors, booking from a won deal and key dates.
 - [members](docs/members.md): memberships and lifecycle, the Members list, search and duplicates.

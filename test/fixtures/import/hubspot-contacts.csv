@@ -1,0 +1,3 @@
+Record ID,First name,Last name,Email,Phone,Job title,Associated company record ID
+201,Pat,Example,pat@acmewidgets.test,555-010-3000,Owner,101
+202,Patricia,Example,PAT@acmewidgets.test,,CFO,101

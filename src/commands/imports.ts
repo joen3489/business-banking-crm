@@ -1,4 +1,165 @@
-import type { CommandRegistry } from './gateway.ts';
+import type { DatabaseSync } from 'node:sqlite';
+import { z } from 'zod';
+import { AppError } from '../errors.ts';
+import { KINDS } from '../import/mappings.ts';
+import type { Kind } from '../import/mappings.ts';
+import { defineCommand, runNested } from './gateway.ts';
+import type { AuditEntry, CommandRegistry, HandlerContext, HandlerOutcome } from './gateway.ts';
+import { ADMIN_ONLY, idField } from './shared.ts';
 
-/** B11: this module's commands, spread into the registry in index.ts. */
-export const importCommands: CommandRegistry = {};
+type Data = Record<string, unknown>;
+
+/** The table each kind's records live in. */
+const TABLES: Record<Kind, string> = {
+  companies: 'companies',
+  contacts: 'contacts',
+  memberships: 'memberships',
+  deals: 'deals',
+  loans: 'loans',
+};
+
+type Run = (command: string, input: Data, version?: number) => { id: string; version: number };
+
+function companySteps(data: Data, run: Run): string {
+  const { ownerId, ...fields } = data;
+  const created = run('company.create', { ...fields, confirmDuplicate: true });
+  if (ownerId) {
+    run('company.setOwner', { id: created.id, ownerId }, created.version);
+  }
+  return created.id;
+}
+
+function contactSteps(data: Data, run: Run): string {
+  return run('contact.create', { ...data, confirmDuplicate: true }).id;
+}
+
+function membershipSteps(data: Data, run: Run): string {
+  const { closedOn, ...fields } = data;
+  const opened = run('membership.open', fields);
+  if (closedOn) {
+    run('membership.close', { id: opened.id, closedOn }, opened.version);
+  }
+  return opened.id;
+}
+
+function dealSteps(data: Data, run: Run): string {
+  const created = run('deal.create', {
+    companyId: data.companyId,
+    pipelineId: data.pipelineId,
+    name: data.name,
+    product: 'other',
+    requestedAmountCents: data.amountCents,
+    expectedCloseOn: data.closeDate,
+    ownerId: data.ownerId ?? null,
+    primaryContactId: data.primaryContactId,
+  });
+  if (data.stageKind === 'won') {
+    run('deal.win', { id: created.id, closedOn: data.closeDate }, created.version);
+  } else {
+    moveToStage(created, data, run);
+  }
+  return created.id;
+}
+
+function moveToStage(created: { id: string; version: number }, data: Data, run: Run): void {
+  try {
+    run('deal.move', { id: created.id, stageId: data.stageId }, created.version);
+  } catch (error) {
+    // The pipeline's first stage is where a new deal already sits.
+    if (!(error instanceof AppError) || error.status !== 409) {
+      throw error;
+    }
+  }
+}
+
+function loanSteps(data: Data, run: Run): string {
+  const open = data.status === 'pending' ? 'pending' : 'booked';
+  const created = run('loan.create', {
+    loanNumber: data.loanNumber,
+    borrowerCompanyId: data.borrowerCompanyId,
+    product: 'other',
+    originalAmountCents: data.originalAmountCents,
+    rateBasisPoints: data.rateBasisPoints,
+    maturityOn: data.maturityOn,
+    status: open,
+    officerId: data.officerId,
+  });
+  let version = created.version;
+  if (data.balanceCents !== null && data.balanceCents !== undefined) {
+    const balance = run(
+      'loan.updateBalance',
+      { id: created.id, currentBalanceCents: data.balanceCents, balanceAsOf: data.balanceAsOf },
+      version,
+    );
+    version = balance.version;
+  }
+  if (data.closedOn) {
+    run('loan.close', { id: created.id, status: data.status, closedOn: data.closedOn }, version);
+  }
+  return created.id;
+}
+
+const STEPS: Record<Kind, (data: Data, run: Run) => string> = {
+  companies: companySteps,
+  contacts: contactSteps,
+  memberships: membershipSteps,
+  deals: dealSteps,
+  loans: loanSteps,
+};
+
+/** Claims the source record for the new row; an import row starts as `manual` and is marked here. */
+function linkSource(db: DatabaseSync, kind: Kind, sourceRecordId: string, id: string): void {
+  const table = TABLES[kind];
+  const extra = kind === 'deals' ? ", origin = 'import'" : '';
+  db.prepare(`UPDATE ${table} SET source_record_id = ?${extra} WHERE id = ?`).run(
+    sourceRecordId,
+    id,
+  );
+  db.prepare("UPDATE source_records SET record_id = ? WHERE id = ? AND record_id = ''").run(
+    id,
+    sourceRecordId,
+  );
+}
+
+function auditOf(step: HandlerOutcome): AuditEntry {
+  const { recordType, recordId, before, after } = step;
+  return { recordType, recordId, before, after };
+}
+
+type Input = { kind: Kind; sourceRecordId: string; data: Data };
+
+function importRow({ db, actor, input, now, registry }: HandlerContext<Input>): HandlerOutcome {
+  if (!registry) {
+    throw new AppError(500, 'The import needs the command registry');
+  }
+  const audits: HandlerOutcome[] = [];
+  const run: Run = (command, data, version) => {
+    const done = runNested(db, actor, command, registry, data, version, now);
+    audits.push(done);
+    return done.result as { id: string; version: number };
+  };
+  const id = STEPS[input.kind](input.data, run);
+  linkSource(db, input.kind, input.sourceRecordId, id);
+  const [main, ...rest] = audits;
+  if (!main) {
+    throw new AppError(500, 'The import wrote nothing');
+  }
+  const related: AuditEntry[] = [
+    ...rest.map(auditOf),
+    ...audits.flatMap((entry) => entry.related ?? []),
+  ];
+  return { ...main, result: { id, kind: input.kind }, related };
+}
+
+const importRowCommand = defineCommand({
+  schema: z.strictObject({
+    kind: z.enum(KINDS),
+    sourceRecordId: idField,
+    data: z.record(z.string(), z.unknown()),
+  }),
+  roles: ADMIN_ONLY,
+  handler: importRow,
+});
+
+/** B11: `import.row` creates one imported record through the ordinary commands and links its source record. */
+export const importCommands: CommandRegistry = { 'import.row': importRowCommand };

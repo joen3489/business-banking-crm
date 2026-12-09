@@ -1,0 +1,3 @@
+member_number,holder_type,holder_name,opened_on,closed_on,branch_code
+0001234,company,Acme Widgets LLC,2015-04-01,,Main
+0005678,company,Birch & Sons Inc,2018-06-30,2024-01-31,Main

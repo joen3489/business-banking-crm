@@ -10,6 +10,7 @@
   "scripts": {
     "start": "node src/server.ts",
     "dev": "CRM_AUTH_MODE=local NODE_ENV=development node src/server.ts",
+    "import": "node src/import/cli.ts",
     "restore-drill": "sh deploy/restore-drill.sh",
     "test": "node --test \"test/**/*.test.ts\"",
     "verify": "prettier --check . && eslint . && tsc --noEmit && npm test"

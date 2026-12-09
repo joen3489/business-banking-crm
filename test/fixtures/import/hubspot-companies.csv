@@ -1,0 +1,4 @@
+Record ID,Company name,Domain,Phone,City,State,Postal code,Industry,Annual revenue,Number of employees,Company owner email,Tax ID
+101,Acme Widgets LLC,acmewidgets.test,555-010-2000,Springfield,IL,62701,Manufacturing,"$1,250,000",12,test-banker@example.test,12-3456789
+102,"Birch & Sons, Inc.",birch.test,,Peoria,IL,61602,Retail,,4,nobody@example.test,98-7654321
+103,ACME widgets llc,,,,,,,,,,
