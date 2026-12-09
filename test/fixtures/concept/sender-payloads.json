@@ -1,0 +1,52 @@
+[
+  {
+    "schemaVersion": 1,
+    "caseId": "bb_qa",
+    "updatedAt": "2026-10-26T13:00:00Z",
+    "track": "sba",
+    "stage": "saved",
+    "outcome": {
+      "status": "active"
+    },
+    "contact": {
+      "firstName": "Pat",
+      "email": "pat@example.com"
+    },
+    "business": {
+      "name": "Test & Co",
+      "entityType": "LLC",
+      "annualRevenueCents": 120000000,
+      "employees": 12
+    },
+    "amountCents": 50000000,
+    "summary": "Business Banking Concept | bb_qa | SBA | saved\nApplicant: Pat | pat@example.com\nSelf-reported information; not verified or a credit decision.\nWorking purpose: general (inferred from topic and stated goal)\nStated by applicant:\n- Business name: Test & Co\n- Amount you’d like to borrow: $500,000\n- Approximate annual revenue: $1.2M\n- Number of employees: 12 people\n- Business structure: LLC\nStill to clarify: What you want to accomplish; Operating history; Dedicated business bank account; Timing; Franchise, if any; Existing SBA debt (including EIDL); Business collateral; Personal collateral; Credit, self-reported range; What the money would pay for; Your existing business debt; Owners and ownership split; Owners’ U.S. citizenship; Federal taxes and federal loans current; Business location\nOptions to discuss (categories only, fit not assessed): To be identified\nPreparation checklist:\n[To prepare] Business tax returns, last 3 years\n[To prepare] Current P&L and balance sheet (within 120 days)\n[To prepare] Business debt schedule\n[To prepare] Personal tax returns, last 3 years (owners of 20% or more)\n[To prepare] Personal financial statement (SBA Form 413) for owners of 20% or more\n[To prepare] Organizational documents (articles, operating agreement or bylaws)\n[To prepare] Business plan or executive summary\n[To prepare] Cash flow projections, 1 to 2 years\n[To prepare] Résumé of key management\n[To prepare] Business licenses and permits\n[To prepare] Schedule of business insurance\n[To prepare] SBA Form 1919 (Borrower Information Form)\n[To prepare] Government-issued photo ID for owners of 20% or more\n[To prepare] Citizenship documentation for every owner\nMeeting: not booked\nApplicant consent: 2026-10-26T12:30:00Z\nTraffic: test",
+    "transcriptExcerpt": "Visitor: <script>unsafe</script> hello\n\nAI banking guide: Welcome.",
+    "roomPath": "/room/bb_qa?access=banker",
+    "memoPath": "/memo/bb_qa?access=banker"
+  },
+  {
+    "schemaVersion": 1,
+    "caseId": "bb_qa2",
+    "updatedAt": "2026-10-26T13:00:00Z",
+    "track": "financing",
+    "stage": "saved",
+    "outcome": {
+      "status": "active"
+    },
+    "contact": {
+      "firstName": "Pat",
+      "email": "pat@example.com"
+    },
+    "business": {
+      "name": "Test & Co",
+      "entityType": "LLC",
+      "annualRevenueCents": 120000000,
+      "employees": 12
+    },
+    "amountCents": 50000000,
+    "summary": "Business Banking Concept | bb_qa | FINANCING | saved\nApplicant: Pat | pat@example.com\nSelf-reported information; not verified or a credit decision.\nWorking purpose: general (inferred from topic and stated goal)\nStated by applicant:\n- Business name: Test & Co\n- Amount you’d like to borrow: $500,000\n- Approximate annual revenue: $1.2M\n- Number of employees: 12 people\n- Business structure: LLC\nStill to clarify: What you want to accomplish; Operating history; Dedicated business bank account; Timing; Franchise, if any; Existing SBA debt (including EIDL); Business collateral; Personal collateral; Credit, self-reported range; What the money would pay for; Your existing business debt; Owners and ownership split; Business location\nOptions to discuss (categories only, fit not assessed): To be identified\nPreparation checklist:\n[To prepare] Business tax returns, last 3 years\n[To prepare] Current P&L and balance sheet (within 120 days)\n[To prepare] Business debt schedule\n[To prepare] Personal tax returns, last 3 years (owners of 20% or more)\n[To prepare] Personal financial statement for each owner\n[To prepare] Organizational documents (articles, operating agreement or bylaws)\n[To prepare] Business plan or executive summary\n[To prepare] Cash flow projections, 1 to 2 years\n[To prepare] Résumé of key management\n[To prepare] Business licenses and permits\n[To prepare] Schedule of business insurance\n[To prepare] Government-issued photo ID for owners of 20% or more\nMeeting: not booked\nApplicant consent: 2026-10-26T12:30:00Z\nTraffic: test",
+    "transcriptExcerpt": "Visitor: <script>unsafe</script> hello\n\nAI banking guide: Welcome.",
+    "roomPath": "/room/bb_qa?access=banker",
+    "memoPath": "/memo/bb_qa?access=banker"
+  }
+]

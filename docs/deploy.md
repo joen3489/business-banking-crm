@@ -18,6 +18,9 @@ The pilot runs as its own Railway service (root directory `crm`, separate from t
 | `CRM_MAIL_KEY` | yes | Base64 of 32 random bytes (`openssl rand -base64 32`); seals Outlook refresh tokens. The service refuses to start without it (see `docs/mail.md`). |
 | `CRM_STAFF_EMAIL_DOMAINS` | yes | Comma-separated credit union email domains; mail only among these is internal and never logged. The service refuses to start in Entra mode without it. |
 | `CRM_MAIL_SYNC` | no | `1` starts the five-minute Outlook sync. |
+| `CRM_CONCEPT_SECRET` | for intake | At least 32 bytes; shared with the concept app as its `CRM_INTAKE_SECRET`. Without it `/api/intake/concept` answers 503. |
+| `CRM_CONCEPT_SECRET_PREVIOUS` | no | The previous secret, accepted during rotation. |
+| `CRM_CONCEPT_ORIGIN` | for intake | The concept app's https origin; room and memo links are built on it. |
 | `CRM_DB_PATH` | no | `/data/workspace.db` (set by the image). |
 | `LITESTREAM_BUCKET`, `LITESTREAM_ENDPOINT`, `LITESTREAM_ACCESS_KEY_ID`, `LITESTREAM_SECRET_ACCESS_KEY` | yes | The backup bucket and an API token for it. `LITESTREAM_PATH` defaults to `workspace`. |
 
