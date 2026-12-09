@@ -33,47 +33,77 @@ export class AccessTokenUnavailableError extends Error {
 
 type Stored = { user_id: string; status: string; sealed_refresh_token: string | null };
 
+/** The stored token of a connection whose user is still active. */
 function readStored(db: DatabaseSync, connectionId: string): Stored | undefined {
   return db
     .prepare(
       `SELECT c.user_id, c.status, t.sealed_refresh_token
-       FROM mail_connections c LEFT JOIN mail_tokens t ON t.connection_id = c.id
+       FROM mail_connections c
+       JOIN users u ON u.id = c.user_id AND u.status = 'active'
+       LEFT JOIN mail_tokens t ON t.connection_id = c.id
        WHERE c.id = ?`,
     )
     .get(connectionId) as Stored | undefined;
 }
 
-function pauseForReconnect(db: DatabaseSync, connectionId: string): never {
-  runCommand(db, MAIL_ACTOR, {
-    command: 'mail.pause',
-    idempotencyKey: randomUUID(),
-    input: { id: connectionId, reason: RECONNECT_REASON },
-  });
+/** Pauses an active connection; one already paused or disconnected is left as it is. */
+function pauseForReconnect(db: DatabaseSync, connectionId: string, reason: string): never {
+  const row = db.prepare('SELECT status FROM mail_connections WHERE id = ?').get(connectionId) as
+    { status: string } | undefined;
+  if (row?.status === 'active') {
+    runCommand(db, MAIL_ACTOR, {
+      command: 'mail.pause',
+      idempotencyKey: randomUUID(),
+      input: { id: connectionId, reason },
+    });
+  }
   throw new ReconnectNeededError(connectionId);
 }
 
-type Rotation = { connectionId: string; aad: string; current: string; key: Buffer };
+type Rotation = { connectionId: string; aad: string; currentSealed: string; key: Buffer };
 
-/** A refresh may hand back a new refresh token; it replaces the old one, sealed. */
+/** A refresh may hand back a new refresh token; it replaces the old one, only if that is still stored. */
 function storeRotated(db: DatabaseSync, rotation: Rotation, body: Record<string, unknown>): void {
   const next = body.refresh_token;
-  if (typeof next !== 'string' || next === rotation.current) {
+  if (typeof next !== 'string') {
     return;
   }
   db.prepare(
-    'UPDATE mail_tokens SET sealed_refresh_token = ?, updated_at = ? WHERE connection_id = ?',
+    `UPDATE mail_tokens SET sealed_refresh_token = ?, updated_at = ?
+     WHERE connection_id = ? AND sealed_refresh_token = ?`,
   ).run(
     sealSecret(next, rotation.key, rotation.aad),
     new Date().toISOString(),
     rotation.connectionId,
+    rotation.currentSealed,
   );
 }
 
 export type AccessToken = { accessToken: string; expiresAt: string };
 
+const REAUTH_ERRORS = ['invalid_grant', 'interaction_required', 'consent_required'];
+function needsReauth(body: Record<string, unknown> | null): boolean {
+  return typeof body?.error === 'string' && REAUTH_ERRORS.includes(body.error);
+}
+
+const UNREADABLE_REASON = 'Stored token unreadable';
+
+function unsealOrPause(db: DatabaseSync, connectionId: string, stored: Stored, key: Buffer) {
+  try {
+    return openSecret(
+      stored.sealed_refresh_token ?? '',
+      key,
+      mailAad(stored.user_id, connectionId),
+    );
+  } catch {
+    return pauseForReconnect(db, connectionId, UNREADABLE_REASON);
+  }
+}
+
 /**
  * A fresh Graph access token for a connection, from its sealed refresh token. A rotated refresh
- * token is sealed and stored; `invalid_grant` pauses the connection with "Reconnect needed".
+ * token is sealed and stored; `invalid_grant`, `interaction_required`, `consent_required` or an
+ * unreadable stored token pause the connection.
  */
 export async function accessTokenFor(
   db: DatabaseSync,
@@ -84,20 +114,21 @@ export async function accessTokenFor(
   if (stored?.status !== 'active' || !stored.sealed_refresh_token) {
     throw new AccessTokenUnavailableError('The Outlook connection is not active');
   }
-  const aad = mailAad(stored.user_id, connectionId);
-  const refreshToken = openSecret(stored.sealed_refresh_token, deps.mailKey, aad);
+  const refreshToken = unsealOrPause(db, connectionId, stored, deps.mailKey);
   const { ok, body } = await postToTokenEndpoint(deps, {
     grant_type: 'refresh_token',
     refresh_token: refreshToken,
     scope: OUTLOOK_SCOPES,
   });
-  if (body?.error === 'invalid_grant') {
-    return pauseForReconnect(db, connectionId);
+  if (needsReauth(body)) {
+    return pauseForReconnect(db, connectionId, RECONNECT_REASON);
   }
   if (!ok || typeof body?.access_token !== 'string') {
     throw new AccessTokenUnavailableError('Microsoft did not return an access token');
   }
-  storeRotated(db, { connectionId, aad, current: refreshToken, key: deps.mailKey }, body);
+  const aad = mailAad(stored.user_id, connectionId);
+  const currentSealed = stored.sealed_refresh_token;
+  storeRotated(db, { connectionId, aad, currentSealed, key: deps.mailKey }, body);
   const seconds = typeof body.expires_in === 'number' ? body.expires_in : 3600;
   return {
     accessToken: body.access_token,

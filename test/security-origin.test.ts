@@ -36,3 +36,18 @@ test('a request without an Origin header needs Sec-Fetch-Site same-origin', () =
   assert.doesNotThrow(() => assertSameOrigin(request({ 'sec-fetch-site': 'same-origin' })));
   assert.throws(() => assertSameOrigin(request({})), /Missing Origin header/);
 });
+
+test('with an expected origin the Origin header is compared to it, not to Host', () => {
+  const expected = 'https://crm.example.test';
+  const behindProxy = (origin: string) => request({ origin, host: 'internal:4410' });
+  assert.doesNotThrow(() => assertSameOrigin(behindProxy('https://crm.example.test'), expected));
+  assert.throws(
+    () => assertSameOrigin(behindProxy('https://internal:4410'), expected),
+    /Cross-origin request refused/,
+  );
+  assert.throws(
+    () => assertSameOrigin(request({ origin: 'http://crm.example.test' }), expected),
+    /Cross-origin request refused/,
+  );
+  assert.throws(() => assertSameOrigin(request({ origin: 'not a url' }), expected), /Cross-origin/);
+});

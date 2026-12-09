@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../auth/actor.ts';
 import { AppError } from '../errors.ts';
 import { defineCommand } from './gateway.ts';
-import { WRITERS, idField, reload, updateRow } from './shared.ts';
+import { ADMIN_ONLY, WRITERS, idField, reload, updateRow } from './shared.ts';
 import type { Row } from './shared.ts';
 
 /** The actor token refresh and sync run as; its admin role lets it pause any connection. */
@@ -12,6 +12,14 @@ export const MAIL_ACTOR: Actor = {
   name: 'Mail sync',
   role: 'admin',
   via: 'system:mail',
+};
+
+/** The only actor that may run `mail.connect`: the consent callback, after its own checks. */
+export const MAIL_CONNECT_ACTOR: Actor = {
+  id: 'system:mail-connect',
+  name: 'Mail consent',
+  role: 'admin',
+  via: 'system:mail-connect',
 };
 
 type ConnectionRow = Row & {
@@ -39,17 +47,28 @@ const connectSchema = z.strictObject({
   sealedRefreshToken: z.string().startsWith('v1:'),
 });
 
+function requireBoundOid(db: DatabaseSync, userId: string, entraOid: string): void {
+  const owner = db
+    .prepare("SELECT 1 FROM users WHERE id = ? AND entra_oid = ? AND status = 'active'")
+    .get(userId, entraOid);
+  if (!owner) {
+    throw new AppError(403, 'Connect your own mailbox');
+  }
+}
+
 /**
- * Records a consented mailbox. Only the user themself may connect. The sealed token goes to
- * `mail_tokens`; the audited outcome is the connection row alone.
+ * Records a consented mailbox. Only the consent callback may run it, as `system:mail-connect`, and
+ * the oid must be the one bound to the user. The sealed token goes to `mail_tokens`; the audited
+ * outcome is the connection row alone.
  */
 export const mailConnect = defineCommand({
   schema: connectSchema,
-  roles: WRITERS,
+  roles: ADMIN_ONLY,
   handler: ({ db, actor, input, now }) => {
-    if (actor.id !== input.userId) {
-      throw new AppError(403, 'Connect your own mailbox');
+    if (actor.id !== MAIL_CONNECT_ACTOR.id) {
+      throw new AppError(403, 'Only the Outlook consent flow may run mail.connect');
     }
+    requireBoundOid(db, input.userId, input.entraOid);
     const before = db
       .prepare('SELECT * FROM mail_connections WHERE user_id = ?')
       .get(input.userId) as ConnectionRow | undefined;
@@ -100,10 +119,10 @@ export const mailDisconnect = defineCommand({
   },
 });
 
-/** Pauses a connection with a reason shown to the banker; the token that no longer works is deleted. */
+/** Pauses a connection (admins and `system:mail`) with a reason shown to the banker; the token that no longer works is deleted. */
 export const mailPause = defineCommand({
   schema: z.strictObject({ id: idField, reason: z.string().trim().min(1).max(200) }),
-  roles: WRITERS,
+  roles: ADMIN_ONLY,
   handler: ({ db, actor, input, now }) => {
     const before = ownConnection(db, actor, input.id);
     if (before.status === 'disconnected') {

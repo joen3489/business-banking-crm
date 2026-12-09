@@ -105,6 +105,13 @@ function lookupCommand(registry: CommandRegistry, command: string) {
   return definition as unknown as CommandDefinition<unknown>;
 }
 
+/** First check of every command, before input, version or receipts: a caller without the role learns nothing. */
+function requireRole(definition: CommandDefinition<unknown>, actor: Actor, command: string): void {
+  if (!(definition.roles as readonly string[]).includes(actor.role)) {
+    throw new AppError(403, `Role ${actor.role} may not run ${command}`);
+  }
+}
+
 export function checkVersion(
   db: DatabaseSync,
   definition: CommandDefinition<unknown>,
@@ -192,6 +199,8 @@ function runInTransaction(
   request: CommandRequest,
   registry: CommandRegistry,
 ): unknown {
+  const definition = lookupCommand(registry, request.command);
+  requireRole(definition, actor, request.command);
   const hash = hashRequest(actor, request);
   const receipt = findReceipt(db, actor.id, request.idempotencyKey, hash);
   if (receipt) {
@@ -231,10 +240,8 @@ export function runNested(
   now: string,
 ): HandlerOutcome {
   const definition = lookupCommand(registry, command);
+  requireRole(definition, actor, command);
   const input = validateInput(definition, rawInput);
-  if (!(definition.roles as readonly string[]).includes(actor.role)) {
-    throw new AppError(403, `Role ${actor.role} may not run ${command}`);
-  }
   checkSourceRecord(db, actor, input);
   checkVersion(db, definition, input, expectedVersion);
   return definition.handler({ db, actor, input, now, registry });

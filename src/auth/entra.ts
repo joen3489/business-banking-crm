@@ -7,10 +7,12 @@ import type { AuthRuntime, EntraConfig, Role } from './actor.ts';
 import { verifyIdToken } from './id-token.ts';
 import type { IdTokenClaims } from './id-token.ts';
 import type { Fetcher, KeyCache } from './jwks.ts';
+import { browserMatches, newBrowserToken } from './cookies.ts';
 import { hashToken } from './sessions.ts';
 
 const LOGIN_MINUTES = 10;
 const SCOPES = 'openid profile';
+const MAX_OPEN_LOGINS = 1000;
 
 export const NO_ACCESS_MESSAGE = 'Your account has not been given access to the CRM';
 
@@ -62,21 +64,30 @@ export type AuthorizeRequest = {
   extra?: Record<string, string>;
 };
 
-/** Records a login in flight (sign-in or Outlook consent) and returns the Microsoft authorize URL. */
+export type BegunLogin = {
+  /** The Microsoft authorize URL to send the browser to. */
+  url: string;
+  /** The random value for the browser's `crm_login` cookie; only its hash is stored. */
+  browserToken: string;
+};
+
+/** Records a login in flight (sign-in or Outlook consent) bound to the browser that started it. */
 export function beginAuthorize(
   db: DatabaseSync,
   entra: EntraConfig,
   request: AuthorizeRequest,
-): string {
+): BegunLogin {
   const state = randomBytes(32).toString('base64url');
   const nonce = randomBytes(32).toString('base64url');
   const verifier = randomBytes(48).toString('base64url');
+  const browserToken = newBrowserToken();
   const now = new Date();
   const expires = new Date(now.getTime() + LOGIN_MINUTES * 60 * 1000);
   db.prepare('DELETE FROM oidc_logins WHERE expires_at <= ?').run(now.toISOString());
   db.prepare(
-    `INSERT INTO oidc_logins (state_hash, nonce, code_verifier, return_to, created_at, expires_at)
-     VALUES (?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO oidc_logins
+       (state_hash, nonce, code_verifier, return_to, created_at, expires_at, browser_hash)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     hashToken(state),
     nonce,
@@ -84,6 +95,7 @@ export function beginAuthorize(
     request.returnTo,
     now.toISOString(),
     expires.toISOString(),
+    hashToken(browserToken),
   );
   const query = new URLSearchParams({
     client_id: entra.clientId,
@@ -97,11 +109,19 @@ export function beginAuthorize(
     code_challenge_method: 'S256',
     ...request.extra,
   });
-  return `${authority(entra)}/oauth2/v2.0/authorize?${query.toString()}`;
+  return { url: `${authority(entra)}/oauth2/v2.0/authorize?${query.toString()}`, browserToken };
 }
 
-/** Records a sign-in in flight and returns the Microsoft authorize URL to send the browser to. */
-export function beginLogin(db: DatabaseSync, entra: EntraConfig, returnTo: string): string {
+/**
+ * Records a sign-in in flight. Expired logins are deleted first; more than 1,000 open ones is a 429,
+ * so anonymous starts cannot fill the table.
+ */
+export function beginLogin(db: DatabaseSync, entra: EntraConfig, returnTo: string): BegunLogin {
+  db.prepare('DELETE FROM oidc_logins WHERE expires_at <= ?').run(new Date().toISOString());
+  const open = db.prepare('SELECT count(*) AS n FROM oidc_logins').get() as { n: number };
+  if (open.n > MAX_OPEN_LOGINS) {
+    throw new AppError(429, 'Too many sign-ins are in progress. Please try again shortly.');
+  }
   return beginAuthorize(db, entra, {
     returnTo: safeReturnTo(returnTo),
     scope: SCOPES,
@@ -114,6 +134,7 @@ export type StoredLogin = {
   code_verifier: string;
   return_to: string;
   expires_at: string;
+  browser_hash: string | null;
 };
 
 /** An Outlook consent login stores `outlook:<user id>`; a sign-in stores a local path. */
@@ -121,18 +142,21 @@ export const OUTLOOK_RETURN_PREFIX = 'outlook:';
 
 /**
  * Uses up a login: the row is deleted whether or not it has expired, so a state works once. A state
- * started by the other flow is refused.
+ * started by the other flow, or by another browser (its `crm_login` cookie does not match), is refused.
  */
 export function consumeLogin(
   db: DatabaseSync,
   state: string,
-  purpose: 'sign-in' | 'outlook' = 'sign-in',
+  purpose: 'sign-in' | 'outlook',
+  browserToken: string | undefined,
 ): StoredLogin {
   const row = db
     .prepare('DELETE FROM oidc_logins WHERE state_hash = ? RETURNING *')
     .get(hashToken(state)) as StoredLogin | undefined;
   const isOutlook = row?.return_to.startsWith(OUTLOOK_RETURN_PREFIX) === true;
-  if (!row || isOutlook !== (purpose === 'outlook') || row.expires_at <= new Date().toISOString()) {
+  const wrongFlow = isOutlook !== (purpose === 'outlook');
+  const expired = !row || row.expires_at <= new Date().toISOString();
+  if (!row || wrongFlow || expired || !browserMatches(row.browser_hash, browserToken)) {
     throw new AppError(400, 'This sign-in has expired. Please start again.', 'bad_state');
   }
   return row;
@@ -214,10 +238,10 @@ export type CompletedLogin = { userId: string; returnTo: string };
 export async function completeLogin(
   db: DatabaseSync,
   auth: AuthRuntime,
-  params: { state: string; code: string },
+  params: { state: string; code: string; browserToken: string | undefined },
 ): Promise<CompletedLogin> {
   const idp = requireIdp(auth);
-  const login = consumeLogin(db, params.state);
+  const login = consumeLogin(db, params.state, 'sign-in', params.browserToken);
   const idToken = await exchangeCode(idp, params.code, login.code_verifier);
   const { tenantId, clientId } = idp.entra;
   const claims = await verifyIdToken(idToken, idp.keys, { tenantId, clientId, nonce: login.nonce });

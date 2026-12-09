@@ -16,25 +16,37 @@ export const SECURITY_HEADERS: Record<string, string> = {
   'Strict-Transport-Security': 'max-age=31536000',
 };
 
-/** Refuses a POST unless it comes from this server's own origin. */
-export function assertSameOrigin(req: IncomingMessage): void {
+/**
+ * Refuses a POST unless it comes from this server's own origin. With `expectedOrigin` (entra mode:
+ * the configured public origin) the Origin header is compared with it; otherwise with the Host header.
+ */
+export function assertSameOrigin(req: IncomingMessage, expectedOrigin?: string): void {
   const origin = req.headers.origin;
   // Under Referrer-Policy: no-referrer, browsers send `Origin: null` on same-origin form posts.
   // Treat it as absent, so Sec-Fetch-Site (which pages cannot set) decides below.
   if (origin && origin !== 'null') {
-    let originHost: string | undefined;
-    try {
-      originHost = new URL(origin).host;
-    } catch {
-      originHost = undefined;
-    }
-    if (originHost !== req.headers.host) {
+    if (!originMatches(req, origin, expectedOrigin)) {
       throw new AppError(403, 'Cross-origin request refused');
     }
     return;
   }
   if (req.headers['sec-fetch-site'] !== 'same-origin') {
     throw new AppError(403, 'Missing Origin header');
+  }
+}
+
+function originMatches(
+  req: IncomingMessage,
+  origin: string,
+  expectedOrigin: string | undefined,
+): boolean {
+  try {
+    const parsed = new URL(origin);
+    return expectedOrigin === undefined
+      ? parsed.host === req.headers.host
+      : parsed.origin === expectedOrigin;
+  } catch {
+    return false;
   }
 }
 

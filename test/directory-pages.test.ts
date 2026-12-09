@@ -30,7 +30,7 @@ async function withClient(
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const headers = { cookie: `crm_session=${token}`, origin: base };
+  const headers = { cookie: `crm_session=${token}`, origin: 'http://x.test' };
   const read = async (response: Response): Promise<Reply> => ({
     status: response.status,
     text: await response.text(),

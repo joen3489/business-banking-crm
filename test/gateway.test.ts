@@ -257,3 +257,35 @@ test('runNested validates, checks role and version, and writes no receipt or aud
   assert.equal(count(db, 'receipts'), 0);
   assert.equal(count(db, 'audit_log'), 0);
 });
+
+test('the role check comes first: no input, version or receipt detail leaks to the wrong role', () => {
+  const db = freshDatabase();
+  const { id } = runCommand(db, ADMIN, create('k1')) as { id: string };
+  const rename = (key: string, input: unknown, expectedVersion?: number) => ({
+    command: 'branch.rename',
+    idempotencyKey: key,
+    input,
+    expectedVersion,
+  });
+  assert.equal(
+    statusOf(() => runCommand(db, ANALYST, rename('a', { nonsense: true }))),
+    403,
+  );
+  assert.equal(
+    statusOf(() => runCommand(db, ANALYST, rename('b', { id, name: 'X' }, 99))),
+    403,
+  );
+  assert.equal(
+    statusOf(() => runCommand(db, ANALYST, rename('c', { id, name: 'X' }, 1))),
+    403,
+  );
+  const replayed = { ...create('k1') };
+  assert.equal(
+    statusOf(() => runCommand(db, ANALYST, replayed)),
+    403,
+  );
+  assert.equal(
+    statusOf(() => runCommand(db, ADMIN, rename('d', { nonsense: true }))),
+    400,
+  );
+});

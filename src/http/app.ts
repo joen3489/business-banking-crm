@@ -80,8 +80,9 @@ async function checkPost(
   session: CurrentSession,
   readBody: () => Promise<string>,
   raw: boolean,
+  expectedOrigin: string | undefined,
 ): Promise<void> {
-  assertSameOrigin(req);
+  assertSameOrigin(req, expectedOrigin);
   if (!raw) {
     await assertCsrf(session, req, isApiPath(url.pathname), readBody);
   }
@@ -92,6 +93,7 @@ type PostRequest = {
   url: URL;
   session: CurrentSession | null;
   readBody: () => Promise<string>;
+  expectedOrigin: string | undefined;
 };
 
 /**
@@ -102,10 +104,10 @@ async function guardPost(route: Route, post: PostRequest): Promise<void> {
   if (route.webhook || route.bearer) {
     return;
   }
-  const { req, url, session, readBody } = post;
+  const { req, url, session, readBody, expectedOrigin } = post;
   await (session
-    ? checkPost(req, url, session, readBody, route.raw === true)
-    : assertSameOrigin(req));
+    ? checkPost(req, url, session, readBody, route.raw === true, expectedOrigin)
+    : assertSameOrigin(req, expectedOrigin));
 }
 
 /** Form POSTs that fail with 400 or 409 re-render their page; everything else answers as the route does. */
@@ -179,7 +181,8 @@ async function handle(
   let body: Promise<string> | undefined;
   const readBody = () => (body ??= readLimitedBody(req));
   if (method === 'POST') {
-    await guardPost(match.route, { req, url, session, readBody });
+    const expectedOrigin = auth.entra?.publicOrigin;
+    await guardPost(match.route, { req, url, session, readBody, expectedOrigin });
   }
   const actor = session?.actor ?? ANONYMOUS_ACTOR;
   const verifyCsrf = csrfVerifier(session);
@@ -213,7 +216,7 @@ async function dispatch(
 }
 
 function send(req: IncomingMessage, res: ServerResponse, result: RouteResult): void {
-  const headers: Record<string, string> = { ...SECURITY_HEADERS, ...result.headers };
+  const headers: Record<string, string | string[]> = { ...SECURITY_HEADERS, ...result.headers };
   if (result.type) {
     headers['Content-Type'] = result.type;
   }

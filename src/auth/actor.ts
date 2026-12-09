@@ -62,6 +62,11 @@ function envText(env: Record<string, string | undefined>, name: string): string 
   return env[name]?.trim() ?? '';
 }
 
+/** localhost and loopback origins, the only ones that may be plain http. */
+export function isLocalOrigin(origin: string): boolean {
+  return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(origin).hostname);
+}
+
 export function loadEntraConfig(env: Record<string, string | undefined>): EntraConfig {
   const tenantId = envText(env, 'ENTRA_TENANT_ID');
   const clientId = envText(env, 'ENTRA_CLIENT_ID');
@@ -78,8 +83,8 @@ export function loadEntraConfig(env: Record<string, string | undefined>): EntraC
     );
   }
   const origin = new URL(publicOrigin);
-  if (origin.protocol !== 'https:' && env.NODE_ENV === 'production') {
-    throw new Error('CRM_PUBLIC_ORIGIN must be https in production');
+  if (origin.protocol !== 'https:' && !isLocalOrigin(origin.origin)) {
+    throw new Error('CRM_PUBLIC_ORIGIN must be https unless it is localhost');
   }
   return { tenantId: tenantId.toLowerCase(), clientId, clientSecret, publicOrigin: origin.origin };
 }

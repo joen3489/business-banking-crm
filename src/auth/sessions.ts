@@ -4,6 +4,8 @@ import type { Actor, Role } from './actor.ts';
 
 export const SESSION_COOKIE = 'crm_session';
 export const SESSION_HOURS = 10;
+export const IDLE_MINUTES = 30;
+const TOUCH_SECONDS = 60;
 
 export type CurrentSession = {
   actor: Actor;
@@ -54,7 +56,13 @@ export function createSession(db: DatabaseSync, userId: string): string {
   return token;
 }
 
-type SessionRow = { csrf_token: string; user_id: string; display_name: string; role: Role };
+type SessionRow = {
+  csrf_token: string;
+  last_seen_at: string;
+  user_id: string;
+  display_name: string;
+  role: Role;
+};
 
 /** The session for a cookie token, or null when it is unknown, expired, or its user is not active. */
 export function findSession(db: DatabaseSync, token: string | undefined): CurrentSession | null {
@@ -62,18 +70,23 @@ export function findSession(db: DatabaseSync, token: string | undefined): Curren
     return null;
   }
   const tokenHash = hashToken(token);
-  const now = new Date().toISOString();
+  const nowDate = new Date();
+  const now = nowDate.toISOString();
+  const idleCutoff = new Date(nowDate.getTime() - IDLE_MINUTES * 60 * 1000).toISOString();
   const row = db
     .prepare(
-      `SELECT s.csrf_token, u.id AS user_id, u.display_name, u.role
+      `SELECT s.csrf_token, s.last_seen_at, u.id AS user_id, u.display_name, u.role
        FROM sessions s JOIN users u ON u.id = s.user_id
-       WHERE s.token_hash = ? AND s.expires_at > ? AND u.status = 'active'`,
+       WHERE s.token_hash = ? AND s.expires_at > ? AND s.last_seen_at > ? AND u.status = 'active'`,
     )
-    .get(tokenHash, now) as SessionRow | undefined;
+    .get(tokenHash, now, idleCutoff) as SessionRow | undefined;
   if (!row) {
     return null;
   }
-  db.prepare('UPDATE sessions SET last_seen_at = ? WHERE token_hash = ?').run(now, tokenHash);
+  const touchCutoff = new Date(nowDate.getTime() - TOUCH_SECONDS * 1000).toISOString();
+  if (row.last_seen_at <= touchCutoff) {
+    db.prepare('UPDATE sessions SET last_seen_at = ? WHERE token_hash = ?').run(now, tokenHash);
+  }
   return {
     actor: { id: row.user_id, name: row.display_name, role: row.role },
     csrfToken: row.csrf_token,

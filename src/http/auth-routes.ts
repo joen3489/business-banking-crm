@@ -1,5 +1,18 @@
 import { beginLogin, completeLogin, microsoftLogoutUrl, safeReturnTo } from '../auth/entra.ts';
-import { SESSION_COOKIE, SESSION_HOURS, createSession, deleteSession } from '../auth/sessions.ts';
+import {
+  LOGIN_COOKIE,
+  LOGIN_COOKIE_SECONDS,
+  cookieHeader,
+  cookiesAreSecure,
+} from '../auth/cookies.ts';
+import {
+  SESSION_COOKIE,
+  SESSION_HOURS,
+  createSession,
+  deleteSession,
+  hashToken,
+  readCookie,
+} from '../auth/sessions.ts';
 import { adminRoutes } from './admin-routes.ts';
 import { AppError } from '../errors.ts';
 import { page, redirect } from './forms.ts';
@@ -7,11 +20,16 @@ import { refusalPage, signInPage } from './pages/sign-in.ts';
 import { htmlResult } from './router.ts';
 import type { Route, RouteContext, RouteResult } from './router.ts';
 
-const REFUSAL_CODES = ['no_access', 'account_disabled'];
+const REFUSAL_CODES = ['no_access', 'account_disabled', 'email_in_use'];
 
-function cookie(value: string, maxAgeSeconds: number): string {
-  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
-  return `${SESSION_COOKIE}=${value}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAgeSeconds}${secure}`;
+function sessionCookie(context: RouteContext, value: string, maxAgeSeconds: number): string {
+  const secure = cookiesAreSecure(context.auth);
+  return cookieHeader(SESSION_COOKIE, value, { path: '/', maxAgeSeconds, secure });
+}
+
+function loginCookie(context: RouteContext, value: string, maxAgeSeconds: number): string {
+  const secure = cookiesAreSecure(context.auth);
+  return cookieHeader(LOGIN_COOKIE, value, { path: '/auth', maxAgeSeconds, secure });
 }
 
 function requireEntra(context: RouteContext) {
@@ -32,7 +50,14 @@ function signInRoute(context: RouteContext): RouteResult {
 function startRoute(context: RouteContext): RouteResult {
   const entra = requireEntra(context);
   const returnTo = safeReturnTo(context.url.searchParams.get('returnTo'));
-  return redirect(beginLogin(context.db, entra, returnTo));
+  const { url, browserToken } = beginLogin(context.db, entra, returnTo);
+  const result = redirect(url);
+  const cookie = loginCookie(context, browserToken, LOGIN_COOKIE_SECONDS);
+  return { ...result, headers: { ...result.headers, 'Set-Cookie': cookie } };
+}
+
+function withCookies(result: RouteResult, cookies: string[]): RouteResult {
+  return { ...result, headers: { ...result.headers, 'Set-Cookie': cookies } };
 }
 
 async function callbackRoute(context: RouteContext): Promise<RouteResult> {
@@ -42,17 +67,21 @@ async function callbackRoute(context: RouteContext): Promise<RouteResult> {
   if (query.has('error') || !state || !code) {
     throw new AppError(400, 'Microsoft sign-in was not completed. Please try again.');
   }
+  const header = context.req.headers.cookie;
+  const browserToken = readCookie(header, LOGIN_COOKIE);
+  const clearLogin = loginCookie(context, '', 0);
   try {
-    const login = await completeLogin(context.db, context.auth, { state, code });
+    const login = await completeLogin(context.db, context.auth, { state, code, browserToken });
+    const previous = readCookie(header, SESSION_COOKIE);
+    if (previous) {
+      deleteSession(context.db, hashToken(previous));
+    }
     const token = createSession(context.db, login.userId);
-    const result = redirect(login.returnTo);
-    return {
-      ...result,
-      headers: { ...result.headers, 'Set-Cookie': cookie(token, SESSION_HOURS * 3600) },
-    };
+    const session = sessionCookie(context, token, SESSION_HOURS * 3600);
+    return withCookies(redirect(login.returnTo), [session, clearLogin]);
   } catch (error) {
     if (error instanceof AppError && REFUSAL_CODES.includes(error.code ?? '')) {
-      return htmlResult(error.status, refusalPage(error.message));
+      return withCookies(htmlResult(error.status, refusalPage(error.message)), [clearLogin]);
     }
     throw error;
   }
@@ -64,7 +93,7 @@ function signOutRoute(context: RouteContext): RouteResult {
   }
   const target = context.auth.mode === 'local' ? '/' : '/sign-in';
   const result = redirect(target);
-  return { ...result, headers: { ...result.headers, 'Set-Cookie': cookie('', 0) } };
+  return withCookies(result, [sessionCookie(context, '', 0)]);
 }
 
 export const authRoutes: Route[] = [

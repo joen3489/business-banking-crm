@@ -25,7 +25,7 @@ export type RouteResult = {
   body?: string;
   /** Binary body; sent as is, and used instead of `body` when present. */
   bodyBytes?: Uint8Array;
-  headers?: Record<string, string>;
+  headers?: Record<string, string | string[]>;
 };
 
 export function htmlResult(status: number, body: SafeHtml): RouteResult {

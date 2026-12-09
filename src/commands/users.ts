@@ -13,6 +13,7 @@ import {
   updateRow,
 } from './shared.ts';
 import type { Row } from './shared.ts';
+import type { AuditEntry } from './gateway.ts';
 import { versionOf } from './shared.ts';
 
 type UserRow = Row & { status: string; entra_oid: string | null };
@@ -56,19 +57,35 @@ export const userSignIn = defineCommand({
       role: input.role,
       last_sign_in_at: now,
     };
-    if (!existing) {
-      const id = insertRow(db, 'users', now, {
-        ...values,
-        entra_oid: input.entraOid,
-        status: 'active',
-      });
-      return reload(db, 'users', 'user', id, null);
+    try {
+      return writeSignIn(db, existing, input.entraOid, values, now);
+    } catch (error) {
+      if (error instanceof AppError && error.status === 409) {
+        throw new AppError(409, EMAIL_LINKED_MESSAGE, 'email_in_use');
+      }
+      throw error;
     }
-    const bind: Record<string, string> = existing.entra_oid ? {} : { entra_oid: input.entraOid };
-    updateRow(db, 'users', existing.id, now, { ...values, ...bind });
-    return reload(db, 'users', 'user', existing.id, existing);
   },
 });
+
+export const EMAIL_LINKED_MESSAGE =
+  'This email is already linked to another Microsoft account; ask an admin.';
+
+function writeSignIn(
+  db: DatabaseSync,
+  existing: UserRow | undefined,
+  entraOid: string,
+  values: Record<string, string>,
+  now: string,
+) {
+  if (!existing) {
+    const id = insertRow(db, 'users', now, { ...values, entra_oid: entraOid, status: 'active' });
+    return reload(db, 'users', 'user', id, null);
+  }
+  const bind: Record<string, string> = existing.entra_oid ? {} : { entra_oid: entraOid };
+  updateRow(db, 'users', existing.id, now, { ...values, ...bind });
+  return reload(db, 'users', 'user', existing.id, existing);
+}
 
 export const userSetBranch = defineCommand({
   schema: z.strictObject({ id: idField, branchId: z.string().min(1).nullable() }),
@@ -89,6 +106,33 @@ export const userSetBranch = defineCommand({
 
 const statusSchema = z.strictObject({ id: idField });
 
+/** A disabled user's mailbox stops syncing: the connection is paused and its secrets are deleted. */
+function pauseMailFor(db: DatabaseSync, userId: string, now: string): AuditEntry[] {
+  const before = db.prepare('SELECT * FROM mail_connections WHERE user_id = ?').get(userId) as
+    Row | undefined;
+  if (!before) {
+    return [];
+  }
+  const connectionId = before.id;
+  db.prepare('DELETE FROM mail_tokens WHERE connection_id = ?').run(connectionId);
+  db.prepare('DELETE FROM mail_cursors WHERE connection_id = ?').run(connectionId);
+  if ((before as Row & { status: string }).status === 'disconnected') {
+    return [];
+  }
+  updateRow(db, 'mail_connections', connectionId, now, {
+    status: 'paused',
+    paused_reason: 'User disabled',
+    lease_until: null,
+  });
+  const {
+    before: was,
+    after,
+    recordType,
+    recordId,
+  } = reload(db, 'mail_connections', 'mail_connection', connectionId, before);
+  return [{ recordType, recordId, before: was, after }];
+}
+
 export const userDisable = defineCommand({
   schema: statusSchema,
   roles: ADMIN_ONLY,
@@ -100,7 +144,8 @@ export const userDisable = defineCommand({
     const before = requireRow<Row>(db, 'users', input.id, 'User');
     updateRow(db, 'users', input.id, now, { status: 'disabled' });
     db.prepare('DELETE FROM sessions WHERE user_id = ?').run(input.id);
-    return reload(db, 'users', 'user', input.id, before);
+    const related = pauseMailFor(db, input.id, now);
+    return { ...reload(db, 'users', 'user', input.id, before), related };
   },
 });
 

@@ -2,16 +2,20 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor, AuthRuntime } from '../auth/actor.ts';
 import { OUTLOOK_RETURN_PREFIX, beginAuthorize, consumeLogin, redeemCode } from '../auth/entra.ts';
+import type { BegunLogin } from '../auth/entra.ts';
 import { requireIdp } from '../auth/entra.ts';
 import type { Idp } from '../auth/entra.ts';
 import { verifyIdToken } from '../auth/id-token.ts';
 import { runCommand } from '../commands/index.ts';
+import { MAIL_CONNECT_ACTOR } from '../commands/mail.ts';
 import { AppError } from '../errors.ts';
 import { mailAad, sealSecret } from './seal.ts';
 
 /** Read-only mail, and nothing that sends. */
 export const OUTLOOK_SCOPES = 'openid profile offline_access User.Read Mail.Read';
 export const CONSENT_CALLBACK_PATH = '/me/outlook/callback';
+/** The path of the `crm_login` cookie that binds a consent to its browser. */
+export const CONSENT_COOKIE_PATH = '/me/outlook';
 const GRAPH_ME = 'https://graph.microsoft.com/v1.0/me?$select=mail,userPrincipalName';
 
 export const UNAVAILABLE_MESSAGE = 'Outlook connection is not available on this server.';
@@ -34,7 +38,7 @@ function userEmail(db: DatabaseSync, userId: string): string {
 }
 
 /** Starts consent for the signed-in user: its own state, nonce and PKCE row, tagged to that user. */
-export function beginConsent(db: DatabaseSync, auth: AuthRuntime, actor: Actor): string {
+export function beginConsent(db: DatabaseSync, auth: AuthRuntime, actor: Actor): BegunLogin {
   requireAvailable(auth);
   return beginAuthorize(db, auth.entra!, {
     returnTo: `${OUTLOOK_RETURN_PREFIX}${actor.id}`,
@@ -88,11 +92,11 @@ export async function completeConsent(
   db: DatabaseSync,
   auth: AuthRuntime,
   actor: Actor,
-  params: { state: string; code: string },
+  params: { state: string; code: string; browserToken: string | undefined },
 ): Promise<void> {
   requireAvailable(auth);
   const idp = requireIdp(auth);
-  const login = consumeLogin(db, params.state, 'outlook');
+  const login = consumeLogin(db, params.state, 'outlook', params.browserToken);
   if (login.return_to !== `${OUTLOOK_RETURN_PREFIX}${actor.id}`) {
     throw new AppError(400, 'This sign-in has expired. Please start again.', 'bad_state');
   }
@@ -114,7 +118,7 @@ export async function completeConsent(
   const existing = db.prepare('SELECT id FROM mail_connections WHERE user_id = ?').get(actor.id) as
     { id: string } | undefined;
   const id = existing?.id ?? randomUUID();
-  runCommand(db, actor, {
+  runCommand(db, MAIL_CONNECT_ACTOR, {
     command: 'mail.connect',
     idempotencyKey: randomUUID(),
     input: {

@@ -4,27 +4,33 @@ Staff sign in with Microsoft Entra ID (OpenID Connect, authorization code flow w
 
 ## Settings
 
-`CRM_AUTH_MODE=entra` needs `ENTRA_TENANT_ID` and `ENTRA_CLIENT_ID` (GUIDs), `ENTRA_CLIENT_SECRET` and `CRM_PUBLIC_ORIGIN` (the site's origin, https in production). The redirect URI is `${CRM_PUBLIC_ORIGIN}/auth/callback`.
+`CRM_AUTH_MODE=entra` needs `ENTRA_TENANT_ID` and `ENTRA_CLIENT_ID` (GUIDs), `ENTRA_CLIENT_SECRET` and `CRM_PUBLIC_ORIGIN` (the site's origin). The origin must be https unless its host is `localhost`, `127.0.0.1` or `[::1]`, whatever `NODE_ENV` is; a plain-http remote origin stops the server at startup, and so does a missing `CRM_MAIL_KEY` (see `docs/mail.md`). The redirect URI is `${CRM_PUBLIC_ORIGIN}/auth/callback`. Every cookie the CRM sets (session, login binding, Outlook consent) is `Secure` exactly when the public origin is https.
 
 ## Flow
 
 1. `GET /sign-in` shows the "Sign in with Microsoft" button (in local mode it redirects to `/`).
-2. `GET /auth/start?returnTo=/path` stores a login in `oidc_logins` (hash of a random `state`, `nonce`, PKCE `code_verifier`, the return path, a 10 minute expiry) and redirects to `https://login.microsoftonline.com/{tenant}/oauth2/v2.0/authorize` with scopes `openid profile` and `code_challenge_method=S256`. `returnTo` must be a local path; anything else becomes `/`.
-3. `GET /auth/callback` deletes the login row for the `state` (so a state works once; unknown or expired is 400), posts the code, client secret and `code_verifier` to the token endpoint, and checks the `id_token`.
-4. A session is created with a new random token on every sign-in. The cookie `crm_session` is `HttpOnly`, `SameSite=Lax`, `Path=/`, `Max-Age` of `SESSION_HOURS`, and `Secure` when `NODE_ENV=production`. The browser is sent to `returnTo` with 303.
+2. `GET /auth/start?returnTo=/path` first deletes expired `oidc_logins` rows and answers 429 when more than 1,000 unexpired rows exist. It then stores a login in `oidc_logins` (hash of a random `state`, `nonce`, PKCE `code_verifier`, the return path, a 10 minute expiry, and `browser_hash`) and sets the cookie `crm_login=<32 random bytes, hex>` (`HttpOnly`, `SameSite=Lax`, `Path=/auth`, `Max-Age=600`); `browser_hash` is its SHA-256. It redirects to `https://login.microsoftonline.com/{tenant}/oauth2/v2.0/authorize` with scopes `openid profile` and `code_challenge_method=S256`. `returnTo` must be a local path; anything else becomes `/`.
+3. `GET /auth/callback` deletes the login row for the `state` (so a state works once) and requires the `crm_login` cookie's hash to equal `browser_hash` (constant-time compare); an unknown or expired state, or a missing or different cookie (a callback started in another browser), is 400 with one message. It clears `crm_login`, posts the code, client secret and `code_verifier` to the token endpoint, and checks the `id_token`.
+4. A session is created with a new random token on every sign-in, and any session the request's existing `crm_session` cookie refers to is deleted. The cookie `crm_session` is `HttpOnly`, `SameSite=Lax`, `Path=/`, `Max-Age` of `SESSION_HOURS`, and `Secure` when the public origin is https. The browser is sent to `returnTo` with 303.
+
+A session lasts at most 10 hours and ends after 30 minutes without a request; `last_seen_at` is updated at most once a minute.
 5. `POST /sign-out` (CSRF token required) deletes the session, clears the cookie and redirects to `/sign-in`, which links to Microsoft's sign-out for the device.
 
 ## id_token checks
 
 `src/auth/id-token.ts` verifies with `node:crypto`. Only `RS256` is accepted; `none` and `HS*` are refused. The key comes from the tenant's `discovery/v2.0/keys`, cached for 24 hours, and refetched when a token names an unknown `kid` (at most once every 5 minutes). Then: `iss` is `https://login.microsoftonline.com/{tenant}/v2.0`, `aud` is the client id, `tid` is the tenant, `exp` and `nbf` allow 5 minutes of skew, `nonce` matches the stored login, and `oid` is present. A failure is a 400 with one message for every reason; the reason is the `AppError` code. The HTTP client is injectable (`createApp(db, 'entra', { entra, fetch })`), and tests use a fake identity provider in `test/fake-idp.ts`.
 
+## Origin check
+
+A POST must carry an `Origin` header equal to `CRM_PUBLIC_ORIGIN` in entra mode (local mode compares it with the `Host` header). An `Origin: null` or missing header needs `Sec-Fetch-Site: same-origin`.
+
 ## Roles and users
 
 The `roles` claim maps `CRM.Admin`, `CRM.Manager`, `CRM.Banker` and `CRM.Analyst` to `admin`, `manager`, `banker` and `analyst`; the highest wins. A token with none of them is refused with "Your account has not been given access to the CRM", creates no session and writes nothing.
 
-The `oid` claim identifies the user. `user.signIn` runs through the command gateway as the system actor `system:sign-in`, so it is audited, and only that actor may run it. It finds the user by `entra_oid`; on a first sign-in it claims a pre-provisioned `users` row with the same email only when that row has no `entra_oid`, and otherwise creates the user. A bound `entra_oid` is never rebound. Every sign-in refreshes email (`preferred_username`, else `email`, lowercased), name, role from the claim, and `last_sign_in_at`. A `disabled` user is refused even with a valid role.
+The `oid` claim identifies the user. `user.signIn` runs through the command gateway as the system actor `system:sign-in`, so it is audited, and only that actor may run it. It finds the user by `entra_oid`; on a first sign-in it claims a pre-provisioned `users` row with the same email only when that row has no `entra_oid`, and otherwise creates the user. A bound `entra_oid` is never rebound. Every sign-in refreshes email (`preferred_username`, else `email`, lowercased), name, role from the claim, and `last_sign_in_at`. A `disabled` user is refused even with a valid role. An email that already belongs to a row bound to another `oid` (a new `oid` signing in with it, or an email change that collides) is refused with a plain page, "This email is already linked to another Microsoft account; ask an admin." (409), and creates no session.
 
-Commands (admins only): `user.setBranch`, `user.disable` (also deletes the user's sessions; an admin cannot disable themselves) and `user.enable`.
+Commands (admins only): `user.setBranch`, `user.disable` (also deletes the user's sessions, pauses the user's Outlook connection with the reason "User disabled" and deletes its tokens and delta links, with its own audit entry; an admin cannot disable themselves) and `user.enable`.
 
 ## Pages
 
