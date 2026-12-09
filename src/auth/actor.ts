@@ -38,6 +38,8 @@ export type AuthRuntime = {
   keys?: KeyCache;
   /** The 32-byte key that seals mailbox refresh tokens (CRM_MAIL_KEY); absent means Outlook connection is unavailable. */
   mailKey?: Buffer;
+  /** The credit union's own email domains (CRM_STAFF_EMAIL_DOMAINS). */
+  staffDomains?: string[];
 };
 
 /** Writes the sign-in upsert as a command so it is audited; only `user.signIn` accepts it. */

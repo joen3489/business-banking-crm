@@ -34,6 +34,8 @@ export type AppOptions = {
   fetch?: Fetcher;
   /** The key that seals mailbox refresh tokens; without it the Outlook connection is unavailable. */
   mailKey?: Buffer | null;
+  /** The credit union's own email domains, which mail sync never matches to contacts. */
+  staffDomains?: string[];
 };
 
 function toErrorResult(error: unknown, isApi: boolean): RouteResult {
@@ -252,6 +254,7 @@ function buildRuntime(db: DatabaseSync, mode: AuthMode, options: AppOptions): Au
     fetch: fetcher,
     keys: createKeyCache(options.entra.tenantId, fetcher),
     mailKey: options.mailKey ?? undefined,
+    staffDomains: options.staffDomains ?? [],
   };
 }
 

@@ -3,6 +3,8 @@ import { openDatabase } from './db/connection.ts';
 import { migrate } from './db/migrate.ts';
 import { createApp } from './http/app.ts';
 import { loadMailKey } from './mail/seal.ts';
+import { loadStaffDomains } from './mail/staff-domains.ts';
+import { startMailSync } from './mail/sync-runner.ts';
 
 const mode = resolveAuthMode(process.env);
 if (mode === 'local') {
@@ -19,6 +21,13 @@ const remoteOrigin = entra !== undefined && !isLocalOrigin(entra.publicOrigin);
 const mailKeyRequired = process.env.NODE_ENV === 'production' || remoteOrigin;
 const mailKey = mode === 'entra' ? loadMailKey(process.env, mailKeyRequired) : null;
 const server = createApp(db, mode, { entra, mailKey });
+const mailKey =
+  mode === 'entra' ? loadMailKey(process.env, process.env.NODE_ENV === 'production') : null;
+const staffDomains = mode === 'entra' ? loadStaffDomains(process.env) : [];
+const server = createApp(db, mode, { entra, mailKey, staffDomains });
+if (entra && mailKey && process.env.CRM_MAIL_SYNC === '1') {
+  startMailSync(db, { entra, fetch, mailKey, staffDomains });
+}
 server.listen(port, host, () => {
   console.log(`CRM listening on http://${host}:${port} (auth: ${mode})`);
 });
