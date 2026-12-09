@@ -11,6 +11,7 @@ import {
   conceptControls,
   conceptKeyOf,
   conceptStageOf,
+  lostReasonFor,
   moveToConceptStage,
   openDeadTask,
   pipelineKeyFor,
@@ -30,16 +31,6 @@ export const CONCEPT_ACTOR: Actor = {
   via: CONCEPT_ACTOR_ID,
 };
 
-/** The member's outcome as the concept reports it, in the CRM's lost-reason vocabulary. */
-const LOST_REASON_FOR: Record<string, string> = {
-  not_a_fit: 'other',
-  no_response: 'no_response',
-  chose_competitor: 'chose_another_lender',
-  withdrew: 'withdrew',
-  duplicate: 'duplicate_or_test',
-  other: 'other',
-};
-
 const DEFAULT_PRODUCT: Record<string, string> = { sba: 'sba_7a', financing: 'term_loan' };
 
 const intakeSchema = z.strictObject({
@@ -51,8 +42,12 @@ const intakeSchema = z.strictObject({
 type Context = HandlerContext<ConceptIntake>;
 
 function productFor(input: ConceptIntake): string {
-  if (input.product && PRODUCTS.some(([value]) => value === input.product)) {
-    return input.product;
+  const wanted = input.product?.trim().toLowerCase();
+  const match = PRODUCTS.find(
+    ([value, label]) => value === wanted || label.toLowerCase() === wanted,
+  );
+  if (match) {
+    return match[0];
   }
   return DEFAULT_PRODUCT[input.track] ?? 'deposits';
 }
@@ -70,7 +65,8 @@ function pipelineFor(context: Context): { id: string } {
 function createDeal(context: Context, parties: ConceptParties): string {
   const { db, input, now } = context;
   const pipeline = pipelineFor(context);
-  const stage = conceptStageOf(db, pipeline.id, conceptKeyOf(input.stage) ?? 'new');
+  const wanted = conceptKeyOf(input.stage) ?? 'new';
+  const stage = conceptStageOf(db, pipeline.id, wanted) ?? conceptStageOf(db, pipeline.id, 'new');
   if (!stage) {
     throw new AppError(409, 'The pipeline has no stage for new concept deals');
   }
@@ -129,7 +125,7 @@ function runLose(context: Context, deal: DealRow, reason: string): AuditEntry {
 function applyDead(context: Context, dealId: string): { entries: AuditEntry[]; extra: string[] } {
   const { db, actor, input, now } = context;
   const deal = requireRow<DealRow>(db, 'deals', dealId, 'Deal');
-  const reason = LOST_REASON_FOR[input.outcome.reason ?? 'other'] ?? 'other';
+  const reason = lostReasonFor(input.outcome.reason);
   if (conceptControls(db, deal)) {
     return { entries: [runLose(context, deal, reason)], extra: ['The deal was moved to Lost.'] };
   }

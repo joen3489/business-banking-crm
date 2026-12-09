@@ -29,16 +29,31 @@ test('keeps empty fields and rejects an unclosed quote', () => {
   assert.throws(() => parseCsv('a\n"open'), /quoted field/);
 });
 
-test('readTable numbers data rows from 2 and pads short rows', () => {
-  const table = readTable('h1,h2\nx\ny,z\n');
+test('readTable numbers data rows from 2 and flags rows with the wrong cell count', () => {
+  const table = readTable('h1,h2\nx\ny,z\na,b,c\n');
   assert.deepEqual(table.headers, ['h1', 'h2']);
   assert.deepEqual(
-    table.rows.map((row) => [row.number, row.cells.h1, row.cells.h2]),
+    table.rows.map((row) => [row.number, row.cells.h1, Boolean(row.error)]),
     [
-      [2, 'x', ''],
-      [3, 'y', 'z'],
+      [2, 'x', true],
+      [3, 'y', false],
+      [4, 'a', true],
     ],
   );
+});
+
+test('a quote opens a quoted field only at the start of a field', () => {
+  assert.deepEqual(parseCsv('a,b\n5" pipe,say "hi"\n'), [
+    ['a', 'b'],
+    ['5" pipe', 'say "hi"'],
+  ]);
+});
+
+test('text after a closing quote is a row error and the next row still reads', () => {
+  const table = readTable('a,b\n"x"y,1\nok,2\n');
+  assert.equal(table.rows[0]?.error, 'Text follows a closing quote');
+  assert.equal(table.rows[1]?.error, undefined);
+  assert.equal(table.rows[1]?.cells.a, 'ok');
 });
 
 test('headers that look like tax, account or routing numbers are sensitive', () => {

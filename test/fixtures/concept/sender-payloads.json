@@ -1,7 +1,7 @@
 [
   {
     "schemaVersion": 1,
-    "caseId": "bb_qa",
+    "caseId": "bb_sba",
     "updatedAt": "2026-10-26T13:00:00Z",
     "track": "sba",
     "stage": "saved",
@@ -10,7 +10,7 @@
     },
     "contact": {
       "firstName": "Pat",
-      "email": "pat@example.com"
+      "email": "bb_sba@example.com"
     },
     "business": {
       "name": "Test & Co",
@@ -19,14 +19,15 @@
       "employees": 12
     },
     "amountCents": 50000000,
-    "summary": "Business Banking Concept | bb_qa | SBA | saved\nApplicant: Pat | pat@example.com\nSelf-reported information; not verified or a credit decision.\nWorking purpose: general (inferred from topic and stated goal)\nStated by applicant:\n- Business name: Test & Co\n- Amount you’d like to borrow: $500,000\n- Approximate annual revenue: $1.2M\n- Number of employees: 12 people\n- Business structure: LLC\nStill to clarify: What you want to accomplish; Operating history; Dedicated business bank account; Timing; Franchise, if any; Existing SBA debt (including EIDL); Business collateral; Personal collateral; Credit, self-reported range; What the money would pay for; Your existing business debt; Owners and ownership split; Owners’ U.S. citizenship; Federal taxes and federal loans current; Business location\nOptions to discuss (categories only, fit not assessed): To be identified\nPreparation checklist:\n[To prepare] Business tax returns, last 3 years\n[To prepare] Current P&L and balance sheet (within 120 days)\n[To prepare] Business debt schedule\n[To prepare] Personal tax returns, last 3 years (owners of 20% or more)\n[To prepare] Personal financial statement (SBA Form 413) for owners of 20% or more\n[To prepare] Organizational documents (articles, operating agreement or bylaws)\n[To prepare] Business plan or executive summary\n[To prepare] Cash flow projections, 1 to 2 years\n[To prepare] Résumé of key management\n[To prepare] Business licenses and permits\n[To prepare] Schedule of business insurance\n[To prepare] SBA Form 1919 (Borrower Information Form)\n[To prepare] Government-issued photo ID for owners of 20% or more\n[To prepare] Citizenship documentation for every owner\nMeeting: not booked\nApplicant consent: 2026-10-26T12:30:00Z\nTraffic: test",
-    "transcriptExcerpt": "Visitor: <script>unsafe</script> hello\n\nAI banking guide: Welcome.",
-    "roomPath": "/room/bb_qa?access=banker",
-    "memoPath": "/memo/bb_qa?access=banker"
+    "product": "equipment",
+    "summary": "Business Banking Concept | bb_sba | SBA | saved\nApplicant: Pat | bb_sba@example.com\nSelf-reported information; not verified or a credit decision.\nWorking purpose: equipment (inferred from topic and stated goal)\nStated by applicant:\n- Business name: Test & Co\n- Amount you’d like to borrow: $500,000\n- Approximate annual revenue: $1.2M\n- Number of employees: 12 people\n- Business structure: LLC\n- What you want to accomplish: Buy equipment\nStill to clarify: What the money would pay for; Purchase price; Estimated total project cost; Timing; Operating history; Dedicated business bank account; Franchise, if any; Existing SBA debt (including EIDL); Business collateral; Personal collateral; Credit, self-reported range; Your existing business debt; Owners and ownership split; Owners’ U.S. citizenship; Federal taxes and federal loans current; Business location\nOptions to discuss (categories only, fit not assessed): Equipment loan or lease; SBA 7(a) loan\nPreparation checklist:\n[To prepare] Business tax returns, last 3 years\n[To prepare] Current P&L and balance sheet (within 120 days)\n[To prepare] Business debt schedule\n[To prepare] Personal tax returns, last 3 years (owners of 20% or more)\n[To prepare] Personal financial statement (SBA Form 413) for owners of 20% or more\n[To prepare] Organizational documents (articles, operating agreement or bylaws)\n[To prepare] Business plan or executive summary\n[To prepare] Cash flow projections, 1 to 2 years\n[To prepare] Résumé of key management\n[To prepare] Business licenses and permits\n[To prepare] Schedule of business insurance\n[To prepare] SBA Form 1919 (Borrower Information Form)\n[To prepare] Government-issued photo ID for owners of 20% or more\n[To prepare] Citizenship documentation for every owner\n[To prepare] Equipment quote or invoice\nMeeting: not booked\nApplicant consent: 2026-10-26T12:30:00Z\nTraffic: test",
+    "transcriptExcerpt": "Visitor: Hello there\n\nAI banking guide: Welcome.",
+    "roomPath": "/room/bb_sba?access=banker",
+    "memoPath": "/memo/bb_sba?access=banker"
   },
   {
     "schemaVersion": 1,
-    "caseId": "bb_qa2",
+    "caseId": "bb_fin",
     "updatedAt": "2026-10-26T13:00:00Z",
     "track": "financing",
     "stage": "saved",
@@ -35,18 +36,62 @@
     },
     "contact": {
       "firstName": "Pat",
-      "email": "pat@example.com"
+      "email": "bb_fin@example.com"
     },
     "business": {
-      "name": "Test & Co",
-      "entityType": "LLC",
-      "annualRevenueCents": 120000000,
-      "employees": 12
+      "name": "Oven Co",
+      "entityType": "s corp"
     },
-    "amountCents": 50000000,
-    "summary": "Business Banking Concept | bb_qa | FINANCING | saved\nApplicant: Pat | pat@example.com\nSelf-reported information; not verified or a credit decision.\nWorking purpose: general (inferred from topic and stated goal)\nStated by applicant:\n- Business name: Test & Co\n- Amount you’d like to borrow: $500,000\n- Approximate annual revenue: $1.2M\n- Number of employees: 12 people\n- Business structure: LLC\nStill to clarify: What you want to accomplish; Operating history; Dedicated business bank account; Timing; Franchise, if any; Existing SBA debt (including EIDL); Business collateral; Personal collateral; Credit, self-reported range; What the money would pay for; Your existing business debt; Owners and ownership split; Business location\nOptions to discuss (categories only, fit not assessed): To be identified\nPreparation checklist:\n[To prepare] Business tax returns, last 3 years\n[To prepare] Current P&L and balance sheet (within 120 days)\n[To prepare] Business debt schedule\n[To prepare] Personal tax returns, last 3 years (owners of 20% or more)\n[To prepare] Personal financial statement for each owner\n[To prepare] Organizational documents (articles, operating agreement or bylaws)\n[To prepare] Business plan or executive summary\n[To prepare] Cash flow projections, 1 to 2 years\n[To prepare] Résumé of key management\n[To prepare] Business licenses and permits\n[To prepare] Schedule of business insurance\n[To prepare] Government-issued photo ID for owners of 20% or more\nMeeting: not booked\nApplicant consent: 2026-10-26T12:30:00Z\nTraffic: test",
-    "transcriptExcerpt": "Visitor: <script>unsafe</script> hello\n\nAI banking guide: Welcome.",
-    "roomPath": "/room/bb_qa?access=banker",
-    "memoPath": "/memo/bb_qa?access=banker"
+    "amountCents": 4000000,
+    "product": "equipment",
+    "summary": "Business Banking Concept | bb_fin | BANKING | saved\nApplicant: Pat | bb_fin@example.com\nSelf-reported information; not verified or a credit decision.\nWorking purpose: equipment (inferred from topic and stated goal)\nStated by applicant:\n- Business name: Oven Co\n- Amount you’d like to borrow: $40,000\n- What you want to accomplish: Buy equipment\n- Business structure: s corp\nStill to clarify: What the money would pay for; Purchase price; Estimated total project cost; Timing; Operating history; Approximate annual revenue; Dedicated business bank account; Franchise, if any; Existing SBA debt (including EIDL); Business collateral; Personal collateral; Credit, self-reported range; Your existing business debt; Owners and ownership split; Business location\nOptions to discuss (categories only, fit not assessed): Equipment loan or lease; SBA 7(a) loan\nPreparation checklist:\n[To prepare] Business tax returns, last 3 years\n[To prepare] Current P&L and balance sheet (within 120 days)\n[To prepare] Business debt schedule\n[To prepare] Personal tax returns, last 3 years (owners of 20% or more)\n[To prepare] Personal financial statement for each owner\n[To prepare] Organizational documents (articles, operating agreement or bylaws)\n[To prepare] Business plan or executive summary\n[To prepare] Cash flow projections, 1 to 2 years\n[To prepare] Résumé of key management\n[To prepare] Business licenses and permits\n[To prepare] Schedule of business insurance\n[To prepare] Government-issued photo ID for owners of 20% or more\n[To prepare] Equipment quote or invoice\nMeeting: not booked\nApplicant consent: 2026-10-26T12:30:00Z\nTraffic: test",
+    "transcriptExcerpt": "Visitor: Hello there\n\nAI banking guide: Welcome.",
+    "roomPath": "/room/bb_fin?access=banker",
+    "memoPath": "/memo/bb_fin?access=banker"
+  },
+  {
+    "schemaVersion": 1,
+    "caseId": "bb_dep",
+    "updatedAt": "2026-10-26T13:00:00Z",
+    "track": "banking",
+    "stage": "meeting_booked",
+    "outcome": {
+      "status": "active"
+    },
+    "contact": {
+      "firstName": "Pat",
+      "email": "bb_dep@example.com"
+    },
+    "business": {
+      "name": "Cafe Co"
+    },
+    "product": "deposits",
+    "summary": "Business Banking Concept | bb_dep | BANKING | meeting_booked\nApplicant: Pat | bb_dep@example.com\nSelf-reported information; not verified or a credit decision.\nWorking purpose: accounts (inferred from topic and stated goal)\nStated by applicant:\n- Business name: Cafe Co\n- What you want to accomplish: Open a business checking account\nStill to clarify: How customers pay you and how you pay others; Business location\nOptions to discuss (categories only, fit not assessed): Business checking; Business savings or money market; Online banking with user permissions\nPreparation checklist:\n[To prepare] Business formation and ownership information\n[To prepare] A short business and request overview\n[To prepare] Recent statements and payment activity\nMeeting: not booked\nApplicant consent: 2026-10-26T12:30:00Z\nTraffic: test",
+    "transcriptExcerpt": "Visitor: Hello there\n\nAI banking guide: Welcome.",
+    "roomPath": "/room/bb_dep?access=banker",
+    "memoPath": "/memo/bb_dep?access=banker"
+  },
+  {
+    "schemaVersion": 1,
+    "caseId": "bb_dead",
+    "updatedAt": "2026-10-26T13:00:00Z",
+    "track": "financing",
+    "stage": "saved",
+    "outcome": {
+      "status": "dead",
+      "reason": "chose_competitor"
+    },
+    "contact": {
+      "firstName": "Pat",
+      "email": "bb_dead@example.com"
+    },
+    "business": {
+      "name": "Gone Co"
+    },
+    "amountCents": 1000000,
+    "summary": "Business Banking Concept | bb_dead | BANKING | saved\nDeal dead: Chose another lender | Avery | 2026-10-29\nApplicant: Pat | bb_dead@example.com\nSelf-reported information; not verified or a credit decision.\nWorking purpose: general (inferred from topic and stated goal)\nStated by applicant:\n- Business name: Gone Co\n- Amount you’d like to borrow: $10,000\nStill to clarify: What you want to accomplish; Operating history; Approximate annual revenue; Dedicated business bank account; Timing; Business structure; Franchise, if any; Existing SBA debt (including EIDL); Business collateral; Personal collateral; Credit, self-reported range; What the money would pay for; Your existing business debt; Owners and ownership split; Business location\nOptions to discuss (categories only, fit not assessed): To be identified\nPreparation checklist:\n[To prepare] Business tax returns, last 3 years\n[To prepare] Current P&L and balance sheet (within 120 days)\n[To prepare] Business debt schedule\n[To prepare] Personal tax returns, last 3 years (owners of 20% or more)\n[To prepare] Personal financial statement for each owner\n[To prepare] Organizational documents (articles, operating agreement or bylaws)\n[To prepare] Business plan or executive summary\n[To prepare] Cash flow projections, 1 to 2 years\n[To prepare] Résumé of key management\n[To prepare] Business licenses and permits\n[To prepare] Schedule of business insurance\n[To prepare] Government-issued photo ID for owners of 20% or more\nMeeting: not booked\nApplicant consent: 2026-10-26T12:30:00Z\nTraffic: test",
+    "transcriptExcerpt": "Visitor: Hello there\n\nAI banking guide: Welcome.",
+    "roomPath": "/room/bb_dead?access=banker",
+    "memoPath": "/memo/bb_dead?access=banker"
   }
 ]

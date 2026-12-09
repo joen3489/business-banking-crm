@@ -47,15 +47,37 @@ function currentCompanyCount(db: DatabaseSync, contactId: string): number {
   return row.n;
 }
 
+const ENTITY_ALIASES: Record<string, string> = {
+  limitedliabilitycompany: 'llc',
+  scorp: 's_corp',
+  scorporation: 's_corp',
+  ccorp: 'c_corp',
+  ccorporation: 'c_corp',
+  corporation: 'c_corp',
+  soleproprietor: 'sole_proprietor',
+  soleproprietorship: 'sole_proprietor',
+  llp: 'partnership',
+  lp: 'partnership',
+  nonprofitorganization: 'nonprofit',
+};
+
+/** The ENTITY_TYPES key for what the member wrote ("S corp", "sole proprietor"); null when none fits. */
+export function entityTypeKey(text: string | null | undefined): string | null {
+  const squashed = (text ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const known = ENTITY_TYPES.find(
+    ([value, label]) =>
+      value.replace(/_/g, '') === squashed ||
+      label.toLowerCase().replace(/[^a-z0-9]/g, '') === squashed,
+  );
+  return known ? known[0] : (ENTITY_ALIASES[squashed] ?? null);
+}
+
 function createCompany(db: DatabaseSync, now: string, input: ConceptIntake): string {
   const { business } = input;
-  const entityType = ENTITY_TYPES.some(([value]) => value === business.entityType)
-    ? business.entityType
-    : null;
   return insertRow(db, 'companies', now, {
     legal_name: business.name,
     name_normalized: normalizeName(business.name),
-    entity_type: entityType ?? null,
+    entity_type: entityTypeKey(business.entityType),
     naics_code: business.naics,
     annual_revenue_cents: business.annualRevenueCents ?? null,
     employee_count: business.employees ?? null,

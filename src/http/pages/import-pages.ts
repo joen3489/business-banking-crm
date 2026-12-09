@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { AppError } from '../../errors.ts';
+import { isSensitiveHeader } from '../../import/mappings.ts';
 import type { ImportSummary } from '../../import/run.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
@@ -137,7 +138,9 @@ export function importDetailPage(db: DatabaseSync, id: string): SafeHtml {
   const dropped = summary.droppedColumns.map(
     (name) =>
       html`<tr>
-        <td>${name}</td>
+        <td>
+          ${isSensitiveHeader(name) ? `${name} (looks like an account, routing or tax number)` : name}
+        </td>
       </tr>`,
   );
   return layout(
@@ -147,6 +150,6 @@ export function importDetailPage(db: DatabaseSync, id: string): SafeHtml {
     ${card('Counts', table(['Measure', 'Rows'], counts, ''))} ${duplicatesCard(summary)}
     ${sectionTable('Errors', summary.errors, 'No errors.')}
     ${sectionTable('Warnings', summary.warnings, 'No warnings.')}
-    ${card('Columns not read (they look like account, routing or tax numbers)', table(['Column'], dropped, 'None.'))}`,
+    ${card('Columns not read (not part of the mapping)', table(['Column'], dropped, 'None.'))}`,
   );
 }

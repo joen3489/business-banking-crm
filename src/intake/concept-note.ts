@@ -5,13 +5,14 @@ import type { AuditEntry } from '../commands/gateway.ts';
 import { requireRow, updateRow } from '../commands/shared.ts';
 import type { Row } from '../commands/shared.ts';
 import type { ConceptIntake } from './concept-schema.ts';
+import { lostReasonLabel } from './concept-stage.ts';
 
 const SUBJECT = 'Business Banking Concept conversation';
 
 /** The note's text: outcome line, summary, excerpt and both links, plus any extra line. */
 function noteBody(input: ConceptIntake, extra: string[]): string {
   const { status, reason } = input.outcome;
-  const outcome = reason ? `${status} (${reason})` : status;
+  const outcome = reason ? `${status} (${lostReasonLabel(reason)})` : status;
   return [
     `Concept outcome: ${outcome}. Concept stage: ${input.stage}.`,
     ...extra,

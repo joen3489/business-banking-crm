@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -226,5 +226,65 @@ test('import.row is refused to every role but an admin acting as an importer', (
   assert.equal(
     statusOf(() => run(db, ADMIN, 'import.row', input)),
     403,
+  );
+});
+
+test('only mapped columns are stored: unlisted identity and account columns never land anywhere', () => {
+  const db = databaseWithOwner();
+  const file = join(mkdtempSync(join(tmpdir(), 'crm-allow-')), 'companies.csv');
+  const header = 'Record ID,Company name,EIN,acct_no,Account #,SS#,ABA,Notes';
+  const row = '501,Cedar Co,98-1112223,77700011,88800022,123-45-6789,021000021,call back';
+  writeFileSync(file, `${header}\n${row}\n`);
+  const result = runImport(db, {
+    system: 'hubspot',
+    kind: 'companies',
+    file,
+    commit: true,
+    actor: ADMIN.id,
+    reportDir,
+  });
+  assert.equal(result.summary.created, 1);
+  assert.deepEqual(result.summary.droppedColumns, [
+    'EIN',
+    'acct_no',
+    'Account #',
+    'SS#',
+    'ABA',
+    'Notes',
+  ]);
+  const everything = [
+    JSON.stringify(db.prepare('SELECT * FROM source_records').all()),
+    JSON.stringify(db.prepare('SELECT * FROM audit_log').all()),
+    JSON.stringify(db.prepare('SELECT * FROM import_batches').all()),
+    readFileSync(result.reportPath, 'utf8'),
+  ].join('\n');
+  for (const secret of [
+    '98-1112223',
+    '77700011',
+    '88800022',
+    '123-45-6789',
+    '021000021',
+    'call back',
+  ]) {
+    assert.ok(!everything.includes(secret), secret);
+  }
+});
+
+test('a malformed row is a row error and the other rows still read', () => {
+  const db = databaseWithOwner();
+  const file = join(mkdtempSync(join(tmpdir(), 'crm-bad-')), 'companies.csv');
+  writeFileSync(file, 'Record ID,Company name\n601,Good Co\n602,"Bad"x\n603\n604,Fine Co\n');
+  const result = runImport(db, {
+    system: 'hubspot',
+    kind: 'companies',
+    file,
+    commit: false,
+    actor: ADMIN.id,
+    reportDir,
+  });
+  assert.equal(result.summary.created, 2);
+  assert.deepEqual(
+    result.summary.errors.map((error) => error.row),
+    [3, 4],
   );
 });

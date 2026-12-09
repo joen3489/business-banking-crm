@@ -4,6 +4,7 @@ import { configuredToday } from '../dates.ts';
 import { recordDealEvent } from '../commands/deal-support.ts';
 import type { DealRow, StageRow } from '../commands/deal-support.ts';
 import type { AuditEntry } from '../commands/gateway.ts';
+import { LOST_REASONS, labelOf } from '../domain/vocab.ts';
 import { requireRow, updateRow } from '../commands/shared.ts';
 import type { Row } from '../commands/shared.ts';
 
@@ -13,6 +14,27 @@ const CONCEPT_STAGE_KEYS = ['new', 'meeting_booked'];
 /** The concept's stage as a `concept_key`; unknown stages map to null. */
 export function conceptKeyOf(stage: string): string | null {
   return CONCEPT_STAGE_KEYS.includes(stage) ? stage : null;
+}
+
+/** The member's outcome as the concept reports it, in the CRM's lost-reason vocabulary. */
+const LOST_REASON_FOR: Record<string, string> = {
+  not_a_fit: 'other',
+  no_response: 'no_response',
+  chose_competitor: 'chose_another_lender',
+  withdrew: 'withdrew',
+  referred_elsewhere: 'referred_elsewhere',
+  duplicate: 'duplicate_or_test',
+  other: 'other',
+};
+
+/** The lost-reason key for a concept outcome reason. */
+export function lostReasonFor(reason: string | null | undefined): string {
+  return LOST_REASON_FOR[reason ?? 'other'] ?? 'other';
+}
+
+/** The lost reason as people read it, for the maintained note. */
+export function lostReasonLabel(reason: string | null | undefined): string {
+  return labelOf(LOST_REASONS, lostReasonFor(reason));
 }
 
 /** The pipeline for a track, chosen once at creation. */

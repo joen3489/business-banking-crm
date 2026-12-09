@@ -7,7 +7,7 @@ import { runCommandWithin } from '../commands/index.ts';
 import { configuredToday } from '../dates.ts';
 import { AppError } from '../errors.ts';
 import { readTable } from './csv.ts';
-import { CellError, MAPPINGS, isSensitiveHeader, mapRow } from './mappings.ts';
+import { CellError, MAPPINGS, mapRow } from './mappings.ts';
 import type { Kind, System } from './mappings.ts';
 import { resolveRow } from './resolve.ts';
 import type { ResolveContext } from './resolve.ts';
@@ -230,7 +230,8 @@ export function runImport(db: DatabaseSync, options: ImportOptions): ImportResul
   }
   const admin = findAdmin(db, options.actor);
   const table = readTable(readFileSync(options.file, 'utf8'));
-  const dropped = table.headers.filter(isSensitiveHeader);
+  const allowed = new Set([mapping.keyHeader, ...mapping.columns.map((column) => column.header)]);
+  const dropped = table.headers.filter((name) => !allowed.has(name));
   const summary = newSummary(options, table.rows.length, dropped);
   const batchId = insertBatch(db, options, admin.id);
   const actor: Actor = {
@@ -243,10 +244,15 @@ export function runImport(db: DatabaseSync, options: ImportOptions): ImportResul
   const context = { db, adminUserId: admin.id, today: configuredToday() };
   const file = summary.file;
   const job: RowJob = { db, actor, batchId, options, file, context, summary, counters };
-  const keptColumns = (name: string) => !dropped.includes(name);
+  const keptColumns = (name: string) => allowed.has(name);
   db.exec('BEGIN IMMEDIATE');
   try {
     for (const row of table.rows) {
+      if (row.error) {
+        summary.errors.push({ row: row.number, message: row.error });
+        counters.rows.push({ row: row.number, outcome: 'error' });
+        continue;
+      }
       const cells = Object.fromEntries(
         Object.entries(row.cells).filter(([name]) => keptColumns(name)),
       );

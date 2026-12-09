@@ -37,6 +37,7 @@ export const OUTCOME_REASONS = [
   'no_response',
   'chose_competitor',
   'withdrew',
+  'referred_elsewhere',
   'duplicate',
   'other',
 ] as const;

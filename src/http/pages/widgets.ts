@@ -269,10 +269,13 @@ export function withdrawnStatus(
   return withdrawnAt ? html`Withdrawn ${withdrawnAt.slice(0, 10)}: ${reason}` : active;
 }
 
-/** One CSV cell: quoted per RFC 4180, and a leading `=`, `+`, `-` or `@` is defanged with `'`. */
-function csvCell(value: string | number | null): string {
-  const text = value === null ? '' : String(value);
-  const safe = /^[=+\-@]/.test(text) ? `'${text}` : text;
+/** One CSV cell: quoted per RFC 4180. Numbers are written as is; text that could run as a formula is defanged with `'`. */
+export function csvCell(value: string | number | null): string {
+  if (typeof value === 'number') {
+    return String(value);
+  }
+  const text = value ?? '';
+  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
   return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }
 

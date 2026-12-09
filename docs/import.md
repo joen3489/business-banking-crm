@@ -36,7 +36,9 @@ Each row writes a `source_records` row first (batch, system, file name, locator 
 
 A row whose normalized company name or email matches an existing record, or an earlier row of the same file, is still created as its own record. It is listed under duplicates with the existing record ids and the earlier row numbers so a person can review it on `/companies/duplicates`. Nothing is merged.
 
-Columns whose header looks like an SSN, TIN, tax ID, account number or routing number are never read, hashed or stored. The summary names them under `droppedColumns`.
+Only the key column and the mapped columns are read, hashed and stored (in `source_records.payload` and the report). Every other column is dropped and named under `droppedColumns`; the admin page marks the ones whose header looks like an SSN, TIN, tax ID, account number or routing number.
+
+A quote opens a quoted field only at the start of a field; elsewhere it is literal text. Text after a closing quote, or a row whose cell count differs from the header, is a row error.
 
 ## Admin pages
 

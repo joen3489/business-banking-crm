@@ -225,7 +225,8 @@ test('a dead outcome on a concept stage moves the deal to Lost with the mapped r
     assert.equal(stageKeyOf(db, deal), 'lost');
     assert.equal(count(db, 'tasks'), 0);
     const note = db.prepare('SELECT body FROM activities').get() as { body: string };
-    assert.match(note.body, /dead \(chose_competitor\)/);
+    assert.match(note.body, /dead \(Chose another lender\)/);
+    assert.doesNotMatch(note.body, /chose_competitor|chose_another_lender/);
   });
 });
 
@@ -252,7 +253,7 @@ test('a dead outcome after a person moved the deal updates the note and tasks th
     assert.equal(tasks.length, 1);
     assert.equal(tasks[0]!['owner_id'], BANKER.id);
     const note = db.prepare('SELECT body FROM activities').get() as { body: string };
-    assert.match(note.body, /dead \(withdrew\)/);
+    assert.match(note.body, /dead \(Withdrew\)/);
   });
 });
 
@@ -307,4 +308,53 @@ test('concept.intake is refused to every human actor', () => {
   }
   assert.equal(count(db, 'deals'), 0);
   assert.ok(pipelineId(db));
+});
+
+test('referred elsewhere keeps its own lost reason and a plain label in the note', async () => {
+  await withApp(async (db, app) => {
+    await postIntake(app, basePayload());
+    const dead = { status: 'dead', reason: 'referred_elsewhere' };
+    const response = await postIntake(
+      app,
+      basePayload({ updatedAt: '2026-12-02T10:00:00.000Z', outcome: dead }),
+    );
+    assert.equal(response.status, 200);
+    assert.equal(dealByCase(db)['lost_reason'], 'referred_elsewhere');
+    const note = db.prepare('SELECT body FROM activities').get() as { body: string };
+    assert.match(note.body, /dead \(Referred elsewhere\)/);
+    assert.doesNotMatch(note.body, /referred_elsewhere|not_a_fit/);
+  });
+});
+
+test('a new case at meeting_booked falls back to the new stage when that stage is archived', async () => {
+  await withApp(async (db, app) => {
+    db.prepare(
+      "UPDATE pipeline_stages SET archived = 1 WHERE concept_key = 'meeting_booked'",
+    ).run();
+    const response = await postIntake(app, basePayload({ stage: 'meeting_booked' }));
+    assert.equal(response.status, 200);
+    assert.equal(stageKeyOf(db, dealByCase(db)), 'lead');
+  });
+});
+
+test('entity types match case-insensitively and by common wording', async () => {
+  await withApp(async (db, app) => {
+    const wordings: [string, string | null][] = [
+      ['S corp', 's_corp'],
+      ['LLC', 'llc'],
+      ['Sole Proprietor', 'sole_proprietor'],
+      ['non-profit', 'nonprofit'],
+      ['wizard guild', null],
+    ];
+    for (const [index, [wording, key]] of wordings.entries()) {
+      const caseId = `entity-${index}`;
+      const business = { name: `Entity Co ${index}`, entityType: wording };
+      const contact = { firstName: 'Pat', email: `pat${index}@entity.example` };
+      await postIntake(app, basePayload({ caseId, business, contact }));
+      const company = db
+        .prepare('SELECT entity_type FROM companies WHERE legal_name = ?')
+        .get(business.name) as { entity_type: string | null };
+      assert.equal(company.entity_type, key, wording);
+    }
+  });
 });
