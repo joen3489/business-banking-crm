@@ -12,3 +12,4 @@ The credit union's internal CRM for business banking: companies, contacts and th
 
 - [foundation](docs/foundation.md): migrations, the command gateway, the page shell.
 - [deploy](docs/deploy.md): the Railway service and backups.
+- [auth](docs/auth.md): Microsoft Entra ID sign-in, roles and user administration.

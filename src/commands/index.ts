@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../auth/actor.ts';
 import { branchCreate, branchRename } from './branches.ts';
+import { userCommands } from './users.ts';
 import { dryRun, execute, executeWithin } from './gateway.ts';
 import type { CommandRegistry, DryRun } from './gateway.ts';
 
@@ -8,6 +9,7 @@ import type { CommandRegistry, DryRun } from './gateway.ts';
 export const commandRegistry: CommandRegistry = {
   'branch.create': branchCreate,
   'branch.rename': branchRename,
+  ...userCommands,
 };
 
 export function runCommand(db: DatabaseSync, actor: Actor, request: unknown): unknown {

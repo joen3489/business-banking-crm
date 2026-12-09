@@ -3,6 +3,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { DatabaseSync } from 'node:sqlite';
 import { ANONYMOUS_ACTOR, LOCAL_CSRF_TOKEN, localActor } from '../auth/actor.ts';
 import type { AuthMode, AuthRuntime, EntraConfig } from '../auth/actor.ts';
+import { createKeyCache } from '../auth/jwks.ts';
+import type { Fetcher } from '../auth/jwks.ts';
 import { SESSION_COOKIE, findSession, readCookie, tokensMatch } from '../auth/sessions.ts';
 import type { CurrentSession } from '../auth/sessions.ts';
 import { AppError } from '../errors.ts';
@@ -28,6 +30,8 @@ const LOCAL_SESSION: CurrentSession = {
 export type AppOptions = {
   /** Microsoft Entra ID sign-in; required in entra mode. */
   entra?: EntraConfig;
+  /** The HTTP client for Microsoft; tests inject a fake identity provider. */
+  fetch?: Fetcher;
 };
 
 function toErrorResult(error: unknown, isApi: boolean): RouteResult {
@@ -236,7 +240,13 @@ function buildRuntime(db: DatabaseSync, mode: AuthMode, options: AppOptions): Au
   if (!options.entra) {
     throw new Error('entra mode needs an Entra config');
   }
-  return { mode, entra: options.entra };
+  const fetcher = options.fetch ?? fetch;
+  return {
+    mode,
+    entra: options.entra,
+    fetch: fetcher,
+    keys: createKeyCache(options.entra.tenantId, fetcher),
+  };
 }
 
 export function createApp(db: DatabaseSync, mode: AuthMode, options: AppOptions = {}): http.Server {

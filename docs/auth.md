@@ -1,0 +1,41 @@
+# Sign-in and users
+
+Staff sign in with Microsoft Entra ID (OpenID Connect, authorization code flow with PKCE) for one tenant. `CRM_AUTH_MODE=local` signs every request in as a fixed admin and is for development only.
+
+## Settings
+
+`CRM_AUTH_MODE=entra` needs `ENTRA_TENANT_ID` and `ENTRA_CLIENT_ID` (GUIDs), `ENTRA_CLIENT_SECRET` and `CRM_PUBLIC_ORIGIN` (the site's origin, https in production). The redirect URI is `${CRM_PUBLIC_ORIGIN}/auth/callback`.
+
+## Flow
+
+1. `GET /sign-in` shows the "Sign in with Microsoft" button (in local mode it redirects to `/`).
+2. `GET /auth/start?returnTo=/path` stores a login in `oidc_logins` (hash of a random `state`, `nonce`, PKCE `code_verifier`, the return path, a 10 minute expiry) and redirects to `https://login.microsoftonline.com/{tenant}/oauth2/v2.0/authorize` with scopes `openid profile` and `code_challenge_method=S256`. `returnTo` must be a local path; anything else becomes `/`.
+3. `GET /auth/callback` deletes the login row for the `state` (so a state works once; unknown or expired is 400), posts the code, client secret and `code_verifier` to the token endpoint, and checks the `id_token`.
+4. A session is created with a new random token on every sign-in. The cookie `crm_session` is `HttpOnly`, `SameSite=Lax`, `Path=/`, `Max-Age` of `SESSION_HOURS`, and `Secure` when `NODE_ENV=production`. The browser is sent to `returnTo` with 303.
+5. `POST /sign-out` (CSRF token required) deletes the session, clears the cookie and redirects to `/sign-in`, which links to Microsoft's sign-out for the device.
+
+## id_token checks
+
+`src/auth/id-token.ts` verifies with `node:crypto`. Only `RS256` is accepted; `none` and `HS*` are refused. The key comes from the tenant's `discovery/v2.0/keys`, cached for 24 hours, and refetched when a token names an unknown `kid` (at most once every 5 minutes). Then: `iss` is `https://login.microsoftonline.com/{tenant}/v2.0`, `aud` is the client id, `tid` is the tenant, `exp` and `nbf` allow 5 minutes of skew, `nonce` matches the stored login, and `oid` is present. A failure is a 400 with one message for every reason; the reason is the `AppError` code. The HTTP client is injectable (`createApp(db, 'entra', { entra, fetch })`), and tests use a fake identity provider in `test/fake-idp.ts`.
+
+## Roles and users
+
+The `roles` claim maps `CRM.Admin`, `CRM.Manager`, `CRM.Banker` and `CRM.Analyst` to `admin`, `manager`, `banker` and `analyst`; the highest wins. A token with none of them is refused with "Your account has not been given access to the CRM", creates no session and writes nothing.
+
+The `oid` claim identifies the user. `user.signIn` runs through the command gateway as the system actor `system:sign-in`, so it is audited, and only that actor may run it. It finds the user by `entra_oid`; on a first sign-in it claims a pre-provisioned `users` row with the same email only when that row has no `entra_oid`, and otherwise creates the user. A bound `entra_oid` is never rebound. Every sign-in refreshes email (`preferred_username`, else `email`, lowercased), name, role from the claim, and `last_sign_in_at`. A `disabled` user is refused even with a valid role.
+
+Commands (admins only): `user.setBranch`, `user.disable` (also deletes the user's sessions; an admin cannot disable themselves) and `user.enable`.
+
+## Pages
+
+- `/admin/users` (managers and admins see it; admins change it): email, name, role, branch, status, last sign-in. Roles are read-only here and managed in Entra.
+- `/admin/branches` (managers and admins see it; admins add and rename), using `branch.create` and `branch.rename`.
+
+## Entra app registration
+
+1. In the Entra admin center, App registrations, New registration: single tenant ("Accounts in this organizational directory only").
+2. Authentication: add a Web platform redirect URI `https://<your host>/auth/callback`. No implicit grant.
+3. Certificates and secrets: create a client secret and set it as `ENTRA_CLIENT_SECRET`. The Directory (tenant) ID and Application (client) ID are `ENTRA_TENANT_ID` and `ENTRA_CLIENT_ID`.
+4. App roles: create four roles for Users/Groups with values `CRM.Admin`, `CRM.Manager`, `CRM.Banker` and `CRM.Analyst`.
+5. Enterprise applications, the app, Users and groups: assign users or groups to a role. Under Properties set "Assignment required" to Yes, so unassigned accounts cannot sign in at all.
+6. Conditional Access: require multi-factor authentication for this application.

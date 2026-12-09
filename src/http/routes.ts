@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runCommand } from '../commands/index.ts';
 import { AppError } from '../errors.ts';
+import { authRoutes } from './auth-routes.ts';
 import { page } from './forms.ts';
 import { todayPage } from './pages/today.ts';
 import type { Route, RouteContext, RouteResult } from './router.ts';
@@ -49,4 +50,4 @@ const coreRoutes: Route[] = [
 ];
 
 /** Every module's routes; each module exports its own array and is spread in here. */
-export const routes: Route[] = [...coreRoutes];
+export const routes: Route[] = [...coreRoutes, ...authRoutes];

@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import type { Fetcher, KeyCache } from './jwks.ts';
 
 /** Every signed-in user is credit union staff; the role decides what they may change. */
 export type Role = 'admin' | 'manager' | 'banker' | 'analyst';
@@ -32,6 +33,17 @@ export type EntraConfig = {
 export type AuthRuntime = {
   mode: AuthMode;
   entra: EntraConfig | null;
+  /** Entra mode: the HTTP client for Microsoft and the tenant's signing keys. */
+  fetch?: Fetcher;
+  keys?: KeyCache;
+};
+
+/** Writes the sign-in upsert as a command so it is audited; only `user.signIn` accepts it. */
+export const SIGN_IN_ACTOR: Actor = {
+  id: 'system:sign-in',
+  name: 'Sign-in',
+  role: 'admin',
+  via: 'system:sign-in',
 };
 
 const LOCAL_ACTOR: Actor = { id: 'local-admin', name: 'Local Admin', role: 'admin' };
