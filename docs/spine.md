@@ -22,6 +22,10 @@ The CRM lives in `crm/` of the Business Banking Concept repository, beside the c
 - Credit decisions stay in the loan origination system. The CRM records the relationship pipeline and the booked loan. Lost reasons describe the member's outcome (chose another lender, withdrew, referred elsewhere, duplicate or test, other), never a credit decision. Adverse action notices are never produced here.
 - Never auto-merge records on a shared email or name. An email address on more than one contact never links automatically.
 
+## Design review (December 9, 2026)
+
+An advisor review before B2 changed the model: the whole schema lands at once (migrations `0003` to `0009`, slice S1) because migrations must apply in sequence; links are typed nullable foreign keys with an exactly-one check, not record type and ID; there is one timeline (`activities`), so logged email and the concept's note are activities; deal history is the append-only `deal_events`; vocabularies are checked in zod (`src/domain/vocab.ts`), not SQL; lifecycle is stored but written only by membership commands. The tables below are summaries; the migrations are the source of truth.
+
 ## Tech choices
 
 Kept from the foundation:
@@ -72,7 +76,7 @@ In the pilot every staff role can read every relationship record. A logged email
   - Deposits and treasury: Lead, Discovery, Proposal, Onboarding, Opened (won), Lost.
 - `deals`: company, pipeline, stage, owner, name, product (`term_loan`, `line_of_credit`, `commercial_real_estate`, `equipment`, `sba_7a`, `sba_504`, `deposits`, `treasury_management`, `other`), requested amount (cents), expected close date, referral source, lost reason, origin (`manual`, `concept`, `import`) and, for concept deals, the concept case ID (unique).
 - `deal_contacts`: a contact's role in a deal (`decision_maker`, `borrower_signer`, `guarantor`, `financial_contact`, `outside_cpa`, `outside_attorney`, `referrer`, `influencer`, `other`), with one primary contact per deal. A contact can hold several roles on one deal.
-- `deal_stage_events`: append-only, one row per stage change, for velocity and conversion reports.
+- `deal_events`: append-only: created, stage, owner, amount and reopened changes, each with a snapshot of status, amount and owner, the actor and whether a person made it. It feeds velocity, conversion, owner and amount history reports. Deals also carry status (open, won, lost), current and closed amounts, closed date, the date they entered their stage, and probability. A deal sits on a stage of its own pipeline (composite foreign key); owner may be empty (Unassigned).
 
 ### Loans
 
@@ -83,19 +87,18 @@ In the pilot every staff role can read every relationship record. A logged email
 
 ### Activity
 
-- `activities`: one timeline. Kind (`email`, `call`, `meeting`, `note`), time, subject, body, direction for email and calls, call outcome, logged by. `activity_links` ties an activity to companies, contacts, deals and loans.
-- `tasks`: owner, due date, type (`call`, `email`, `follow_up`, `document_request`, `annual_review`, `referral_thanks`, `other`), priority, status, and links to a company, contact, deal or loan.
+- `activities`: one timeline. Kind (`email`, `call`, `meeting`, `note`), time, subject, body, direction, call outcome, origin (`manual`, `outlook`, `concept`, `import`), hidden by whom and why. A logged email is one activity per stored message; the concept's maintained note is one activity per deal. `activity_links` ties an activity to exactly one company, contact, deal or loan per row, with how the link was made.
+- `tasks`: owner, due date, type, priority, status, and nullable company, contact, deal and loan columns. A system-opened task carries a `system_key` so it opens once.
 
 ### Mail
 
-- `mail_connections`: one per connected banker: mailbox address, sealed refresh token, delta links per folder, last success, last error, paused.
-- `mail_messages`: append-only, keyed by Graph `internetMessageId` so the same message seen in two bankers' mailboxes is stored once. Sender, recipients, sent time, subject and plain-text body (clipped). Attachments stay in Outlook.
-- `mail_links`: what a message is about, and how the link was made (`participant`, `manual`).
-- `mail_exclusions`: per banker, addresses and domains never logged.
+- `mail_connections`: one per connected banker: mailbox, Entra object id, status, last success and error, next attempt (for throttling) and a sync lease. The sealed refresh token is in `mail_tokens` and delta links in `mail_cursors`, both written outside command outcomes so no secret reaches the audit log.
+- `mail_messages`: append-only, unique on `internetMessageId` when present, so a message seen in two mailboxes is stored once; `mail_recipients`; `mail_sightings` records each mailbox and folder it was seen in. Attachments stay in Outlook.
+- `mail_exclusions`: per banker, addresses and domains never logged. `mail_skip_counts`: what sync left out, as counts by reason and day only.
 
 ### Cross-cutting
 
-`audit_log`, `receipts`, `notes`, `saved_reports`.
+`audit_log`, `receipts`, `saved_reports`.
 
 ### Not in the spine
 
@@ -103,22 +106,28 @@ Calendar sync and meeting booking, sequences and bulk email, custom fields, docu
 
 ## Outlook auto-logging rules
 
-- Scopes: `openid`, `profile`, `offline_access`, `User.Read`, `Mail.Read`. No send permission in the pilot.
+- Scopes: `openid`, `profile`, `offline_access`, `User.Read`, `Mail.Read`, in a consent flow separate from sign-in with its own state and PKCE. The connected account's `oid` must equal the signed-in user's. No send permission in the pilot.
+- Refresh tokens are sealed with AES-256-GCM (random 12-byte IV, the user and connection ids as additional data, a `v1:` key-version prefix) under a 32-byte master key checked at startup. Each refresh stores the rotated token; `invalid_grant` pauses the connection.
 - After connecting, the first sync looks back 30 days. Later syncs use Graph delta links every five minutes and on demand.
-- A message is stored only when an outside address (not the credit union's domains) exactly matches the email of exactly one contact. It links to that contact, the companies the contact currently works at, and their open deals. Unmatched mail is never stored.
-- Skipped, unstored: messages in the banker's exclusions, messages with the Outlook category `CRM private`, calendar invitations, and messages whose subject or body carries account numbers, routing numbers, Social Security numbers or dates of birth (the foundation's bank-detail check).
+- A message is stored only when an outside address (not the credit union's domains) exactly matches the email of exactly one contact. It links to that contact and the companies the contact currently works at, and to a deal only when the contact is on exactly one open deal. Unmatched mail is never stored.
+- Skipped, unstored: drafts, messages in the banker's exclusions, messages with the Outlook category `CRM private`, calendar invitations, and messages whose subject or body carries account or routing numbers, Social Security numbers, or a date of birth named as such ("DOB", "born"). The check lives in `src/mail/sensitive.ts`. Skips are kept as counts by reason and day only.
+- A message given the `CRM private` category after it was logged arrives as a delta update and hides its activity.
+- Delta queries run per folder with `$select` and plain-text bodies; next links are followed and the delta link is saved in the same transaction as the page. Removed items never delete stored mail. A 410 drops the link and resyncs the last 30 days, deduplicated by message id. 429 and 503 honour `Retry-After` through `next_attempt_at`. One runner holds a lease per connection.
+- Mail moved out of Inbox by a rule before the next sync is not seen.
 - Staff can unlink a message from a record or hide it from timelines; hiding is audited and keeps the stored copy for retention.
 - A revoked or expired connection pauses sync and shows the banker a reconnect prompt; nothing is retried with old tokens.
 
 ## Business Banking Concept intake
 
-The concept stops writing to HubSpot and posts each consented, non-sample conversation to `POST /api/intake/concept`, signed with an HMAC shared secret.
+The concept stops writing to HubSpot and posts each consented, non-sample conversation to `POST /api/intake/concept`.
 
-- Idempotent per case ID and content hash. Repeated posts update the same deal and its one maintained note.
+- Signed: `X-Concept-Timestamp` (unix seconds) and `X-Concept-Signature: v1=<hex HMAC-SHA256(secret, "v1:" + timestamp + ":" + raw body)>`, checked over the raw bytes in constant time, within 300 seconds. A current and a previous secret are accepted for rotation, each at least 32 bytes. The route is public, exempt from the Origin and CSRF checks, with its own 256 KB body limit and a strict schema (`schemaVersion: 1`) carrying plain text.
+- One `concept.intake` command runs as `system:concept`, keyed by case id, `updatedAt` and content hash. An `updatedAt` older than the deal's `concept_updated_at` is a no-op. `deals.concept_case_id` is unique.
 - Contact: matched only when the email is on exactly one contact; otherwise a new contact. Company: the contact's only current company, otherwise a new prospect company from the stated business name.
-- Deal: the SBA pipeline for the SBA track, otherwise the pipeline that fits the stated purpose. Referral source: "Business Banking Concept website". The concept's stage moves the deal only while it is still in an intake stage, so a banker's stage is never overwritten.
-- The note carries the summary, transcript excerpt, and links to the banker room and draft memo, which still require banker sign-in on the concept.
-- The concept's dead outcome sets Lost with its reason. Its closed outcome is recorded on the note only; a banker chooses the won stage.
+- Pipeline, chosen once at creation and never changed: SBA for the SBA track, Commercial lending for other financing, otherwise Deposits and treasury. Referral source: "Business Banking Concept website". The deal arrives unowned.
+- Stage: the concept's stage moves the deal only while it sits on a stage with a `concept_key` (`new` on Lead, `meeting_booked` on Discovery or Pre-qualification) and no person has moved it.
+- The maintained note is one activity per deal with the summary, transcript excerpt and links to the banker room and draft memo (https on the configured concept origin; banker sign-in still required there).
+- The concept's dead outcome sends an enumerated reason. While the deal is still on a concept stage it becomes Lost with that reason; otherwise the note is updated and the owner gets a task. Its closed outcome is recorded on the note only; a banker chooses the won stage.
 
 ## HubSpot parity
 
@@ -138,22 +147,26 @@ Beyond HubSpot for a credit union: membership and booked loans on the record, lo
 
 ## Slices
 
-Each slice is one pull request within the diff budget. B0's diff is almost all deletions, which do not count toward the budget. The acceptance test is something the owner can do by hand.
+Each slice is one pull request within the diff budget. B0's diff is almost all deletions, which do not count toward the budget. S1 is the whole schema plus empty, pre-wired module files (one command registry and one route file per module, record-page panels and Today sections in `src/http/pages/panels.ts`, one stylesheet per area), so slices running in parallel never edit the same lines. Slices add no migrations; a slice that needs a schema change stops and reports it. The acceptance test is something the owner can do by hand.
 
-| Slice | Scope | Size | Owner acceptance test |
-| --- | --- | --- | --- |
-| B0 Fresh foundation | Copy the foundation without the real-estate domain; new `0001_core` migration (audit log, receipts, users, sessions, branches); new nav and empty Today | ~400 added | `npm run verify` is green; local sign-in shows the empty CRM shell |
-| B1 Entra ID sign-in | OIDC with PKCE, tenant and role checks, sessions, sign-out | ~450 | Sign in with a test-tenant account; an account from another tenant is refused |
-| B2 Companies, contacts, memberships | Tables, commands, list and record pages, search | ~600 | Add a company, two contacts with roles, record a membership and see it turn into a member |
-| B3 Pipelines and deals | Seeded pipelines, stage editor, deals, contact roles, board view, stage events | ~600 | Move a deal across the board; its guarantor and CPA show on the deal |
-| B4 Referral sources | Sources, attribution on deals and companies, thank-you task | ~350 | A CPA-referred deal is won and a thank-you task appears |
-| B5 Activities and tasks | Timeline, log call, meeting and note, tasks, Today queue | ~550 | Log a call on a deal; it shows on the deal, company and contact |
-| B6 Loans and key dates | Loans, guarantors, book from a won deal, key dates view | ~500 | Book a loan from a won deal; its maturity appears in key dates |
-| B7a Outlook connection | Graph delegated sign-in, sealed tokens, connection page, disconnect | ~400 | A banker connects and disconnects a test mailbox |
-| B7b Outlook auto-logging | Delta sync, matching, skips, exclusions, unlink and hide | ~550 | Mail with a known contact appears on their timeline; mail with an account number does not |
-| B8 Concept intake | Signed intake endpoint here; a concept PR swaps its HubSpot sync for it | ~450 + ~200 | A demo-free test conversation in the concept appears as a deal with its room link |
-| B9 Built-in reports | Pipeline, conversion and cycle time, referral performance, maturities, banker activity | ~550 | Pipeline totals match the board; referral report matches a hand count |
-| B10 Saved reports and export | Report builder over allowed fields, saved and shared reports, CSV export | ~600 | Save a "SBA deals by referral source" report and download it |
-| B11 CSV import | Companies, contacts, memberships, deals and loans from a HubSpot export and a core extract, dry run first | ~500 | A HubSpot export loads with duplicates listed, not merged |
+| Slice | Scope | Owner acceptance test |
+| --- | --- | --- |
+| B0 Fresh foundation | Foundation without the real-estate domain; `0001_core`; nav and empty Today | `npm run verify` is green; local sign-in shows the empty CRM shell |
+| B1 Entra ID sign-in | OIDC with PKCE, token checks, role mapping, sessions, users and branches pages | Sign in with a test-tenant account; an account from another tenant is refused |
+| S1 Schema | Migrations `0003` to `0009`, vocabularies, pre-wired module files | Migrations apply; constraint tests pass |
+| B2a Companies and contacts | Companies, contacts, emails and phones, roles at companies; list and record pages | Add a company and two contacts with roles |
+| B2b Members and search | Memberships and lifecycle, Members list, global search, duplicate listing | Record a membership and see the company become a member |
+| B3a Pipelines and deals | Stage editor, deal create, edit, move, win and lose with events | Move a deal to Booked; its history shows each stage |
+| B3b Boards and deal contacts | Board per pipeline, contact roles on deals | A deal's guarantor and CPA show on the deal and on their contact pages |
+| B4 Referral sources | Sources, attribution on deals and companies, thank-you task | A CPA-referred deal is won and a thank-you task appears |
+| B5a Timeline | Log calls, meetings and notes; timeline panels; hide | Log a call on a deal; it shows on the deal, company and contact |
+| B5b Tasks and Today | Tasks, queues, Today sections | An overdue task shows on Today and in the badge |
+| B6 Loans and key dates | Loans, guarantors, book from a won deal, key dates | Book a loan from a won deal; its maturity appears in key dates |
+| B7a Outlook connection | Graph consent, sealed tokens, connection page | A banker connects and disconnects a test mailbox |
+| B7b Outlook auto-logging | Delta sync, matching, skips, exclusions, hide | Mail with a known contact appears on their timeline; mail with an account number does not |
+| B8 Concept intake | Signed intake endpoint; a concept change swaps its HubSpot sync for it | A test conversation appears as a deal with its room link |
+| B9 Built-in reports | Pipeline, conversion and cycle time, referral performance, maturities, banker activity | Pipeline totals match the board |
+| B10 Saved reports and export | Report builder over allowed fields, saved and shared reports, CSV export | Save "SBA deals by referral source" and download it |
+| B11 CSV import | Companies, contacts, memberships, deals and loans, dry run first | A HubSpot export loads with duplicates listed, not merged |
 
-B2 to B6 run in order. B7a can start after B1. B8 needs B3 and B4. B9 needs B3 to B6.
+Order: B1 and B2a in parallel; then B2b, B3a, B5a and B6 (loans without booking); then B3b, B4, B5b and B6's booking from a won deal; B7a after B1 and B7b after B5a; B8 after B3a, B4 and B5a; B9 to B11 last.

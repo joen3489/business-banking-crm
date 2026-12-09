@@ -1,6 +1,19 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../auth/actor.ts';
 import { branchCreate, branchRename } from './branches.ts';
+import { directoryCommands } from './directory.ts';
+import { membershipCommands } from './memberships.ts';
+import { pipelineCommands } from './pipelines.ts';
+import { dealCommands } from './deals.ts';
+import { dealContactCommands } from './deal-contacts.ts';
+import { referralCommands } from './referrals.ts';
+import { activityCommands } from './activities.ts';
+import { taskCommands } from './tasks.ts';
+import { loanCommands } from './loans.ts';
+import { mailCommands } from './mail.ts';
+import { conceptCommands } from './concept.ts';
+import { reportCommands } from './reports.ts';
+import { importCommands } from './imports.ts';
 import { userCommands } from './users.ts';
 import { dryRun, execute, executeWithin } from './gateway.ts';
 import type { CommandRegistry, DryRun } from './gateway.ts';
@@ -9,6 +22,19 @@ import type { CommandRegistry, DryRun } from './gateway.ts';
 export const commandRegistry: CommandRegistry = {
   'branch.create': branchCreate,
   'branch.rename': branchRename,
+  ...directoryCommands,
+  ...membershipCommands,
+  ...pipelineCommands,
+  ...dealCommands,
+  ...dealContactCommands,
+  ...referralCommands,
+  ...activityCommands,
+  ...taskCommands,
+  ...loanCommands,
+  ...mailCommands,
+  ...conceptCommands,
+  ...reportCommands,
+  ...importCommands,
   ...userCommands,
 };
 

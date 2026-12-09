@@ -162,7 +162,16 @@ function sourceRecordIds(input: unknown): string[] {
 }
 
 /** Tables with a `source_record_id` column; a source record may be claimed by one row in all of them. */
-export const SOURCED_TABLES: readonly string[] = [];
+export const SOURCED_TABLES: readonly string[] = [
+  'companies',
+  'contacts',
+  'memberships',
+  'referral_sources',
+  'deals',
+  'loans',
+  'activities',
+  'tasks',
+];
 
 function checkOneSourceRecord(db: DatabaseSync, actor: Actor, id: string): void {
   if (!actor.id.startsWith('import:')) {
