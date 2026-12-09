@@ -4,6 +4,7 @@ import type { SafeHtml } from '../html.ts';
 import * as timeline from './timeline.ts';
 import { contactDealsPanel, dealContactsPanel } from './deal-contacts.ts';
 import { companyDealsPanel } from './deal-panels.ts';
+import { companyMembershipPanel, contactMembershipPanel } from './membership-panel.ts';
 import { keyDatesSection } from './key-dates.ts';
 import { companyLoansPanel, contactLoansPanel, dealLoansPanel } from './loan-panels.ts';
 
@@ -15,6 +16,7 @@ export type RecordPanel = (db: DatabaseSync, actor: Actor, recordId: string) => 
 
 // One entry per line, so slices adding panels in parallel merge cleanly. Timelines go last.
 export const companyPanels: RecordPanel[] = [
+  companyMembershipPanel,
   companyDealsPanel,
   companyLoansPanel,
   timeline.companyTimelinePanel,
@@ -29,6 +31,11 @@ export const dealPanels: RecordPanel[] = [
   dealLoansPanel,
   timeline.dealTimelinePanel,
 ];
+  contactMembershipPanel,
+  contactLoansPanel,
+  timeline.contactTimelinePanel,
+];
+export const dealPanels: RecordPanel[] = [dealLoansPanel, timeline.dealTimelinePanel];
 export const loanPanels: RecordPanel[] = [timeline.loanTimelinePanel];
 
 /** Sections of the Today page, drawn for the signed-in user in order. */

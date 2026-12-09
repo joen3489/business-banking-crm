@@ -12,3 +12,9 @@
   gap: 8px;
   padding: 6px 0;
 }
+
+/* Members */
+.card-body .muted {
+  color: var(--muted, #667);
+  margin-left: 8px;
+}

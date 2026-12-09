@@ -18,3 +18,4 @@ The credit union's internal CRM for business banking: companies, contacts and th
 - [directory](docs/directory.md): companies, contacts, emails and phones, and roles at companies.
 - [deals](docs/deals.md): pipelines, stages, deals and deal history.
 - [loans](docs/loans.md): loans, guarantors, booking from a won deal and key dates.
+- [members](docs/members.md): memberships and lifecycle, the Members list, search and duplicates.
