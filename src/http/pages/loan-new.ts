@@ -1,0 +1,69 @@
+import type { DatabaseSync } from 'node:sqlite';
+import type { Actor } from '../../auth/actor.ts';
+import { PRODUCTS, labelOf } from '../../domain/vocab.ts';
+import { html, layout } from '../html.ts';
+import type { SafeHtml } from '../html.ts';
+import { companyPath, dealPath } from '../paths.ts';
+import { loanFormFields, termFields } from './loan-forms.ts';
+import { card, pageHeader } from './layout-widgets.ts';
+import { breadcrumb, money, summaryList } from './record-layout.ts';
+import { postForm } from './widgets.ts';
+
+type DealRow = {
+  id: string;
+  name: string;
+  company_id: string;
+  legal_name: string;
+  product: string;
+  status: string;
+  closed_amount_cents: number | null;
+};
+
+function findDeal(db: DatabaseSync, id: string | null): DealRow | undefined {
+  if (!id) {
+    return undefined;
+  }
+  return db
+    .prepare(
+      `SELECT d.id, d.name, d.company_id, c.legal_name, d.product, d.status, d.closed_amount_cents
+       FROM deals d JOIN companies c ON c.id = d.company_id WHERE d.id = ?`,
+    )
+    .get(id) as DealRow | undefined;
+}
+
+function bookForm(db: DatabaseSync, actor: Actor, deal: DealRow): SafeHtml {
+  const copied = summaryList([
+    { label: 'Deal', value: deal.name },
+    { label: 'Borrower', value: deal.legal_name },
+    { label: 'Product', value: labelOf(PRODUCTS, deal.product) },
+    { label: 'Original amount', value: money(deal.closed_amount_cents) },
+  ]);
+  const form = postForm(
+    `/loans/book/${encodeURIComponent(deal.id)}`,
+    'Book loan',
+    termFields(db, {}, actor.id),
+  );
+  const links = html`<p>
+    <a href="${dealPath(deal.id)}">Back to the deal</a> ·
+    <a href="${companyPath(deal.company_id)}">${deal.legal_name}</a>
+  </p>`;
+  return card('Book a loan from this deal', html`${copied}${form}${links}`);
+}
+
+/** A new loan: the booking form when `?dealId=` names a won deal, else the plain form. */
+export function loanNewPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtml {
+  const deal = findDeal(db, url.searchParams.get('dealId'));
+  const header = html`${breadcrumb('Loans', '/loans', 'New loan')}${pageHeader('New loan')}`;
+  if (deal?.status === 'won' && deal.closed_amount_cents !== null) {
+    return layout('Book a loan', html`${header}${bookForm(db, actor, deal)}`);
+  }
+  const note = deal
+    ? html`<p>${deal.name} is not won yet, so a loan cannot be booked from it.</p>`
+    : '';
+  const companyId = deal?.company_id ?? url.searchParams.get('companyId') ?? '';
+  const fields = loanFormFields(db, { borrower_company_id: companyId }, actor.id, true);
+  return layout(
+    'New loan',
+    html`${header}${card('Loan', html`${note}${postForm('/loans', 'Create loan', fields)}`)}`,
+  );
+}

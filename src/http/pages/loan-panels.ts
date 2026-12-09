@@ -1,0 +1,97 @@
+import type { DatabaseSync } from 'node:sqlite';
+import type { Actor } from '../../auth/actor.ts';
+import { PRODUCTS, labelOf } from '../../domain/vocab.ts';
+import { formatCents } from '../../money.ts';
+import { html } from '../html.ts';
+import type { SafeHtml } from '../html.ts';
+import { companyPath, loanPath } from '../paths.ts';
+import { card } from './layout-widgets.ts';
+import { outstanding, statusPill } from './loan-list.ts';
+import type { LoanListRow } from './loan-list.ts';
+import { longDate } from './record-layout.ts';
+import { table } from './widgets.ts';
+
+const WRITE_ROLES = ['admin', 'manager', 'banker'];
+
+function loansWhere(db: DatabaseSync, where: string, id: string): LoanListRow[] {
+  return db
+    .prepare(
+      `SELECT l.id, l.loan_number, l.borrower_company_id, c.legal_name, l.product,
+              l.original_amount_cents, l.current_balance_cents, l.balance_as_of, l.rate_bps,
+              l.maturity_on, l.status, NULL AS officer_name
+       FROM loans l JOIN companies c ON c.id = l.borrower_company_id
+       WHERE ${where}
+       ORDER BY l.closed_on IS NOT NULL, l.maturity_on IS NULL, l.maturity_on, l.id`,
+    )
+    .all(id) as LoanListRow[];
+}
+
+function panelRow(loan: LoanListRow, showBorrower: boolean): SafeHtml {
+  const borrower = showBorrower
+    ? html`<td><a href="${companyPath(loan.borrower_company_id)}">${loan.legal_name}</a></td>`
+    : '';
+  return html`<tr>
+    <td><a href="${loanPath(loan.id)}">${loan.loan_number ?? 'No number'}</a></td>
+    ${borrower}
+    <td>${labelOf(PRODUCTS, loan.product)}</td>
+    <td>${formatCents(outstanding(loan))}</td>
+    <td>${longDate(loan.maturity_on)}</td>
+    <td>${statusPill(loan.status)}</td>
+  </tr>`;
+}
+
+function loansTable(loans: LoanListRow[], showBorrower: boolean, empty: string): SafeHtml {
+  const headers = [
+    'Loan',
+    ...(showBorrower ? ['Borrower'] : []),
+    'Product',
+    'Balance',
+    'Matures',
+    'Status',
+  ];
+  const rows = loans.map((loan) => panelRow(loan, showBorrower));
+  const open = loans.filter((loan) => loan.status === 'pending' || loan.status === 'booked');
+  const total = open.reduce((sum, loan) => sum + outstanding(loan), 0);
+  const footer = open.length
+    ? html`<p class="loans-note">Open loans: ${formatCents(total)} outstanding</p>`
+    : '';
+  return html`${table(headers, rows, empty, [showBorrower ? 4 : 3])}${footer}`;
+}
+
+/** The company's loans as borrower, with the open total. */
+export function companyLoansPanel(db: DatabaseSync, actor: Actor, companyId: string): SafeHtml {
+  const loans = loansWhere(db, 'l.borrower_company_id = ?', companyId);
+  const add = WRITE_ROLES.includes(actor.role)
+    ? html`<p><a href="/loans/new?companyId=${encodeURIComponent(companyId)}">Add a loan</a></p>`
+    : '';
+  return card('Loans', html`${loansTable(loans, false, 'No loans.')}${add}`);
+}
+
+/** Loans booked from the deal, and a link to book one while the deal is won. */
+export function dealLoansPanel(db: DatabaseSync, actor: Actor, dealId: string): SafeHtml | '' {
+  const loans = loansWhere(db, 'l.deal_id = ?', dealId);
+  const deal = db.prepare('SELECT status FROM deals WHERE id = ?').get(dealId) as
+    { status: string } | undefined;
+  const canBook = deal?.status === 'won' && WRITE_ROLES.includes(actor.role);
+  if (loans.length === 0 && !canBook) {
+    return '';
+  }
+  const book = canBook
+    ? html`<p><a href="/loans/new?dealId=${encodeURIComponent(dealId)}">Book a loan</a></p>`
+    : '';
+  return card('Loans', html`${loansTable(loans, false, 'No loans booked yet.')}${book}`);
+}
+
+/** Loans the contact guarantees. */
+export function contactLoansPanel(
+  db: DatabaseSync,
+  _actor: Actor,
+  contactId: string,
+): SafeHtml | '' {
+  const loans = loansWhere(
+    db,
+    'l.id IN (SELECT loan_id FROM loan_guarantors WHERE contact_id = ?)',
+    contactId,
+  );
+  return loans.length ? card('Guaranteed loans', loansTable(loans, true, '')) : '';
+}

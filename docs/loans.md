@@ -1,0 +1,35 @@
+# Loans and key dates
+
+Booked loans as the loan system knows them, their guarantors, and a computed view of upcoming dates. Credit decisions stay in the loan system; the CRM holds the relationship record.
+
+## Data
+
+- `loans`: borrower company, optional originating deal (a deal may book several loans), unique loan number, product, original amount, current balance with its as-of date, rate (basis points, entered as a percent), fixed or variable, index and margin, origination and maturity dates, payment frequency, collateral, SBA guaranty percent, status (`pending`, `booked`, `paid_off`, `charged_off`), closed date, officer, next annual review date.
+- `loan_guarantors`: a contact or a company (exactly one), with an unlimited or limited guarantee; a limited guarantee carries its limit in cents.
+
+## Commands
+
+All run by admin, manager and banker; analysts read only.
+
+- `loan.create`: status `pending` or `booked`; the officer defaults to the signed-in user.
+- `loan.update` (versioned): terms, product, amount and status between pending and booked.
+- `loan.updateBalance` (versioned): current balance and the date it is as of.
+- `loan.close` (versioned): `paid_off` or `charged_off` with a closing date. A closed loan refuses further updates, balances and closes.
+- `loan.bookFromDeal`: the deal must be won. Borrower, product and original amount (the deal's closed amount) are copied and `deal_id` is set; the other fields come from the input.
+- `loanGuarantor.add`, `loanGuarantor.remove` (versioned).
+
+## Pages
+
+- `/loans`: loan number, borrower, product, balance (the original amount until a balance is entered), rate, maturity, officer and status. Filters: status (default active, pending and booked), product, officer (including mine) and maturing within 30, 60, 90, 180 or 365 days. Tiles total the loans shown. `/loans.csv` exports the same filtered list.
+- `/loans/new`: the new loan form; `?companyId=` preselects the borrower. `?dealId=` shows the booking form when the deal is won.
+- `/loans/:id`: summary, guarantors (add and remove), balance form, close form, then the panels registered in `loanPanels`; the side column holds the edit form.
+- A Loans panel appears on company pages (borrower's loans and open total), deal pages (loans booked from the deal, and a link to book one while the deal is won) and contact pages (loans the contact guarantees).
+
+## Key dates
+
+`/key-dates` is computed from loans and memberships; there is no table.
+
+- Loan maturities and annual review dates (`next_review_on`) of loans that are not closed.
+- Membership anniversaries from `opened_on` of open memberships, from the first anniversary on. A membership opened on February 29 has its anniversary on February 28 in years that are not leap years.
+- The window is 30, 60, 90 (default) or 180 days. Dates already past (maturities and reviews) are listed first as overdue. Filters: kind and responsible (mine). Loan dates belong to the loan officer; anniversaries to the owner of the member's company or contact.
+- The Today page shows the signed-in user's next 30 days, at most ten, with a link to `/key-dates?owner=mine`.

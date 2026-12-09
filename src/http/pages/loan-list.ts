@@ -1,0 +1,227 @@
+import type { DatabaseSync } from 'node:sqlite';
+import type { Actor } from '../../auth/actor.ts';
+import { PRODUCTS, labelOf } from '../../domain/vocab.ts';
+import { addDays } from '../../domain/key-dates.ts';
+import { formatCents, formatRate } from '../../money.ts';
+import { companyPath, loanPath } from '../paths.ts';
+import { html, layout } from '../html.ts';
+import type { SafeHtml } from '../html.ts';
+import { listCard, pageHeader, pill, statTiles, words } from './layout-widgets.ts';
+import type { Tone } from './layout-widgets.ts';
+import { longDate } from './record-layout.ts';
+import { csvResult, selectField, table, userOptions, vocabOptions } from './widgets.ts';
+import type { Option } from './widgets.ts';
+import type { RouteResult } from '../router.ts';
+
+export type LoanListRow = {
+  id: string;
+  loan_number: string | null;
+  borrower_company_id: string;
+  legal_name: string;
+  product: string;
+  original_amount_cents: number;
+  current_balance_cents: number | null;
+  balance_as_of: string | null;
+  rate_bps: number | null;
+  maturity_on: string | null;
+  status: string;
+  officer_name: string | null;
+};
+
+export const STATUS_TONES: Record<string, Tone> = {
+  pending: 'info',
+  booked: 'good',
+  paid_off: 'neutral',
+  charged_off: 'bad',
+};
+
+export function statusPill(status: string): SafeHtml {
+  return pill(words(status), STATUS_TONES[status] ?? 'neutral');
+}
+
+export type LoanFilters = {
+  status: string;
+  product: string;
+  officer: string;
+  maturingWithin: number | null;
+};
+
+const STATUS_FILTERS: Option[] = [
+  ['active', 'Active (pending and booked)'],
+  ['pending', 'Pending'],
+  ['booked', 'Booked'],
+  ['paid_off', 'Paid off'],
+  ['charged_off', 'Charged off'],
+  ['all', 'All'],
+];
+
+const MATURITY_WINDOWS = [30, 60, 90, 180, 365];
+
+export function loanFilters(params: URLSearchParams): LoanFilters {
+  const status = params.get('status') ?? 'active';
+  const within = Number(params.get('maturingWithin'));
+  return {
+    status: STATUS_FILTERS.some(([value]) => value === status) ? status : 'active',
+    product: params.get('product') ?? '',
+    officer: params.get('officer') ?? '',
+    maturingWithin: MATURITY_WINDOWS.includes(within) ? within : null,
+  };
+}
+
+function whereClause(filters: LoanFilters, actor: Actor, today: string) {
+  const clauses: string[] = [];
+  const params: string[] = [];
+  if (filters.status === 'active') {
+    clauses.push("l.status IN ('pending', 'booked')");
+  } else if (filters.status !== 'all') {
+    clauses.push('l.status = ?');
+    params.push(filters.status);
+  }
+  if (filters.product) {
+    clauses.push('l.product = ?');
+    params.push(filters.product);
+  }
+  if (filters.officer) {
+    clauses.push('l.officer_id = ?');
+    params.push(filters.officer === 'mine' ? actor.id : filters.officer);
+  }
+  if (filters.maturingWithin !== null) {
+    clauses.push('l.maturity_on BETWEEN ? AND ?');
+    params.push(today, addDays(today, filters.maturingWithin));
+  }
+  return { sql: clauses.length ? `WHERE ${clauses.join(' AND ')}` : '', params };
+}
+
+export function listLoans(
+  db: DatabaseSync,
+  filters: LoanFilters,
+  actor: Actor,
+  today: string,
+): LoanListRow[] {
+  const where = whereClause(filters, actor, today);
+  return db
+    .prepare(
+      `SELECT l.id, l.loan_number, l.borrower_company_id, c.legal_name, l.product,
+              l.original_amount_cents, l.current_balance_cents, l.balance_as_of, l.rate_bps,
+              l.maturity_on, l.status, u.display_name AS officer_name
+       FROM loans l
+       JOIN companies c ON c.id = l.borrower_company_id
+       LEFT JOIN users u ON u.id = l.officer_id
+       ${where.sql}
+       ORDER BY l.maturity_on IS NULL, l.maturity_on, l.loan_number, l.id`,
+    )
+    .all(...where.params) as LoanListRow[];
+}
+
+/** The balance on record, or the original amount while none has been entered. */
+export function outstanding(loan: LoanListRow): number {
+  return loan.current_balance_cents ?? loan.original_amount_cents;
+}
+
+function loanRow(loan: LoanListRow): SafeHtml {
+  return html`<tr>
+    <td>
+      <a class="record-identity" href="${loanPath(loan.id)}">${loan.loan_number ?? 'No number'}</a>
+    </td>
+    <td><a href="${companyPath(loan.borrower_company_id)}">${loan.legal_name}</a></td>
+    <td>${labelOf(PRODUCTS, loan.product)}</td>
+    <td>${formatCents(outstanding(loan))}</td>
+    <td>${loan.rate_bps === null ? '' : formatRate(loan.rate_bps)}</td>
+    <td>${longDate(loan.maturity_on)}</td>
+    <td>${loan.officer_name ?? ''}</td>
+    <td>${statusPill(loan.status)}</td>
+  </tr>`;
+}
+
+function officerOptions(db: DatabaseSync): Option[] {
+  return [['mine', 'Mine'], ...userOptions(db)];
+}
+
+function filterForm(db: DatabaseSync, filters: LoanFilters): SafeHtml {
+  const windows: Option[] = MATURITY_WINDOWS.map((days) => [String(days), `Within ${days} days`]);
+  return html`<form class="filters" method="get" action="/loans">
+    ${selectField('Status', 'status', STATUS_FILTERS, filters.status)}
+    ${selectField('Product', 'product', vocabOptions(PRODUCTS), filters.product, 'All products')}
+    ${selectField('Officer', 'officer', officerOptions(db), filters.officer, 'Everyone')}
+    ${selectField('Maturing', 'maturingWithin', windows, String(filters.maturingWithin ?? ''), 'Any time')}
+    <button type="submit">Filter</button>
+  </form>`;
+}
+
+export function loanTotals(loans: LoanListRow[]): { original: number; outstanding: number } {
+  return {
+    original: loans.reduce((sum, loan) => sum + loan.original_amount_cents, 0),
+    outstanding: loans.reduce((sum, loan) => sum + outstanding(loan), 0),
+  };
+}
+
+export function loansPage(
+  db: DatabaseSync,
+  actor: Actor,
+  url: URL,
+  today: string,
+  canWrite: boolean,
+): SafeHtml {
+  const filters = loanFilters(url.searchParams);
+  const loans = listLoans(db, filters, actor, today);
+  const totals = loanTotals(loans);
+  const csv = html`<a class="button secondary" href="/loans.csv${url.search}">Download CSV</a>`;
+  const add = canWrite ? html`<a class="button" href="/loans/new">New loan</a>` : '';
+  const headers = [
+    'Loan',
+    'Borrower',
+    'Product',
+    'Balance',
+    'Rate',
+    'Maturity',
+    'Officer',
+    'Status',
+  ];
+  return layout(
+    'Loans',
+    html`${pageHeader('Loans', undefined, [csv, html`${add}`])}
+    ${statTiles([
+      { label: 'Loans', value: loans.length },
+      { label: 'Original amount', value: formatCents(totals.original) },
+      {
+        label: 'Outstanding',
+        value: formatCents(totals.outstanding),
+        note: 'Balance, else original',
+      },
+    ])}
+    ${listCard(table(headers, loans.map(loanRow), 'No loans match.', [4, 5]), filterForm(db, filters))}`,
+  );
+}
+
+function dollars(cents: number | null): string {
+  return cents === null ? '' : (cents / 100).toFixed(2);
+}
+
+export function loansCsv(db: DatabaseSync, actor: Actor, url: URL, today: string): RouteResult {
+  const loans = listLoans(db, loanFilters(url.searchParams), actor, today);
+  const header = [
+    'Loan number',
+    'Borrower',
+    'Product',
+    'Status',
+    'Original amount',
+    'Current balance',
+    'Balance as of',
+    'Rate',
+    'Maturity',
+    'Officer',
+  ];
+  const rows = loans.map((loan) => [
+    loan.loan_number,
+    loan.legal_name,
+    labelOf(PRODUCTS, loan.product),
+    loan.status,
+    dollars(loan.original_amount_cents),
+    dollars(loan.current_balance_cents),
+    loan.balance_as_of,
+    loan.rate_bps === null ? '' : formatRate(loan.rate_bps),
+    loan.maturity_on,
+    loan.officer_name,
+  ]);
+  return csvResult('loans.csv', [header, ...rows]);
+}
