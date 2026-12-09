@@ -1,5 +1,13 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { formatCents } from '../../money.ts';
+
+/** Deals a contact is on: as the primary contact or as one of the deal's people. Takes the contact id twice. */
+export const CONTACT_DEALS_SQL = `SELECT id FROM deals WHERE primary_contact_id = ?
+  UNION SELECT deal_id FROM deal_contacts WHERE contact_id = ?`;
+
+/** Contacts on a deal: its primary contact and its people. Takes the deal id twice. */
+export const DEAL_CONTACTS_SQL = `SELECT primary_contact_id AS id FROM deals WHERE id = ? AND primary_contact_id IS NOT NULL
+  UNION SELECT contact_id FROM deal_contacts WHERE deal_id = ?`;
 import type { Option } from './widgets.ts';
 
 export type DealListRow = {
@@ -155,8 +163,8 @@ export function dealEvents(
   if ('deal' in scope) {
     params.push(scope.deal);
   } else {
-    where = 'e.deal_id IN (SELECT deal_id FROM deal_contacts WHERE contact_id = ?)';
-    params.push(scope.contact);
+    where = `e.deal_id IN (${CONTACT_DEALS_SQL})`;
+    params.push(scope.contact, scope.contact);
   }
   if (page.before) {
     where += " AND (e.at < ? OR (e.at = ? AND 'e' || printf('%012d', e.id) < ?))";

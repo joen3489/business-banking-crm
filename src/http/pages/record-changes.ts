@@ -17,6 +17,7 @@ const SKIPPED = new Set([
   'created_at',
   'updated_at',
   'created_by',
+  'stage_entered_at',
   'subject',
   'body',
   'body_text',
@@ -67,7 +68,12 @@ function actorName(row: AuditRow): string {
   if (row.actor_name) {
     return row.actor_name;
   }
-  return SYSTEM_ACTORS.find(([prefix]) => row.actor_id.startsWith(prefix))?.[1] ?? row.actor_id;
+  return systemActorName(row.actor_id);
+}
+
+/** A readable name for a system actor id such as `import:…` or `system:mail`. */
+export function systemActorName(actorId: string): string {
+  return SYSTEM_ACTORS.find(([prefix]) => actorId.startsWith(prefix))?.[1] ?? actorId;
 }
 
 function lookupName(db: DatabaseSync, field: string, id: string): string {

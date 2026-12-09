@@ -8,7 +8,7 @@ import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { icon } from '../icons.ts';
 import { companyPath, contactPath, dealPath, loanPath } from '../paths.ts';
-import { dealEvents, eventKey } from './deal-data.ts';
+import { CONTACT_DEALS_SQL, DEAL_CONTACTS_SQL, dealEvents, eventKey } from './deal-data.ts';
 import type { HistoryRow } from './deal-data.ts';
 import { SHOW_MODES, eventHtml, showChips } from './timeline-history.ts';
 import type { ShowMode } from './timeline-history.ts';
@@ -106,17 +106,17 @@ function scopeSql(key: LinkKey, id: string): { sql: string; params: string[] } {
   if (key === 'contactId') {
     return {
       sql: `l.contact_id = ?
-        OR l.deal_id IN (SELECT deal_id FROM deal_contacts WHERE contact_id = ?)`,
-      params: [id, id],
+        OR l.deal_id IN (${CONTACT_DEALS_SQL})`,
+      params: [id, id, id],
     };
   }
   if (key === 'dealId') {
     return {
       sql: `l.deal_id = ?
-        OR (l.contact_id IN (SELECT contact_id FROM deal_contacts WHERE deal_id = ?)
+        OR (l.contact_id IN (${DEAL_CONTACTS_SQL})
             AND substr(a.occurred_at, 1, 10) >=
                 (SELECT substr(created_at, 1, 10) FROM deals WHERE id = ?))`,
-      params: [id, id, id],
+      params: [id, id, id, id],
     };
   }
   const column = LINK_KINDS.find((entry) => entry.key === key)!.column;
@@ -227,10 +227,10 @@ function metaText(row: TimelineRow): string {
 /** Deals a contact is on, or contacts on a deal: records whose activity reaches this timeline. */
 function relatedIds(db: DatabaseSync, key: LinkKey, id: string): Set<string> {
   const sql: Partial<Record<LinkKey, string>> = {
-    contactId: 'SELECT deal_id AS id FROM deal_contacts WHERE contact_id = ?',
-    dealId: 'SELECT contact_id AS id FROM deal_contacts WHERE deal_id = ?',
+    contactId: CONTACT_DEALS_SQL,
+    dealId: DEAL_CONTACTS_SQL,
   };
-  const rows = sql[key] ? (db.prepare(sql[key]).all(id) as { id: string }[]) : [];
+  const rows = sql[key] ? (db.prepare(sql[key]).all(id, id) as { id: string }[]) : [];
   return new Set(rows.map((row) => row.id));
 }
 

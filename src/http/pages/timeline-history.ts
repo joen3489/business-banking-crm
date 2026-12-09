@@ -5,12 +5,13 @@ import type { SafeHtml } from '../html.ts';
 import { icon } from '../icons.ts';
 import { dealPath } from '../paths.ts';
 import { subline } from './record-layout.ts';
+import { systemActorName } from './record-changes.ts';
 
 export type ShowMode = 'all' | 'activities' | 'history';
 export const SHOW_MODES: ShowMode[] = ['all', 'activities', 'history'];
 
 export function eventHtml(event: HistoryRow, showDeal: boolean, when: string): SafeHtml {
-  const by = event.human ? event.actor_name : `${event.actor_name} (automatic)`;
+  const by = event.human ? event.actor_name : systemActorName(event.actor_name);
   const deal = showDeal ? html`<a href="${dealPath(event.deal_id)}">${event.deal_name}</a>: ` : '';
   return html`<li class="timeline-item timeline-event">
     <span class="timeline-icon">${icon('briefcase')}</span>

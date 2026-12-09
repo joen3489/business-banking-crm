@@ -7,6 +7,7 @@ import type { Actor } from '../src/auth/actor.ts';
 import { createSession } from '../src/auth/sessions.ts';
 import { createApp } from '../src/http/app.ts';
 import { timelineCard } from '../src/http/pages/timeline.ts';
+import { dealContactsPanel } from '../src/http/pages/deal-contacts.ts';
 import type { ShowMode } from '../src/http/pages/timeline-history.ts';
 import { addCompany, addContact, pipelineId, stageId } from './deal-helpers.ts';
 import { ANALYST, BANKER, MANAGER, freshDatabase, run } from './helpers.ts';
@@ -142,4 +143,51 @@ test('the board pluralises counts and shows a new deal as new in stage', async (
   } finally {
     harness.server.close();
   }
+});
+
+test('a primary contact who is not among the deal people still sees the deal on their timeline', () => {
+  const db = freshDatabase();
+  const company = addCompany(db);
+  const contact = addContact(db, 'Alex Primary');
+  const deal = run(db, BANKER, 'deal.create', {
+    companyId: company,
+    pipelineId: pipelineId(db),
+    product: 'term_loan',
+    name: 'Primary-only deal',
+    requestedAmountCents: 100_000,
+    primaryContactId: contact,
+  });
+  db.prepare('DELETE FROM deal_contacts WHERE deal_id = ?').run(deal.id);
+  run(db, BANKER, 'activity.log', { kind: 'note', subject: 'Deal note', dealId: deal.id });
+  run(db, BANKER, 'activity.log', { kind: 'note', subject: 'Contact note', contactId: contact });
+  const contactView = render(db, { contactId: contact });
+  assert.match(contactView, /Deal note/);
+  assert.match(contactView, /via <a href="\/deals\/[^"]+">Primary-only deal<\/a>/);
+  assert.match(contactView, /Primary-only deal<\/a>: Created/);
+  assert.match(render(db, { dealId: deal.id }), /Contact note/);
+});
+
+test('the people panel lists a primary contact who holds no role, and system history names the source', () => {
+  const db = freshDatabase();
+  const company = addCompany(db);
+  const contact = addContact(db, 'Alex Primary');
+  const deal = run(db, BANKER, 'deal.create', {
+    companyId: company,
+    pipelineId: pipelineId(db),
+    product: 'term_loan',
+    name: 'Primary-only deal',
+    requestedAmountCents: 100_000,
+    primaryContactId: contact,
+  });
+  db.prepare('DELETE FROM deal_contacts WHERE deal_id = ?').run(deal.id);
+  db.prepare(
+    `INSERT INTO deal_events (deal_id, kind, status, amount_cents, actor_id, human, at)
+     VALUES (?, 'amount', 'open', 200000, 'import:someone', 0, '2099-01-01T00:00:00.000Z')`,
+  ).run(deal.id);
+  const people = dealContactsPanel(db, ANALYST, deal.id).toString();
+  assert.match(people, /Alex Primary/);
+  assert.doesNotMatch(people, /Nobody is on this deal yet/);
+  const history = render(db, { dealId: deal.id }, 'history');
+  assert.match(history, /· Import · Deal history/);
+  assert.doesNotMatch(history, /import:someone/);
 });

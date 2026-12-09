@@ -21,6 +21,27 @@ type Person = { row: PersonRole; roles: string[] };
 const METHOD = `(SELECT value FROM contact_methods m WHERE m.contact_id = k.id AND m.kind = ?
                  ORDER BY m.is_primary DESC, m.created_at LIMIT 1)`;
 
+function primaryOnly(db: DatabaseSync, contactId: string): Person | undefined {
+  const row = db
+    .prepare(
+      `SELECT k.id AS contact_id, k.display_name, NULL AS role, ${METHOD} AS email, ${METHOD} AS phone
+       FROM contacts k WHERE k.id = ?`,
+    )
+    .get('email', 'phone', contactId) as PersonRole | undefined;
+  return row ? { row, roles: [] } : undefined;
+}
+
+/** The deal's people, plus its primary contact when they hold no role on it. */
+function peopleWithPrimary(db: DatabaseSync, deal: DealInfo): Person[] {
+  const people = peopleOnDeal(db, deal.id);
+  const primaryId = deal.primary_contact_id;
+  if (!primaryId || people.some((person) => person.row.contact_id === primaryId)) {
+    return people;
+  }
+  const primary = primaryOnly(db, primaryId);
+  return primary ? [primary, ...people] : people;
+}
+
 function peopleOnDeal(db: DatabaseSync, dealId: string): Person[] {
   const rows = db
     .prepare(
@@ -107,7 +128,7 @@ export function dealContactsPanel(db: DatabaseSync, actor: Actor, dealId: string
     return '';
   }
   const writable = actor.role !== 'analyst';
-  const people = peopleOnDeal(db, dealId).map((person) => personItem(deal, person, writable));
+  const people = peopleWithPrimary(db, deal).map((person) => personItem(deal, person, writable));
   const list = people.length
     ? html`<ul class="deal-people">
         ${people}
