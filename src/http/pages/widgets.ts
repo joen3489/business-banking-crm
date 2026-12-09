@@ -6,6 +6,7 @@ import { formatCents } from '../../money.ts';
 import { parseExpectedVersion } from '../forms.ts';
 import { SafeHtml, csrfField, html } from '../html.ts';
 import type { RouteResult } from '../router.ts';
+import type { Vocabulary } from '../../domain/vocab.ts';
 
 export type Option = readonly [value: string, label: string];
 type TextOptions = { required?: boolean; type?: string; max: number };
@@ -158,31 +159,51 @@ export function plain(values: readonly string[]): Option[] {
   return values.map((value) => [value, value] as const);
 }
 
-export function partyOptions(
-  db: DatabaseSync,
-  filter: { kind?: string; excludeId?: string } = {},
-): Option[] {
-  const rows = db
-    .prepare(
-      `SELECT id, display_name FROM parties
-       WHERE (? IS NULL OR kind = ?) AND (? IS NULL OR id <> ?)
-       ORDER BY display_name COLLATE NOCASE, id`,
-    )
-    .all(
-      filter.kind ?? null,
-      filter.kind ?? null,
-      filter.excludeId ?? null,
-      filter.excludeId ?? null,
-    ) as { id: string; display_name: string }[];
-  return rows.map((row) => [row.id, row.display_name] as const);
+function optionRows(db: DatabaseSync, sql: string): Option[] {
+  const rows = db.prepare(sql).all() as { id: string; label: string }[];
+  return rows.map((row) => [row.id, row.label] as const);
 }
 
-/** All properties as select options, ordered by name. */
-export function propertyOptions(db: DatabaseSync): Array<[string, string]> {
-  const rows = db
-    .prepare('SELECT id, name FROM properties ORDER BY name COLLATE NOCASE, id')
-    .all() as { id: string; name: string }[];
-  return rows.map((row) => [row.id, row.name]);
+/** Companies not archived, by name. */
+export function companyOptions(db: DatabaseSync): Option[] {
+  return optionRows(
+    db,
+    `SELECT id, legal_name AS label FROM companies WHERE archived_at IS NULL
+     ORDER BY legal_name COLLATE NOCASE, id`,
+  );
+}
+
+/** Contacts not archived, by name. */
+export function contactOptions(db: DatabaseSync): Option[] {
+  return optionRows(
+    db,
+    `SELECT id, display_name AS label FROM contacts WHERE archived_at IS NULL
+     ORDER BY display_name COLLATE NOCASE, id`,
+  );
+}
+
+/** Active referral sources, by name. */
+export function referralSourceOptions(db: DatabaseSync): Option[] {
+  return optionRows(
+    db,
+    `SELECT id, name AS label FROM referral_sources WHERE active = 1
+     ORDER BY name COLLATE NOCASE, id`,
+  );
+}
+
+/** Every unarchived stage, labelled "Pipeline: Stage", in pipeline and stage order. */
+export function stageOptions(db: DatabaseSync): Option[] {
+  return optionRows(
+    db,
+    `SELECT s.id, p.name || ': ' || s.name AS label
+     FROM pipeline_stages s JOIN pipelines p ON p.id = s.pipeline_id
+     WHERE s.archived = 0 AND p.archived = 0 ORDER BY p.position, s.position`,
+  );
+}
+
+/** A vocabulary from src/domain/vocab.ts as select options. */
+export function vocabOptions(vocabulary: Vocabulary): Option[] {
+  return vocabulary.map(([value, label]) => [value, label] as const);
 }
 
 export function textAreaField(label: string, name: string, value: unknown = '', max = 2000) {
