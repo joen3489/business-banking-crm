@@ -46,3 +46,32 @@
 .timeline-filter a[aria-current='true'] {
   font-weight: 600;
 }
+
+/* Tasks */
+.task-tabs {
+  display: flex;
+  gap: 16px;
+  margin: 0 0 12px;
+}
+
+.task-tabs a[aria-current='true'] {
+  font-weight: 600;
+}
+
+.task-group {
+  margin: 20px 20px 4px;
+  font-size: 15px;
+}
+
+.task-done form {
+  margin: 0;
+}
+
+.task-related a {
+  margin-right: 8px;
+}
+
+/* Today */
+.attention .task-done {
+  flex: 0 0 auto;
+}

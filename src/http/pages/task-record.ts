@@ -1,0 +1,105 @@
+import type { DatabaseSync } from 'node:sqlite';
+import type { Actor } from '../../auth/actor.ts';
+import { mayManageTask, mayReassignTask } from '../../commands/tasks.ts';
+import { AppError } from '../../errors.ts';
+import { html, layout } from '../html.ts';
+import type { SafeHtml } from '../html.ts';
+import { taskPath } from '../paths.ts';
+import { card, pill, words } from './layout-widgets.ts';
+import type { Tone } from './layout-widgets.ts';
+import { addDetails, longDate, recordColumns, recordHeader, summaryList } from './record-layout.ts';
+import { loadTask } from './task-data.ts';
+import type { TaskListRow } from './task-data.ts';
+import { detailFields } from './task-forms.ts';
+import { relatedLinks, typeLabel } from './task-widgets.ts';
+import { checkboxField, postForm, selectField, userOptions } from './widgets.ts';
+
+const STATUS_TONES: Record<string, Tone> = { open: 'neutral', done: 'good', cancelled: 'warn' };
+const LOGGABLE_TYPES = ['call', 'email', 'follow_up'];
+
+function summaryCard(task: TaskListRow): SafeHtml {
+  const closed = task.completed_at ? longDate(task.completed_at.slice(0, 10)) : '';
+  const items = [
+    { label: 'Type', value: typeLabel(task.type) },
+    { label: 'Priority', value: words(task.priority) },
+    { label: 'Due', value: longDate(task.due_on) },
+    { label: 'Owner', value: task.owner_name },
+    { label: 'Created by', value: task.creator_name ?? task.created_by },
+    { label: task.status === 'done' ? 'Completed' : 'Closed', value: closed },
+  ];
+  const shown = task.completed_at ? items : items.slice(0, -1);
+  return card(
+    'Details',
+    html`${summaryList(shown)}
+      <p>${relatedLinks(task)}</p>
+      <p class="activity-body">${task.notes}</p>`,
+  );
+}
+
+function canLog(task: TaskListRow, actor: Actor): boolean {
+  const linked = task.company_id || task.contact_id || task.deal_id || task.loan_id;
+  return actor.role !== 'analyst' && Boolean(linked) && LOGGABLE_TYPES.includes(task.type);
+}
+
+function completeCard(task: TaskListRow, actor: Actor): SafeHtml {
+  const log = canLog(task, actor)
+    ? [checkboxField('Log as a note on the linked records', 'logActivity', false)]
+    : [];
+  return html`${postForm(taskPath(task.id, '/complete'), 'Mark done', log, task.version)}
+  ${postForm(taskPath(task.id, '/cancel'), 'Cancel task', [], task.version)}`;
+}
+
+function editSection(task: TaskListRow): SafeHtml {
+  const action = taskPath(task.id, '/update');
+  return addDetails({
+    id: 'edit',
+    summary: 'Edit',
+    formAction: action,
+    body: postForm(action, 'Save', detailFields({ ...task, dueOn: task.due_on }), task.version),
+  });
+}
+
+function reassignSection(db: DatabaseSync, task: TaskListRow): SafeHtml {
+  const action = taskPath(task.id, '/reassign');
+  return addDetails({
+    id: 'reassign',
+    summary: 'Reassign',
+    formAction: action,
+    body: postForm(
+      action,
+      'Reassign',
+      [selectField('New owner', 'ownerId', userOptions(db), task.owner_id)],
+      task.version,
+    ),
+  });
+}
+
+function actionsCard(db: DatabaseSync, task: TaskListRow, actor: Actor): SafeHtml | '' {
+  if (!mayManageTask(actor, task)) {
+    return '';
+  }
+  if (task.status !== 'open') {
+    return card('Manage', postForm(taskPath(task.id, '/reopen'), 'Reopen', [], task.version));
+  }
+  const reassign = mayReassignTask(actor, task) ? reassignSection(db, task) : '';
+  return card('Manage', html`${completeCard(task, actor)} ${editSection(task)} ${reassign}`);
+}
+
+/** One task: its details, links, and the actions its owner, creator or a manager may take. */
+export function taskPage(db: DatabaseSync, actor: Actor, id: string): SafeHtml {
+  const task = loadTask(db, id);
+  if (!task) {
+    throw new AppError(404, 'Task not found');
+  }
+  const manage = actionsCard(db, task, actor);
+  return layout(
+    task.title,
+    html`${recordHeader({
+      collection: { label: 'Tasks', href: '/tasks' },
+      title: task.title,
+      badge: pill(words(task.status), STATUS_TONES[task.status] ?? 'neutral'),
+      symbol: 'tasks',
+    })}
+    ${recordColumns(summaryCard(task), manage ? [manage] : [])}`,
+  );
+}

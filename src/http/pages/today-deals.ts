@@ -1,0 +1,153 @@
+import type { DatabaseSync } from 'node:sqlite';
+import type { Actor } from '../../auth/actor.ts';
+import { MANAGERS } from '../../commands/shared.ts';
+import { addDays } from '../../domain/key-dates.ts';
+import { formatCents } from '../../money.ts';
+import { html } from '../html.ts';
+import type { SafeHtml } from '../html.ts';
+import { companyPath, dealPath } from '../paths.ts';
+import { card, pill } from './layout-widgets.ts';
+import { daysUntil } from './record-layout.ts';
+import { moneyCell, table } from './widgets.ts';
+
+const ATTENTION_LIMIT = 10;
+const CLOSE_SOON_DAYS = 14;
+const QUIET_DAYS = 21;
+const STALE_STAGE_DAYS = 30;
+
+export type DealTotals = { count: number; amount: number; weighted: number };
+
+const TOTALS = `count(*) AS count, COALESCE(SUM(amount_cents), 0) AS amount,
+  COALESCE(CAST(ROUND(SUM(COALESCE(amount_cents, 0) * probability_bps / 10000.0)) AS INTEGER), 0)
+    AS weighted`;
+
+/** A user's open deals: how many, their amount, and the amount weighted by stage probability. */
+export function openDealTotals(db: DatabaseSync, ownerId: string): DealTotals {
+  return db
+    .prepare(`SELECT ${TOTALS} FROM deals WHERE status = 'open' AND owner_id = ?`)
+    .get(ownerId) as DealTotals;
+}
+
+/** A user's deals won in the month of `today`, with the amount they closed for. */
+export function wonThisMonth(db: DatabaseSync, ownerId: string, today: string) {
+  return db
+    .prepare(
+      `SELECT count(*) AS count, COALESCE(SUM(COALESCE(closed_amount_cents, amount_cents)), 0) AS amount
+       FROM deals WHERE status = 'won' AND owner_id = ? AND substr(closed_on, 1, 7) = ?`,
+    )
+    .get(ownerId, today.slice(0, 7)) as { count: number; amount: number };
+}
+
+type AttentionDeal = {
+  id: string;
+  name: string;
+  company_id: string;
+  company_name: string;
+  expected_close_on: string | null;
+  stage_entered_at: string;
+  created_at: string;
+  last_activity: string | null;
+};
+
+function plural(count: number, unit: string): string {
+  return `${count} ${unit}${count === 1 ? '' : 's'}`;
+}
+
+/** Why a deal needs attention, from its close date, last activity and time in stage. */
+export function attentionReasons(deal: AttentionDeal, today: string): string[] {
+  const reasons: string[] = [];
+  const close = deal.expected_close_on;
+  if (close && close <= addDays(today, CLOSE_SOON_DAYS)) {
+    const days = daysUntil(today, close);
+    reasons.push(
+      days < 0
+        ? `Expected close ${plural(-days, 'day')} ago`
+        : `Expected close in ${plural(days, 'day')}`,
+    );
+  }
+  const quiet = daysUntil((deal.last_activity ?? deal.created_at).slice(0, 10), today);
+  if (quiet >= QUIET_DAYS) {
+    reasons.push(deal.last_activity ? `No activity in ${plural(quiet, 'day')}` : 'No activity yet');
+  }
+  const inStage = daysUntil(deal.stage_entered_at.slice(0, 10), today);
+  if (inStage > STALE_STAGE_DAYS) {
+    reasons.push(`In stage ${plural(inStage, 'day')}`);
+  }
+  return reasons;
+}
+
+function openDealsOf(db: DatabaseSync, ownerId: string): AttentionDeal[] {
+  return db
+    .prepare(
+      `SELECT d.id, d.name, d.company_id, c.legal_name AS company_name, d.expected_close_on,
+              d.stage_entered_at, d.created_at,
+              (SELECT max(a.occurred_at) FROM activities a
+                 JOIN activity_links l ON l.activity_id = a.id
+                WHERE l.deal_id = d.id AND a.hidden_at IS NULL) AS last_activity
+       FROM deals d JOIN companies c ON c.id = d.company_id
+       WHERE d.status = 'open' AND d.owner_id = ?
+       ORDER BY d.name COLLATE NOCASE, d.id`,
+    )
+    .all(ownerId) as AttentionDeal[];
+}
+
+/** The user's open deals that are due to close, gone quiet or stuck in a stage. */
+export function dealsAttentionSection(db: DatabaseSync, actor: Actor, today: string) {
+  const flagged = openDealsOf(db, actor.id)
+    .map((deal) => ({ deal, reasons: attentionReasons(deal, today) }))
+    .filter((entry) => entry.reasons.length > 0)
+    .sort((left, right) => right.reasons.length - left.reasons.length)
+    .slice(0, ATTENTION_LIMIT);
+  if (flagged.length === 0) {
+    return '';
+  }
+  const items = flagged.map(
+    ({ deal, reasons }) =>
+      html`<li>
+        ${pill('Deal', 'warn')}
+        <span class="attention-text"
+          ><a class="attention-title" href="${dealPath(deal.id)}">${deal.name}</a>
+          <div class="sub">
+            <a href="${companyPath(deal.company_id)}">${deal.company_name}</a>:
+            ${reasons.join('; ')}
+          </div></span
+        >
+      </li>`,
+  );
+  return card(
+    'Deals needing attention',
+    html`<ul class="attention">
+      ${items}
+    </ul>`,
+  );
+}
+
+type OwnerTotals = DealTotals & { owner_id: string | null; owner_name: string | null };
+
+/** Managers: open deals by owner, with Unassigned linking to its filtered deal list. */
+export function teamPipelineSection(db: DatabaseSync, actor: Actor): SafeHtml | '' {
+  if (!(MANAGERS as readonly string[]).includes(actor.role)) {
+    return '';
+  }
+  const owners = db
+    .prepare(
+      `SELECT d.owner_id, u.display_name AS owner_name, ${TOTALS}
+       FROM deals d LEFT JOIN users u ON u.id = d.owner_id
+       WHERE d.status = 'open'
+       GROUP BY d.owner_id ORDER BY d.owner_id IS NULL, u.display_name COLLATE NOCASE`,
+    )
+    .all() as OwnerTotals[];
+  const rows = owners.map((owner) => {
+    const href = owner.owner_id
+      ? `/deals?owner=${encodeURIComponent(owner.owner_id)}`
+      : '/deals?owner=unassigned';
+    return html`<tr>
+      <td><a href="${href}">${owner.owner_name ?? 'Unassigned'}</a></td>
+      <td>${owner.count}</td>
+      <td>${moneyCell(owner.amount)}</td>
+      <td>${formatCents(owner.weighted)}</td>
+    </tr>`;
+  });
+  const headers = ['Owner', 'Open deals', 'Amount', 'Weighted'];
+  return card('Team pipeline', table(headers, rows, 'No open deals.', [2, 3, 4]));
+}

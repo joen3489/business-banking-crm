@@ -1,0 +1,38 @@
+import type { DatabaseSync } from 'node:sqlite';
+import type { Actor } from '../../auth/actor.ts';
+import { configuredToday } from '../../dates.ts';
+import { html } from '../html.ts';
+import type { SafeHtml } from '../html.ts';
+import { companyPath, contactPath, dealPath, loanPath } from '../paths.ts';
+import { card } from './layout-widgets.ts';
+import type { RecordPanel } from './panels.ts';
+import { openTasksFor } from './task-data.ts';
+import type { TaskTarget } from './task-data.ts';
+import { quickAddForm } from './task-forms.ts';
+import { taskRow } from './task-widgets.ts';
+import { table } from './widgets.ts';
+
+const PATHS: Record<TaskTarget, (id: string) => string> = {
+  companyId: companyPath,
+  contactId: contactPath,
+  dealId: dealPath,
+  loanId: loanPath,
+};
+const HEADERS = ['', 'Task', 'Due', 'Priority', 'Owner', 'Related to'];
+
+function panelFor(target: TaskTarget): RecordPanel {
+  return (db: DatabaseSync, actor: Actor, recordId: string): SafeHtml => {
+    const today = configuredToday();
+    const rows = openTasksFor(db, target, recordId).map((task) => taskRow(task, actor, today));
+    return card(
+      'Open tasks',
+      html`${table(HEADERS, rows, 'No open tasks.')}
+      ${quickAddForm(target, recordId, PATHS[target](recordId))}`,
+    );
+  };
+}
+
+export const companyTasksPanel = panelFor('companyId');
+export const contactTasksPanel = panelFor('contactId');
+export const dealTasksPanel = panelFor('dealId');
+export const loanTasksPanel = panelFor('loanId');

@@ -7,6 +7,14 @@ import { companyDealsPanel } from './deal-panels.ts';
 import { companyMembershipPanel, contactMembershipPanel } from './membership-panel.ts';
 import { keyDatesSection } from './key-dates.ts';
 import { companyReferralPanel, dealReferralPanel } from './referral-panels.ts';
+import { dealsAttentionSection, teamPipelineSection } from './today-deals.ts';
+import { myTasksSection, statTilesSection } from './today-sections.ts';
+import {
+  companyTasksPanel,
+  contactTasksPanel,
+  dealTasksPanel,
+  loanTasksPanel,
+} from './task-panels.ts';
 import { companyLoansPanel, contactLoansPanel, dealLoansPanel } from './loan-panels.ts';
 
 /**
@@ -45,8 +53,28 @@ export const dealPanels: RecordPanel[] = [
   timeline.dealTimelinePanel,
 ];
 export const loanPanels: RecordPanel[] = [timeline.loanTimelinePanel];
+  companyTasksPanel,
+  timeline.companyTimelinePanel,
+];
+export const contactPanels: RecordPanel[] = [
+  contactLoansPanel,
+  contactTasksPanel,
+  timeline.contactTimelinePanel,
+];
+export const dealPanels: RecordPanel[] = [
+  dealLoansPanel,
+  dealTasksPanel,
+  timeline.dealTimelinePanel,
+];
+export const loanPanels: RecordPanel[] = [loanTasksPanel, timeline.loanTimelinePanel];
 
 /** Sections of the Today page, drawn for the signed-in user in order. */
 export type TodaySection = (db: DatabaseSync, actor: Actor, today: string) => SafeHtml | '';
 
-export const todaySections: TodaySection[] = [keyDatesSection];
+export const todaySections: TodaySection[] = [
+  statTilesSection,
+  myTasksSection,
+  dealsAttentionSection,
+  teamPipelineSection,
+  keyDatesSection,
+];
