@@ -1,0 +1,179 @@
+import type { DatabaseSync } from 'node:sqlite';
+import type { Actor } from '../../auth/actor.ts';
+import { MANAGERS, WRITERS } from '../../commands/shared.ts';
+import { labelOf, CALL_OUTCOMES } from '../../domain/vocab.ts';
+import { AppError } from '../../errors.ts';
+import { html, layout } from '../html.ts';
+import type { SafeHtml } from '../html.ts';
+import { card, pill, words } from './layout-widgets.ts';
+import { addDetails, recordColumns, recordHeader, summaryList } from './record-layout.ts';
+import { activityFields } from './timeline-forms.ts';
+import { activityPath, linkedRecords, whenText } from './timeline.ts';
+import type { LinkedRecord, TimelineRow } from './timeline.ts';
+import {
+  companyOptions,
+  contactOptions,
+  postForm,
+  selectField,
+  table,
+  textField,
+} from './widgets.ts';
+import type { Option } from './widgets.ts';
+
+type ActivityRow = TimelineRow & { version: number; hidden_by: string | null };
+
+function loadActivity(db: DatabaseSync, id: string, actor: Actor): ActivityRow {
+  const row = db
+    .prepare(
+      `SELECT a.*, u.display_name AS author FROM activities a
+       LEFT JOIN users u ON u.id = a.created_by WHERE a.id = ?`,
+    )
+    .get(id) as ActivityRow | undefined;
+  const isManager = (MANAGERS as readonly string[]).includes(actor.role);
+  if (!row || (row.hidden_at && !isManager)) {
+    throw new AppError(404, 'Activity not found');
+  }
+  return row;
+}
+
+function dealOptions(db: DatabaseSync): Option[] {
+  const rows = db.prepare('SELECT id, name FROM deals ORDER BY name COLLATE NOCASE, id').all() as {
+    id: string;
+    name: string;
+  }[];
+  return rows.map((row) => [row.id, row.name] as const);
+}
+
+function loanOptions(db: DatabaseSync): Option[] {
+  const rows = db
+    .prepare("SELECT id, COALESCE(loan_number, 'Loan ' || substr(id, 1, 8)) AS label FROM loans")
+    .all() as { id: string; label: string }[];
+  return rows.map((row) => [row.id, row.label] as const);
+}
+
+function linkRow(row: ActivityRow, link: LinkedRecord, canUnlink: boolean): SafeHtml {
+  const unlink = canUnlink
+    ? postForm(
+        activityPath(row.id, `/links/${encodeURIComponent(link.linkId)}/unlink`),
+        'Unlink',
+        [],
+      )
+    : '';
+  return html`<tr>
+    <td><a href="${link.path}">${link.label}</a></td>
+    <td>${words(link.source)}</td>
+    <td>${unlink}</td>
+  </tr>`;
+}
+
+function linksCard(db: DatabaseSync, row: ActivityRow, canWrite: boolean): SafeHtml {
+  const links = linkedRecords(db, [row.id]);
+  const rows = links.map((link) => linkRow(row, link, canWrite && links.length > 1));
+  const action = activityPath(row.id, '/link');
+  const add = canWrite
+    ? addDetails({
+        id: 'add-link',
+        summary: 'Link another record',
+        formAction: action,
+        body: postForm(action, 'Link', [
+          selectField('Company', 'companyId', companyOptions(db), '', 'None'),
+          selectField('Contact', 'contactId', contactOptions(db), '', 'None'),
+          selectField('Deal', 'dealId', dealOptions(db), '', 'None'),
+          selectField('Loan', 'loanId', loanOptions(db), '', 'None'),
+        ]),
+      })
+    : '';
+  return card(
+    'Linked records',
+    html`${table(['Record', 'Linked by', ''], rows, 'No links.')} ${add}`,
+  );
+}
+
+function editForm(row: ActivityRow): SafeHtml {
+  const action = activityPath(row.id, '/update');
+  const values = {
+    ...row,
+    occurredAt: row.occurred_at.slice(0, 16),
+    callOutcome: row.call_outcome,
+  };
+  const fields = activityFields(row.kind, {
+    occurredAt: values.occurredAt,
+    subject: row.subject,
+    body: row.body,
+    direction: row.direction,
+    callOutcome: row.call_outcome,
+    durationMinutes: row.duration_minutes,
+  });
+  return addDetails({
+    id: 'edit',
+    summary: 'Edit',
+    formAction: action,
+    body: postForm(action, 'Save', fields, row.version),
+  });
+}
+
+function visibilityForms(row: ActivityRow, actor: Actor): SafeHtml {
+  const isManager = (MANAGERS as readonly string[]).includes(actor.role);
+  if (row.hidden_at) {
+    const action = activityPath(row.id, '/unhide');
+    const form = isManager ? postForm(action, 'Unhide', [], row.version) : '';
+    return html`<p>Hidden ${whenText(row.hidden_at)}: ${row.hidden_reason}</p>
+      ${form}`;
+  }
+  const action = activityPath(row.id, '/hide');
+  return addDetails({
+    id: 'hide',
+    summary: 'Hide from timelines',
+    formAction: action,
+    body: postForm(
+      action,
+      'Hide',
+      [textField('Reason', 'reason', '', { required: true, max: 500 })],
+      row.version,
+    ),
+  });
+}
+
+function summaryCard(row: ActivityRow): SafeHtml {
+  const items = [
+    { label: 'Kind', value: words(row.kind) },
+    { label: 'When', value: whenText(row.occurred_at) },
+    { label: 'By', value: row.author ?? row.created_by },
+    { label: 'Origin', value: words(row.origin) },
+  ];
+  if (row.direction) {
+    items.push({ label: 'Direction', value: words(row.direction) });
+  }
+  if (row.call_outcome) {
+    items.push({ label: 'Outcome', value: labelOf(CALL_OUTCOMES, row.call_outcome) });
+  }
+  if (row.duration_minutes !== null) {
+    items.push({ label: 'Minutes', value: String(row.duration_minutes) });
+  }
+  return card(
+    'Details',
+    html`${summaryList(items)}
+      <p class="activity-body">${row.body}</p>`,
+  );
+}
+
+/** One activity: what was logged, where it is linked, and who may edit or hide it. */
+export function activityPage(db: DatabaseSync, actor: Actor, id: string): SafeHtml {
+  const row = loadActivity(db, id, actor);
+  const canWrite = (WRITERS as readonly string[]).includes(actor.role);
+  const isManager = (MANAGERS as readonly string[]).includes(actor.role);
+  const canEdit = row.origin === 'manual' && canWrite && (row.created_by === actor.id || isManager);
+  const badge = row.hidden_at ? pill('Hidden', 'warn') : pill(words(row.kind));
+  const manage = canWrite
+    ? card('Manage', html`${canEdit ? editForm(row) : ''} ${visibilityForms(row, actor)}`)
+    : '';
+  return layout(
+    row.subject ?? words(row.kind),
+    html`${recordHeader({
+      collection: { label: 'Today', href: '/' },
+      title: row.subject ?? words(row.kind),
+      badge,
+    })}
+    ${recordColumns([summaryCard(row), linksCard(db, row, canWrite)], manage ? [manage] : [])}`,
+  );
+}

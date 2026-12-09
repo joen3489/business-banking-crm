@@ -1,4 +1,284 @@
-import type { CommandRegistry } from './gateway.ts';
+import type { DatabaseSync } from 'node:sqlite';
+import { z } from 'zod';
+import { CALL_OUTCOMES, vocabField } from '../domain/vocab.ts';
+import { AppError } from '../errors.ts';
+import { defineCommand } from './gateway.ts';
+import type { CommandRegistry, HandlerOutcome } from './gateway.ts';
+import {
+  insertActivity,
+  linkActivity,
+  linkAudit,
+  linkImplied,
+  explicitTargets,
+} from './activity-store.ts';
+import {
+  MANAGERS,
+  WRITERS,
+  idField,
+  optionalCount,
+  optionalId,
+  optionalText,
+  outcome,
+  reload,
+  requireRow,
+  updateRow,
+  versionOf,
+} from './shared.ts';
+import type { Row, Value } from './shared.ts';
+
+type ActivityRow = Row & {
+  kind: string;
+  origin: string;
+  created_by: string;
+  hidden_at: string | null;
+};
+
+type LinkRow = { id: string; activity_id: string };
+
+export {
+  LINK_KINDS,
+  insertActivity,
+  linkActivity,
+  linkAudit,
+  linkImplied,
+} from './activity-store.ts';
+export type {
+  LinkKey,
+  LinkSource,
+  LinkTargets,
+  NewActivity,
+  ActivityOrigin,
+} from './activity-store.ts';
+
+const DATE_OR_TIME = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?Z?)?$/;
+
+/** A date (noon UTC) or a date and time (UTC unless it ends in Z already) as an ISO timestamp. */
+function toIso(text: string): string | null {
+  const full =
+    text.length === 10 ? `${text}T12:00:00.000Z` : text.endsWith('Z') ? text : `${text}Z`;
+  const date = new Date(full);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+const occurredAtField = z
+  .string()
+  .trim()
+  .regex(DATE_OR_TIME, 'must be a date or a date and time')
+  .refine((text) => toIso(text) !== null, 'must be a real date')
+  .transform((text) => toIso(text)!)
+  .nullish()
+  .transform((value) => value ?? null);
+
+const directionField = z
+  .enum(['inbound', 'outbound'])
+  .nullish()
+  .transform((value) => value ?? null);
+const outcomeField = vocabField(CALL_OUTCOMES)
+  .nullish()
+  .transform((value) => value ?? null);
+
+const detailFields = {
+  occurredAt: occurredAtField,
+  subject: optionalText(200),
+  body: optionalText(20000),
+  direction: directionField,
+  callOutcome: outcomeField,
+  durationMinutes: optionalCount,
+};
+
+type Details = {
+  direction: string | null;
+  callOutcome: string | null;
+  durationMinutes: number | null;
+};
+
+/** Direction and outcome belong to calls; a duration to calls and meetings. */
+function checkKindFields(kind: string, details: Details): void {
+  if (kind !== 'call' && (details.direction || details.callOutcome)) {
+    throw new AppError(400, 'Direction and outcome are only for calls');
+  }
+  if (kind === 'note' && details.durationMinutes !== null) {
+    throw new AppError(400, 'A note has no duration');
+  }
+}
+
+const logSchema = z
+  .strictObject({
+    kind: z.enum(['call', 'meeting', 'note']),
+    ...detailFields,
+    companyId: optionalId,
+    contactId: optionalId,
+    dealId: optionalId,
+    loanId: optionalId,
+  })
+  .refine((input) => input.subject || input.body, {
+    message: 'Enter a subject or some notes',
+    path: ['subject'],
+  })
+  .refine((input) => input.companyId || input.contactId || input.dealId || input.loanId, {
+    message: 'Link the activity to at least one record',
+    path: ['companyId'],
+  });
+
+export const activityLog = defineCommand({
+  schema: logSchema,
+  roles: WRITERS,
+  handler: ({ db, actor, input, now }) => {
+    checkKindFields(input.kind, input);
+    const id = insertActivity(db, actor, now, {
+      ...input,
+      targets: input,
+      linkSource: 'manual',
+    });
+    const after = requireRow<Row>(db, 'activities', id, 'Activity');
+    return { ...outcome('activity', id, null, after), related: linkAudit(db, id) };
+  },
+});
+
+const updateSchema = z
+  .strictObject({ id: idField, ...detailFields })
+  .refine((input) => input.subject || input.body, {
+    message: 'Enter a subject or some notes',
+    path: ['subject'],
+  });
+
+export const activityUpdate = defineCommand({
+  schema: updateSchema,
+  roles: WRITERS,
+  currentVersion: versionOf('activities'),
+  handler: ({ db, actor, input, now }) => {
+    const before = requireRow<ActivityRow>(db, 'activities', input.id, 'Activity');
+    if (before.origin !== 'manual') {
+      throw new AppError(409, 'Only activities logged by hand can be edited');
+    }
+    const isManager = (MANAGERS as readonly string[]).includes(actor.role);
+    if (before.created_by !== actor.id && !isManager) {
+      throw new AppError(403, 'Only the author or a manager can edit this activity');
+    }
+    checkKindFields(before.kind, input);
+    const values: Record<string, Value> = {
+      subject: input.subject,
+      body: input.body,
+      direction: input.direction,
+      call_outcome: input.callOutcome,
+      duration_minutes: input.durationMinutes,
+    };
+    if (input.occurredAt) {
+      values.occurred_at = input.occurredAt;
+    }
+    updateRow(db, 'activities', input.id, now, values);
+    return reload(db, 'activities', 'activity', input.id, before);
+  },
+});
+
+const linkSchema = z.strictObject({
+  id: idField,
+  companyId: optionalId,
+  contactId: optionalId,
+  dealId: optionalId,
+  loanId: optionalId,
+});
+
+function linkOutcome(db: DatabaseSync, activityId: string, linkIds: string[]): HandlerOutcome {
+  const activity = requireRow<Row>(db, 'activities', activityId, 'Activity');
+  const rows = linkAudit(db, activityId).filter((entry) => linkIds.includes(entry.recordId));
+  const [first, ...rest] = rows;
+  return {
+    ...first!,
+    related: rest,
+    result: { id: activityId, version: activity.version },
+  };
+}
+
+export const activityLink = defineCommand({
+  schema: linkSchema,
+  roles: WRITERS,
+  handler: ({ db, actor, input, now }) => {
+    requireRow<Row>(db, 'activities', input.id, 'Activity');
+    const chosen = explicitTargets(input);
+    if (chosen.length !== 1) {
+      throw new AppError(400, 'Choose exactly one record to link');
+    }
+    const [key, recordId] = chosen[0]!;
+    const linkId = linkActivity(db, actor, now, input.id, key, recordId, 'manual');
+    if (!linkId) {
+      throw new AppError(409, 'This activity is already linked to that record');
+    }
+    const implied = linkImplied(db, actor, now, input.id, key, recordId);
+    return linkOutcome(db, input.id, [linkId, ...implied]);
+  },
+});
+
+export const activityUnlink = defineCommand({
+  schema: z.strictObject({ id: idField, linkId: idField }),
+  roles: WRITERS,
+  handler: ({ db, input }) => {
+    const activity = requireRow<Row>(db, 'activities', input.id, 'Activity');
+    const link = db
+      .prepare('SELECT * FROM activity_links WHERE id = ? AND activity_id = ?')
+      .get(input.linkId, input.id) as LinkRow | undefined;
+    if (!link) {
+      throw new AppError(404, 'Link not found');
+    }
+    const count = db
+      .prepare('SELECT count(*) AS n FROM activity_links WHERE activity_id = ?')
+      .get(input.id) as { n: number };
+    if (count.n <= 1) {
+      throw new AppError(409, 'An activity needs at least one link; hide it instead');
+    }
+    db.prepare('DELETE FROM activity_links WHERE id = ?').run(input.linkId);
+    return {
+      recordType: 'activity_link',
+      recordId: link.id,
+      before: link,
+      after: null,
+      result: { id: input.id, version: activity.version },
+    };
+  },
+});
+
+export const activityHide = defineCommand({
+  schema: z.strictObject({ id: idField, reason: z.string().trim().min(1).max(500) }),
+  roles: WRITERS,
+  currentVersion: versionOf('activities'),
+  handler: ({ db, actor, input, now }) => {
+    const before = requireRow<ActivityRow>(db, 'activities', input.id, 'Activity');
+    if (before.hidden_at) {
+      throw new AppError(409, 'This activity is already hidden');
+    }
+    updateRow(db, 'activities', input.id, now, {
+      hidden_at: now,
+      hidden_by: actor.id,
+      hidden_reason: input.reason,
+    });
+    return reload(db, 'activities', 'activity', input.id, before);
+  },
+});
+
+export const activityUnhide = defineCommand({
+  schema: z.strictObject({ id: idField }),
+  roles: MANAGERS,
+  currentVersion: versionOf('activities'),
+  handler: ({ db, input, now }) => {
+    const before = requireRow<ActivityRow>(db, 'activities', input.id, 'Activity');
+    if (!before.hidden_at) {
+      throw new AppError(409, 'This activity is not hidden');
+    }
+    updateRow(db, 'activities', input.id, now, {
+      hidden_at: null,
+      hidden_by: null,
+      hidden_reason: null,
+    });
+    return reload(db, 'activities', 'activity', input.id, before);
+  },
+});
 
 /** B5a: this module's commands, spread into the registry in index.ts. */
-export const activityCommands: CommandRegistry = {};
+export const activityCommands: CommandRegistry = {
+  'activity.log': activityLog,
+  'activity.update': activityUpdate,
+  'activity.link': activityLink,
+  'activity.unlink': activityUnlink,
+  'activity.hide': activityHide,
+  'activity.unhide': activityUnhide,
+};

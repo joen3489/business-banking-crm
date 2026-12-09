@@ -1,1 +1,48 @@
 /* B5 timeline, tasks, Today. */
+.timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline-item {
+  display: flex;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--row-line);
+}
+
+.timeline-icon {
+  flex: 0 0 auto;
+  color: var(--neutral-ink);
+}
+
+.timeline-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.timeline-body,
+.activity-body {
+  margin: 6px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.timeline-more > summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.timeline-links a {
+  margin-right: 12px;
+  font-size: 13px;
+}
+
+.timeline-filter a {
+  margin-right: 12px;
+}
+
+.timeline-filter a[aria-current='true'] {
+  font-weight: 600;
+}

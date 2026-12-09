@@ -14,3 +14,4 @@ The credit union's internal CRM for business banking: companies, contacts and th
 - [deploy](docs/deploy.md): the Railway service and backups.
 - [auth](docs/auth.md): Microsoft Entra ID sign-in, roles and user administration.
 - [mail](docs/mail.md): the Outlook connection, sealed tokens and the access-token helper.
+- [activities](docs/activities.md): the timeline of calls, meetings and notes.
