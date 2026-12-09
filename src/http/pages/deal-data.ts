@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { formatCents } from '../../money.ts';
 import type { Option } from './widgets.ts';
 
 export type DealListRow = {
@@ -124,6 +125,9 @@ export function loadDealDetail(db: DatabaseSync, id: string): DealDetail | undef
 }
 
 export type HistoryRow = {
+  id: number;
+  deal_id: string;
+  deal_name: string;
   kind: string;
   status: string;
   amount_cents: number | null;
@@ -135,20 +139,67 @@ export type HistoryRow = {
   at: string;
 };
 
-export function dealHistory(db: DatabaseSync, dealId: string): HistoryRow[] {
+/** The key a history event sorts by within one timestamp; it compares like an activity id. */
+export function eventKey(id: number): string {
+  return `e${String(id).padStart(12, '0')}`;
+}
+
+/** Events of one deal (`deal`) or of every deal a contact is on (`contact`), newest first. */
+export function dealEvents(
+  db: DatabaseSync,
+  scope: { deal: string } | { contact: string },
+  page: { before?: [string, string] | null; limit: number },
+): HistoryRow[] {
+  const params: (string | number)[] = [];
+  let where = 'e.deal_id = ?';
+  if ('deal' in scope) {
+    params.push(scope.deal);
+  } else {
+    where = 'e.deal_id IN (SELECT deal_id FROM deal_contacts WHERE contact_id = ?)';
+    params.push(scope.contact);
+  }
+  if (page.before) {
+    where += " AND (e.at < ? OR (e.at = ? AND 'e' || printf('%012d', e.id) < ?))";
+    params.push(page.before[0], page.before[0], page.before[1]);
+  }
   return db
     .prepare(
-      `SELECT e.kind, e.status, e.amount_cents, f.name AS from_stage, t.name AS to_stage,
+      `SELECT e.id, e.deal_id, d.name AS deal_name, e.kind, e.status, e.amount_cents,
+              f.name AS from_stage, t.name AS to_stage,
               o.display_name AS owner_name, COALESCE(a.display_name, e.actor_id) AS actor_name,
               e.human, e.at
        FROM deal_events e
+       JOIN deals d ON d.id = e.deal_id
        LEFT JOIN pipeline_stages f ON f.id = e.from_stage_id
        LEFT JOIN pipeline_stages t ON t.id = e.to_stage_id
        LEFT JOIN users o ON o.id = e.owner_id
        LEFT JOIN users a ON a.id = e.actor_id
-       WHERE e.deal_id = ? ORDER BY e.id`,
+       WHERE ${where} ORDER BY e.at DESC, e.id DESC LIMIT ${page.limit}`,
     )
-    .all(dealId) as HistoryRow[];
+    .all(...params) as HistoryRow[];
+}
+
+function describeStage(event: HistoryRow, to: string): string {
+  if (event.status === 'won') {
+    const amount = event.amount_cents === null ? '' : ` for ${formatCents(event.amount_cents)}`;
+    return `Won in ${to}${amount}`;
+  }
+  return event.status === 'lost'
+    ? `Marked lost (${to})`
+    : `Moved from ${event.from_stage ?? 'a stage'} to ${to}`;
+}
+
+/** One history event in words. */
+export function describeEvent(event: HistoryRow): string {
+  const to = event.to_stage ?? 'a stage';
+  const amount = event.amount_cents === null ? 'none' : formatCents(event.amount_cents);
+  const words: Record<string, string> = {
+    created: `Created in ${to}`,
+    owner: event.owner_name ? `Owner set to ${event.owner_name}` : 'Owner cleared: Unassigned',
+    amount: `Amount changed to ${amount}`,
+    reopened: `Reopened at ${to}`,
+  };
+  return event.kind === 'stage' ? describeStage(event, to) : (words[event.kind] ?? event.kind);
 }
 
 export type StageInfo = { id: string; name: string; kind: string; position: number };

@@ -2,12 +2,11 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { LOST_REASONS, PRODUCTS, labelOf } from '../../domain/vocab.ts';
 import { AppError } from '../../errors.ts';
-import { formatCents } from '../../money.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath, contactPath, referralSourcePath } from '../paths.ts';
-import { activeStages, dealHistory, loadDealDetail } from './deal-data.ts';
-import type { DealDetail, HistoryRow } from './deal-data.ts';
+import { activeStages, loadDealDetail } from './deal-data.ts';
+import type { DealDetail } from './deal-data.ts';
 import { editForm, ownerForm, stageActions } from './deal-forms.ts';
 import { statusPill } from './deals.ts';
 import { card } from './layout-widgets.ts';
@@ -97,44 +96,6 @@ function relatedLinks(deal: DealDetail): SafeHtml {
   </dl>`;
 }
 
-function describeStage(event: HistoryRow, to: string): string {
-  if (event.status === 'won') {
-    const amount = event.amount_cents === null ? '' : ` for ${formatCents(event.amount_cents)}`;
-    return `Won in ${to}${amount}`;
-  }
-  return event.status === 'lost'
-    ? `Marked lost (${to})`
-    : `Moved from ${event.from_stage ?? 'a stage'} to ${to}`;
-}
-
-/** One history row in words. */
-export function describeEvent(event: HistoryRow): string {
-  const to = event.to_stage ?? 'a stage';
-  const amount = event.amount_cents === null ? 'none' : formatCents(event.amount_cents);
-  const words: Record<string, string> = {
-    created: `Created in ${to}`,
-    owner: event.owner_name ? `Owner set to ${event.owner_name}` : 'Owner cleared: Unassigned',
-    amount: `Amount changed to ${amount}`,
-    reopened: `Reopened at ${to}`,
-  };
-  return event.kind === 'stage' ? describeStage(event, to) : (words[event.kind] ?? event.kind);
-}
-
-function historyCard(db: DatabaseSync, dealId: string): SafeHtml {
-  const items = dealHistory(db, dealId).map((event) => {
-    const by = event.human ? event.actor_name : `${event.actor_name} (automatic)`;
-    return html`<li>
-      ${describeEvent(event)} <span class="sub">${event.at.slice(0, 10)} by ${by}</span>
-    </li>`;
-  });
-  return card(
-    'History',
-    html`<ul class="deal-history">
-      ${items}
-    </ul>`,
-  );
-}
-
 export function dealPage(db: DatabaseSync, actor: Actor, id: string): SafeHtml {
   const deal = loadDealDetail(db, id);
   if (!deal) {
@@ -143,7 +104,7 @@ export function dealPage(db: DatabaseSync, actor: Actor, id: string): SafeHtml {
   const canWrite = actor.role !== 'analyst';
   const panels = dealPanels.map((panel) => panel(db, actor, id));
   const main = html`${card('Summary', html`${relatedLinks(deal)} ${summaryList(summaryItems(db, deal))}`)}
-  ${canWrite ? card('Stage', stageActions(db, actor, deal)) : ''} ${historyCard(db, id)} ${panels}`;
+  ${canWrite ? card('Stage', stageActions(db, actor, deal)) : ''} ${panels}`;
   const ownerBody = html`<p>${deal.owner_name ?? 'Unassigned'}</p>
     ${canWrite ? ownerForm(db, actor, deal) : ''}`;
   const side = html`${canWrite ? card('Details', editForm(db, deal)) : ''}

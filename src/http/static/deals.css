@@ -1,24 +1,5 @@
 /* B3/B4/B6 deals, boards, referral sources, loans. */
 
-.deal-history {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.deal-history li {
-  padding: 8px 0;
-  border-bottom: 1px solid var(--row-line);
-}
-
-.deal-history li:last-child {
-  border-bottom: 0;
-}
-
-.deal-history .sub {
-  display: block;
-}
-
 /* Loans */
 .loans-note {
   color: var(--muted);
@@ -26,19 +7,30 @@
 }
 
 /* Boards */
+.board-scroll {
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-gutter: stable;
+  padding-bottom: 8px;
+}
+
 .board {
   display: flex;
   gap: 12px;
   align-items: flex-start;
-  padding-bottom: 8px;
+  width: max-content;
+  min-width: 100%;
 }
 
 .board-column {
-  flex: 0 0 240px;
+  flex: 1 0 240px;
+  min-width: 240px;
+  max-width: 300px;
   padding: 10px;
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
   background: var(--surface);
+  scroll-snap-align: start;
 }
 
 .board-column h2 {
@@ -52,7 +44,7 @@
 }
 
 .board-closed {
-  flex-basis: 180px;
+  flex: 0 0 240px;
 }
 
 .board-card {
@@ -74,7 +66,15 @@
 }
 
 .board-card form {
+  display: flex;
+  gap: 6px;
+  align-items: center;
   margin-top: 6px;
+}
+
+.board-card form select {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 /* Deal contacts */

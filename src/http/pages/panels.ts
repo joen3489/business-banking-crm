@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import type { SafeHtml } from '../html.ts';
 import * as timeline from './timeline.ts';
+import { companyChangesPanel, contactChangesPanel, dealChangesPanel } from './record-changes.ts';
 import { contactDealsPanel, dealContactsPanel } from './deal-contacts.ts';
 import { companyDealsPanel } from './deal-panels.ts';
 import { companyMembershipPanel, contactMembershipPanel } from './membership-panel.ts';
@@ -23,7 +24,7 @@ import { companyLoansPanel, contactLoansPanel, dealLoansPanel } from './loan-pan
  */
 export type RecordPanel = (db: DatabaseSync, actor: Actor, recordId: string) => SafeHtml | '';
 
-// One entry per line, so slices adding panels in parallel merge cleanly. Timelines go last.
+// One entry per line, so slices adding panels in parallel merge cleanly. Timelines, then Changes, go last.
 export const companyPanels: RecordPanel[] = [
   companyMembershipPanel,
   companyDealsPanel,
@@ -31,6 +32,7 @@ export const companyPanels: RecordPanel[] = [
   companyReferralPanel,
   companyTasksPanel,
   timeline.companyTimelinePanel,
+  companyChangesPanel,
 ];
 export const contactPanels: RecordPanel[] = [
   contactMembershipPanel,
@@ -38,6 +40,7 @@ export const contactPanels: RecordPanel[] = [
   contactLoansPanel,
   contactTasksPanel,
   timeline.contactTimelinePanel,
+  contactChangesPanel,
 ];
 export const dealPanels: RecordPanel[] = [
   dealContactsPanel,
@@ -45,6 +48,7 @@ export const dealPanels: RecordPanel[] = [
   dealReferralPanel,
   dealTasksPanel,
   timeline.dealTimelinePanel,
+  dealChangesPanel,
 ];
 export const loanPanels: RecordPanel[] = [loanTasksPanel, timeline.loanTimelinePanel];
 

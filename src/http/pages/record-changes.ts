@@ -1,0 +1,181 @@
+import type { DatabaseSync } from 'node:sqlite';
+import { formatCents } from '../../money.ts';
+import { currentPagePath } from '../form-state.ts';
+import { html } from '../html.ts';
+import type { SafeHtml } from '../html.ts';
+import { companyPath, contactPath, dealPath } from '../paths.ts';
+import { card, words } from './layout-widgets.ts';
+import type { RecordPanel } from './panels.ts';
+
+const RECENT_LIMIT = 25;
+const ALL_LIMIT = 200;
+const MAX_VALUE_LENGTH = 80;
+/** Fields never shown: bookkeeping, and anything that could carry mail text. */
+const SKIPPED = new Set([
+  'id',
+  'version',
+  'created_at',
+  'updated_at',
+  'created_by',
+  'subject',
+  'body',
+  'body_text',
+  'body_preview',
+  'snippet',
+]);
+const LOOKUPS: Record<string, [table: string, column: string]> = {
+  owner_id: ['users', 'display_name'],
+  stage_id: ['pipeline_stages', 'name'],
+  company_id: ['companies', 'legal_name'],
+  pipeline_id: ['pipelines', 'name'],
+  primary_contact_id: ['contacts', 'display_name'],
+  referral_source_id: ['referral_sources', 'name'],
+};
+const LABELS: Record<string, string> = { owner_id: 'Owner', stage_id: 'Stage' };
+const SYSTEM_ACTORS: [prefix: string, name: string][] = [
+  ['system:mail', 'Outlook'],
+  ['outlook', 'Outlook'],
+  ['system:concept', 'Concept intake'],
+  ['import', 'Import'],
+  ['system:', 'System'],
+];
+
+type RecordType = 'company' | 'contact' | 'deal';
+type AuditRow = {
+  at: string;
+  actor_id: string;
+  actor_name: string | null;
+  command: string;
+  before_json: string | null;
+  after_json: string | null;
+};
+type Fields = Record<string, unknown>;
+
+function isShown(field: string): boolean {
+  if (SKIPPED.has(field) || field.endsWith('_json')) {
+    return false;
+  }
+  return !field.endsWith('_id') || field in LOOKUPS;
+}
+
+function labelOf(field: string): string {
+  const plain = field.replace(/_(id|cents|bps|on|at)$/, '');
+  return LABELS[field] ?? words(plain);
+}
+
+function actorName(row: AuditRow): string {
+  if (row.actor_name) {
+    return row.actor_name;
+  }
+  return SYSTEM_ACTORS.find(([prefix]) => row.actor_id.startsWith(prefix))?.[1] ?? row.actor_id;
+}
+
+function lookupName(db: DatabaseSync, field: string, id: string): string {
+  const [table, column] = LOOKUPS[field]!;
+  const row = db.prepare(`SELECT ${column} AS name FROM ${table} WHERE id = ?`).get(id) as
+    { name: string } | undefined;
+  return row?.name ?? 'removed record';
+}
+
+function plainValue(field: string, value: unknown): string {
+  if (typeof value === 'number' && field.endsWith('_cents')) {
+    return formatCents(value);
+  }
+  if (typeof value === 'number' && field.endsWith('_bps')) {
+    return `${value / 100}%`;
+  }
+  const text = typeof value === 'object' ? JSON.stringify(value) : String(value);
+  return text.length > MAX_VALUE_LENGTH ? `${text.slice(0, MAX_VALUE_LENGTH)}…` : text;
+}
+
+function valueText(db: DatabaseSync, field: string, value: unknown): string {
+  if (value === null || value === undefined || value === '') {
+    return 'none';
+  }
+  return field in LOOKUPS ? lookupName(db, field, String(value)) : plainValue(field, value);
+}
+
+function parse(json: string | null): Fields | null {
+  return json ? (JSON.parse(json) as Fields) : null;
+}
+
+/** "Label: old → new" for each shown field that differs. */
+function diffLines(db: DatabaseSync, row: AuditRow): string[] {
+  const before = parse(row.before_json);
+  const after = parse(row.after_json);
+  if (!before || !after) {
+    return [];
+  }
+  const fields = [...new Set([...Object.keys(before), ...Object.keys(after)])];
+  const changed = fields.filter(
+    (field) => isShown(field) && JSON.stringify(before[field]) !== JSON.stringify(after[field]),
+  );
+  return changed.map((field) => {
+    const was = valueText(db, field, before[field]);
+    return `${labelOf(field)}: ${was} → ${valueText(db, field, after[field])}`;
+  });
+}
+
+function summaryOf(row: AuditRow): string {
+  if (!row.before_json) {
+    return 'Created';
+  }
+  return row.after_json ? 'Changed' : 'Removed';
+}
+
+function rowHtml(db: DatabaseSync, row: AuditRow): SafeHtml {
+  const lines = diffLines(db, row).map((line) => html`<li>${line}</li>`);
+  return html`<li class="change-row">
+    <span class="sub">${row.at.slice(0, 16).replace('T', ' ')} · ${actorName(row)}</span>
+    <strong>${summaryOf(row)}</strong>
+    ${
+      lines.length
+        ? html`<ul class="change-fields">
+            ${lines}
+          </ul>`
+        : ''
+    }
+  </li>`;
+}
+
+/**
+ * The record's recent audit entries as field changes. Only the three record types are read, so
+ * mail tables never appear, and fields that could carry mail text are never shown.
+ */
+export function changesCard(
+  db: DatabaseSync,
+  record: { type: RecordType; id: string; path: string },
+  showAll: boolean,
+): SafeHtml {
+  const limit = showAll ? ALL_LIMIT : RECENT_LIMIT;
+  const rows = db
+    .prepare(
+      `SELECT l.at, l.actor_id, u.display_name AS actor_name, l.command, l.before_json, l.after_json
+       FROM audit_log l LEFT JOIN users u ON u.id = l.actor_id
+       WHERE l.record_type = ? AND l.record_id = ? ORDER BY l.id DESC LIMIT ${limit + 1}`,
+    )
+    .all(record.type, record.id) as AuditRow[];
+  const items = rows.slice(0, limit).map((row) => rowHtml(db, row));
+  const more =
+    !showAll && rows.length > limit
+      ? html`<p><a href="${record.path}?changes=all#changes">Show all</a></p>`
+      : '';
+  const list = items.length
+    ? html`<ul class="changes">
+        ${items}
+      </ul>`
+    : html`<p class="muted">No changes yet.</p>`;
+  return card('Changes', html`<div id="changes">${list} ${more}</div>`);
+}
+
+function panelFor(type: RecordType, pathOf: (id: string) => string): RecordPanel {
+  return (db, _actor, recordId) => {
+    const query = new URL(currentPagePath() ?? '/', 'http://local').searchParams;
+    const showAll = query.get('changes') === 'all';
+    return changesCard(db, { type, id: recordId, path: pathOf(recordId) }, showAll);
+  };
+}
+
+export const companyChangesPanel = panelFor('company', companyPath);
+export const contactChangesPanel = panelFor('contact', contactPath);
+export const dealChangesPanel = panelFor('deal', dealPath);

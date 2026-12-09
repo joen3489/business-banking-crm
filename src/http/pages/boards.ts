@@ -19,6 +19,10 @@ import type { Option } from './widgets.ts';
 const STALE_DAYS = 30;
 const RECENT_DAYS = 30;
 
+function dealCount(count: number): string {
+  return `${count} ${count === 1 ? 'deal' : 'deals'}`;
+}
+
 function initials(name: string | null): string {
   if (!name) {
     return 'Unassigned';
@@ -56,6 +60,14 @@ function moveForm(pipeline: BoardPipeline, deal: BoardDeal, stages: StageInfo[])
   );
 }
 
+function stageAge(days: number): SafeHtml {
+  if (days <= 0) {
+    return html`<span>New in stage</span>`;
+  }
+  const text = `${days} ${days === 1 ? 'day' : 'days'} in stage`;
+  return days > STALE_DAYS ? pill(text, 'warn') : html`<span>${text}</span>`;
+}
+
 function card(
   pipeline: BoardPipeline,
   deal: BoardDeal,
@@ -71,9 +83,7 @@ function card(
     <div class="board-card-line">
       <strong>${amount}</strong> <span>${initials(deal.owner_name)}</span>
     </div>
-    <div class="board-card-line">
-      ${days > STALE_DAYS ? pill(`${days} days in stage`, 'warn') : html`<span>${days} days in stage</span>`}
-    </div>
+    <div class="board-card-line">${stageAge(days)}</div>
     <div class="board-card-line">
       ${deal.expected_close_on ? html`<span>Close ${longDate(deal.expected_close_on)}</span>` : ''}
       ${pastClose ? pill('Past due', 'warn') : ''}
@@ -94,7 +104,7 @@ function column(
   return html`<section class="board-column">
     <h2>${stage.name}</h2>
     <p class="board-totals">
-      ${deals.length} deals · ${formatCents(total)}
+      ${dealCount(deals.length)} · ${formatCents(total)}
       <span class="sub">Weighted ${formatCents(weightedTotal)}</span>
     </p>
     ${cards}
@@ -109,7 +119,7 @@ function closedColumn(
   const href = `/deals?status=${status}&pipelineId=${encodeURIComponent(pipeline.id)}`;
   return html`<section class="board-column board-closed">
     <h2>${status === 'won' ? 'Won' : 'Lost'}, last ${RECENT_DAYS} days</h2>
-    <p class="board-totals">${summary.count} deals · ${formatCents(summary.cents)}</p>
+    <p class="board-totals">${dealCount(summary.count)} · ${formatCents(summary.cents)}</p>
     <a href="${href}">See these deals</a>
   </section>`;
 }
@@ -178,7 +188,7 @@ export function boardPage(
   return layout(
     `${pipeline.name} board`,
     html`${pageHeader('Boards')} ${tabs(pipelines, pipeline)} ${filterForm(db, filters)}
-      <div class="scroll-x">
+      <div class="board-scroll">
         <div class="board">
           ${columns} ${closedColumn(pipeline, 'won', won)} ${closedColumn(pipeline, 'lost', lost)}
         </div>

@@ -39,10 +39,45 @@
   font-size: 13px;
 }
 
+.timeline-log {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.timeline-log .add {
+  margin: 0;
+}
+
+.timeline-log .add[open] {
+  flex: 1 0 100%;
+  order: 1;
+}
+
+.timeline-log .add > summary {
+  display: inline-block;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.timeline-via {
+  font-size: 13px;
+}
+
+.timeline-event .timeline-head {
+  font-weight: 400;
+}
+
+.timeline-chips a,
 .timeline-filter a {
   margin-right: 12px;
 }
 
+.timeline-chips a[aria-current='true'],
 .timeline-filter a[aria-current='true'] {
   font-weight: 600;
 }
@@ -74,4 +109,22 @@
 /* Today */
 .attention .task-done {
   flex: 0 0 auto;
+}
+
+/* Changes */
+.changes,
+.change-fields {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.change-row {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--row-line);
+}
+
+.change-fields {
+  margin-top: 4px;
+  font-size: 13px;
 }

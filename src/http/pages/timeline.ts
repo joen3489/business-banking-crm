@@ -8,6 +8,10 @@ import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { icon } from '../icons.ts';
 import { companyPath, contactPath, dealPath, loanPath } from '../paths.ts';
+import { dealEvents, eventKey } from './deal-data.ts';
+import type { HistoryRow } from './deal-data.ts';
+import { SHOW_MODES, eventHtml, showChips } from './timeline-history.ts';
+import type { ShowMode } from './timeline-history.ts';
 import { card, pill, words } from './layout-widgets.ts';
 import { subline } from './record-layout.ts';
 import type { RecordPanel } from './panels.ts';
@@ -20,6 +24,8 @@ export type TimelineOptions = {
   before?: string | null;
   /** Managers only: show hidden activities instead of visible ones. */
   hidden?: boolean;
+  /** Contact and deal timelines: activities, deal history, or both (default). */
+  show?: ShowMode;
   limit?: number;
 };
 
@@ -45,6 +51,7 @@ export type LinkedRecord = {
   key: LinkKey;
   recordId: string;
   label: string;
+  name: string;
   path: string;
   source: string;
 };
@@ -81,7 +88,11 @@ function scopeOf(target: TimelineTarget): { key: LinkKey; id: string } {
   return { key: entry.key, id: target[entry.key]! };
 }
 
-/** A company's timeline also holds its deals' activity and that of the contacts now at it. */
+/**
+ * A company's timeline also holds its deals' activity and that of the contacts now at it. A
+ * contact's holds the activity of the deals they are on; a deal's holds that of its contacts since
+ * the deal was created.
+ */
 function scopeSql(key: LinkKey, id: string): { sql: string; params: string[] } {
   if (key === 'companyId') {
     return {
@@ -89,6 +100,22 @@ function scopeSql(key: LinkKey, id: string): { sql: string; params: string[] } {
         OR l.deal_id IN (SELECT id FROM deals WHERE company_id = ?)
         OR l.contact_id IN (
           SELECT contact_id FROM company_contacts WHERE company_id = ? AND ended_on IS NULL)`,
+      params: [id, id, id],
+    };
+  }
+  if (key === 'contactId') {
+    return {
+      sql: `l.contact_id = ?
+        OR l.deal_id IN (SELECT deal_id FROM deal_contacts WHERE contact_id = ?)`,
+      params: [id, id],
+    };
+  }
+  if (key === 'dealId') {
+    return {
+      sql: `l.deal_id = ?
+        OR (l.contact_id IN (SELECT contact_id FROM deal_contacts WHERE deal_id = ?)
+            AND substr(a.occurred_at, 1, 10) >=
+                (SELECT substr(created_at, 1, 10) FROM deals WHERE id = ?))`,
       params: [id, id, id],
     };
   }
@@ -161,6 +188,7 @@ export function linkedRecords(db: DatabaseSync, activityIds: string[]): LinkedRe
       key: entry.key,
       recordId,
       label: `${entry.label}: ${name}`,
+      name,
       path: PATHS[entry.key](recordId),
       source: row.link_source!,
     };
@@ -196,8 +224,22 @@ function metaText(row: TimelineRow): string {
   return parts.join(' · ');
 }
 
-function itemHtml(row: TimelineRow, links: LinkedRecord[], current: string): SafeHtml {
-  const others = links.filter((link) => link.recordId !== current);
+/** Deals a contact is on, or contacts on a deal: records whose activity reaches this timeline. */
+function relatedIds(db: DatabaseSync, key: LinkKey, id: string): Set<string> {
+  const sql: Partial<Record<LinkKey, string>> = {
+    contactId: 'SELECT deal_id AS id FROM deal_contacts WHERE contact_id = ?',
+    dealId: 'SELECT contact_id AS id FROM deal_contacts WHERE deal_id = ?',
+  };
+  const rows = sql[key] ? (db.prepare(sql[key]).all(id) as { id: string }[]) : [];
+  return new Set(rows.map((row) => row.id));
+}
+
+type ItemContext = { current: string; related: Set<string> };
+
+function itemHtml(row: TimelineRow, links: LinkedRecord[], context: ItemContext): SafeHtml {
+  const direct = links.some((link) => link.recordId === context.current);
+  const via = direct ? undefined : links.find((link) => context.related.has(link.recordId));
+  const others = links.filter((link) => link.recordId !== context.current && link !== via);
   const linkList = others.map((link) => html`<a href="${link.path}">${link.label}</a> `);
   const hidden = row.hidden_at ? pill('Hidden', 'warn') : '';
   return html`<li class="timeline-item">
@@ -208,11 +250,21 @@ function itemHtml(row: TimelineRow, links: LinkedRecord[], current: string): Saf
           >${row.subject ?? words(row.kind)}</a
         >
         ${pill(words(row.kind))} ${hidden}
+        ${via ? html`<span class="timeline-via">via <a href="${via.path}">${via.name}</a></span>` : ''}
       </div>
       ${subline(metaText(row))} ${bodyBlock(row.body)}
       ${others.length ? html`<div class="timeline-links">${linkList}</div>` : ''}
     </div>
   </li>`;
+}
+
+type Entry = { stamp: string; key: string; row?: TimelineRow; event?: HistoryRow };
+
+function newestFirst(left: Entry, right: Entry): number {
+  if (left.stamp !== right.stamp) {
+    return left.stamp < right.stamp ? 1 : -1;
+  }
+  return left.key < right.key ? 1 : -1;
 }
 
 function filterLinks(base: string, showHidden: boolean): SafeHtml {
@@ -222,15 +274,60 @@ function filterLinks(base: string, showHidden: boolean): SafeHtml {
   </p>`;
 }
 
-function olderLink(base: string, last: TimelineRow, showHidden: boolean): SafeHtml {
-  const cursor = encodeURIComponent(`${last.occurred_at}|${last.id}`);
-  const extra = showHidden ? '&hidden=1' : '';
-  return html`<p><a href="${base}?before=${cursor}${extra}#timeline">Older</a></p>`;
+function olderLink(base: string, last: Entry, query: string): SafeHtml {
+  const cursor = encodeURIComponent(`${last.stamp}|${last.key}`);
+  return html`<p><a href="${base}?before=${cursor}${query}#timeline">Older</a></p>`;
+}
+
+function pageEntries(
+  db: DatabaseSync,
+  key: LinkKey,
+  id: string,
+  options: TimelineOptions,
+  mode: ShowMode,
+): Entry[] {
+  const limit = options.limit ?? PAGE_SIZE;
+  const entries: Entry[] = [];
+  if (mode !== 'history') {
+    for (const row of fetchRows(db, key, id, options)) {
+      entries.push({ stamp: row.occurred_at, key: row.id, row });
+    }
+  }
+  if (mode !== 'activities') {
+    const scope = key === 'dealId' ? { deal: id } : { contact: id };
+    const before = parseCursor(options.before);
+    for (const event of dealEvents(db, scope, { before, limit: limit + 1 })) {
+      entries.push({ stamp: event.at, key: eventKey(event.id), event });
+    }
+  }
+  return entries.sort(newestFirst);
+}
+
+function viewOf(key: LinkKey, options: TimelineOptions) {
+  const showHidden = options.hidden === true && isManager(options.actor);
+  const hasHistory = (key === 'contactId' || key === 'dealId') && !showHidden;
+  const mode: ShowMode = hasHistory ? (options.show ?? 'all') : 'activities';
+  return { showHidden, hasHistory, mode };
+}
+
+function entryItems(db: DatabaseSync, shown: Entry[], key: LinkKey, id: string): SafeHtml[] {
+  const activityIds = shown.flatMap((entry) => (entry.row ? [entry.row.id] : []));
+  const links = linkedRecords(db, activityIds);
+  const context = { current: id, related: relatedIds(db, key, id) };
+  return shown.map((entry) => {
+    if (entry.event) {
+      return eventHtml(entry.event, key === 'contactId', whenText(entry.event.at));
+    }
+    const own = links.filter((link) => link.activityId === entry.row!.id);
+    return itemHtml(entry.row!, own, context);
+  });
 }
 
 /**
- * The timeline card of a record: log forms for writers, activities newest first (50 at a time),
- * and for managers a switch to the hidden ones.
+ * The timeline card of a record: log buttons for writers, activities newest first (50 at a time),
+ * and for managers a switch to the hidden ones. Contact and deal timelines also hold deal history
+ * and the activity reached through their deals or contacts, with All / Activities / Deal history
+ * chips.
  */
 export function timelineCard(
   db: DatabaseSync,
@@ -239,42 +336,32 @@ export function timelineCard(
 ): SafeHtml {
   const { key, id } = scopeOf(target);
   const base = PATHS[key](id);
-  const showHidden = options.hidden === true && isManager(options.actor);
+  const view = viewOf(key, options);
   const limit = options.limit ?? PAGE_SIZE;
-  const found = fetchRows(db, key, id, options);
-  const rows = found.slice(0, limit);
-  const links = linkedRecords(
-    db,
-    rows.map((row) => row.id),
-  );
-  const items = rows.map((row) =>
-    itemHtml(
-      row,
-      links.filter((link) => link.activityId === row.id),
-      id,
-    ),
-  );
-  const canLog = (WRITERS as readonly string[]).includes(options.actor.role);
-  const empty = showHidden ? 'No hidden activity.' : 'No activity yet.';
-  const body = html`<div id="timeline">
-    ${canLog ? logForms(key, id) : ''}
-    ${isManager(options.actor) ? filterLinks(base, showHidden) : ''}
-    ${
-      items.length
-        ? html`<ol class="timeline">
-            ${items}
-          </ol>`
-        : html`<p class="muted">${empty}</p>`
-    }
-    ${found.length > limit ? olderLink(base, rows[rows.length - 1]!, showHidden) : ''}
-  </div>`;
-  return card('Timeline', body);
+  const found = pageEntries(db, key, id, options, view.mode);
+  const shown = found.slice(0, limit);
+  const items = entryItems(db, shown, key, id);
+  const empty = view.showHidden ? 'No hidden activity.' : 'No activity yet.';
+  const list = items.length
+    ? html`<ol class="timeline">
+        ${items}
+      </ol>`
+    : html`<p class="muted">${empty}</p>`;
+  const query = view.showHidden ? '&hidden=1' : `&show=${view.mode}`;
+  const older = found.length > limit ? olderLink(base, shown[shown.length - 1]!, query) : '';
+  const controls = [
+    (WRITERS as readonly string[]).includes(options.actor.role) ? logForms(key, id) : '',
+    isManager(options.actor) ? filterLinks(base, view.showHidden) : '',
+    view.hasHistory ? showChips(base, view.mode) : '',
+  ];
+  return card('Timeline', html`<div id="timeline">${controls} ${list} ${older}</div>`);
 }
 
-/** The cursor and hidden switch of the page being drawn, read from its URL. */
-function pageOptions(): { before: string | null; hidden: boolean } {
+/** The cursor, hidden switch and filter of the page being drawn, read from its URL. */
+function pageOptions(): { before: string | null; hidden: boolean; show: ShowMode } {
   const query = new URL(currentPagePath() ?? '/', 'http://local').searchParams;
-  return { before: query.get('before'), hidden: query.get('hidden') === '1' };
+  const show = SHOW_MODES.find((mode) => mode === query.get('show')) ?? 'all';
+  return { before: query.get('before'), hidden: query.get('hidden') === '1', show };
 }
 
 function panelFor(key: LinkKey): RecordPanel {
