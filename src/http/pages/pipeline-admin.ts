@@ -56,13 +56,11 @@ function stageActions(stage: StageRow): SafeHtml {
     html`<input type="hidden" name="direction" value="${value}" />`;
   const reorder =
     stage.kind === 'open' && !stage.built_in
-      ? html`<div class="actions">
-          ${postForm(`${base}/move`, 'Up', [direction('up')], stage.version)}
-          ${postForm(`${base}/move`, 'Down', [direction('down')], stage.version)}
-        </div>`
+      ? html`${postForm(`${base}/move`, 'Up', [direction('up')], stage.version, { small: true })}
+        ${postForm(`${base}/move`, 'Down', [direction('down')], stage.version, { small: true })}`
       : '';
   const archive = stage.built_in ? '' : postForm(`${base}/archive`, 'Archive', [], stage.version);
-  return html`${edit} ${reorder} ${archive}`;
+  return html`<div class="actions">${edit} ${reorder} ${archive}</div>`;
 }
 
 function stageRowHtml(stage: StageRow): SafeHtml {

@@ -10,7 +10,10 @@ export const SEARCH_LIMIT = 15;
 const JUMP_LABELS = ['Member numbers', 'Loans'];
 
 export type SearchHit = { href: string; title: string; detail: string };
-export type SearchGroup = { label: string; hits: SearchHit[] };
+export type SearchGroup = { key: string; label: string; hits: SearchHit[]; total: number };
+
+/** The most hits one type lists when it is opened with "show all". */
+export const SHOW_ALL_LIMIT = 200;
 
 type Query = { sql: string; params: string[]; hit: (row: Record<string, string>) => SearchHit };
 
@@ -117,16 +120,24 @@ function queries(text: string): [string, Query][] {
   ];
 }
 
-export function searchAll(db: DatabaseSync, text: string): SearchGroup[] {
+/** Every type's first hits with its full count; `only` (a group key) lists that type's hits in full. */
+export function searchAll(db: DatabaseSync, text: string, only?: string): SearchGroup[] {
   return queries(text)
+    .filter(([label]) => !only || groupKey(label) === only)
     .map(([label, query]) => {
-      const rows = db.prepare(`${query.sql} LIMIT ${SEARCH_LIMIT}`).all(...query.params) as Record<
+      const limit = only ? SHOW_ALL_LIMIT : SEARCH_LIMIT;
+      const rows = db.prepare(`${query.sql} LIMIT ${limit}`).all(...query.params) as Record<
         string,
         string
       >[];
-      return { label, hits: rows.map(query.hit) };
+      const count = db.prepare(`SELECT count(*) AS n FROM (${query.sql})`).get(...query.params);
+      return { key: groupKey(label), label, hits: rows.map(query.hit), total: Number(count?.n) };
     })
     .filter((group) => group.hits.length > 0);
+}
+
+export function groupKey(label: string): string {
+  return label.toLowerCase().replaceAll(' ', '-');
 }
 
 /** The record to open straight away: an exact member or loan number that is the only hit. */
@@ -139,7 +150,7 @@ export function directJump(text: string, groups: SearchGroup[]): string | null {
   return hit && hit.title.toLowerCase() === text.toLowerCase() ? hit.href : null;
 }
 
-function groupCard(group: SearchGroup): SafeHtml {
+function groupCard(group: SearchGroup, text: string): SafeHtml {
   const items = group.hits.map(
     (hit) =>
       html`<li>
@@ -147,11 +158,20 @@ function groupCard(group: SearchGroup): SafeHtml {
         ${hit.detail ? html`<span class="muted">${hit.detail}</span>` : ''}
       </li>`,
   );
+  const more =
+    group.total > group.hits.length
+      ? html`<p>
+          <a href="/search?${new URLSearchParams({ q: text, type: group.key })}"
+            >Show all ${group.total}</a
+          >
+        </p>`
+      : '';
   return card(
-    group.label,
+    `${group.label} (${group.total})`,
     html`<ul>
-      ${items}
-    </ul>`,
+        ${items}
+      </ul>
+      ${more}`,
   );
 }
 
@@ -163,7 +183,7 @@ export function searchPage(text: string, groups: SearchGroup[]): SafeHtml {
     </label>
     <button type="submit">Search</button>
   </form>`;
-  let body: SafeHtml | SafeHtml[] = groups.map(groupCard);
+  let body: SafeHtml | SafeHtml[] = groups.map((group) => groupCard(group, text));
   if (!text) {
     body = html`<p>
       Search companies, people, member numbers, deals, loans and referral sources.

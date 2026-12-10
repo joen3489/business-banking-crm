@@ -9,6 +9,7 @@ import type { SafeHtml } from '../html.ts';
 import { companyPath, contactPath } from '../paths.ts';
 import { customDetailsCard } from './custom-details.ts';
 import { contactPanels } from './panels.ts';
+import { pageOf, pager } from './paging.ts';
 import { card, listCard, pageHeader, pill } from './layout-widgets.ts';
 import {
   addDetails,
@@ -98,7 +99,8 @@ function contactRow(contact: ContactListRow): SafeHtml {
 
 export function contactsPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtml {
   const filters = readFilters(url);
-  const rows = listContacts(db, actor, filters).map(contactRow);
+  const slice = pageOf(listContacts(db, actor, filters), url.searchParams);
+  const rows = slice.rows.map(contactRow);
   const add = canWrite(actor)
     ? html`<a class="button primary" href="/contacts/new">New contact</a>`
     : html``;
@@ -106,7 +108,7 @@ export function contactsPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtml
     'Contacts',
     html`${pageHeader('Contacts', undefined, add)}
     ${listCard(
-      table(['Contact', 'Company', 'Email', 'Phone', 'Owner'], rows, 'No contacts match.'),
+      html`${table(['Contact', 'Company', 'Email', 'Phone', 'Owner'], rows, 'No contacts match.')}${pager(slice, url.searchParams)}`,
       filterForm(db, filters, []),
     )}`,
   );

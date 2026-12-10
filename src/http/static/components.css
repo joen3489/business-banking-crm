@@ -299,3 +299,37 @@ tr.total > td {
 .table-empty p {
   margin: 0;
 }
+
+/* Admin rows: the links and buttons of one row sit on a single aligned line. */
+td .actions {
+  gap: var(--space-2);
+}
+
+td .actions form > .actions {
+  margin-top: 0;
+}
+
+td .actions details.add > summary {
+  min-height: var(--control-h-small);
+  padding: 0 var(--space-3);
+  font-size: var(--fs-sm);
+}
+
+td .actions details.add[open] {
+  flex-basis: 100%;
+}
+
+/* "Showing 51–100 of 340" with Previous and Next under a list. */
+nav.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--line);
+}
+
+nav.pager p {
+  margin: 0;
+}

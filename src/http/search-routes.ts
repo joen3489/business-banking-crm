@@ -9,8 +9,9 @@ const search: Route = {
   pattern: '/search',
   handler: (context) => {
     const text = context.url.searchParams.get('q')?.trim() ?? '';
-    const groups = text ? searchAll(context.db, text) : [];
-    const target = text ? directJump(text, groups) : null;
+    const only = context.url.searchParams.get('type') ?? undefined;
+    const groups = text ? searchAll(context.db, text, only) : [];
+    const target = text && !only ? directJump(text, groups) : null;
     return target ? redirect(target) : page(searchPage(text, groups));
   },
 };

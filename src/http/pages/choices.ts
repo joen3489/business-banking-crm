@@ -20,7 +20,7 @@ function rowActions(row: ChoiceRow): SafeHtml {
   const base = `${BASE}/${encodeURIComponent(row.id)}`;
   if (row.archived) {
     return html`<div class="actions">
-      ${postForm(`${base}/restore`, 'Restore', [], row.version)}
+      ${postForm(`${base}/restore`, 'Restore', [], row.version, { small: true })}
     </div>`;
   }
   const rename = addDetails({
@@ -35,8 +35,8 @@ function rowActions(row: ChoiceRow): SafeHtml {
     ),
   });
   const move = [
-    postForm(`${base}/move`, 'Up', [directionField('up')], row.version),
-    postForm(`${base}/move`, 'Down', [directionField('down')], row.version),
+    postForm(`${base}/move`, 'Up', [directionField('up')], row.version, { small: true }),
+    postForm(`${base}/move`, 'Down', [directionField('down')], row.version, { small: true }),
   ];
   const archive = row.locked ? '' : postForm(`${base}/archive`, 'Archive', [], row.version);
   return html`<div class="actions">${rename} ${move} ${archive}</div>`;
@@ -48,8 +48,10 @@ function rowHtml(row: ChoiceRow): SafeHtml {
     row.archived ? pill('Archived', 'neutral') : '',
   ];
   return html`<tr>
-    <td><strong>${row.label}</strong> ${marks}</td>
-    <td><code>${row.value}</code></td>
+    <td>
+      <strong>${row.label}</strong> ${marks}
+      <div class="sub">Stored as <code>${row.value}</code></div>
+    </td>
     <td>${rowActions(row)}</td>
   </tr>`;
 }
@@ -70,7 +72,7 @@ function listCard(db: DatabaseSync, name: string, title: string): SafeHtml {
   return card(
     title,
     html`<div class="scroll-x">
-        ${table(['Choice', 'Stored as', ''], [...active, ...archived].map(rowHtml), 'No choices.')}
+        ${table(['Choice', ''], [...active, ...archived].map(rowHtml), 'No choices.')}
       </div>
       ${add}`,
   );

@@ -3,6 +3,7 @@ import { parseDollars, parsePercent } from '../money.ts';
 import { htmlResult } from './router.ts';
 import type { RouteContext, RouteResult } from './router.ts';
 import type { SafeHtml } from './html.ts';
+import { resolvePickers } from './pages/picker.ts';
 
 /** How a form field becomes a command input value. `dollars` reads the `<name>Dollars` field and `percent` the `<name>Percent` field. */
 export type FieldKind = 'text' | 'int' | 'dollars' | 'percent' | 'flag';
@@ -21,7 +22,9 @@ export function pathTo(prefix: string, id: string, suffix = ''): string {
 }
 
 export async function readForm(context: RouteContext): Promise<URLSearchParams> {
-  return new URLSearchParams(await context.readBody());
+  const form = new URLSearchParams(await context.readBody());
+  resolvePickers(context.db, form);
+  return form;
 }
 
 export function parseExpectedVersion(raw: string | null): number | undefined {

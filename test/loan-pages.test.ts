@@ -131,7 +131,7 @@ test('new loan pages: plain form, booking form for a won deal, notice for an ope
   const fixture = seed();
   const plain = await get(fixture, BANKER, `/loans/new?companyId=${fixture.acme}`);
   assert.match(plain.body, /Create loan/);
-  assert.match(plain.body, new RegExp(`value="${fixture.acme}" selected`));
+  assert.match(plain.body, /name="borrowerCompanyId"[^>]*value="Acme Fabrication"/s);
   const book = await get(fixture, BANKER, `/loans/new?dealId=${fixture.won}`);
   assert.match(book.body, /Book loan/);
   assert.match(book.body, new RegExp(`/loans/book/${fixture.won}`));

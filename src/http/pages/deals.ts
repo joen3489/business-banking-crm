@@ -6,8 +6,9 @@ import type { SafeHtml } from '../html.ts';
 import { companyPath, dealPath } from '../paths.ts';
 import { listDeals, pipelineOptions } from './deal-data.ts';
 import type { DealFilters, DealListRow } from './deal-data.ts';
-import { listCard, pageHeader, pill } from './layout-widgets.ts';
+import { csvButton, listCard, pageHeader, pill } from './layout-widgets.ts';
 import type { Tone } from './layout-widgets.ts';
+import { pageOf, pager, csvQuery } from './paging.ts';
 import { recordIdentity, subline } from './record-layout.ts';
 import {
   filterActions,
@@ -76,7 +77,8 @@ export function totalCents(deals: DealListRow[]): number {
 export function dealsPage(db: DatabaseSync, actor: Actor, params: URLSearchParams): SafeHtml {
   const filters = filtersFrom(params);
   const deals = listDeals(db, filters, actor.id);
-  const rows = deals.map(dealRowHtml);
+  const slice = pageOf(deals, params);
+  const rows = slice.rows.map(dealRowHtml);
   const totals = html`<tr class="total">
     <td><strong>Total (${deals.length})</strong></td>
     <td></td>
@@ -91,12 +93,11 @@ export function dealsPage(db: DatabaseSync, actor: Actor, params: URLSearchParam
   const actions = canWrite
     ? html`<a class="button primary" href="/deals/new">New deal</a>`
     : undefined;
-  const csv = `/deals.csv?${params.toString()}`;
   return layout(
     'Deals',
-    html`${pageHeader('Deals', html`<a href="${csv}">Download CSV</a>`, actions)}
+    html`${pageHeader('Deals', undefined, [csvButton(`/deals.csv${csvQuery(params)}`), html`${actions ?? ''}`])}
     ${listCard(
-      table(headers, deals.length ? [...rows, totals] : [], 'No deals match.', [4]),
+      html`${table(headers, deals.length ? [...rows, totals] : [], 'No deals match.', [4])}${pager(slice, params)}`,
       filterForm(db, filters),
     )}`,
   );

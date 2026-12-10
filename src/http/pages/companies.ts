@@ -33,6 +33,7 @@ import {
   vocabOptions,
 } from './widgets.ts';
 import type { Option } from './widgets.ts';
+import { pageOf, pager } from './paging.ts';
 import { listCompanies, peopleAtCompany, readFilters } from './directory-data.ts';
 import type { CompanyListRow, PersonRow } from './directory-data.ts';
 import {
@@ -142,7 +143,8 @@ function companyRow(company: CompanyListRow): SafeHtml {
 export function companiesPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtml {
   const filters = readFilters(url);
   const branch = selectField('Branch', 'branch', branchOptions(db), filters.branch, 'Any');
-  const rows = listCompanies(db, actor, filters).map(companyRow);
+  const slice = pageOf(listCompanies(db, actor, filters), url.searchParams);
+  const rows = slice.rows.map(companyRow);
   const add = canWrite(actor)
     ? html`<a class="button primary" href="/companies/new">New company</a>`
     : html``;
@@ -150,7 +152,7 @@ export function companiesPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtm
     'Companies',
     html`${pageHeader('Companies', undefined, [csvButton(`/companies.csv?${filterQuery(filters)}`), add])}
     ${listCard(
-      table(['Company', 'Lifecycle', 'Owner', 'Branch', 'City'], rows, 'No companies match.'),
+      html`${table(['Company', 'Lifecycle', 'Owner', 'Branch', 'City'], rows, 'No companies match.')}${pager(slice, url.searchParams)}`,
       filterForm(db, filters, [lifecycleFilter(filters), branch]),
     )}`,
   );

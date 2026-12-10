@@ -10,6 +10,7 @@ import { referralSourcePath } from '../paths.ts';
 import { NO_METRICS, listSources, metricsBySource, windowStart } from './referral-data.ts';
 import type { Metrics, SourceRow } from './referral-data.ts';
 import { csvButton, listCard, pageHeader, pill } from './layout-widgets.ts';
+import { pageOf, pager, csvQuery } from './paging.ts';
 import { recordIdentity } from './record-layout.ts';
 import {
   csvResult,
@@ -116,16 +117,17 @@ export function referralSourcesPage(
   canWrite: boolean,
 ): SafeHtml {
   const sources = sourcesFor(db, actor, url.searchParams);
-  const csv = csvButton(`/referral-sources.csv${url.search}`);
+  const csv = csvButton(`/referral-sources.csv${csvQuery(url.searchParams)}`);
+  const slice = pageOf(sources, url.searchParams);
   const add = canWrite
     ? html`<a class="button primary" href="/referral-sources/new">New source</a>`
     : '';
-  const rows = sources.map(sourceRow);
+  const rows = slice.rows.map(sourceRow);
   return layout(
     'Referral sources',
     html`${pageHeader('Referral sources', undefined, [csv, html`${add}`])}
     ${listCard(
-      table(HEADERS, rows, 'No referral sources match.', [6, 7, 8, 9, 10]),
+      html`${table(HEADERS, rows, 'No referral sources match.', [6, 7, 8, 9, 10])}${pager(slice, url.searchParams)}`,
       filterForm(db, filtersFrom(url.searchParams)),
     )}`,
   );

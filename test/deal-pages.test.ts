@@ -91,7 +91,7 @@ test('a new deal form preselects the company and creates the deal', async () => 
     const companyId = addCompany(harness.db, 'Preselected Inc');
     const web = client(harness, BANKER);
     const form = await (await web.get(`/deals/new?companyId=${companyId}`)).text();
-    assert.match(form, new RegExp(`value="${companyId}" selected`));
+    assert.match(form, /name="companyId"[^>]*value="Preselected Inc"/);
     assert.equal((await client(harness, ANALYST).get('/deals/new')).status, 403);
     const created = await web.post('/deals', {
       companyId,

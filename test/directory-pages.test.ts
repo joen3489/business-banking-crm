@@ -86,7 +86,7 @@ test('create a company and two contacts with roles through the forms', async () 
     const companyPath = made.location ?? '';
     const companyId = companyPath.split('/').pop() ?? '';
     const preselected = await get(`/contacts/new?companyId=${companyId}`);
-    assert.match(preselected.text, new RegExp(`value="${companyId}"\\s+selected`));
+    assert.match(preselected.text, /name="companyId"[^>]*value="Birch Dental"/s);
     for (const [first, role, email] of [
       ['Ann', 'owner', 'ann@birch.test'],
       ['Bo', 'cfo', 'bo@birch.test'],

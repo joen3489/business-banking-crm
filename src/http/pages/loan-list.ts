@@ -8,6 +8,7 @@ import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { csvButton, listCard, pageHeader, pill, statTiles, words } from './layout-widgets.ts';
 import type { Tone } from './layout-widgets.ts';
+import { pageOf, pager, csvQuery } from './paging.ts';
 import { longDate } from './record-layout.ts';
 import {
   csvResult,
@@ -172,7 +173,8 @@ export function loansPage(
   const filters = loanFilters(url.searchParams);
   const loans = listLoans(db, filters, actor, today);
   const totals = loanTotals(loans);
-  const csv = csvButton(`/loans.csv${url.search}`);
+  const csv = csvButton(`/loans.csv${csvQuery(url.searchParams)}`);
+  const slice = pageOf(loans, url.searchParams);
   const add = canWrite ? html`<a class="button primary" href="/loans/new">New loan</a>` : '';
   const headers = [
     'Loan',
@@ -196,7 +198,7 @@ export function loansPage(
         note: 'Balance, else original',
       },
     ])}
-    ${listCard(table(headers, loans.map(loanRow), 'No loans match.', [4, 5]), filterForm(db, filters))}`,
+    ${listCard(html`${table(headers, slice.rows.map(loanRow), 'No loans match.', [4, 5])}${pager(slice, url.searchParams)}`, filterForm(db, filters))}`,
   );
 }
 

@@ -6,6 +6,7 @@ import type { SafeHtml } from '../html.ts';
 import type { RouteResult } from '../router.ts';
 import { companyPath, contactPath } from '../paths.ts';
 import { csvButton, listCard, pageHeader, pill } from './layout-widgets.ts';
+import { pageOf, pager, csvQuery } from './paging.ts';
 import { longDate, recordIdentity } from './record-layout.ts';
 import { csvResult, dateField, filterActions, selectField, table } from './widgets.ts';
 import type { Option } from './widgets.ts';
@@ -145,12 +146,13 @@ function filterForm(db: DatabaseSync, filters: MemberFilters): SafeHtml {
 
 export function membersPage(db: DatabaseSync, url: URL): SafeHtml {
   const filters = readMemberFilters(url);
-  const rows = listMembers(db, filters).map(memberRow);
+  const slice = pageOf(listMembers(db, filters), url.searchParams);
+  const rows = slice.rows.map(memberRow);
   const headers = ['Member number', 'Member', 'Opened', 'Branch', 'Owner'];
   return layout(
     'Members',
-    html`${pageHeader('Members', undefined, csvButton(`/members.csv?${url.searchParams.toString()}`))}
-    ${listCard(table(headers, rows, 'No memberships match.'), filterForm(db, filters))}`,
+    html`${pageHeader('Members', undefined, csvButton(`/members.csv${csvQuery(url.searchParams)}`))}
+    ${listCard(html`${table(headers, rows, 'No memberships match.')}${pager(slice, url.searchParams)}`, filterForm(db, filters))}`,
   );
 }
 

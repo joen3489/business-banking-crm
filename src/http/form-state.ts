@@ -26,14 +26,33 @@ export function withScope<Result>(
   return scope.run({ pagePath, form }, run);
 }
 
+/**
+ * The page being drawn, with its query. A page reached by a picker's Find button carries the
+ * original page in `_page`; that is the page forms post back to and name as theirs.
+ */
 export function currentPagePath(): string | undefined {
-  return scope.getStore()?.pagePath;
+  const path = scope.getStore()?.pagePath;
+  const query = path === undefined ? null : new URL(path, 'http://local').searchParams;
+  const original = query?.has('_find') ? query.get('_page') : null;
+  return original?.startsWith('/') && !original.startsWith('//') ? original : path;
 }
 
-/** The failed form's state, when `formId` is the form that was submitted. */
+/** The values a picker's Find button submitted (GET), shaped like a form that is being drawn again. */
+function findState(pagePath: string | undefined, formId: string): FormState | undefined {
+  const query = new URL(pagePath ?? '/', 'http://local').searchParams;
+  if (!query.has('_find') || query.get('_form') !== formId) {
+    return undefined;
+  }
+  return { formId, values: query, message: '', issues: [], stale: false, labels: new Map() };
+}
+
+/** The failed (or Find-reloaded) form's state, when `formId` is the form that was submitted. */
 export function submittedForm(formId: string): FormState | undefined {
-  const form = scope.getStore()?.form;
-  return form?.formId === formId ? form : undefined;
+  const store = scope.getStore();
+  if (!store?.form) {
+    return findState(store?.pagePath, formId);
+  }
+  return store.form.formId === formId ? store.form : undefined;
 }
 
 function formLabel(path: string, labels: Map<string, string>): string | undefined {

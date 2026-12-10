@@ -33,6 +33,18 @@ Routes: `GET /healthz`, `GET /static/styles.<hash>.css`, `GET /static/styles.css
 
 `src/http/pages/filters.ts` holds `likePattern` (a LIKE pattern that matches text literally) and `ownerFilter(column, owner, actorId)` (`mine`, `unassigned` or `none`, a user id, or empty for no filter). Lists and boards use them for their owner and search clauses.
 
+## Pickers
+
+`companyOptions`, `contactOptions`, `userOptions` and `referralSourceOptions` return options that `selectField` draws as a picker (`src/http/pages/picker.ts`). With 200 choices or fewer it is a text box bound to a `<datalist>`; names shared by several records show a short id after the name. With more it is search then choose, with no JavaScript: a text box and a Find button (`formmethod="get"`) that reloads the page with every entered value in the query, then a select of up to 50 matches. Each picker adds a hidden `_picker` field (`name:kind`); `readForm` turns what was posted into an id before a command runs. A value that is already an id stays. A typed name that matches exactly one record, ignoring case, becomes its id; none or several is a 400 asking the user to choose, and the form is drawn again with what was typed. Filters spread the option arrays into plain selects, which are not pickers.
+
+## Pagination
+
+`src/http/pages/paging.ts`: `pageOf(rows, params)` takes 50 rows of an already ordered list (every list orders by its sort keys and then id, so pages never repeat or skip rows), and `pager(slice, params)` draws "Showing 51–100 of 340" with Previous and Next links that keep the query. A page past the end shows the last page. `csvQuery(params)` is the CSV link's query without `page`; exports contain every matching row. Deals, tasks, companies, contacts, loans, members and referral sources paginate.
+
+## Search
+
+`/search?q=` lists each type with its full count and its first 15 hits, and a "Show all N" link (`&type=companies`) that lists up to 200. An empty query shows a hint. An exact member or loan number that is the only hit opens the record.
+
 ## Gateway heartbeats
 
 A handler outcome may set `skipAudit`. The gateway honours it, and skips the receipt and the request hash, only for the mail runner's own commands (`system:mail` running `mail.recordSync`, `mail.storeMessages` or `mail.prune`); every other command is audited and receipted as before.

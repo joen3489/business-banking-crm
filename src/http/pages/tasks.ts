@@ -5,8 +5,9 @@ import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { TASK_TABS, groupByDue, listTasks, taskFilters } from './task-data.ts';
 import type { TaskFilters, TaskListRow } from './task-data.ts';
+import { pageOf, pager, csvQuery } from './paging.ts';
 import { TASK_HEADERS, taskRow, typeLabel } from './task-widgets.ts';
-import { listCard, pageHeader } from './layout-widgets.ts';
+import { csvButton, listCard, pageHeader } from './layout-widgets.ts';
 import { filterActions, selectField, table, userOptions, vocabOptions } from './widgets.ts';
 import type { Option } from './widgets.ts';
 
@@ -61,7 +62,8 @@ export function tasksPage(
   today: string,
 ): SafeHtml {
   const filters = taskFilters(params);
-  const tasks = listTasks(db, filters, actor.id, today);
+  const slice = pageOf(listTasks(db, filters, actor.id, today), params);
+  const tasks = slice.rows;
   const body =
     filters.tab === 'done' || tasks.length === 0
       ? table(
@@ -70,12 +72,13 @@ export function tasksPage(
           EMPTY_TEXT[filters.tab] ?? '',
         )
       : groupedTables(tasks, actor, today);
-  const csv = `/tasks.csv?${new URLSearchParams({ ...Object.fromEntries(params), tab: filters.tab })}`;
+  const csv = new URLSearchParams(params);
+  csv.set('tab', filters.tab);
   const add = html`<a class="button primary" href="/tasks/new">New task</a>`;
   return layout(
     'Tasks',
-    html`${pageHeader('Tasks', html`<a href="${csv}">Download CSV</a>`, add)} ${tabLinks(filters)}
-    ${listCard(body, filterForm(db, filters))}`,
+    html`${pageHeader('Tasks', undefined, [csvButton(`/tasks.csv${csvQuery(csv)}`), add])}
+    ${tabLinks(filters)} ${listCard(html`${body}${pager(slice, params)}`, filterForm(db, filters))}`,
   );
 }
 

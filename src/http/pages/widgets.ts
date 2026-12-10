@@ -8,6 +8,8 @@ import { SafeHtml, csrfField, html } from '../html.ts';
 import type { RouteResult } from '../router.ts';
 import type { Vocabulary } from '../../domain/vocab.ts';
 import { pickerChoices } from '../../domain/choices.ts';
+import { drawPicker, pickerOptions } from './picker.ts';
+import type { PickerOptions } from './picker.ts';
 
 export type Option = readonly [value: string, label: string];
 type TextOptions = { required?: boolean; type?: string; max: number };
@@ -67,6 +69,10 @@ export function selectField(
   blank?: string,
   multiple = false,
 ): SafeHtml {
+  const picker = !multiple && (options as PickerOptions).picker;
+  if (picker) {
+    return new FieldHtml(name, label, drawPicker(label, name, options, selected, blank));
+  }
   const draw = (posted?: URLSearchParams) => {
     const given = posted ? (multiple ? posted.getAll(name) : [posted.get(name) ?? '']) : selected;
     const chosen = new Set([given].flat().map(String));
@@ -231,31 +237,19 @@ function optionRows(db: DatabaseSync, sql: string): Option[] {
   return rows.map((row) => [row.id, row.label] as const);
 }
 
-/** Companies not archived, by name. */
+/** Companies not archived, by name; drawn as a picker by `selectField`. */
 export function companyOptions(db: DatabaseSync): Option[] {
-  return optionRows(
-    db,
-    `SELECT id, legal_name AS label FROM companies WHERE archived_at IS NULL
-     ORDER BY legal_name COLLATE NOCASE, id`,
-  );
+  return pickerOptions(db, 'company');
 }
 
-/** Contacts not archived, by name. */
+/** Contacts not archived, by name; drawn as a picker by `selectField`. */
 export function contactOptions(db: DatabaseSync): Option[] {
-  return optionRows(
-    db,
-    `SELECT id, display_name AS label FROM contacts WHERE archived_at IS NULL
-     ORDER BY display_name COLLATE NOCASE, id`,
-  );
+  return pickerOptions(db, 'contact');
 }
 
-/** Active referral sources, by name. */
+/** Active referral sources, by name; drawn as a picker by `selectField`. */
 export function referralSourceOptions(db: DatabaseSync): Option[] {
-  return optionRows(
-    db,
-    `SELECT id, name AS label FROM referral_sources WHERE active = 1
-     ORDER BY name COLLATE NOCASE, id`,
-  );
+  return pickerOptions(db, 'referral');
 }
 
 /** Every unarchived stage, labelled "Pipeline: Stage", in pipeline and stage order. */
@@ -283,14 +277,9 @@ ${posted ? (posted.get(name) ?? '') : (value ?? '')}</textarea>
   return new FieldHtml(name, label, draw);
 }
 
+/** Users who are not disabled, by name; drawn as a picker by `selectField`. */
 export function userOptions(db: DatabaseSync): Option[] {
-  const rows = db
-    .prepare(
-      `SELECT id, display_name FROM users WHERE status <> 'disabled'
-       ORDER BY display_name COLLATE NOCASE, id`,
-    )
-    .all() as { id: string; display_name: string }[];
-  return rows.map((row) => [row.id, row.display_name] as const);
+  return pickerOptions(db, 'user');
 }
 
 /**

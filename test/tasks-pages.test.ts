@@ -105,9 +105,9 @@ test('the new task page is open to analysts and prefills links', async () => {
   }
   const query = `?companyId=${company}&contactId=${contact}&dealId=${deal}`;
   const body = (await get(db, BANKER, `/tasks/new${query}`)).body;
-  for (const id of [company, contact, deal]) {
-    assert.match(body, new RegExp(`value="${id}"\\s+selected`));
-  }
+  assert.match(body, /name="companyId"[^>]*value="Acme Fabrication"/s);
+  assert.match(body, /name="contactId"[^>]*value="Pat Baker"/s);
+  assert.match(body, new RegExp(`value="${deal}"\\s+selected`));
 });
 
 test('record panels list open tasks, a company includes its deals, and offer a quick add', () => {
