@@ -22,7 +22,12 @@ import type { Row } from './shared.ts';
 
 const METHOD_KINDS = ['email', 'phone'] as const;
 type MethodKind = (typeof METHOD_KINDS)[number];
-type MethodRow = Row & { contact_id: string; kind: MethodKind; is_primary: number };
+type MethodRow = Row & {
+  contact_id: string;
+  kind: MethodKind;
+  is_primary: number;
+  value_normalized: string;
+};
 
 const MIN_PHONE_DIGITS = 7;
 
@@ -104,10 +109,12 @@ const contactMethodUpdate = defineCommand({
     if (issue) {
       throw new AppError(400, issue);
     }
+    const normalized = normalizedValue(before.kind, input.value);
     updateRow(db, 'contact_methods', input.id, now, {
       value: input.value,
       label: input.label,
-      value_normalized: normalizedValue(before.kind, input.value),
+      value_normalized: normalized,
+      ...(normalized === before.value_normalized ? {} : { bounced_at: null }),
     });
     return reload(db, 'contact_methods', 'contact_method', input.id, before);
   },

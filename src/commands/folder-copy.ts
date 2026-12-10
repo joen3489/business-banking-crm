@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { AppError } from '../errors.ts';
 import { insertActivity, linkAudit } from './activity-store.ts';
+import { isMicrosoftUrl } from '../microsoft/trusted-urls.ts';
 import { defineCommand } from './gateway.ts';
 import {
   WRITERS,
@@ -36,7 +37,7 @@ const startSchema = z.strictObject({
   monitorUrl: z
     .string()
     .max(2000)
-    .refine((url) => url.startsWith('https://'), 'must be an https address'),
+    .refine(isMicrosoftUrl, 'must be a Microsoft SharePoint or Graph address'),
 });
 
 /** Remembers the copy Microsoft started, replacing an earlier one that did not finish. */
@@ -76,7 +77,7 @@ const finishSchema = z.strictObject({
   webUrl: z
     .string()
     .max(2000)
-    .refine((url) => url.startsWith('https://'), 'must be an https address'),
+    .refine(isMicrosoftUrl, 'must be a Microsoft SharePoint or Graph address'),
 });
 
 /** Points the deal at the copy in the new owner's OneDrive. The original is never touched. */

@@ -337,6 +337,9 @@ test('email compose inserts a library link, or a link handed over by the share p
   const unsafe = new URLSearchParams({ insertName: 'x', insertUrl: 'javascript:alert(1)' });
   const none = await text(await get(harness, priya, `/deals/${deal}/email?${unsafe}`));
   assert.doesNotMatch(none, /javascript:/);
+  const foreign = new URLSearchParams({ insertName: 'Evil', insertUrl: 'https://evil.example/x' });
+  const ignored = await text(await get(harness, priya, `/deals/${deal}/email?${foreign}`));
+  assert.doesNotMatch(ignored, /Evil: https/);
   await close(harness);
 });
 
@@ -369,7 +372,7 @@ test('library and file activity commands keep to their roles', () => {
     statusOf(() => run(db, BANKER, 'fileActivity.log', logInput)),
     404,
   );
-  const copy = { id: 'missing', monitorUrl: 'https://monitor.example/x' };
+  const copy = { id: 'missing', monitorUrl: 'https://crm.sharepoint.com/monitor/x' };
   assert.equal(
     statusOf(() => run(db, OTHER_BANKER, 'recordFolder.copyStart', copy)),
     404,

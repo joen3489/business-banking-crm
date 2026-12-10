@@ -18,6 +18,7 @@ import {
   graphMessage,
 } from './fake-graph.ts';
 import { ENTRA } from './fake-idp.ts';
+import { makeDeal } from './vendor-helpers.ts';
 import {
   ADMIN,
   ANALYST,
@@ -238,4 +239,43 @@ test('every page has a header search box, prefilled on the results page', async 
     const results = (await get('/search?q=birch%20dental')).text;
     assert.match(results, /name="q"\s+value="birch dental"/);
   });
+});
+
+test('a second mailbox seeing an email does not restore a deal link staff removed', async () => {
+  const db = freshDatabase();
+  const graph = new FakeGraph();
+  const { connectionId, deps } = connectMailbox(db, BANKER, graph);
+  const contact = run(db, BANKER, 'contact.create', {
+    firstName: 'Pat',
+    lastName: 'Owner',
+    email: 'owner@acme.example',
+  }).id;
+  const deal = makeDeal(db);
+  db.prepare('UPDATE deals SET primary_contact_id = ? WHERE id = ?').run(contact, deal);
+  graph.on('mailFolders/inbox', () =>
+    deltaPage([graphMessage({ subject: 'Line of credit' })], { delta: `${DELTA}/inbox/d1` }),
+  );
+  graph.on('mailFolders/sentitems', () => deltaPage([], { delta: `${DELTA}/sentitems/d1` }));
+  assert.equal(await syncConnection(db, connectionId, deps), 'synced');
+  const activity = (db.prepare('SELECT id FROM activities').get() as { id: string }).id;
+  const dealLink = db
+    .prepare('SELECT id FROM activity_links WHERE activity_id = ? AND deal_id = ?')
+    .get(activity, deal) as { id: string };
+  run(db, BANKER, 'mail.unlinkMessage', { id: activity, linkId: dealLink.id });
+  const message = db.prepare('SELECT internet_message_id AS id FROM mail_messages').get() as {
+    id: string;
+  };
+  const second = connectMailbox(db, OTHER_BANKER, graph, 'other@cu.example');
+  graph.on('mailFolders/inbox', () =>
+    deltaPage([graphMessage({ internetMessageId: message.id })], { delta: `${DELTA}/inbox/o1` }),
+  );
+  graph.on('mailFolders/sentitems', () => deltaPage([], { delta: `${DELTA}/sentitems/o1` }));
+  assert.equal(await syncConnection(db, second.connectionId, second.deps), 'synced');
+  assert.equal(count(db, 'mail_sightings'), 2);
+  assert.equal(
+    db
+      .prepare('SELECT 1 FROM activity_links WHERE activity_id = ? AND deal_id = ?')
+      .get(activity, deal),
+    undefined,
+  );
 });

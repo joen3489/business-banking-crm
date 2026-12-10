@@ -71,14 +71,15 @@ function isBouncing(db: DatabaseSync, enrollment: EnrollmentRow): boolean {
   );
 }
 
-/** A logged message from the contact's address after the enrollment began. */
+/** A stored message from the contact's address after the enrollment began; unlinking its activity does not hide it. */
 function hasReplied(db: DatabaseSync, enrollment: EnrollmentRow): boolean {
   return (
     db
       .prepare(
         `SELECT 1 FROM mail_messages m
          WHERE lower(m.from_address) = ? AND m.sent_at > ? AND m.auto_reply = 0
-           AND EXISTS (SELECT 1 FROM activities a WHERE a.mail_message_id = m.id)`,
+           AND (EXISTS (SELECT 1 FROM mail_sightings s WHERE s.message_id = m.id)
+                OR EXISTS (SELECT 1 FROM activities a WHERE a.mail_message_id = m.id))`,
       )
       .get(enrollment.email, enrollment.started_at) !== undefined
   );

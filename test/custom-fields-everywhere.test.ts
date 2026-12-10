@@ -198,10 +198,17 @@ test('list filters by choice option, text and range; columns show; a crafted id 
     assert.match(byText, new RegExp(first.id));
     assert.doesNotMatch(byText, new RegExp(second.id));
     assert.match(all, new RegExp(`name="cf_${kind}"`));
-    for (const crafted of [`cf_x'%20OR%201=1--`, `cf_${hidden}`, 'cf_not-a-uuid_min']) {
+    for (const crafted of [`cf_x'%20OR%201=1--`, 'cf_not-a-uuid_min']) {
       assert.equal((await banker.get(`/deals?${crafted}=1`)).status, 400);
     }
-    assert.equal((await banker.get(`/contacts?cf_${kind}=farm`)).status, 400);
+    // Stale links: a field that is not filterable, of another record type, or archived is ignored.
+    assert.equal((await banker.get(`/deals?cf_${hidden}=1`)).status, 200);
+    assert.equal((await banker.get(`/contacts?cf_${kind}=farm`)).status, 200);
+    const stale = await (await banker.get(`/deals?cf_${hidden}=zzz`)).text();
+    assert.match(stale, new RegExp(first.id));
+    run(db, ADMIN, 'customField.archive', { id: note }, 1);
+    const archived = await (await banker.get(`/deals?cf_${note}=nomatch`)).text();
+    assert.match(archived, new RegExp(first.id));
   } finally {
     harness.server.close();
   }

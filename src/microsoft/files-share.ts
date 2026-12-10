@@ -1,3 +1,4 @@
+import { isMicrosoftUrl } from './trusted-urls.ts';
 import { FilesError, NO_ACCESS_MESSAGE, itemUrl, parseItem } from './files.ts';
 import type { DriveItem, FilesClient } from './files.ts';
 
@@ -99,7 +100,7 @@ export async function startCopy(
     body: JSON.stringify({ parentReference: { driveId: into.driveId, id: into.id }, name }),
   });
   const monitor = response.headers.get('location') ?? '';
-  if (response.status !== 202 || !monitor.startsWith('https://')) {
+  if (response.status !== 202 || !isMicrosoftUrl(monitor)) {
     throw refusal(response.ok ? 500 : response.status);
   }
   return monitor;
@@ -110,6 +111,9 @@ export type CopyStatus =
 
 /** Asks the monitor how a copy is going. The address is pre-authenticated and takes no token. */
 export async function copyStatus(client: FilesClient, monitorUrl: string): Promise<CopyStatus> {
+  if (!isMicrosoftUrl(monitorUrl)) {
+    return { state: 'failed' };
+  }
   const response = await client.send(monitorUrl, {}, false).catch(() => null);
   if (!response?.ok) {
     const retry = !response || response.status >= 500;

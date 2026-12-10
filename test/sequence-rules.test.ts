@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { runCommand } from '../src/commands/index.ts';
-import { MAIL_ACTOR } from '../src/commands/mail.ts';
 import { federalReserveHolidays } from '../src/domain/holidays.ts';
 import { classifyInbound } from '../src/sequences/inbound.ts';
 import { runSequences } from '../src/sequences/runner.ts';
 import { addBusinessDays } from '../src/sequences/schedule.ts';
 import { planEnrollment } from '../src/sequences/plan.ts';
+import { addressOf, deliver, firstStepSent, flaggedCount } from './sequence-inbound-harness.ts';
 import { sessionFor, start } from './mail-harness.ts';
 import {
   contactAt,
@@ -18,7 +17,6 @@ import {
   sendCalls,
   world,
 } from './sequence-harness.ts';
-import type { World } from './sequence-harness.ts';
 import { ADMIN, BANKER, MANAGER, freshDatabase, run, statusOf } from './helpers.ts';
 
 const FRIDAY_10AM = '2026-12-11T15:00:00Z';
@@ -148,7 +146,31 @@ test('the holidays page lists them and an admin adds the federal set', async () 
 test('classifyInbound reads the deterministic signals', () => {
   const base = { from: { address: 'a@b.test' }, subject: 'Hi', body: '', headers: {} };
   assert.equal(classifyInbound(base), 'normal');
-  assert.equal(classifyInbound({ ...base, from: { address: 'MAILER-DAEMON@x.test' } }), 'bounce');
+  assert.equal(classifyInbound({ ...base, from: { address: 'MAILER-DAEMON@x.test' } }), 'normal');
+  assert.equal(
+    classifyInbound({
+      ...base,
+      from: { address: 'postmaster@x.test' },
+      subject: 'Undeliverable: Hi',
+    }),
+    'bounce',
+  );
+  assert.equal(
+    classifyInbound({
+      ...base,
+      subject: 'Delivery delayed: Hi',
+      headers: { 'x-failed-recipients': 'a@b.test' },
+    }),
+    'normal',
+  );
+  assert.equal(
+    classifyInbound({
+      ...base,
+      from: { address: 'mailer-daemon@x.test' },
+      subject: 'Warning: delayed, will retry',
+    }),
+    'normal',
+  );
   assert.equal(classifyInbound({ ...base, subject: 'Undeliverable: Hi' }), 'bounce');
   assert.equal(classifyInbound({ ...base, subject: 'Mail delivery failed: returning' }), 'bounce');
   assert.equal(
@@ -158,82 +180,10 @@ test('classifyInbound reads the deterministic signals', () => {
   assert.equal(classifyInbound({ ...base, headers: { 'auto-submitted': 'no' } }), 'normal');
   assert.equal(classifyInbound({ ...base, headers: { precedence: 'auto_reply' } }), 'auto_reply');
   assert.equal(classifyInbound({ ...base, subject: 'Out of Office: Hi' }), 'auto_reply');
-  assert.equal(classifyInbound({ ...base, subject: 'Auto: gone' }), 'auto_reply');
+  assert.equal(classifyInbound({ ...base, subject: 'Auto: gone' }), 'normal');
+  assert.equal(classifyInbound({ ...base, headers: { 'x-autoreply': 'yes' } }), 'auto_reply');
+  assert.equal(classifyInbound({ ...base, headers: { precedence: 'auto-reply' } }), 'auto_reply');
 });
-
-type Incoming = {
-  from: string;
-  subject: string;
-  body?: string;
-  headers?: Record<string, string>;
-};
-
-function deliver(w: World, user: string, message: Incoming): void {
-  const connection = w.db
-    .prepare("SELECT id FROM mail_connections WHERE user_id = ? AND status = 'active'")
-    .get(user) as { id: string };
-  const stamp = new Date(w.clock.now.getTime() + 60_000).toISOString();
-  runCommand(w.db, MAIL_ACTOR, {
-    command: 'mail.storeMessages',
-    idempotencyKey: randomUUID(),
-    input: {
-      connectionId: connection.id,
-      folder: 'inbox',
-      deltaLink: 'https://graph.microsoft.com/v1.0/delta-token',
-      nextLink: null,
-      staffDomains: [],
-      messages: [
-        {
-          graphId: randomUUID(),
-          internetMessageId: `<${randomUUID()}@in.test>`,
-          conversationId: null,
-          subject: message.subject,
-          from: { address: message.from, name: null },
-          to: [],
-          cc: [],
-          sentAt: stamp,
-          receivedAt: stamp,
-          body: message.body ?? '',
-          categories: [],
-          isDraft: false,
-          isInvitation: false,
-          headers: message.headers ?? {},
-        },
-      ],
-    },
-  });
-}
-
-function flaggedCount(w: World): number {
-  const row = w.db
-    .prepare('SELECT count(*) AS n FROM contact_methods WHERE bounced_at IS NOT NULL')
-    .get() as { n: number };
-  return row.n;
-}
-
-function addressOf(w: World, contactId: string): string {
-  return (
-    w.db
-      .prepare(
-        "SELECT value_normalized AS v FROM contact_methods WHERE contact_id = ? AND kind = 'email'",
-      )
-      .get(contactId) as { v: string }
-  ).v;
-}
-
-async function firstStepSent(w: World, contact: string) {
-  const sequence = makeSequence(w, [0, 1]);
-  enroll(w, sequence, [contact]);
-  makeDue(w);
-  await runSequences(w.db, w.deps);
-  const send = w.db
-    .prepare(
-      `SELECT s.internet_message_id AS id FROM sequence_sends s
-       JOIN sequence_enrollments e ON e.id = s.enrollment_id WHERE e.contact_id = ?`,
-    )
-    .get(contact) as { id: string };
-  return { sequence, messageId: send.id };
-}
 
 test('a delivery failure report stops the enrollment as bounced and flags the address', async () => {
   const w = await world(FRIDAY_10AM);

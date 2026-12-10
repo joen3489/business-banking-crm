@@ -11,6 +11,7 @@ import { SESSION_COOKIE, findSession, readCookie, tokensMatch } from '../auth/se
 import type { CurrentSession } from '../auth/sessions.ts';
 import { demoRuntime } from '../demo/runtime.ts';
 import { AppError } from '../errors.ts';
+import { allowDemoHosts } from '../microsoft/trusted-urls.ts';
 import { setDemoBanner } from './html.ts';
 import { configuredToday } from '../dates.ts';
 import { assertCsrf, fillPage } from './csrf.ts';
@@ -328,6 +329,7 @@ export function createApp(db: DatabaseSync, mode: AuthMode, options: AppOptions 
   const auth = buildRuntime(db, mode, options);
   useChoiceDatabase(db);
   setDemoBanner(mode === 'demo');
+  allowDemoHosts(mode === 'demo');
   return http.createServer(async (req, res) => {
     const started = performance.now();
     const requestId = randomUUID();

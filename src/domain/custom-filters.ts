@@ -17,13 +17,14 @@ export function filterableFields(db: DatabaseSync, object: CustomObject): Custom
   return customFields(db, object).filter((field) => field.filterable === 1);
 }
 
-/** The field named by a `cf_<id>[_min|_max]` parameter. The id must be a UUID of a filterable field of this type. */
-function fieldOfParam(db: DatabaseSync, object: CustomObject, id: string): CustomField {
-  const field = UUID.test(id) ? customFieldById(db, id) : undefined;
-  if (!field || field.object !== object || field.archived_at || !field.filterable) {
+/** The field named by a `cf_<id>[_min|_max]` parameter. Null when it is stale. */
+function fieldOfParam(db: DatabaseSync, object: CustomObject, id: string): CustomField | null {
+  if (!UUID.test(id)) {
     throw new AppError(400, 'That custom field is not available as a filter');
   }
-  return field;
+  const field = customFieldById(db, id);
+  const stale = !field || field.object !== object || field.archived_at || !field.filterable;
+  return stale ? null : field;
 }
 
 function limitValue(field: CustomField, text: string): string {
@@ -46,7 +47,7 @@ function limitValue(field: CustomField, text: string): string {
   return String(Number(text));
 }
 
-/** The custom filters in a list's query string. A parameter naming anything but a filterable field is refused. */
+/** The custom filters in a list's query string. A parameter that is not a field id is refused; one naming a field that is archived, not filterable or of another type is ignored. */
 export function readCustomFilters(
   db: DatabaseSync,
   object: CustomObject,
@@ -61,7 +62,7 @@ export function readCustomFilters(
     const part = /_(min|max)$/.exec(name)?.[1];
     const id = name.slice(FILTER_PREFIX.length, part ? -4 : undefined);
     const field = fieldOfParam(db, object, id);
-    if (text === '') {
+    if (!field || text === '') {
       continue;
     }
     const filter = found.get(id) ?? { field };

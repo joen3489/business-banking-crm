@@ -147,7 +147,8 @@ test('referral list filters, columns, new form and crafted ids', async () => {
     const filtered = await (await banker.get(`/referral-sources?cf_${tier}=gold`)).text();
     assert.match(filtered, /Alpha CPA/);
     assert.doesNotMatch(filtered, /Beta Attorney/);
-    assert.equal((await banker.get(`/referral-sources?cf_${dealField}=x`)).status, 400);
+    // A field of another record type is ignored, as for a stale bookmark; a non-UUID id is refused.
+    assert.equal((await banker.get(`/referral-sources?cf_${dealField}=x`)).status, 200);
     assert.equal((await banker.get('/referral-sources?cf_nope=x')).status, 400);
     const form = await (await banker.get('/referral-sources/new')).text();
     assert.match(form, /Tier/);

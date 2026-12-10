@@ -306,6 +306,16 @@ function newActivity(
   return messageId;
 }
 
+function unlinked(state: PageState, activityId: string, contacts: string[]): string[] {
+  const linked = state.db
+    .prepare(
+      'SELECT contact_id FROM activity_links WHERE activity_id = ? AND contact_id IS NOT NULL',
+    )
+    .all(activityId) as { contact_id: string }[];
+  const have = new Set(linked.map((row) => row.contact_id));
+  return contacts.filter((contactId) => !have.has(contactId));
+}
+
 /** Stores a matched message once, however many mailboxes saw it; each mailbox adds its sighting. */
 function storeMatched(
   state: PageState,
@@ -315,20 +325,23 @@ function storeMatched(
   const { contacts, auto } = decision;
   const existing = existingMessageId(state, message);
   const messageId = existing ?? newActivity(state, message, contacts, auto);
-  const sighting = state.db
+  state.db
     .prepare(
       `INSERT OR IGNORE INTO mail_sightings (connection_id, graph_id, folder, message_id, seen_at)
        VALUES (?, ?, ?, ?, ?)`,
     )
     .run(state.connectionId, message.graphId, state.folder, messageId, state.now);
-  if (existing === undefined || sighting.changes === 1) {
-    const activity = state.db
-      .prepare('SELECT id FROM activities WHERE mail_message_id = ?')
-      .get(messageId) as { id: string } | undefined;
-    // Staff removed the logged activity (unlink): another mailbox seeing it does not bring it back.
-    if (activity) {
-      linkContacts(state, activity.id, contacts);
-    }
+  const activity = state.db
+    .prepare('SELECT id FROM activities WHERE mail_message_id = ?')
+    .get(messageId) as { id: string } | undefined;
+  if (activity) {
+    // A later sighting only adds contacts the activity does not show yet: links staff removed from a
+    // contact that is still linked (a deal, a company) stay removed.
+    linkContacts(
+      state,
+      activity.id,
+      existing === undefined ? contacts : unlinked(state, activity.id, contacts),
+    );
   }
   return existing === undefined;
 }

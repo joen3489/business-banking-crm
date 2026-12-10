@@ -10,20 +10,23 @@ export type InboundMessage = {
 
 export type InboundKind = 'bounce' | 'auto_reply' | 'normal';
 
-const BOUNCE_SENDERS = new Set(['mailer-daemon', 'postmaster']);
 const BOUNCE_SUBJECTS = [
   'undeliverable:',
   'delivery status notification (failure)',
   'mail delivery failed',
+  'returned mail',
+  'failure notice',
 ];
-const AUTO_SUBJECTS = ['automatic reply:', 'out of office:', 'auto:'];
+const DELAY_WORDS = ['delayed', 'delay', 'will retry', 'still trying'];
+const AUTO_SUBJECTS = ['automatic reply:', 'out of office:'];
 
 /** The header names kept from Graph: only what these checks read. */
 export const KEPT_HEADERS = [
   'in-reply-to',
   'references',
   'auto-submitted',
-  'x-auto-response-suppress',
+  'x-autoreply',
+  'x-autorespond',
   'precedence',
   'x-failed-recipients',
   'content-type',
@@ -32,16 +35,19 @@ export const KEPT_HEADERS = [
 const startsWithAny = (text: string, prefixes: string[]): boolean =>
   prefixes.some((prefix) => text.startsWith(prefix));
 
-function isBounce(message: InboundMessage): boolean {
-  const local = (message.from?.address ?? '').split('@')[0]?.toLowerCase() ?? '';
-  const subject = message.subject.trim().toLowerCase();
-  const report = (message.headers['content-type'] ?? '').toLowerCase().includes('delivery-status');
+function isFailureReport(message: InboundMessage, subject: string): boolean {
+  const type = (message.headers['content-type'] ?? '').toLowerCase();
   return (
-    BOUNCE_SENDERS.has(local) ||
     startsWithAny(subject, BOUNCE_SUBJECTS) ||
-    report ||
+    type.includes('delivery-status') ||
     'x-failed-recipients' in message.headers
   );
+}
+
+/** A failure report; the daemon as sender is not enough, and delay notices are not failures. */
+function isBounce(message: InboundMessage): boolean {
+  const subject = message.subject.trim().toLowerCase();
+  return !DELAY_WORDS.some((word) => subject.includes(word)) && isFailureReport(message, subject);
 }
 
 function isAutoReply(message: InboundMessage): boolean {
@@ -49,9 +55,11 @@ function isAutoReply(message: InboundMessage): boolean {
   const submitted = headers['auto-submitted']?.trim().toLowerCase();
   const precedence = headers.precedence?.trim().toLowerCase();
   return (
-    (submitted !== undefined && submitted !== 'no') ||
-    'x-auto-response-suppress' in headers ||
+    submitted === 'auto-replied' ||
     precedence === 'auto_reply' ||
+    precedence === 'auto-reply' ||
+    'x-autoreply' in headers ||
+    'x-autorespond' in headers ||
     startsWithAny(message.subject.trim().toLowerCase(), AUTO_SUBJECTS)
   );
 }
@@ -103,16 +111,30 @@ function byReference(db: DatabaseSync, userId: string, ids: string[]): BouncedSe
   return row ? toHit(row) : null;
 }
 
-function byRecipient(db: DatabaseSync, userId: string, body: string): BouncedSend | null {
-  const text = body.toLowerCase();
+/** Whole addresses in a text: split on characters that cannot be part of an address. */
+function addressesIn(text: string): Set<string> {
+  const words = text.toLowerCase().split(/[^a-z0-9.!#$%&'*+/=?^_`{|}~@-]+/);
+  return new Set(
+    words.map((word) => word.replace(/^[.-]+|[.-]+$/g, '')).filter((w) => w.includes('@')),
+  );
+}
+
+function byRecipient(
+  db: DatabaseSync,
+  userId: string,
+  message: InboundMessage,
+): BouncedSend | null {
+  const failed = message.headers['x-failed-recipients'];
+  const found = addressesIn(failed ? failed : message.body);
   const open = db
     .prepare(
       `SELECT id, contact_id, email, status FROM sequence_enrollments
        WHERE enrolled_by = ? AND status IN ('active', 'paused') ORDER BY started_at, id`,
     )
     .all(userId) as EnrollmentHit[];
-  const hit = open.find((row) => text.includes(row.email));
-  return hit ? toHit(hit) : null;
+  const hits = open.filter((row) => found.has(row.email.toLowerCase()));
+  const addresses = new Set(hits.map((row) => row.email.toLowerCase()));
+  return addresses.size === 1 && hits[0] ? toHit(hits[0]) : null;
 }
 
 /**
@@ -125,5 +147,5 @@ export function findBouncedSend(
   userId: string,
   message: InboundMessage,
 ): BouncedSend | null {
-  return byReference(db, userId, referencedIds(message)) ?? byRecipient(db, userId, message.body);
+  return byReference(db, userId, referencedIds(message)) ?? byRecipient(db, userId, message);
 }

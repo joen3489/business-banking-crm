@@ -215,3 +215,15 @@ test('overdue means ordered more than 21 days ago and not received', () => {
   const orders = listOrders(db, { overdue: true, ownerId: null }, '2026-12-10');
   assert.equal(orders.length, 2);
 });
+
+test('ordering a received engagement after its received date is refused with a plain message', () => {
+  const db = freshDatabase();
+  const dealId = makeDeal(db);
+  const { vendorId } = makeVendor(db);
+  const order = engage(db, dealId, vendorId, '2026-12-01');
+  run(db, BANKER, 'dealVendor.receive', { id: order.id, receivedOn: '2026-12-05' }, 1);
+  assert.throws(
+    () => run(db, BANKER, 'dealVendor.update', { id: order.id, orderedOn: '2026-12-09' }, 2),
+    /cannot be ordered after it was received/,
+  );
+});

@@ -7,6 +7,7 @@ import { sendEnabled } from '../mail/consent.ts';
 import { parseAddresses, requireKnownRecipients } from '../mail/recipients.ts';
 import { sensitiveReason } from '../mail/sensitive.ts';
 import { SENDER_MESSAGES, SendError, viewerSender } from '../microsoft/send.ts';
+import { isShareableLink } from '../microsoft/trusted-urls.ts';
 import { contactAddresses, loadComposeContext } from './email-data.ts';
 import type { ComposeContext, ComposeObject } from './email-data.ts';
 import { composeFiles } from './email-files.ts';
@@ -89,7 +90,7 @@ function requireSending(context: RouteContext): void {
 function insertedLink(context: RouteContext): { name: string; webUrl: string } | undefined {
   const webUrl = context.url.searchParams.get('insertUrl') ?? '';
   const name = (context.url.searchParams.get('insertName') ?? '').slice(0, 200);
-  return webUrl.startsWith('https://') && name ? { name, webUrl } : undefined;
+  return isShareableLink(webUrl) && name ? { name, webUrl } : undefined;
 }
 
 async function composeRoute(context: RouteContext, target: Target) {

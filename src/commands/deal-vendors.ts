@@ -128,6 +128,9 @@ const update = defineCommand({
     if (before.status === 'cancelled') {
       throw new AppError(409, 'A cancelled engagement cannot be changed');
     }
+    if (before.received_on !== null && input.orderedOn > before.received_on) {
+      throw new AppError(400, 'The report cannot be ordered after it was received');
+    }
     const category = input.category ?? before.category;
     if (category !== before.category) {
       requireWorks(db, before.vendor_id, category);

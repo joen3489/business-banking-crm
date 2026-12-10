@@ -308,3 +308,23 @@ test('the Imports page lists mappings and the detail page shows changes and conf
     server.close();
   }
 });
+
+test('an imported lost deal keeps the HubSpot reason text out of lost_detail', () => {
+  const db = database();
+  run(db, ADMIN, 'importMapping.set', {
+    kind: 'lost_reason',
+    sourceValue: 'Declined by credit – DSCR too low',
+    target: 'withdrew',
+  });
+  const header =
+    'Record ID,Deal name,Pipeline,Deal stage,Closed lost reason,Associated company record ID\n';
+  const file = csv(
+    'lost-detail.csv',
+    `${header}831,Gone,Commercial lending,Lost,Declined by credit – DSCR too low,101\n`,
+  );
+  const result = importPath(db, file, 'deals');
+  assert.deepEqual(result.summary.errors, []);
+  const deal = db.prepare('SELECT lost_reason, lost_detail FROM deals').get();
+  assert.equal(deal?.lost_reason, 'withdrew');
+  assert.equal(deal?.lost_detail, null);
+});

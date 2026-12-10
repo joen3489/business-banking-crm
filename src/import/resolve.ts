@@ -259,7 +259,7 @@ function lostOutcome(db: DatabaseSync, stageKind: string, values: Values): Value
   if (!lostReason) {
     throw new CellError(`Lost reason "${reason}" has no mapping`);
   }
-  return { lostReason, lostDetail: reason.slice(0, 500) };
+  return { lostReason, lostDetail: null };
 }
 
 const OPEN_LOAN = ['pending', 'booked'];
