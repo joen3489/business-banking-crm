@@ -1,3 +1,5 @@
+import { requireVisible } from '../auth/scope.ts';
+import { sightOf } from '../auth/sight.ts';
 import { page, readForm, redirect, runForm } from './forms.ts';
 import type { FieldSpec } from './forms.ts';
 import { customCreateInput } from './custom-form.ts';
@@ -110,6 +112,7 @@ export const dealRoutes: Route[] = [
     pattern: '/deals/:id',
     handler: async (context) => {
       const id = context.params.id ?? '';
+      requireVisible(context.db, sightOf(context.db, context.actor), 'deals', id, 'Deal');
       const extras = {
         ...(await filesExtras(context, 'deal', id)),
         ...emailExtras(context, 'deal', id),

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { requireManages } from '../auth/scope.ts';
 import { AppError } from '../errors.ts';
 import { configuredToday } from '../dates.ts';
 import { LOST_REASONS, vocabField } from '../domain/vocab.ts';
@@ -96,8 +97,9 @@ const reopen = defineCommand({
   schema: z.strictObject({ id: idField, stageId: idField }),
   roles: MANAGERS,
   currentVersion: versionOf('deals'),
-  handler: ({ db, actor, input, now }) => {
+  handler: ({ db, actor, input, now, sight }) => {
     const before = requireRow<DealRow>(db, 'deals', input.id, 'Deal');
+    requireManages(sight, before.unit_id);
     if (before.status === 'open') {
       throw new AppError(409, 'This deal is still open');
     }

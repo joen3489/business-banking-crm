@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { sightOf } from '../../auth/sight.ts';
 import { configuredToday } from '../../dates.ts';
 import { PRODUCTS } from '../../domain/vocab.ts';
 import { AppError } from '../../errors.ts';
@@ -163,10 +164,11 @@ export function boardPage(
   if (!pipeline) {
     throw new AppError(404, 'Pipeline not found');
   }
+  const sight = sightOf(db, actor);
   const filters = boardFilters(params);
   const today = configuredToday();
   const stages = activeStages(db, pipeline.id);
-  const deals = openBoardDeals(db, pipeline.id, filters, actor.id, today);
+  const deals = openBoardDeals(db, pipeline.id, filters, actor.id, today, sight);
   const returnPath = boardUrl(pipeline, params);
   const context = { today, writable: actor.role !== 'analyst', stages, returnPath };
   const columns = stages
@@ -179,8 +181,8 @@ export function boardPage(
       ),
     );
   const since = dateDaysBefore(today, RECENT_DAYS);
-  const won = closedSummary(db, pipeline.id, 'won', since, filters, actor.id);
-  const lost = closedSummary(db, pipeline.id, 'lost', since, filters, actor.id);
+  const won = closedSummary(db, pipeline.id, 'won', since, filters, actor.id, sight);
+  const lost = closedSummary(db, pipeline.id, 'lost', since, filters, actor.id, sight);
   return layout(
     `${pipeline.name} board`,
     html`${pageHeader('Boards')} ${tabs(pipelines, pipeline)} ${filterForm(db, filters)}

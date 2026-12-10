@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { sightOf, unitVisible } from '../../auth/sight.ts';
 import { configuredToday } from '../../dates.ts';
 import { LOST_REASONS, PRODUCTS } from '../../domain/vocab.ts';
 import { html, layout } from '../html.ts';
@@ -27,6 +28,25 @@ import type { Option } from './widgets.ts';
 export const isManager = (actor: Actor): boolean =>
   actor.role === 'admin' || actor.role === 'manager';
 
+/** Whether the actor may take manager-only actions on this deal: a manager, within their own line. */
+function managesDeal(db: DatabaseSync, actor: Actor, deal: DealDetail): boolean {
+  const { manages } = sightOf(db, actor);
+  return isManager(actor) && (manages === 'all' || manages.includes(deal.unit_id));
+}
+
+/** People a new deal may be given to: its owner's team becomes its team, so only teams the actor sees. */
+function ownerChoices(db: DatabaseSync, actor: Actor): Option[] {
+  const sight = sightOf(db, actor);
+  const units = db.prepare('SELECT id, unit_id FROM users').all() as {
+    id: string;
+    unit_id: string;
+  }[];
+  const allowed = new Set(
+    units.filter((user) => unitVisible(sight, user.unit_id)).map((user) => user.id),
+  );
+  return userOptions(db).filter(([id]) => allowed.has(id));
+}
+
 export function newDealPage(db: DatabaseSync, actor: Actor, companyId: string): SafeHtml {
   const pipelines = pipelineOptions(db);
   const form = postForm('/deals', 'Create deal', [
@@ -36,7 +56,7 @@ export function newDealPage(db: DatabaseSync, actor: Actor, companyId: string): 
     selectField('Product', 'product', vocabOptions(PRODUCTS), 'term_loan'),
     moneyField('Requested amount', 'requestedAmountDollars', null),
     dateField('Expected close', 'expectedCloseOn'),
-    selectField('Owner', 'ownerId', userOptions(db), actor.id, 'Unassigned'),
+    selectField('Owner', 'ownerId', ownerChoices(db, actor), actor.id, 'Unassigned'),
     selectField('Primary contact', 'primaryContactId', contactOptions(db), '', 'None'),
     selectField('Referral source', 'referralSourceId', referralSourceOptions(db), '', 'None'),
     dateField('Referred on', 'referredOn'),
@@ -102,7 +122,7 @@ export function editForm(db: DatabaseSync, deal: DealDetail): SafeHtml {
 }
 
 export function ownerForm(db: DatabaseSync, actor: Actor, deal: DealDetail): SafeHtml {
-  if (isManager(actor)) {
+  if (managesDeal(db, actor, deal)) {
     return postForm(
       action(deal, 'owner'),
       'Set owner',
@@ -164,7 +184,7 @@ function closedDealActions(db: DatabaseSync, actor: Actor, deal: DealDetail): Sa
   const outcome = deal.status === 'won' ? 'Won' : 'Lost';
   const when = deal.closed_on ? ` on ${longDate(deal.closed_on)}` : '';
   const headline = html`<span class="deal-outcome">${outcome}${when}</span>`;
-  if (!isManager(actor)) {
+  if (!managesDeal(db, actor, deal)) {
     return html`${headline}<span class="note">A manager can reopen this deal.</span>`;
   }
   const reopen = postForm(

@@ -7,7 +7,7 @@ import type { FollowUpChoice } from '../domain/follow-up.ts';
 import { AppError } from '../errors.ts';
 import { runNested } from './gateway.ts';
 import type { AuditEntry, CommandRegistry } from './gateway.ts';
-import { idField, optionalDate, optionalText } from './shared.ts';
+import { idField, optionalDate, optionalText, requireRow } from './shared.ts';
 import type { Row } from './shared.ts';
 
 const CHOICES = FOLLOW_UP_CHOICES.map(([key]) => key) as [FollowUpChoice, ...FollowUpChoice[]];
@@ -77,11 +77,7 @@ function createFollowUp(context: Context, logged: Logged): AuditEntry[] {
 
 function completePrior(context: Context, taskIds: string[]): AuditEntry[] {
   return taskIds.flatMap((id) => {
-    const task = context.db.prepare('SELECT * FROM tasks WHERE id = ?').get(id) as
-      (Row & { status: string }) | undefined;
-    if (!task) {
-      throw new AppError(404, 'Task not found');
-    }
+    const task = requireRow<Row & { status: string }>(context.db, 'tasks', id, 'Task');
     return task.status === 'open' ? nested(context, 'task.complete', { id }, task.version) : [];
   });
 }

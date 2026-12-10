@@ -1,5 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { visibleSql } from '../../auth/scope.ts';
+import { sightOf } from '../../auth/sight.ts';
 import { formatCents } from '../../money.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
@@ -23,7 +25,7 @@ export function companyDealsPanel(db: DatabaseSync, actor: Actor, companyId: str
     .prepare(
       `SELECT d.id, d.name, s.name AS stage_name, d.status, d.amount_cents
        FROM deals d JOIN pipeline_stages s ON s.id = d.stage_id
-       WHERE d.company_id = ?
+       WHERE d.company_id = ? AND ${visibleSql(sightOf(db, actor), 'deals', 'd')}
        ORDER BY d.status <> 'open', d.created_at DESC, d.id`,
     )
     .all(companyId) as CompanyDeal[];

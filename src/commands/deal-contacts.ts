@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { DEAL_ROLES, vocabField } from '../domain/vocab.ts';
 import { AppError } from '../errors.ts';
+import { SIGHT_CHECKED } from '../auth/scope.ts';
 import { defineCommand } from './gateway.ts';
 import type { AuditEntry, CommandRegistry } from './gateway.ts';
 import { WRITERS, idField, refuseIf, requireRow, updateRow, versionOf } from './shared.ts';
@@ -26,14 +27,14 @@ function linkId(link: RoleLink): string {
 
 function hasAnyRole(db: DatabaseSync, dealId: string, contactId: string): boolean {
   const found = db
-    .prepare('SELECT 1 FROM deal_contacts WHERE deal_id = ? AND contact_id = ?')
+    .prepare(`SELECT ${SIGHT_CHECKED} 1 FROM deal_contacts WHERE deal_id = ? AND contact_id = ?`)
     .get(dealId, contactId);
   return found !== undefined;
 }
 
 function insertRole(db: DatabaseSync, link: RoleLink, actorId: string, now: string): AuditEntry {
   db.prepare(
-    `INSERT INTO deal_contacts (deal_id, contact_id, role, created_by, created_at)
+    `${SIGHT_CHECKED} INSERT INTO deal_contacts (deal_id, contact_id, role, created_by, created_at)
      VALUES (?, ?, ?, ?, ?)`,
   ).run(link.dealId, link.contactId, link.role, actorId, now);
   const after = { ...link, createdBy: actorId, createdAt: now };
@@ -65,7 +66,7 @@ const add = defineCommand({
     requireActiveContact(db, input.contactId);
     refuseIf(
       db,
-      'SELECT 1 FROM deal_contacts WHERE deal_id = ? AND contact_id = ? AND role = ?',
+      `SELECT ${SIGHT_CHECKED} 1 FROM deal_contacts WHERE deal_id = ? AND contact_id = ? AND role = ?`,
       [input.dealId, input.contactId, input.role],
       409,
       'That contact already has this role on the deal',
@@ -83,7 +84,9 @@ const remove = defineCommand({
   handler: ({ db, input, now }) => {
     const deal = requireRow<DealLinkRow>(db, 'deals', input.dealId, 'Deal');
     const removed = db
-      .prepare('DELETE FROM deal_contacts WHERE deal_id = ? AND contact_id = ? AND role = ?')
+      .prepare(
+        `DELETE ${SIGHT_CHECKED} FROM deal_contacts WHERE deal_id = ? AND contact_id = ? AND role = ?`,
+      )
       .run(input.dealId, input.contactId, input.role);
     if (removed.changes === 0) {
       throw new AppError(404, 'That contact does not have this role on the deal');

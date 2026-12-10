@@ -1,3 +1,4 @@
+import { sightOf } from '../auth/sight.ts';
 import { activePipelines, boardFilters, openBoardDeals } from '../http/pages/board-data.ts';
 import type { BoardDeal } from '../http/pages/board-data.ts';
 import { activeStages } from '../http/pages/deal-data.ts';
@@ -42,7 +43,7 @@ export function pipelineSections(context: ReportContext): Section[] {
     if (filters.pipelineId && pipeline.id !== filters.pipelineId) {
       continue;
     }
-    const deals = openBoardDeals(db, pipeline.id, boardParams, actor.id, today);
+    const deals = openBoardDeals(db, pipeline.id, boardParams, actor.id, today, sightOf(db, actor));
     const whole = totalsOf(deals).weighted;
     for (const stage of activeStages(db, pipeline.id).filter((item) => item.kind === 'open')) {
       const inStage = totalsOf(deals.filter((deal) => deal.stage_id === stage.id));

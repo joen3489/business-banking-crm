@@ -1,5 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { visibleSql } from '../../auth/scope.ts';
+import { sightOf } from '../../auth/sight.ts';
 import { mayManageTask } from '../../commands/tasks.ts';
 import { FOLLOW_UP_CHOICES } from '../../domain/follow-up.ts';
 import { html } from '../html.ts';
@@ -13,11 +15,13 @@ type OpenFollowUp = { id: string; title: string; owner_id: string; created_by: s
 
 /** The open follow-up tasks of a deal's primary contact that the actor may finish. */
 export function priorFollowUps(db: DatabaseSync, actor: Actor, dealId: string): OpenFollowUp[] {
+  const sight = sightOf(db, actor);
   const tasks = db
     .prepare(
       `SELECT t.id, t.title, t.owner_id, t.created_by FROM tasks t
        JOIN deals d ON d.primary_contact_id = t.contact_id
        WHERE d.id = ? AND t.status = 'open' AND t.type = 'follow_up'
+         AND ${visibleSql(sight, 'tasks', 't')} AND ${visibleSql(sight, 'deals', 'd')}
        ORDER BY t.due_on IS NULL, t.due_on, t.id`,
     )
     .all(dealId) as OpenFollowUp[];

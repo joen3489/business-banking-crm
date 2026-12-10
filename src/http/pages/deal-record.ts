@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { sightOf } from '../../auth/sight.ts';
 import { LOST_REASONS, PRODUCTS, labelOf } from '../../domain/vocab.ts';
 import { AppError } from '../../errors.ts';
 import { html, layout } from '../html.ts';
@@ -34,6 +35,7 @@ function weightedCents(deal: DealDetail): number | null {
 
 function summaryItems(db: DatabaseSync, deal: DealDetail): SummaryItem[] {
   const items: SummaryItem[] = [
+    { label: 'Team', value: deal.unit_name },
     { label: 'Pipeline', value: deal.pipeline_name },
     { label: 'Stage', value: stagePosition(db, deal), strong: true },
     { label: 'Product', value: labelOf(PRODUCTS, deal.product) },
@@ -104,7 +106,7 @@ export function dealPage(
   id: string,
   extras: PanelExtras = {},
 ): SafeHtml {
-  const deal = loadDealDetail(db, id);
+  const deal = loadDealDetail(db, sightOf(db, actor), id);
   if (!deal) {
     throw new AppError(404, 'Deal not found');
   }

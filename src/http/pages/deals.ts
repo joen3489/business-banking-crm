@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { sightOf } from '../../auth/sight.ts';
 import { formatCents } from '../../money.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
@@ -87,7 +88,12 @@ export function totalCents(deals: DealListRow[]): number {
 
 export function dealsPage(db: DatabaseSync, actor: Actor, params: URLSearchParams): SafeHtml {
   const filters = filtersFrom(params);
-  const deals = applyCustomFilters(db, 'deal', params, listDeals(db, filters, actor.id));
+  const deals = applyCustomFilters(
+    db,
+    'deal',
+    params,
+    listDeals(db, filters, actor.id, sightOf(db, actor)),
+  );
   const slice = pageOf(deals, params);
   const columns = listColumnFields(db, 'deal');
   const columnTexts = listColumnValues(db, columns);
@@ -135,7 +141,7 @@ export function dealsCsvRows(
     db,
     'deal',
     params,
-    listDeals(db, filtersFrom(params), actor.id),
+    listDeals(db, filtersFrom(params), actor.id, sightOf(db, actor)),
   );
   const columns = listColumnFields(db, 'deal');
   const columnTexts = listColumnValues(db, columns);

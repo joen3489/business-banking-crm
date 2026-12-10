@@ -1,5 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { SIGHT_CHECKED, visibleSql } from '../../auth/scope.ts';
+import { sightOf } from '../../auth/sight.ts';
 import { DEAL_ROLES, labelOf } from '../../domain/vocab.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
@@ -45,7 +47,7 @@ function peopleWithPrimary(db: DatabaseSync, deal: DealInfo): Person[] {
 function peopleOnDeal(db: DatabaseSync, dealId: string): Person[] {
   const rows = db
     .prepare(
-      `SELECT k.id AS contact_id, k.display_name, dc.role, ${METHOD} AS email, ${METHOD} AS phone
+      `SELECT ${SIGHT_CHECKED} k.id AS contact_id, k.display_name, dc.role, ${METHOD} AS email, ${METHOD} AS phone
        FROM deal_contacts dc JOIN contacts k ON k.id = dc.contact_id
        WHERE dc.deal_id = ? ORDER BY k.display_name COLLATE NOCASE, k.id, dc.created_at, dc.role`,
     )
@@ -122,7 +124,10 @@ function addForm(db: DatabaseSync, deal: DealInfo): SafeHtml {
 /** The people on a deal, grouped by contact with their roles, and the form to add more. */
 export function dealContactsPanel(db: DatabaseSync, actor: Actor, dealId: string): SafeHtml | '' {
   const deal = db
-    .prepare('SELECT id, version, company_id, primary_contact_id FROM deals WHERE id = ?')
+    .prepare(
+      `SELECT id, version, company_id, primary_contact_id FROM deals d
+       WHERE id = ? AND ${visibleSql(sightOf(db, actor), 'deals', 'd')}`,
+    )
     .get(dealId) as DealInfo | undefined;
   if (!deal) {
     return '';
@@ -149,7 +154,7 @@ type ContactDeal = {
 };
 
 /** The deals a contact is on, with their roles, and those where they are primary; open first. */
-export function contactDealsPanel(db: DatabaseSync, _actor: Actor, contactId: string): SafeHtml {
+export function contactDealsPanel(db: DatabaseSync, actor: Actor, contactId: string): SafeHtml {
   const deals = db
     .prepare(
       `SELECT d.id, d.name, d.status, s.name AS stage_name,
@@ -157,8 +162,9 @@ export function contactDealsPanel(db: DatabaseSync, _actor: Actor, contactId: st
                WHERE x.deal_id = d.id AND x.contact_id = ?1) AS roles,
               d.primary_contact_id = ?1 AS is_primary
        FROM deals d JOIN pipeline_stages s ON s.id = d.stage_id
-       WHERE d.primary_contact_id = ?1
-          OR d.id IN (SELECT deal_id FROM deal_contacts WHERE contact_id = ?1)
+       WHERE (d.primary_contact_id = ?1
+          OR d.id IN (SELECT deal_id FROM deal_contacts WHERE contact_id = ?1))
+          AND ${visibleSql(sightOf(db, actor), 'deals', 'd')}
        ORDER BY d.status <> 'open', d.created_at DESC, d.id`,
     )
     .all(contactId) as ContactDeal[];

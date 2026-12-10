@@ -1,4 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { visibleSql } from '../../auth/scope.ts';
+import type { Sight } from '../../auth/sight.ts';
 import { ownerFilter } from './filters.ts';
 import { addMonths } from '../../dates.ts';
 
@@ -45,8 +47,8 @@ export function closeWindow(close: string, today: string): [string, string] | nu
   return [start, addMonths(start, close === 'month' ? 1 : 3)];
 }
 
-function sharedWhere(filters: BoardFilters, actorId: string) {
-  const sql = ['d.pipeline_id = ?'];
+function sharedWhere(filters: BoardFilters, actorId: string, sight: Sight) {
+  const sql = ['d.pipeline_id = ?', visibleSql(sight, 'deals', 'd')];
   const params: string[] = [];
   const owner = ownerFilter('d.owner_id', filters.owner, actorId);
   if (owner) {
@@ -60,15 +62,16 @@ function sharedWhere(filters: BoardFilters, actorId: string) {
   return { sql, params };
 }
 
-/** Open deals of a pipeline that match the filters, oldest expected close first. */
+/** Open deals of a pipeline that match the filters and the viewer's sight, oldest expected close first. */
 export function openBoardDeals(
   db: DatabaseSync,
   pipelineId: string,
   filters: BoardFilters,
   actorId: string,
   today: string,
+  sight: Sight,
 ): BoardDeal[] {
-  const { sql, params } = sharedWhere(filters, actorId);
+  const { sql, params } = sharedWhere(filters, actorId, sight);
   const window = closeWindow(filters.close, today);
   if (window) {
     sql.push('d.expected_close_on >= ? AND d.expected_close_on < ?');
@@ -97,8 +100,9 @@ export function closedSummary(
   since: string,
   filters: BoardFilters,
   actorId: string,
+  sight: Sight,
 ): ClosedSummary {
-  const { sql, params } = sharedWhere(filters, actorId);
+  const { sql, params } = sharedWhere(filters, actorId, sight);
   const row = db
     .prepare(
       `SELECT count(*) AS count,

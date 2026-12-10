@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { formatCents } from '../src/money.ts';
+import { sightOf } from '../src/auth/sight.ts';
 import { openBoardDeals } from '../src/http/pages/board-data.ts';
 import { configuredToday } from '../src/dates.ts';
 import { pipelineId, stageId } from './deal-helpers.ts';
@@ -55,6 +56,7 @@ test('pipeline report totals equal the board for the same filters, and the CSV m
         },
         MANAGER.id,
         configuredToday(),
+        sightOf(db, MANAGER),
       );
       const cents = deals.reduce((sum, deal) => sum + (deal.amount_cents ?? 0), 0);
       const weighted = deals.reduce(

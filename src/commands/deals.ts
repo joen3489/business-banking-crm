@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
+import { SIGHT_CHECKED, requireManages, unitOfUser } from '../auth/scope.ts';
 import { AppError } from '../errors.ts';
 import { PRODUCTS, labelOf, vocabField } from '../domain/vocab.ts';
 import { dealCloseCommands } from './deal-close.ts';
@@ -171,15 +172,34 @@ const update = defineCommand({
   },
 });
 
+/**
+ * A deal follows its new owner's team (its tasks, notes and folder follow by trigger); unassigning
+ * keeps the team it is in. Written last, because afterwards the actor may no longer see the deal,
+ * and the move is derived data: no version bump of its own.
+ */
+function followOwner(db: DatabaseSync, deal: DealRow, ownerId: string | null): DealRow {
+  const unitId = ownerId ? unitOfUser(db, ownerId) : deal.unit_id;
+  if (unitId === deal.unit_id) {
+    return deal;
+  }
+  db.prepare(`UPDATE ${SIGHT_CHECKED} deals SET unit_id = ? WHERE id = ?`).run(unitId, deal.id);
+  return { ...deal, unit_id: unitId };
+}
+
 const setOwner = defineCommand({
   schema: z.strictObject({ id: idField, ownerId: optionalId }),
   roles: WRITERS,
   currentVersion: versionOf('deals'),
-  handler: ({ db, actor, input, now }) => {
+  // Handing a deal to a team the actor cannot see is what a hand-off means.
+  handsOff: true,
+  handler: ({ db, actor, input, now, sight }) => {
     const before = requireRow<DealRow>(db, 'deals', input.id, 'Deal');
-    const isManager = actor.role === 'admin' || actor.role === 'manager';
-    if (!isManager && (before.owner_id !== null || input.ownerId !== actor.id)) {
-      throw new AppError(403, 'Bankers can only take a deal nobody owns; a manager reassigns it');
+    const takesUnowned = before.owner_id === null && input.ownerId === actor.id;
+    if (!takesUnowned) {
+      if (actor.role === 'banker') {
+        throw new AppError(403, 'Bankers can only take a deal nobody owns; a manager reassigns it');
+      }
+      requireManages(sight, before.unit_id);
     }
     if (input.ownerId === before.owner_id) {
       throw new AppError(409, 'The deal already has that owner');
@@ -194,7 +214,8 @@ const setOwner = defineCommand({
       actorId: actor.id,
       at: now,
     });
-    return reload(db, 'deals', 'deal', input.id, before);
+    const changed = reload(db, 'deals', 'deal', input.id, before);
+    return { ...changed, after: followOwner(db, changed.after as DealRow, input.ownerId) };
   },
 });
 

@@ -21,13 +21,13 @@ A deal belongs to a company and a pipeline and sits on one of that pipeline's st
 
 Commands (admins, managers and bankers unless noted):
 
-- `deal.create`: starts at the pipeline's first stage with that stage's probability. The name defaults to "<company> <product>", the owner to the actor (send a null owner for Unassigned), `amount_cents` to the requested amount, origin `manual`. Writes a `created` event.
+- `deal.create`: starts at the pipeline's first stage with that stage's probability. The name defaults to "<company> <product>", the owner to the actor (send a null owner for Unassigned), `amount_cents` to the requested amount, origin `manual`. Writes a `created` event. The deal takes its owner's team, so the owner must be on a team the creator sees (404 otherwise, from the gateway's outcome check).
 - `deal.update` (versioned): name, product, expected close, primary contact, referral source and date, amount. `deal.create` and `deal.update` with a referral source set the company's first referral source when it has none (`adoptFirstReferral` in `src/commands/referrals.ts`, also used by `deal.setReferral` and concept intake); the company change is audited with the deal. An amount change writes an `amount` event and is refused on a closed deal.
-- `deal.setOwner` (versioned): managers assign anyone or clear the owner; a banker can only take an unowned deal. Writes an `owner` event.
+- `deal.setOwner` (versioned): managers assign anyone or clear the owner; a banker can only take an unowned deal. A manager acts as a banker on a deal outside their own line of teams (403). Giving the deal to someone moves it to their team, and its tasks, notes and folder follow; clearing the owner keeps the team. The deal then disappears for a giver who cannot see the new team. Writes an `owner` event.
 - `deal.move` (versioned): to any unarchived open stage of the deal's own pipeline; resets the stage entry time and probability. Writes a `stage` event.
 - `deal.win` (versioned): moves to the pipeline's won stage with a closed amount (default the deal amount) and closed date (default today).
 - `deal.lose` (versioned): moves to the lost stage with a reason from the lost-reason choice list (see configuration) and optional detail.
-- `deal.reopen` (managers, versioned): back to a chosen open stage, clearing the closed fields. Writes a `reopened` event.
+- `deal.reopen` (managers within their own line, versioned): back to a chosen open stage, clearing the closed fields. Writes a `reopened` event.
 
 `recordDealEvent(db, event)` in `src/commands/deal-support.ts` (also exported from `deals.ts`) appends a `deal_events` row from inside any command, snapshotting the deal's status, amount and owner. `human` is 0 when the actor id starts with `system:` or `import:`.
 
@@ -51,3 +51,7 @@ Commands (admins, managers and bankers unless noted):
 - `deal.setPrimaryContact` (writers, versioned on the deal): the contact must already be on the deal; with `addIfMissing` they are added as decision maker.
 
 The deal page opens with "People on this deal": contacts grouped with role pills, the primary marked, their primary email and phone, remove buttons, a make-primary button, the add form and a link to create a contact for the company. The contact page has a Deals panel listing deals they are on (with roles) or are primary on, open first. Routes: `POST /deals/:id/contacts`, `/deals/:id/contacts/remove`, `/deals/:id/primary-contact`.
+
+## Teams
+
+A deal carries the `unit_id` of its owner's team (see [teams](teams.md)). Everyone sees only the deals of teams they see: `/deals`, its CSV and totals, boards and their won and lost summaries, the deal history, the Deals panels on company and contact pages, and the follow-ups offered when logging on a deal all read through `visibleSql`. A deal in another team answers 404 on its page and in every command, exactly like a missing one, and its name, amount and id appear nowhere. The deal summary shows the deal's Team. The owner select on the new deal form lists only people on teams the creator sees; the owner form on a deal appears only to managers whose line includes the deal's team. `test/sight-deals.test.ts` crawls these pages as North viewers while East works and expects identical bytes.

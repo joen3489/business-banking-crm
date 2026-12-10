@@ -15,6 +15,7 @@ export type DealRow = Row & {
   closed_amount_cents: number | null;
   probability_bps: number;
   owner_id: string | null;
+  unit_id: string;
 };
 
 export type StageRow = Row & {

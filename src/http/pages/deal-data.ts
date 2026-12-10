@@ -1,4 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { visibleSql } from '../../auth/scope.ts';
+import type { Sight } from '../../auth/sight.ts';
 import { ownerFilter } from './filters.ts';
 import { formatCents } from '../../money.ts';
 
@@ -37,8 +39,12 @@ export type DealFilters = {
 const SHOWN_AMOUNT = `CASE WHEN d.status = 'won'
   THEN COALESCE(d.closed_amount_cents, d.amount_cents) ELSE d.amount_cents END`;
 
-function conditions(filters: DealFilters, actorId: string): { where: string[]; params: string[] } {
-  const where: string[] = [];
+function conditions(
+  filters: DealFilters,
+  actorId: string,
+  sight: Sight,
+): { where: string[]; params: string[] } {
+  const where: string[] = [visibleSql(sight, 'deals', 'd')];
   const params: string[] = [];
   const add = (clause: string, ...values: string[]) => {
     where.push(clause);
@@ -64,9 +70,15 @@ function conditions(filters: DealFilters, actorId: string): { where: string[]; p
   return { where, params };
 }
 
-export function listDeals(db: DatabaseSync, filters: DealFilters, actorId: string): DealListRow[] {
-  const { where, params } = conditions(filters, actorId);
-  const clause = where.length ? `WHERE ${where.join(' AND ')}` : '';
+/** The deals the viewer's sight allows, matching the filters. */
+export function listDeals(
+  db: DatabaseSync,
+  filters: DealFilters,
+  actorId: string,
+  sight: Sight,
+): DealListRow[] {
+  const { where, params } = conditions(filters, actorId, sight);
+  const clause = `WHERE ${where.join(' AND ')}`;
   return db
     .prepare(
       `SELECT d.id, d.name, d.company_id, c.legal_name AS company_name, p.name AS pipeline_name,
@@ -112,22 +124,26 @@ export type DealDetail = {
   referred_on: string | null;
   concept_room_url: string | null;
   concept_memo_url: string | null;
+  unit_id: string;
+  unit_name: string;
 };
 
-export function loadDealDetail(db: DatabaseSync, id: string): DealDetail | undefined {
+/** One deal for its page, or undefined when it is missing or in a team the viewer cannot see. */
+export function loadDealDetail(db: DatabaseSync, sight: Sight, id: string): DealDetail | undefined {
   return db
     .prepare(
       `SELECT d.*, c.legal_name AS company_name, p.name AS pipeline_name, s.name AS stage_name,
               u.display_name AS owner_name, k.display_name AS primary_contact_name,
-              r.name AS referral_source_name
+              r.name AS referral_source_name, t.name AS unit_name
        FROM deals d
+       JOIN units t ON t.id = d.unit_id
        JOIN companies c ON c.id = d.company_id
        JOIN pipelines p ON p.id = d.pipeline_id
        JOIN pipeline_stages s ON s.id = d.stage_id
        LEFT JOIN users u ON u.id = d.owner_id
        LEFT JOIN contacts k ON k.id = d.primary_contact_id
        LEFT JOIN referral_sources r ON r.id = d.referral_source_id
-       WHERE d.id = ?`,
+       WHERE d.id = ? AND ${visibleSql(sight, 'deals', 'd')}`,
     )
     .get(id) as DealDetail | undefined;
 }
@@ -157,13 +173,15 @@ export function dealEvents(
   db: DatabaseSync,
   scope: { deal: string } | { contact: string },
   page: { before?: [string, string] | null; limit: number },
+  sight: Sight,
 ): HistoryRow[] {
   const params: (string | number)[] = [];
-  let where = 'e.deal_id = ?';
+  let where = `${visibleSql(sight, 'deal_events', 'e')} AND ${visibleSql(sight, 'deals', 'd')} AND e.deal_id = ?`;
   if ('deal' in scope) {
     params.push(scope.deal);
   } else {
-    where = `e.deal_id IN (${CONTACT_DEALS_SQL})`;
+    where = `${visibleSql(sight, 'deal_events', 'e')} AND ${visibleSql(sight, 'deals', 'd')}
+      AND e.deal_id IN (${CONTACT_DEALS_SQL})`;
     params.push(scope.contact, scope.contact);
   }
   if (page.before) {
