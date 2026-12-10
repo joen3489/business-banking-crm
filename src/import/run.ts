@@ -6,13 +6,18 @@ import type { Actor } from '../auth/actor.ts';
 import { runCommandWithin } from '../commands/index.ts';
 import { configuredToday } from '../dates.ts';
 import { AppError } from '../errors.ts';
+import { findAdmin } from './admin.ts';
 import { readTable } from './csv.ts';
 import { customColumns, customObjectOf, customValueInputs } from './custom-columns.ts';
 import type { CustomColumn } from './custom-columns.ts';
 import { CellError, MAPPINGS, mapRow } from './mappings.ts';
 import type { Kind, System } from './mappings.ts';
+import { noteUnmapped } from './mapping-lookup.ts';
 import { resolveRow } from './resolve.ts';
 import type { ResolveContext } from './resolve.ts';
+import type { UnmappedNote } from './mapping-lookup.ts';
+import { planUpdate } from './update-plan.ts';
+import type { FieldChange } from './update-plan.ts';
 
 export type ImportOptions = {
   system: System;
@@ -23,6 +28,8 @@ export type ImportOptions = {
   actor: string;
   /** Where the detailed report goes; `data/imports` by default. */
   reportDir?: string;
+  /** Let a changed source value replace a field a person edited in the CRM since the last import. */
+  overwriteCrmEdits?: boolean;
 };
 
 type RowNote = { row: number; message: string };
@@ -34,6 +41,9 @@ type DuplicateNote = {
   earlierRows: number[];
 };
 
+type ChangedNote = { row: number; key: string; fields: FieldChange[] };
+type ConflictNote = { row: number; key: string; fields: FieldChange[] };
+
 export type ImportSummary = {
   system: string;
   kind: string;
@@ -43,27 +53,22 @@ export type ImportSummary = {
   /** Records created (or, in a dry run, that would be). */
   created: number;
   skippedAlreadyImported: number;
+  /** Existing records changed from a changed source row (or, in a dry run, that would be). */
+  updated?: number;
+  /** Source rows whose content differs from the last import, with the field differences. */
+  changed?: ChangedNote[];
+  /** Changed rows held back because a person edited the same field in the CRM. */
+  conflicts?: ConflictNote[];
+  /** Lost reasons and products with no mapping; the run stops until they are mapped. */
+  unmapped?: UnmappedNote[];
   duplicates: DuplicateNote[];
   errors: RowNote[];
   warnings: RowNote[];
   droppedColumns: string[];
 };
 
-type Outcome = 'created' | 'skipped' | 'error';
+type Outcome = 'created' | 'updated' | 'skipped' | 'error';
 type Counters = { createdBy: Map<string, number>; rows: { row: number; outcome: Outcome }[] };
-
-function findAdmin(db: DatabaseSync, reference: string) {
-  const user = db
-    .prepare(
-      `SELECT id, display_name FROM users
-       WHERE (id = ? OR entra_oid = ?) AND role = 'admin' AND status = 'active'`,
-    )
-    .get(reference, reference) as { id: string; display_name: string } | undefined;
-  if (!user) {
-    throw new AppError(403, 'The import actor must be an active admin');
-  }
-  return user;
-}
 
 function sha256(value: string): string {
   return createHash('sha256').update(value).digest('hex');
@@ -71,13 +76,16 @@ function sha256(value: string): string {
 
 /** What the database already holds for this source key: the same content, other content, or nothing. */
 function priorImport(db: DatabaseSync, system: string, key: string, sha: string) {
-  const rows = db
-    .prepare('SELECT raw_sha256 FROM source_records WHERE source_system = ? AND source_key = ?')
-    .all(system, key) as { raw_sha256: string }[];
-  if (!rows.length) {
+  const latest = db
+    .prepare(
+      `SELECT raw_sha256 FROM source_records WHERE source_system = ? AND source_key = ?
+       ORDER BY created_at DESC, rowid DESC LIMIT 1`,
+    )
+    .get(system, key) as { raw_sha256: string } | undefined;
+  if (!latest) {
     return 'none';
   }
-  return rows.some((row) => row.raw_sha256 === sha) ? 'same' : 'changed';
+  return latest.raw_sha256 === sha ? 'same' : 'changed';
 }
 
 type RowJob = {
@@ -150,6 +158,58 @@ function setCustomValues(
   });
 }
 
+type Mapped = ReturnType<typeof mapRow>;
+
+/** A source row that changed since the last import: show its field differences and apply them unless a person edited the CRM. */
+function applyChange(
+  job: RowJob,
+  row: { number: number; payload: string },
+  found: { key: string; mapped: Mapped; resolved: ReturnType<typeof resolveRow> },
+): Outcome {
+  const { summary } = job;
+  const plan = planUpdate(
+    job.context,
+    job.options.kind,
+    found.mapped.key,
+    found.mapped.values,
+    found.resolved.data,
+    job.options.overwriteCrmEdits === true,
+  );
+  const shown = [...plan.changes, ...plan.conflicts];
+  (summary.changed ??= []).push({ row: row.number, key: found.mapped.key, fields: shown });
+  for (const column of plan.ignored) {
+    summary.warnings.push({
+      row: row.number,
+      message: `${column} changed; a re-import does not apply it`,
+    });
+  }
+  if (plan.conflicts.length > 0) {
+    (summary.conflicts ??= []).push({
+      row: row.number,
+      key: found.mapped.key,
+      fields: plan.conflicts,
+    });
+    return 'skipped';
+  }
+  if (plan.changes.length === 0) {
+    return 'skipped';
+  }
+  const sourceRecordId = insertSource(job, row, found.key);
+  runCommandWithin(job.db, job.actor, {
+    command: 'import.update',
+    idempotencyKey: `${job.batchId}:${row.number}`,
+    input: {
+      kind: job.options.kind,
+      recordId: plan.recordId,
+      sourceRecordId,
+      changes: plan.apply,
+      balanceAsOf: job.context.today,
+    },
+  });
+  summary.updated = (summary.updated ?? 0) + 1;
+  return 'updated';
+}
+
 function processRow(job: RowJob, row: { number: number; cells: Record<string, string> }): Outcome {
   const { options, db, summary } = job;
   const mapping = MAPPINGS[options.kind];
@@ -161,10 +221,10 @@ function processRow(job: RowJob, row: { number: number; cells: Record<string, st
     summary.skippedAlreadyImported += 1;
     return 'skipped';
   }
-  if (prior === 'changed') {
-    throw new CellError('Already imported with different values; changes are not applied');
-  }
   const resolved = resolveRow(job.context, options.kind, mapped.key, mapped.values);
+  if (prior === 'changed') {
+    return applyChange(job, { number: row.number, payload }, { key, mapped, resolved });
+  }
   const sourceRecordId = insertSource(job, { number: row.number, payload }, key);
   const created = runCommandWithin(db, job.actor, {
     command: 'import.row',
@@ -221,6 +281,10 @@ function newSummary(options: ImportOptions, rowsRead: number, dropped: string[])
     rowsRead,
     created: 0,
     skippedAlreadyImported: 0,
+    updated: 0,
+    changed: [],
+    conflicts: [],
+    unmapped: [],
     duplicates: [],
     errors: [],
     warnings: [],
@@ -242,6 +306,27 @@ function insertBatch(db: DatabaseSync, options: ImportOptions, adminId: string):
     adminId,
   );
   return batchId;
+}
+
+type ReadRow = {
+  number: number;
+  error?: string | undefined;
+  cells: Record<string, string>;
+};
+
+/** Every row in turn, unless values with no mapping stopped the run. */
+function runRows(job: RowJob, rows: ReadRow[]): void {
+  if ((job.summary.unmapped ?? []).length > 0) {
+    return;
+  }
+  for (const row of rows) {
+    if (row.error) {
+      job.summary.errors.push({ row: row.number, message: row.error });
+      job.counters.rows.push({ row: row.number, outcome: 'error' });
+    } else {
+      job.counters.rows.push({ row: row.number, outcome: attemptRow(job, row) });
+    }
+  }
 }
 
 /** Reads one CSV file. A dry run rolls everything back but the batch row; `commit` keeps it all or nothing. */
@@ -271,19 +356,14 @@ export function runImport(db: DatabaseSync, options: ImportOptions): ImportResul
   const file = summary.file;
   const job: RowJob = { db, actor, batchId, options, file, context, custom, summary, counters };
   const keptColumns = (name: string) => allowed.has(name);
+  const rows = table.rows.map((row) => ({
+    ...row,
+    cells: Object.fromEntries(Object.entries(row.cells).filter(([name]) => keptColumns(name))),
+  }));
+  noteUnmapped(db, options.kind, rows, summary);
   db.exec('BEGIN IMMEDIATE');
   try {
-    for (const row of table.rows) {
-      if (row.error) {
-        summary.errors.push({ row: row.number, message: row.error });
-        counters.rows.push({ row: row.number, outcome: 'error' });
-        continue;
-      }
-      const cells = Object.fromEntries(
-        Object.entries(row.cells).filter(([name]) => keptColumns(name)),
-      );
-      counters.rows.push({ row: row.number, outcome: attemptRow(job, { ...row, cells }) });
-    }
+    runRows(job, rows);
   } catch (error) {
     db.exec('ROLLBACK');
     finishBatch(db, batchId, 'failed', summary);

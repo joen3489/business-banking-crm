@@ -116,7 +116,8 @@ An archived pipeline stage appears under **Archived stages** on its pipeline car
 - Real files stay outside Git. The command reads the path you give it.
 - Only mapped columns are read. Others, including any that look like an SSN, tax ID, account or routing number, are dropped and listed.
 - Rows that look like existing records are still created as separate records and listed under duplicates for a person to review. The CRM never merges automatically.
-- A row already imported is skipped on a re-run.
+- A row already imported is skipped on a re-run. A row whose values changed in the file is listed as changed on the batch page, with the old and new values, and a commit applies it. Fields a person edited in the CRM since the last import are kept and listed; add `--overwrite-crm-edits` to replace them.
+- Under **Settings**, **Imports**, the mapping lists turn HubSpot lost reasons, products and owners into CRM ones. A lost reason or product with no mapping stops the run and is listed; owners with no match go to you with a warning.
 - Details: [import](../import.md).
 
 ## 6. Feature switches

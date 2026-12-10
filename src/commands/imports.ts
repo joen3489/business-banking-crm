@@ -5,6 +5,8 @@ import { KINDS } from '../import/mappings.ts';
 import type { Kind } from '../import/mappings.ts';
 import { defineCommand, runNested } from './gateway.ts';
 import type { AuditEntry, CommandRegistry, HandlerContext, HandlerOutcome } from './gateway.ts';
+import { importMappingCommands } from './import-mappings.ts';
+import { importUpdateCommands } from './import-update.ts';
 import { ADMIN_ONLY, idField } from './shared.ts';
 
 type Data = Record<string, unknown>;
@@ -47,7 +49,7 @@ function dealSteps(data: Data, run: Run): string {
     companyId: data.companyId,
     pipelineId: data.pipelineId,
     name: data.name,
-    product: 'other',
+    product: data.product ?? 'other',
     requestedAmountCents: data.amountCents,
     expectedCloseOn: data.closeDate,
     ownerId: data.ownerId ?? null,
@@ -59,6 +61,9 @@ function dealSteps(data: Data, run: Run): string {
   }
   if (data.stageKind === 'won') {
     run('deal.win', { id: created.id, closedOn: data.closeDate }, created.version);
+  } else if (data.stageKind === 'lost') {
+    const lost = { id: created.id, lostReason: data.lostReason, lostDetail: data.lostDetail };
+    run('deal.lose', { ...lost, closedOn: data.closeDate }, created.version);
   } else {
     moveToStage(created, data, run);
   }
@@ -81,7 +86,7 @@ function loanSteps(data: Data, run: Run): string {
   const created = run('loan.create', {
     loanNumber: data.loanNumber,
     borrowerCompanyId: data.borrowerCompanyId,
-    product: 'other',
+    product: data.product ?? 'other',
     originalAmountCents: data.originalAmountCents,
     rateBasisPoints: data.rateBasisPoints,
     maturityOn: data.maturityOn,
@@ -166,4 +171,8 @@ const importRowCommand = defineCommand({
 });
 
 /** B11: `import.row` creates one imported record through the ordinary commands and links its source record. */
-export const importCommands: CommandRegistry = { 'import.row': importRowCommand };
+export const importCommands: CommandRegistry = {
+  'import.row': importRowCommand,
+  ...importUpdateCommands,
+  ...importMappingCommands,
+};

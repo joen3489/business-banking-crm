@@ -96,7 +96,7 @@ export const MAPPINGS: Record<Kind, Mapping> = {
       { header: 'Industry', field: 'industry', parse: text },
       { header: 'Annual revenue', field: 'annualRevenueCents', parse: cents },
       { header: 'Number of employees', field: 'employeeCount', parse: count },
-      { header: 'Company owner email', field: 'ownerEmail', parse: email },
+      { header: 'Company owner email', field: 'ownerEmail', parse: text },
     ],
   },
   contacts: {
@@ -124,7 +124,9 @@ export const MAPPINGS: Record<Kind, Mapping> = {
       { header: 'Close date', field: 'closeDate', parse: date },
       { header: 'Associated company record ID', field: 'companySourceKey', parse: text, required },
       { header: 'Associated contact record IDs', field: 'contactSourceKeys', parse: list },
-      { header: 'Deal owner email', field: 'ownerEmail', parse: email },
+      { header: 'Deal owner email', field: 'ownerEmail', parse: text },
+      { header: 'Product', field: 'productText', parse: text },
+      { header: 'Closed lost reason', field: 'lostReasonText', parse: text },
     ],
   },
   memberships: {
@@ -153,6 +155,7 @@ export const MAPPINGS: Record<Kind, Mapping> = {
       { header: 'status', field: 'status', parse: text, required },
       { header: 'closed_on', field: 'closedOn', parse: date },
       { header: 'officer_email', field: 'officerEmail', parse: email },
+      { header: 'product', field: 'productText', parse: text },
     ],
   },
 };

@@ -5,7 +5,7 @@ Companies, contacts, deals (HubSpot exports) and memberships and loans (a core e
 ## Running it
 
 ```
-npm run import -- --system hubspot|core --kind companies|contacts|memberships|deals|loans --file <path> [--commit] --actor <user id or Entra object id>
+npm run import -- --system hubspot|core --kind companies|contacts|memberships|deals|loans --file <path> [--commit] [--overwrite-crm-edits] --actor <user id or Entra object id>
 ```
 
 - `hubspot` covers companies, contacts and deals; `core` covers memberships and loans.
@@ -20,17 +20,32 @@ Each kind has one mapping table in `src/import/mappings.ts` (source column, fiel
 
 | Kind        | Source columns                                                                                                                                             | Notes                                                                                                                                                       |
 | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| companies   | Record ID, Company name, Domain, Phone, City, State, Postal code, Industry, Annual revenue, Number of employees, Company owner email                       | Owner is set when the email is an active user; otherwise a warning.                                                                                         |
+| companies   | Record ID, Company name, Domain, Phone, City, State, Postal code, Industry, Annual revenue, Number of employees, Company owner email                       | Owner is set from the owner mapping or an active user's email; otherwise the importing admin, with a warning.                                                                                         |
 | contacts    | Record ID, First name, Last name, Email, Phone, Job title, Associated company record ID                                                                    | Linked to the imported company when there is one; otherwise a warning.                                                                                      |
-| deals       | Record ID, Deal name, Pipeline, Deal stage, Amount, Close date, Associated company record ID, Associated contact record IDs, Deal owner email              | Pipeline and stage are matched by name; unknown names are errors. Product is `other`, origin `import`. Every associated contact goes on the deal with role Other; the first is the primary contact. A Won stage wins the deal; Lost stages are an error. |
+| deals       | Record ID, Deal name, Pipeline, Deal stage, Amount, Close date, Associated company record ID, Associated contact record IDs, Deal owner email              | Pipeline and stage are matched by name; unknown names are errors. Optional `Product` and `Closed lost reason` columns go through the mappings below; with no product the deal is `other`. Origin is `import`. Every associated contact goes on the deal with role Other, never merged on a shared email or name; the first is the primary contact. A Won stage wins the deal; a Lost stage loses it with the mapped reason (a missing reason is a row error), keeping the HubSpot text as the lost detail. |
 | memberships | member_number, holder_type (company or person), holder_name, opened_on, closed_on, branch_code                                                             | The holder is found by exact normalized name; none or several is an error. The branch code is matched to a branch name.                                     |
-| loans       | loan_number, borrower_member_number or borrower_name, original_amount, balance, rate, maturity, status, closed_on, officer_email                            | Status `active` means booked; closed statuses need closed_on. Product is `other`. Officer defaults to the admin.                                            |
+| loans       | loan_number, borrower_member_number or borrower_name, original_amount, balance, rate, maturity, status, closed_on, officer_email                            | Status `active` means booked; closed statuses need closed_on. An optional `product` column goes through the product mapping, otherwise `other`. Officer defaults to the admin.                                            |
 
 Money becomes integer cents, rates basis points, dates ISO (`YYYY-MM-DD`, a timestamp, or `M/D/YYYY`).
 
 ## Source records and re-runs
 
-Each row writes a `source_records` row first (batch, system, file name, locator `row N`, key `<type>:<source id>`, SHA-256 of the row, the row as JSON payload) and the created record points back to it. A row whose system, key and hash already exist is skipped as already imported. A key that exists with different content is an error: updates are not applied.
+Each row writes a `source_records` row first (batch, system, file name, locator `row N`, key `<type>:<source id>`, SHA-256 of the row, the row as JSON payload) and the created record points back to it. A row whose system, key and hash match the latest stored version is skipped as already imported.
+
+### Changed rows
+
+A key that exists with different content is a changed row. The dry run lists it on the batch page under "Changed since the last import" with each field's last-imported value, the new value and the value in the CRM now. A commit applies it through `import.update`, which runs the ordinary update command (versioned, audited as the import actor) and stores the new row as another `source_records` version.
+
+- Applied fields: companies (name, domain, phone, city, state, postal code, industry, revenue, employees), contacts (first name, last name, job title), deals (name, amount, close date, product) and loans (balance, rate, maturity, product). Another changed column is reported as a warning and left alone: owners, stages, links, emails and phone numbers of contacts.
+- A field is applied only when the CRM still holds the value from the last import. If a person changed it, the whole row is held back and listed under "CRM edits kept"; the row stays changed on later runs. `--overwrite-crm-edits` applies such rows anyway for that run.
+- A closed loan or deal cannot be updated; that row is an error.
+
+### Mappings
+
+Admins keep three mapping lists on `/admin/imports`: lost reasons, products and owners. Each maps a source value (case and spacing ignored) to a CRM lost reason, a CRM product or an active user (`importMapping.set` and `importMapping.remove`, admin only).
+
+- A lost reason or product that is neither mapped nor already the name of a CRM choice stops the run before any row is read. The batch page lists each value with its rows, and the run is an error. Map them and run again. Lost reasons record the member's outcome, never a credit decision.
+- An owner value (the owner column may hold an email, a HubSpot owner id or a name) is looked up in the owner mapping, then as an active user's email. No match assigns the record to the importing admin and adds a warning. Users are never created.
 
 ## Duplicates and sensitive columns
 
@@ -42,4 +57,4 @@ A quote opens a quoted field only at the start of a field; elsewhere it is liter
 
 ## Admin pages
 
-`/admin/imports` (admin only) lists batches with status, counts and who ran them. `/admin/imports/:id` shows the summary as tables: counts, duplicates, errors, warnings and dropped columns. There is no upload form.
+`/admin/imports` (admin only) lists batches with status, counts and who ran them. `/admin/imports/:id` shows the summary as tables: counts, changed rows, kept CRM edits, unmapped values, duplicates, errors, warnings and dropped columns. The page also holds the mapping lists. There is no upload form.

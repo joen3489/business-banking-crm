@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { normalizeName } from '../domain/normalize.ts';
 import { CellError, MAPPINGS } from './mappings.ts';
 import type { Kind } from './mappings.ts';
+import { ownerTarget, vocabularyTarget } from './mapping-lookup.ts';
 
 export type Duplicate = { field: 'name' | 'email'; value: string; existingIds: string[] };
 
@@ -31,17 +32,22 @@ function importedRecord(db: DatabaseSync, key: string, recordType: string): stri
   return row?.record_id ?? null;
 }
 
-function userId(db: DatabaseSync, emailAddress: unknown, warnings: string[]): string | null {
-  if (typeof emailAddress !== 'string') {
+/** The user an owner value stands for. An unknown owner goes to the importing admin, with a warning. */
+function userId(context: ResolveContext, value: unknown, warnings: string[]): string | null {
+  if (typeof value !== 'string') {
     return null;
   }
-  const row = db
-    .prepare("SELECT id FROM users WHERE email = ? AND status = 'active'")
-    .get(emailAddress) as { id: string } | undefined;
-  if (!row) {
-    warnings.push(`No active user has the email ${emailAddress}; left unassigned`);
+  const found = ownerTarget(context.db, value);
+  if (!found) {
+    warnings.push(`No user matches the owner "${value}"; assigned to the importing admin`);
   }
-  return row?.id ?? null;
+  return found ?? context.adminUserId;
+}
+
+/** A product key for the cell, `other` when the column is empty. Unknown values are stopped earlier. */
+function productOf(db: DatabaseSync, value: unknown): string {
+  const found = typeof value === 'string' ? vocabularyTarget(db, 'product', value) : null;
+  return found ?? 'other';
 }
 
 /** The only record with this normalized name in the table; two or none is an error, never a guess. */
@@ -77,7 +83,7 @@ function companyData(context: ResolveContext, values: Values): Resolved {
     db.prepare('SELECT id FROM companies WHERE name_normalized = ?').all(normalizeName(name)),
   );
   return {
-    data: { ...fields, ownerId: userId(db, ownerEmail, warnings) },
+    data: { ...fields, ownerId: userId(context, ownerEmail, warnings) },
     warnings,
     duplicate: existing.length ? { field: 'name', value: name, existingIds: existing } : null,
   };
@@ -166,9 +172,6 @@ function stageOf(db: DatabaseSync, pipelineName: string, stageName: string) {
   if (!stage) {
     throw new CellError(`Unknown stage "${stageName}" in pipeline "${pipelineName}"`);
   }
-  if (stage.kind === 'lost') {
-    throw new CellError('Lost deals are not imported: a lost reason cannot be guessed');
-  }
   return { pipelineId: pipeline.id, stageId: stage.id, stageKind: stage.kind };
 }
 
@@ -194,11 +197,29 @@ function dealData(context: ResolveContext, values: Values): Resolved {
       name: values.name,
       amountCents: values.amountCents,
       closeDate: values.closeDate,
-      ownerId: userId(db, values.ownerEmail, warnings),
+      ownerId: userId(context, values.ownerEmail, warnings),
+      product: productOf(db, values.productText),
+      ...lostOutcome(db, stage.stageKind, values),
     },
     warnings,
     duplicate: null,
   };
+}
+
+/** A lost deal records the member's outcome, from the mapped HubSpot reason; never a credit decision. */
+function lostOutcome(db: DatabaseSync, stageKind: string, values: Values): Values {
+  if (stageKind !== 'lost') {
+    return {};
+  }
+  const reason = typeof values.lostReasonText === 'string' ? values.lostReasonText : null;
+  if (!reason) {
+    throw new CellError('A lost deal needs a Closed lost reason');
+  }
+  const lostReason = vocabularyTarget(db, 'lost_reason', reason);
+  if (!lostReason) {
+    throw new CellError(`Lost reason "${reason}" has no mapping`);
+  }
+  return { lostReason, lostDetail: reason.slice(0, 500) };
 }
 
 const OPEN_LOAN = ['pending', 'booked'];
@@ -231,7 +252,7 @@ function loanData(context: ResolveContext, values: Values, key: string): Resolve
   if (CLOSED_LOAN.includes(status) && !values.closedOn) {
     throw new CellError('A closed loan needs closed_on');
   }
-  const officerId = userId(db, values.officerEmail, warnings) ?? adminUserId;
+  const officerId = userId(context, values.officerEmail, warnings) ?? adminUserId;
   return {
     data: {
       loanNumber: key,
@@ -241,6 +262,7 @@ function loanData(context: ResolveContext, values: Values, key: string): Resolve
       balanceAsOf: today,
       rateBasisPoints: values.rateBasisPoints,
       maturityOn: values.maturityOn,
+      product: productOf(db, values.productText),
       status: status === 'active' ? 'booked' : status,
       closedOn: values.closedOn,
       officerId,

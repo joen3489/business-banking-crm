@@ -5,7 +5,7 @@ import { KINDS, SYSTEMS } from './mappings.ts';
 import type { Kind, System } from './mappings.ts';
 import { runImport } from './run.ts';
 
-const USAGE = `Usage: npm run import -- --system hubspot|core --kind companies|contacts|memberships|deals|loans --file <path> [--commit] [--actor <user id or entra oid>]
+const USAGE = `Usage: npm run import -- --system hubspot|core --kind companies|contacts|memberships|deals|loans --file <path> [--commit] [--overwrite-crm-edits] [--actor <user id or entra oid>]
 Without --commit this is a dry run: it records a batch and a report under data/imports and changes nothing else.`;
 
 function oneOf<Value extends string>(
@@ -27,6 +27,7 @@ function main(): number {
       file: { type: 'string' },
       actor: { type: 'string' },
       commit: { type: 'boolean', default: false },
+      'overwrite-crm-edits': { type: 'boolean', default: false },
     },
   });
   const system: System = oneOf('system', values.system, SYSTEMS);
@@ -42,6 +43,7 @@ function main(): number {
     file: values.file,
     commit: values.commit,
     actor: values.actor,
+    overwriteCrmEdits: values['overwrite-crm-edits'],
   });
   console.log(
     JSON.stringify(

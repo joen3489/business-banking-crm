@@ -1,4 +1,4 @@
-import { page } from './forms.ts';
+import { page, redirect, runForm } from './forms.ts';
 import { importDetailPage, importsPage } from './pages/import-pages.ts';
 import type { Route } from './router.ts';
 
@@ -15,5 +15,24 @@ export const importRoutes: Route[] = [
     pattern: '/admin/imports/:id',
     access: 'admin',
     handler: (context) => page(importDetailPage(context.db, context.params.id ?? '')),
+  },
+  {
+    method: 'POST',
+    pattern: '/admin/imports/mappings/:kind',
+    access: 'admin',
+    handler: async (context) => {
+      const spec = { sourceValue: 'text', target: 'text' } as const;
+      await runForm(context, 'importMapping.set', spec, { kind: context.params.kind });
+      return redirect('/admin/imports');
+    },
+  },
+  {
+    method: 'POST',
+    pattern: '/admin/imports/mappings/:id/remove',
+    access: 'admin',
+    handler: async (context) => {
+      await runForm(context, 'importMapping.remove', {}, { id: context.params.id });
+      return redirect('/admin/imports');
+    },
   },
 ];
