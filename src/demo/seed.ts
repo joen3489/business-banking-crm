@@ -8,7 +8,8 @@ import type { Actor } from '../auth/actor.ts';
 import { runCommand } from '../commands/index.ts';
 import { configuredToday } from '../dates.ts';
 import { DEMO_DEAL_FOLDERS } from './drive-data.ts';
-import { demoDealFolder } from './drive.ts';
+import { demoDealFolder, demoDriveId } from './drive.ts';
+import { LIBRARY_EMAIL, libraryWebUrl } from './library.ts';
 import { ensureDemoUsers } from './runtime.ts';
 import { seedImportMappings } from './seed-import-mappings.ts';
 import { seedProspecting } from './seed-prospects.ts';
@@ -180,6 +181,17 @@ function seedFolders(seeder: Seeder, seed: DemoSeed): void {
   }
 }
 
+/** Points the shared library at the demo's SharePoint library, as the admin would. */
+function seedLibrarySettings(seeder: Seeder): void {
+  exec(seeder, person(seeder, 'dana'), 'library.configure', {
+    siteId: 'demo-site-business-banking',
+    driveId: demoDriveId(LIBRARY_EMAIL),
+    itemId: 'root',
+    name: 'Business Banking Team Library',
+    webUrl: libraryWebUrl('root'),
+  });
+}
+
 function seedLoans(seeder: Seeder, seed: DemoSeed): void {
   const { today } = seeder;
   let number = 1001;
@@ -287,6 +299,7 @@ export function seedDemo(db: DatabaseSync, today: string = configuredToday()): D
   seedMemberships(seeder, seed);
   seedDeals(seeder, seed);
   seedFolders(seeder, seed);
+  seedLibrarySettings(seeder);
   seedLoans(seeder, seed);
   seedWork(seeder, seed);
   seedProspecting(db, person(seeder, 'priya'), today, seed.companies.slice(14, 19));

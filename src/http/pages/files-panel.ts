@@ -65,7 +65,7 @@ function crumbLinks(where: Where, crumbs: Crumb[]): SafeHtml {
   return html`<nav class="file-crumbs" aria-label="Folder path">${spaced}</nav>`;
 }
 
-function fileActions(where: Where, item: DriveItem): SafeHtml {
+function fileActions(where: Where, item: DriveItem, writable: boolean): SafeHtml {
   const download = filesActionPath(where.object, where.recordId, 'download');
   const browser = item.webUrl.startsWith('https://')
     ? html`<a
@@ -76,22 +76,30 @@ function fileActions(where: Where, item: DriveItem): SafeHtml {
         >Open in browser</a
       >`
     : '';
+  const share =
+    writable && where.object === 'deal'
+      ? html`<a
+          class="button secondary small"
+          href="${filesActionPath('deal', where.recordId, 'share')}?item=${encodeURIComponent(item.id)}"
+          >Share</a
+        >`
+      : '';
   return html`<a
       class="button secondary small"
       href="${download}?item=${encodeURIComponent(item.id)}"
       >Download</a
     >
-    ${browser}`;
+    ${browser} ${share}`;
 }
 
-function itemRow(where: Where, item: DriveItem): SafeHtml {
+function itemRow(where: Where, item: DriveItem, writable: boolean): SafeHtml {
   const base = PATHS[where.object](where.recordId);
   const open = item.isFolder
     ? html`<a href="${base}?folder=${encodeURIComponent(item.id)}#files">${item.name}</a>`
     : item.webUrl.startsWith('https://')
       ? html`<a href="${item.webUrl}" target="_blank" rel="noopener noreferrer">${item.name}</a>`
       : item.name;
-  const actions = item.isFolder ? '' : fileActions(where, item);
+  const actions = item.isFolder ? '' : fileActions(where, item, writable);
   const when = item.modifiedAt ? longDate(item.modifiedAt.slice(0, 10)) : '';
   return html`<tr>
     <td>
@@ -152,7 +160,7 @@ function headerRow(where: Where, link: FolderLink, writable: boolean, showName =
 }
 
 function listingBody(where: Where, state: FilesState & { kind: 'listing' }, writable: boolean) {
-  const rows = state.items.map((item) => itemRow(where, item));
+  const rows = state.items.map((item) => itemRow(where, item, writable));
   const grid = table(
     ['Name', 'Size', 'Modified by', 'Modified', 'Actions'],
     rows,
@@ -219,6 +227,7 @@ export function filesCard(
   state: FilesState,
   writable: boolean,
   notice: string | null,
+  handoff: SafeHtml | '' = '',
 ): SafeHtml {
   const note = notice ? html`<p class="notice" role="status">${notice}</p>` : '';
   let body: SafeHtml;
@@ -232,5 +241,6 @@ export function filesCard(
   } else {
     body = unlinkedBody(where, state, writable);
   }
-  return html`<div id="files">${card('Files', html`${note}${body}`)}</div>`;
+  const library = html`<p class="muted"><a href="/library">Team Library</a></p>`;
+  return html`<div id="files">${card('Files', html`${note}${handoff}${body}${library}`)}</div>`;
 }

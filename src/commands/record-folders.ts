@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import { folderCopyCommands } from './folder-copy.ts';
 import { defineCommand } from './gateway.ts';
+import { libraryCommands } from './library.ts';
 import type { HandlerContext } from './gateway.ts';
 import { WRITERS, idField, insertRow, outcome, refuseIf, requireRow, versionOf } from './shared.ts';
 import type { Row } from './shared.ts';
@@ -86,4 +88,6 @@ export const recordFolderCommands = {
   'recordFolder.link': recordFolderLink,
   'recordFolder.create': recordFolderCreate,
   'recordFolder.unlink': recordFolderUnlink,
+  ...folderCopyCommands,
+  ...libraryCommands,
 };

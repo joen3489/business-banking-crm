@@ -18,6 +18,7 @@ export type ComposeView = {
   addresses: ContactAddress[];
   files: FileChoice[];
   filesNote: string;
+  library: FileChoice[];
 };
 
 /** A field drawn from the page's own values, so a template or a link can change it on reload. */
@@ -99,6 +100,18 @@ function fileRow(view: ComposeView): SafeHtml {
     </p>`;
 }
 
+function libraryRow(view: ComposeView): SafeHtml {
+  if (view.library.length === 0) {
+    return html``;
+  }
+  const options: Option[] = view.library.map((file) => [file.id, file.label] as const);
+  return html`<div class="compose-tools">
+      ${selectField('Team library file', 'library', options, view.state.libraryId, 'Choose a file')}
+      ${reloadButton(view, 'library', 'Insert library link')}
+    </div>
+    <p class="muted">A link only: the file is never attached.</p>`;
+}
+
 function warningList(warnings: string[]): SafeHtml {
   if (warnings.length === 0) {
     return html``;
@@ -126,6 +139,7 @@ export function composePage(view: ComposeView): SafeHtml {
     ),
     bodyField(state.body),
     fileRow(view),
+    libraryRow(view),
     warningList(state.warnings),
   ];
   const form = postForm(view.action, 'Send', fields, undefined, { variant: 'primary' });

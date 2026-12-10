@@ -142,6 +142,10 @@ Journeys:
 - The CRM keeps only the link, never a copy of your files. It reads the folder with your own sign-in each time.
 - A folder lives in the OneDrive of the banker who created it. A colleague who has no access sees "No access in OneDrive", and one who has not connected Outlook sees "Connect Outlook to see files". Share the folder in OneDrive if others need it.
 - Companies and contacts can have a folder too (no subfolders).
+- Uploading a file adds "Uploaded <file>" to the deal's timeline.
+- **Share** next to a file makes a view link for people in the credit union (or only for the people you name, when your administrator has chosen that). Copy it, or click **Insert in an email**. The timeline records "Shared <file> with ...". The link is never public.
+- **Team Library** (a link at the bottom of Files) lists the team's marketing and collateral files in SharePoint. Open them in the browser, download them, or add a file. On an email, choose a file under **Team library file** and click **Insert library link**; only a link is added.
+- If the deal changes owner, Files says "Folder lives in <name>'s OneDrive". The new owner clicks **Copy folder to my OneDrive**; reload the page until it says the copy is done. The deal then uses the copy and the original stays where it was.
 
 ## 7. Email a contact from the CRM
 

@@ -10,6 +10,15 @@ import { dealFolderName } from '../microsoft/files-write.ts';
 import { DEMO_DEAL_FOLDERS } from './drive-data.ts';
 import { ACCESS_PREFIX } from './graph.ts';
 import { DEMO_USERS, SEED_COMPANIES } from './seed-data.ts';
+import {
+  LIBRARY_EMAIL,
+  MONITOR_HOST,
+  libraryWebUrl,
+  linkResponse,
+  seedLibrary,
+  startDemoCopy,
+} from './library.ts';
+import type { CopyResult } from './library.ts';
 import { SEED_DEALS } from './seed-data-work.ts';
 
 const DAY_MS = 86_400_000;
@@ -18,7 +27,7 @@ const DOWNLOAD_ROOT = 'https://download.demo.test/personal';
 const WEB_ROOT = 'https://onedrive.demo.test/personal';
 export const DEMO_PARENT = 'CRM Deals';
 
-type Item = {
+export type Item = {
   id: string;
   name: string;
   parent: string | null;
@@ -30,7 +39,8 @@ type Item = {
 type Session = { parent: string; name: string; size: number; received: number };
 
 export const demoDriveId = (email: string) => `demo-drive-${email}`;
-const webUrl = (id: string) => `${WEB_ROOT}/${id}`;
+const webUrl = (id: string, email = '') =>
+  email === LIBRARY_EMAIL ? libraryWebUrl(id) : `${WEB_ROOT}/${id}`;
 
 /** The name `recordFolder.create` would give a seeded deal. */
 export function demoFolderName(dealIndex: number): string {
@@ -73,6 +83,10 @@ export class DemoDrive {
   }
 
   private seed(now: Date): void {
+    if (this.email === LIBRARY_EMAIL) {
+      seedLibrary(this, now);
+      return;
+    }
     const owned = DEMO_DEAL_FOLDERS.filter(
       (entry) => DEMO_USERS.find((user) => user.key === entry.owner)?.email === this.email,
     );
@@ -108,7 +122,10 @@ const denied = () => json({ error: { code: 'accessDenied' } }, 403);
 const missing = () => json({ error: { code: 'itemNotFound' } }, 404);
 
 type Call = {
+  /** The drive the URL names. */
   viewer: DemoDrive;
+  /** The person asking. */
+  mine: DemoDrive;
   item: Item;
   rest: string;
   method: string;
@@ -119,7 +136,11 @@ type Call = {
 /** The demo drives of one demo Microsoft, and the handler that answers drive URLs. */
 export class DemoDrives {
   private readonly drives = new Map<string, DemoDrive>();
-  private readonly names = new Map(DEMO_USERS.map((user) => [user.email, user.name]));
+  private readonly names = new Map([
+    ...DEMO_USERS.map((user) => [user.email, user.name] as const),
+    [LIBRARY_EMAIL, 'Team Library'] as const,
+  ]);
+  private readonly copies = new Map<string, CopyResult>();
 
   private driveOf(email: string, now: Date): DemoDrive {
     let drive = this.drives.get(email);
@@ -135,7 +156,7 @@ export class DemoDrives {
       id: item.id,
       name: item.name,
       size: item.size,
-      webUrl: webUrl(item.id),
+      webUrl: webUrl(item.id, drive.email),
       lastModifiedDateTime: item.at.toISOString(),
       lastModifiedBy: { user: { displayName: this.names.get(drive.email) ?? 'Demo user' } },
       parentReference: { driveId: demoDriveId(drive.email), id: item.parent ?? undefined },
@@ -154,8 +175,13 @@ export class DemoDrives {
     if (url.startsWith(UPLOAD_HOST)) {
       return this.session(url, init, headers, now);
     }
+    if (url.startsWith(MONITOR_HOST)) {
+      return this.monitor(url.slice(MONITOR_HOST.length));
+    }
     const isDrive =
-      url.startsWith(`${GRAPH_ROOT}/me/drive`) || url.startsWith(`${GRAPH_ROOT}/drives/`);
+      url.startsWith(`${GRAPH_ROOT}/me/drive`) ||
+      url.startsWith(`${GRAPH_ROOT}/drives/`) ||
+      url.startsWith(`${GRAPH_ROOT}/shares/`);
     if (!isDrive) {
       return null;
     }
@@ -172,29 +198,58 @@ export class DemoDrives {
     if (path === '/me/drive/root') {
       return json(this.toJson(viewer, viewer.items.get('root') as Item));
     }
+    const shared = /^\/shares\/u!(.+)\/driveItem$/.exec(path);
+    if (shared) {
+      return this.resolveShare(shared[1] ?? '', now);
+    }
     const search = /^\/me\/drive\/root\/search\(q='(.*)'\)$/.exec(path);
     if (search) {
       return this.search(viewer, search[1] ?? '');
     }
-    const found = this.lookup(viewer, path);
+    const method = init?.method ?? 'GET';
+    const found = this.lookup(viewer, path, now);
     if (found instanceof Response) {
       return found;
     }
-    const method = init?.method ?? 'GET';
-    return this.itemRoute({ viewer, ...found, method, init, now });
+    return this.itemRoute({ ...found, viewer: found.drive, mine: viewer, method, init, now });
   }
 
   /** The item a drives URL names, or the refusal: 404 for a missing item, 403 for someone else's drive. */
-  private lookup(viewer: DemoDrive, path: string): Response | { item: Item; rest: string } {
+  private lookup(viewer: DemoDrive, path: string, now: Date) {
     const match = /^\/drives\/([^/]+)\/items\/([^/:]+)(.*)$/.exec(path);
     if (!match) {
       return missing();
     }
-    if (match[1] !== demoDriveId(viewer.email)) {
+    const owner = (match[1] ?? '').slice(demoDriveId('').length);
+    const open = owner === viewer.email || owner === LIBRARY_EMAIL || match[3] === '/copy';
+    if (!open || !this.known(owner)) {
       return denied();
     }
-    const item = viewer.items.get(match[2] ?? '');
-    return item ? { item, rest: match[3] ?? '' } : missing();
+    const drive = this.driveOf(owner, now);
+    const item = drive.items.get(match[2] ?? '');
+    return item ? { drive, item, rest: match[3] ?? '' } : missing();
+  }
+
+  /** The library and every demo user's drive exist; nothing else does. */
+  private known(owner: string): boolean {
+    return owner === LIBRARY_EMAIL || this.names.has(owner);
+  }
+
+  private monitor(key: string): Response {
+    const result = this.copies.get(key);
+    return result ? json(result) : missing();
+  }
+
+  /** A pasted library address: the demo library's root folder. */
+  private resolveShare(encoded: string, now: Date): Response {
+    const address = Buffer.from(encoded, 'base64url').toString();
+    if (!address.startsWith(libraryWebUrl('').slice(0, -1))) {
+      return missing();
+    }
+    const library = this.driveOf(LIBRARY_EMAIL, now);
+    const root = this.toJson(library, library.items.get('root') as Item);
+    const reference = { ...root.parentReference, siteId: 'demo-site-business-banking' };
+    return json({ ...root, name: 'Business Banking Team Library', parentReference: reference });
   }
 
   private search(viewer: DemoDrive, raw: string): Response {
@@ -207,7 +262,11 @@ export class DemoDrives {
 
   private itemRoute(call: Call): Response {
     const { viewer, item, rest, method } = call;
-    const kind = rest.startsWith(':/') ? ':name' : rest;
+    const kind = rest.startsWith(':/')
+      ? ':name'
+      : rest.startsWith('/permissions/')
+        ? 'permissions'
+        : rest;
     const handlers: Record<string, () => Response> = {
       'GET ': () => json(this.toJson(viewer, item)),
       'GET /children': () =>
@@ -215,8 +274,24 @@ export class DemoDrives {
       'POST /children': () => this.makeFolder(call),
       'PUT :name': () => this.putContent(call),
       'POST :name': () => this.openSession(call),
+      'POST /createLink': () => linkResponse(item, call.init),
+      'POST permissions': () => json({ value: [] }),
+      'POST /copy': () => this.copy(call),
     };
     return (handlers[`${method} ${kind}`] ?? missing)();
+  }
+
+  private copy({ viewer, mine, item, init }: Call): Response {
+    const body = JSON.parse(String(init?.body ?? '{}')) as {
+      name?: string;
+      parentReference?: { driveId?: string; id?: string };
+    };
+    const target = body.parentReference;
+    if (target?.driveId !== demoDriveId(mine.email) || !mine.items.get(target.id ?? '')) {
+      return denied();
+    }
+    const name = body.name ?? item.name;
+    return startDemoCopy(viewer, item, mine, target.id ?? 'root', name, this.copies);
   }
 
   private nameIn({ viewer, item, rest }: Call): string {

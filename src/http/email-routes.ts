@@ -10,6 +10,7 @@ import { SENDER_MESSAGES, SendError, viewerSender } from '../microsoft/send.ts';
 import { contactAddresses, loadComposeContext } from './email-data.ts';
 import type { ComposeContext, ComposeObject } from './email-data.ts';
 import { composeFiles } from './email-files.ts';
+import { composeLibrary } from './library-data.ts';
 import { bodyToHtml } from './email-html.ts';
 import { composeState, usableTemplates } from './email-state.ts';
 import { page, readForm, redirect } from './forms.ts';
@@ -84,6 +85,13 @@ function requireSending(context: RouteContext): void {
   }
 }
 
+/** A link the share page handed over (`?insertName=...&insertUrl=...`), https only. */
+function insertedLink(context: RouteContext): { name: string; webUrl: string } | undefined {
+  const webUrl = context.url.searchParams.get('insertUrl') ?? '';
+  const name = (context.url.searchParams.get('insertName') ?? '').slice(0, 200);
+  return webUrl.startsWith('https://') && name ? { name, webUrl } : undefined;
+}
+
 async function composeRoute(context: RouteContext, target: Target) {
   requireSending(context);
   const sender = await viewerSender(context.db, context.auth, context.actor);
@@ -98,6 +106,8 @@ async function composeRoute(context: RouteContext, target: Target) {
   const { db, actor } = context;
   const { files, note } = await composeFiles(context, target.context);
   const values = submittedForm(target.action)?.values;
+  const library = await composeLibrary(context);
+  const insert = insertedLink(context);
   const state = composeState({
     db,
     actor,
@@ -105,6 +115,8 @@ async function composeRoute(context: RouteContext, target: Target) {
     today: configuredToday(),
     values,
     files,
+    library: library.files,
+    insert,
   });
   const view = {
     ...target,
@@ -112,7 +124,8 @@ async function composeRoute(context: RouteContext, target: Target) {
     templates: usableTemplates(db, actor),
     addresses: contactAddresses(db, target.context.contactIds),
     files,
-    filesNote: note,
+    filesNote: note || library.note,
+    library: library.files,
   };
   return page(layout('New email', composePage(view)));
 }

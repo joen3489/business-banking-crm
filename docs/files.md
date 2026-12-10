@@ -45,3 +45,23 @@ What the viewer sees comes from the viewer's own token: "Connect Outlook to see 
 ## Demo
 
 `src/demo/drive.ts` answers the same Graph URLs from an in-memory drive for each demo user (names and sizes only, no contents, reset with the process). A drive answers only its owner, so another banker opening the deal sees "No access in OneDrive". The seed links Cobalt Ridge Machining's equipment deal to a seeded folder in Priya Nair's drive; connect Outlook as Priya to see it.
+
+## Team Library
+
+An admin saves the shared SharePoint library at `/admin/library` by pasting its web address. The CRM resolves it through Graph (`/shares/u!<address>/driveItem`) with the admin's own token and keeps the site, drive, root folder, name and address in `library_settings` (command `library.configure`, admins only, versioned). Nothing else about the library is stored.
+
+`GET /library` (every role) lists the library with the viewer's own token and walks one parent at a time, so a folder outside the library root is never shown. Files open in SharePoint (Office for the web); `GET /library/download?item=<id>` redirects to a fresh download address with `Cache-Control: no-store`. `POST /library/upload` (writers) streams a file in as deal uploads do. A 403 from Graph shows "You don't have access to this folder in SharePoint" on the page, never an error page. Analysts cannot connect Outlook, so their library page says so and offers no upload. The page is linked from the Files panel (no nav entry). SharePoint access needs the tenant to grant the signed-in user's Graph token rights over the library (an information security decision).
+
+Email compose lists the library's top folder and one level of subfolders under "Team library file"; **Insert library link** adds a line with the name and link. Only a link is added.
+
+## Share links
+
+`Share` beside a deal file opens `GET /deals/:id/files/share?item=<id>`; `POST` calls Graph `createLink` with type `view`. The scope comes from `CRM_SHARE_SCOPE`: `users` (the named email addresses are then added with the link's `grant`, read only) or anything else, which means `organization`. Anonymous links are never created. The file must sit inside the deal's linked folder, and the call uses the sharer's own token, so a banker without access to the folder is refused. The page shows the link to copy and **Insert in an email** (`?insertName=&insertUrl=`, https only). The command `fileActivity.log` adds a note "Shared <file> with <people>" to the deal's timeline. Uploads through the CRM add "Uploaded <file>" the same way (writers; it stores the file name only).
+
+## Folder hand-off
+
+When a deal's owner differs from `record_folders.owner_user_id`, the Files panel says "Folder lives in <name>'s OneDrive". The deal's owner sees **Copy folder to my OneDrive**: `POST /deals/:id/files/copy` asks Graph to copy the folder into the owner's `CRM Deals` folder and `recordFolder.copyStart` stores the monitor address in `folder_copies`. Each load of the deal page polls the monitor with the owner's token; when it reports completed, `recordFolder.copyFinish` points the deal at the copy and removes the row. A failed or unreachable copy shows "Try copying again". The original folder is never changed or deleted.
+
+## Demo
+
+The demo has a library (Welcome file, Marketing and Collateral folders with files) that every demo user may browse and write. Share links and folder copies work against the demo Graph; the copy completes at once and the monitor reports it on the first poll. Reassign Priya Nair's Cobalt Ridge deal to Tom Reyes as Marcus, then open it as Tom to copy the folder.

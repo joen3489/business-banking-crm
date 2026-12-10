@@ -16,6 +16,7 @@ export type FolderLink = {
   item_id: string;
   name: string;
   web_url: string;
+  owner_user_id: string;
   version: number;
 };
 
@@ -52,7 +53,7 @@ export function folderLink(
  */
 export async function locate(
   client: FilesClient,
-  link: FolderLink,
+  link: Pick<FolderLink, 'drive_id' | 'item_id'>,
   folderId: string,
 ): Promise<{ current: DriveItem; trail: DriveItem[] } | null> {
   const trail: DriveItem[] = [];
@@ -70,7 +71,19 @@ export async function locate(
   return null;
 }
 
-function sortItems(items: DriveItem[]): DriveItem[] {
+/** True when the item sits somewhere inside the folder (checked one parent at a time). */
+export async function insideFolder(
+  client: FilesClient,
+  root: Pick<FolderLink, 'drive_id' | 'item_id'>,
+  item: DriveItem,
+): Promise<boolean> {
+  return (
+    item.parentId === root.item_id ||
+    (item.parentId !== null && (await locate(client, root, item.parentId)) !== null)
+  );
+}
+
+export function sortItems(items: DriveItem[]): DriveItem[] {
   const order = (item: DriveItem) => (item.isFolder ? 0 : 1);
   return [...items].sort(
     (left, right) => order(left) - order(right) || left.name.localeCompare(right.name),

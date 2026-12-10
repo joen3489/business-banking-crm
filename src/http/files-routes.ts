@@ -5,7 +5,7 @@ import { DEAL_FOLDER_SUBFOLDERS } from '../domain/vocab.ts';
 import { AppError } from '../errors.ts';
 import { filesEnabled } from '../mail/consent.ts';
 import { FilesError } from '../microsoft/files.ts';
-import type { DriveItem, FilesClient } from '../microsoft/files.ts';
+import type { DriveItem } from '../microsoft/files.ts';
 import {
   MAX_UPLOAD_BYTES,
   dealFolderName,
@@ -13,10 +13,20 @@ import {
   safeName,
   uploadFile,
 } from '../microsoft/files-write.ts';
-import { viewerFiles } from '../microsoft/viewer.ts';
-import { folderLink, loadFilesState, locate, viewerMessage } from './files-data.ts';
+import { folderLink, insideFolder, loadFilesState, locate } from './files-data.ts';
+import {
+  declaredFileSize,
+  parentPath,
+  plainly,
+  readUploadFile,
+  requireClient,
+  requireEnabled,
+} from './files-support.ts';
 import type { FolderLink, FolderObject } from './files-data.ts';
+import { handoffRoutes, handoffStrip } from './files-handoff.ts';
 import { readForm, redirect } from './forms.ts';
+import { libraryRoutes } from './library-routes.ts';
+import { shareRoutes } from './share-routes.ts';
 import { html } from './html.ts';
 import { MultipartReader, boundaryOf } from './multipart.ts';
 import { card } from './pages/layout-widgets.ts';
@@ -29,13 +39,6 @@ const OBJECTS: { object: FolderObject; prefix: string; table: string }[] = [
   { object: 'company', prefix: '/companies', table: 'companies' },
   { object: 'contact', prefix: '/contacts', table: 'contacts' },
 ];
-
-const DEFAULT_PARENT = 'CRM Deals';
-
-/** Where the folders go in the banker's OneDrive. */
-function parentPath(): string {
-  return process.env.CRM_MS_FILES_PARENT?.trim() || DEFAULT_PARENT;
-}
 
 /** The Files card for a record page; empty when files are off or the record is missing. */
 export async function filesExtras(
@@ -51,14 +54,21 @@ export async function filesExtras(
   const notice = FILES_NOTICES[url.searchParams.get('files') ?? ''] ?? null;
   const where = { object, recordId };
   try {
+    const handoff = await handoffFor(context, object, recordId);
     const state = await loadFilesState(context, object, recordId);
-    return { files: filesCard(where, state, actor.role !== 'analyst', notice) };
+    return { files: filesCard(where, state, actor.role !== 'analyst', notice, handoff) };
   } catch (error) {
     if (!(error instanceof AppError)) {
       console.error(error);
     }
     return { files: card('Files', html`<p>Files are not available right now.</p>`) };
   }
+}
+
+/** The hand-off strip, drawn (and a finished copy applied) before the folder is listed. */
+async function handoffFor(context: RouteContext, object: FolderObject, recordId: string) {
+  const link = object === 'deal' ? folderLink(context.db, object, recordId) : undefined;
+  return link ? handoffStrip(context, link, recordId) : '';
 }
 
 function folderNameFor(db: DatabaseSync, object: FolderObject, id: string): string {
@@ -81,33 +91,6 @@ function folderNameFor(db: DatabaseSync, object: FolderObject, id: string): stri
     throw new AppError(404, 'Deal not found');
   }
   return dealFolderName(row.company, row.deal);
-}
-
-/** The viewer's own OneDrive client, or a plain refusal in words. */
-async function requireClient(context: RouteContext): Promise<FilesClient> {
-  const viewer = await viewerFiles(context.db, context.auth, context.actor);
-  if (viewer.status !== 'ok') {
-    throw new AppError(400, viewerMessage(viewer.status));
-  }
-  return viewer.client;
-}
-
-/** Runs a OneDrive call, turning its plain failure into a 400 that shows on the form. */
-async function plainly<T>(work: () => Promise<T>): Promise<T> {
-  try {
-    return await work();
-  } catch (error) {
-    if (error instanceof FilesError) {
-      throw new AppError(400, error.message);
-    }
-    throw error;
-  }
-}
-
-function requireEnabled(context: RouteContext): void {
-  if (!filesEnabled(context.auth)) {
-    throw new AppError(404, 'Files are not turned on.');
-  }
 }
 
 type Reference = { object: FolderObject; recordId: string; item: DriveItem };
@@ -211,10 +194,7 @@ async function downloadRoute(context: RouteContext, object: FolderObject) {
   const client = await requireClient(context);
   const address = await plainly(async () => {
     const item = await client.getItem(link.drive_id, itemId);
-    const inside =
-      item.parentId === link.item_id ||
-      (item.parentId !== null && (await locate(client, link, item.parentId)) !== null);
-    if (item.isFolder || !inside) {
+    if (item.isFolder || !(await insideFolder(client, link, item))) {
       throw new FilesError('no-access', 'No access in OneDrive');
     }
     return client.downloadUrl(link.drive_id, itemId);
@@ -226,36 +206,6 @@ async function downloadRoute(context: RouteContext, object: FolderObject) {
 }
 
 type UploadOutcome = string;
-
-/** Reads the form fields that come before the file; the CSRF token must be the first thing checked. */
-async function readUploadFile(context: RouteContext, reader: MultipartReader) {
-  let checked = false;
-  for (;;) {
-    const part = await reader.next();
-    if (!part) {
-      return null;
-    }
-    if (part.fileName !== null) {
-      if (!checked) {
-        throw new AppError(403, 'Invalid CSRF token');
-      }
-      return part;
-    }
-    const value = await reader.text(part);
-    if (part.name === '_csrf') {
-      context.verifyCsrf(value);
-      checked = true;
-    }
-  }
-}
-
-function declaredFileSize(context: RouteContext, reader: MultipartReader, offset: number): number {
-  const total = Number(context.req.headers['content-length']);
-  if (!Number.isInteger(total)) {
-    throw new AppError(411, 'The upload needs a known size.');
-  }
-  return total - offset - reader.trailerBytes;
-}
 
 async function uploadInto(
   context: RouteContext,
@@ -281,6 +231,14 @@ async function uploadInto(
   await uploadFile(client, target, upload.fileName, upload.size, upload.body);
 }
 
+function logUpload(context: RouteContext, link: FolderLink, fileName: string): void {
+  runCommand(context.db, context.actor, {
+    command: 'fileActivity.log',
+    idempotencyKey: crypto.randomUUID(),
+    input: { object: link.object, recordId: link.record_id, action: 'uploaded', fileName },
+  });
+}
+
 async function runUpload(context: RouteContext, link: FolderLink): Promise<UploadOutcome> {
   const boundary = boundaryOf(context.req.headers['content-type']);
   if (!boundary) {
@@ -297,6 +255,7 @@ async function runUpload(context: RouteContext, link: FolderLink): Promise<Uploa
   }
   const folderId = context.url.searchParams.get('folder') ?? '';
   await uploadInto(context, link, folderId, { fileName: file.fileName, size, body: file.body });
+  logUpload(context, link, file.fileName);
   return 'uploaded';
 }
 
@@ -329,7 +288,7 @@ async function uploadRoute(context: RouteContext, object: FolderObject, prefix: 
   return redirect(`${back}?${query.toString()}#files`);
 }
 
-export const filesRoutes: Route[] = OBJECTS.flatMap(({ object, prefix }) => {
+const recordFileRoutes: Route[] = OBJECTS.flatMap(({ object, prefix }) => {
   const at = (verb: string) => `${prefix}/:id/files/${verb}`;
   return [
     {
@@ -365,3 +324,10 @@ export const filesRoutes: Route[] = OBJECTS.flatMap(({ object, prefix }) => {
     },
   ];
 });
+
+export const filesRoutes: Route[] = [
+  ...recordFileRoutes,
+  ...shareRoutes,
+  ...handoffRoutes,
+  ...libraryRoutes,
+];

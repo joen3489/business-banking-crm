@@ -17,6 +17,7 @@ export type ComposeState = {
   body: string;
   templateId: string;
   fileId: string;
+  libraryId: string;
   warnings: string[];
 };
 
@@ -68,10 +69,24 @@ type Inputs = {
   today: string;
   values: URLSearchParams | undefined;
   files: FileChoice[];
+  library: FileChoice[];
+  /** A link to start the body with on the first visit (a share link from the files panel). */
+  insert?: { name: string; webUrl: string };
 };
 
 function field(values: URLSearchParams | undefined, name: string): string {
   return values?.get(name) ?? '';
+}
+
+/** The link a button or a share page asks to put in the body, if any. */
+function pickedLink(inputs: Inputs, state: ComposeState, action: string | null | undefined) {
+  if (action === 'file') {
+    return inputs.files.find((choice) => choice.id === state.fileId);
+  }
+  if (action === 'library') {
+    return inputs.library.find((choice) => choice.id === state.libraryId);
+  }
+  return inputs.values ? undefined : inputs.insert;
 }
 
 /**
@@ -89,6 +104,7 @@ export function composeState(inputs: Inputs): ComposeState {
     body: field(values, 'body'),
     templateId: field(values, 'template'),
     fileId: field(values, 'file'),
+    libraryId: field(values, 'library'),
     warnings: [],
   };
   const action = values?.get('_find');
@@ -99,9 +115,9 @@ export function composeState(inputs: Inputs): ComposeState {
     const merged = mergeValues(db, context, actor, contactId, inputs.today);
     Object.assign(state, applyTemplate(template, merged));
   }
-  const file = inputs.files.find((choice) => choice.id === state.fileId);
-  if (action === 'file' && file) {
-    state.body = `${state.body.trimEnd()}${state.body.trim() ? '\n\n' : ''}${file.name}: ${file.webUrl}\n`;
+  const picked = pickedLink(inputs, state, action);
+  if (picked) {
+    state.body = `${state.body.trimEnd()}${state.body.trim() ? '\n\n' : ''}${picked.name}: ${picked.webUrl}\n`;
   }
   state.warnings = mergeWarnings(state.subject, state.body, context);
   return state;

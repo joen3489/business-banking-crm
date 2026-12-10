@@ -99,6 +99,8 @@ An archived pipeline stage appears under **Archived stages** on its pipeline car
 - Existing folders are not changed. Only folders made afterwards get the new subfolders, though the checklist on any deal follows the current list.
 - A checklist line reads Done when that subfolder holds at least one file.
 
+**Team Library.** Open `/admin/library`, paste the web address of the shared SharePoint library (or one folder in it) and click **Save library**; the page is linked from Team Library as **Library settings**. Everyone then browses it with their own sign-in, so SharePoint permissions decide who sees what; someone without access sees "You don't have access to this folder in SharePoint". Share links follow the setting `CRM_SHARE_SCOPE`: `organization` (the default) or `users` (only named people). Anonymous links are never made.
+
 ## 5. Imports with a dry run
 
 **Goal.** Load companies, contacts, deals, memberships and loans from CSV files, safely.
