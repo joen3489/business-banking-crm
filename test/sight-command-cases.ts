@@ -217,6 +217,8 @@ const runner = 'runner, admin and system sight';
 
 /** Commands that touch no team's work, each with the reason. */
 export const UNSCOPED_COMMANDS: Record<string, string> = {
+  'accessSettings.update': setting,
+  'export.csv': 'a download record carrying the route, filters and row count only',
   'branch.create': setting,
   'branch.rename': setting,
   'branch.archive': setting,

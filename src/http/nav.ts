@@ -90,6 +90,8 @@ const GROUPS: NavGroup[] = [
       link('/admin/holidays', 'Holidays', 'calendar'),
       link('/admin/library', 'Team library', 'sliders'),
       link('/admin/imports', 'Imports', 'archive'),
+      link('/admin/audit', 'Audit report', 'list'),
+      link('/admin/access', 'Access', 'sliders'),
     ],
   },
 ];

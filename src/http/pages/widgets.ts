@@ -346,6 +346,7 @@ export function csvResult(
 ): RouteResult {
   return {
     status: 200,
+    rowCount: Math.max(rows.length - 1, 0),
     type: 'text/csv; charset=utf-8',
     body: rows.map((row) => row.map(csvCell).join(',')).join('\r\n') + '\r\n',
     headers: {

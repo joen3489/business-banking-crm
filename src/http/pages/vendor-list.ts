@@ -7,7 +7,7 @@ import { formatCents } from '../../money.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath, dealPath } from '../paths.ts';
-import { listCard, pageHeader, pill } from './layout-widgets.ts';
+import { csvButton, listCard, pageHeader, pill } from './layout-widgets.ts';
 import { pageOf, pager } from './paging.ts';
 import { longDate, recordIdentity } from './record-layout.ts';
 import { checkboxField, filterActions, selectField, table, vocabOptions } from './widgets.ts';
@@ -87,7 +87,7 @@ export function vendorsPage(db: DatabaseSync, actor: Actor, url: URL, today: str
     'Vendors',
     html`${pageHeader('Vendors', undefined, [
       html`<a class="button small" href="/vendors/orders">Vendor orders</a>`,
-      html`<a class="button small" href="${csvHref('/vendors.csv', url)}">Download CSV</a>`,
+      csvButton(csvHref('/vendors.csv', url)),
     ])}
     ${listCard(html`${table(HEADERS, rows, note, [5, 9, 10])}${pager(slice, url.searchParams)}`, form)}`,
   );
@@ -147,11 +147,7 @@ export function ordersPage(db: DatabaseSync, actor: Actor, url: URL, today: stri
     html`${pageHeader(
       'Vendor orders',
       overdue ? 'Ordered over 21 days ago, not yet received' : '',
-      [
-        html`<a class="button small" href="${csvHref('/vendors/orders.csv', url)}"
-          >Download CSV</a
-        >`,
-      ],
+      [csvButton(csvHref('/vendors/orders.csv', url))],
     )}
     ${listCard(html`${table(ORDER_HEADERS, rows, 'No vendor orders.', [8])}${pager(slice, url.searchParams)}`, form)}`,
   );

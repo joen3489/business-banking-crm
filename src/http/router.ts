@@ -26,6 +26,8 @@ export type RouteResult = {
   /** Binary body; sent as is, and used instead of `body` when present. */
   bodyBytes?: Uint8Array;
   headers?: Record<string, string | string[]>;
+  /** CSV downloads: the data rows sent, so the route layer can record the export. */
+  rowCount?: number;
 };
 
 export function htmlResult(status: number, body: SafeHtml): RouteResult {

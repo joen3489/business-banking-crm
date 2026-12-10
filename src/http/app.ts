@@ -18,6 +18,7 @@ import { configuredToday } from '../dates.ts';
 import { assertCsrf, fillPage } from './csrf.ts';
 import { navCounts } from './nav.ts';
 import { rerenderForm } from './form-errors.ts';
+import { csvDenial, logExport, withCsvPolicyFor } from './export-log.ts';
 import { withScope } from './form-state.ts';
 import { redirect } from './forms.ts';
 import { errorPage, forbiddenPage } from './pages.ts';
@@ -129,7 +130,11 @@ async function guardPost(route: Route, post: PostRequest): Promise<void> {
 function runRoute(route: Route, context: RouteContext): Promise<RouteResult> {
   const { url } = context;
   if (route.method !== 'POST' || isApiPath(url.pathname)) {
-    const scoped = () => route.handler(context);
+    const denied = csvDenial(route, context);
+    if (denied) {
+      return Promise.resolve(denied);
+    }
+    const scoped = async () => logExport(route, context, await route.handler(context));
     return Promise.resolve(withScope(`${url.pathname}${url.search}`, undefined, scoped));
   }
   return Promise.resolve(route.handler(context)).catch((error: unknown) =>
@@ -230,7 +235,7 @@ async function handle(
   const verifyCsrf = csrfVerifier(session);
   const params = match.params;
   const context = { db, actor, auth, session, params, url, readBody, req, verifyCsrf };
-  return runRoute(match.route, context);
+  return withCsvPolicyFor(match.route, context, () => runRoute(match.route, context));
 }
 
 /** The topbar search box shows the query on the results page. */

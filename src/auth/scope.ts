@@ -217,6 +217,8 @@ export const RECORD_TYPES: Record<string, string | null> = {
   sequence_send: 'sequence_sends',
   folder_share: 'folder_shares',
   folder_copy: 'folder_copies',
+  access_settings: null,
+  export: null,
   branch: null,
   calendar_problem: null,
   calendar_sync: null,

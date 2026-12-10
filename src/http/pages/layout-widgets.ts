@@ -1,3 +1,4 @@
+import { csvLinksHidden } from '../export-policy.ts';
 import { SafeHtml, html } from '../html.ts';
 
 export type Tone = 'neutral' | 'warn' | 'good' | 'bad' | 'info';
@@ -95,6 +96,9 @@ export function pill(text: string, tone: Tone = 'neutral'): SafeHtml {
 
 /** The CSV export button: always a small secondary button in the page header's actions. */
 export function csvButton(href: string): SafeHtml {
+  if (csvLinksHidden()) {
+    return html``;
+  }
   return html`<a class="button small" href="${href}">Download CSV</a>`;
 }
 

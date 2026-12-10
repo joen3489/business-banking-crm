@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../auth/actor.ts';
+import { accessCommands } from './access.ts';
 import { branchCreate, branchRename } from './branches.ts';
 import { directoryCommands } from './directory.ts';
 import { membershipCommands } from './memberships.ts';
@@ -70,6 +71,7 @@ export const commandRegistry: CommandRegistry = {
   ...userPreferenceCommands,
   ...redactionCommands,
   ...goalCommands,
+  ...accessCommands,
 };
 
 export function runCommand(db: DatabaseSync, actor: Actor, request: unknown): unknown {

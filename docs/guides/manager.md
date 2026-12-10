@@ -193,3 +193,17 @@ Journeys:
 
 - You set goals only for people and teams in your line. Today shows your team's booked amount against its goal.
 - Snapshots are saved automatically once a week; the first appears after the first Monday run.
+
+## 11. Find who changed a deal
+
+**Goal.** See every change to an amount or owner across deals, and who made it.
+
+**Steps.**
+
+1. Ask an admin to open **Settings**, **Audit report**, or to turn on analyst access if you work from an analyst login. Managers use the report through an admin.
+2. Choose **Field changed**, **Amount** or **Owner**, set the dates and filter. Each row shows the old and new value and the person.
+3. **Download CSV** takes the same rows. Downloads are recorded in the audit report.
+
+**Tips.**
+
+- If your CSV buttons are missing, an admin has turned CSV downloads off for your role.

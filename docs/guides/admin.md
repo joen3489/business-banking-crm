@@ -12,7 +12,8 @@ Journeys:
 6. [Feature switches](#6-feature-switches)
 7. [Health and appearance](#7-health-and-appearance)
 8. [Teams](#8-teams)
-9. [What admins cannot do](#9-what-admins-cannot-do)
+9. [Audit report and export controls](#9-audit-report-and-export-controls)
+10. [What admins cannot do](#10-what-admins-cannot-do)
 
 ## 1. Users and roles
 
@@ -173,7 +174,21 @@ To check the state of mail logging, open **Outlook connections** at `/admin/outl
 
 The CRM refuses account, routing and Social Security numbers and birth dates in any text field. If one was stored before that, open the activity (or the company, contact or deal and its Changes panel), fold out "Redact a field", pick the field and give a reason. The text becomes `[redacted]` on the record and in its history; the redaction itself is logged with your name and the reason. See [sensitive data](../sensitive-data.md).
 
-## 9. What admins cannot do
+## 9. Audit report and export controls
+
+**Goal.** Answer "who changed this, and who downloaded what" for an examiner or a manager.
+
+**Steps.**
+
+1. Open **Settings**, **Audit report**. Filter by dates, user, record type, a record's name or id, the field changed (Owner, Amount and so on) or command. **Exports only** shows CSV downloads; **Admin actions** shows what admins did, including team walls and links in plain words.
+2. Click **Download CSV** to take the filtered result.
+3. Open **Settings**, **Access** to let analysts read the audit report (they see only work in their own team's sight) and to choose which roles may download CSV. Admins always may. A role that may not sees no download buttons and a no-access page on CSV links.
+
+**Tips.**
+
+- Every CSV download, including the audit report's own, is itself an audit entry with its filters and row count.
+
+## 10. What admins cannot do
 
 - Read another banker's mail, subjects, skipped mail or exclusions. Admins see connection status only.
 - Connect or use another person's Outlook. Each banker connects their own.

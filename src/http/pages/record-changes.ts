@@ -47,7 +47,7 @@ const SYSTEM_ACTORS: [prefix: string, name: string][] = [
 ];
 
 type RecordType = 'company' | 'contact' | 'deal';
-type AuditRow = {
+export type AuditRow = {
   at: string;
   actor_id: string;
   actor_name: string | null;
@@ -84,7 +84,7 @@ export function systemActorName(actorId: string): string {
   return SYSTEM_ACTORS.find(([prefix]) => actorId.startsWith(prefix))?.[1] ?? actorId;
 }
 
-type Names = Map<string, string>;
+export type Names = Map<string, string>;
 
 function nameKey(field: string, id: string): string {
   return `${field}:${id}`;
@@ -105,7 +105,7 @@ function referencedIds(row: AuditRow): [field: string, id: string][] {
 }
 
 /** Resolves every referenced name with one IN (…) query per lookup field. */
-function loadNames(db: DatabaseSync, rows: AuditRow[]): Names {
+export function loadNames(db: DatabaseSync, rows: AuditRow[]): Names {
   const idsByField = new Map<string, Set<string>>();
   for (const [field, id] of rows.flatMap(referencedIds)) {
     idsByField.set(field, (idsByField.get(field) ?? new Set()).add(id));
@@ -149,7 +149,7 @@ function parse(json: string | null): Fields | null {
 }
 
 /** "Label: old → new" for each shown field that differs. */
-function diffLines(names: Names, custom: CustomChangeReader, row: AuditRow): string[] {
+export function diffLines(names: Names, custom: CustomChangeReader, row: AuditRow): string[] {
   const before = parse(row.before_json);
   const after = parse(row.after_json);
   if (!before || !after) {
