@@ -3,7 +3,7 @@ import type { Actor } from '../../auth/actor.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { card, listCard, pageHeader, pill, words } from './layout-widgets.ts';
-import { postForm, selectField, table, textField } from './widgets.ts';
+import { checkboxField, postForm, selectField, table, textField } from './widgets.ts';
 import type { Option } from './widgets.ts';
 
 type UserRow = {
@@ -13,6 +13,8 @@ type UserRow = {
   role: string;
   branch_id: string | null;
   branch_name: string | null;
+  unit_id: string;
+  unit_name: string;
   status: string;
   last_sign_in_at: string | null;
   version: number;
@@ -21,9 +23,10 @@ type UserRow = {
 function listUsers(db: DatabaseSync): UserRow[] {
   return db
     .prepare(
-      `SELECT u.id, u.email, u.display_name, u.role, u.branch_id, b.name AS branch_name,
+      `SELECT u.id, u.email, u.display_name, u.role, u.branch_id, b.name AS branch_name, u.unit_id, t.name AS unit_name,
               u.status, u.last_sign_in_at, u.version
        FROM users u LEFT JOIN branches b ON b.id = u.branch_id
+       JOIN units t ON t.id = u.unit_id
        ORDER BY u.display_name COLLATE NOCASE, u.id`,
     )
     .all() as UserRow[];
@@ -36,20 +39,38 @@ function branchOptions(db: DatabaseSync): Option[] {
   return rows.map((row) => [row.id, row.name] as const);
 }
 
-function actionsCell(user: UserRow, branches: Option[]): SafeHtml {
+function teamOptions(db: DatabaseSync): Option[] {
+  const rows = db
+    .prepare('SELECT id, name FROM units WHERE archived_at IS NULL ORDER BY name COLLATE NOCASE')
+    .all() as { id: string; name: string }[];
+  return rows.map((row) => [row.id, row.name] as const);
+}
+
+type Pickers = { branches: Option[]; teams: Option[] };
+
+function actionsCell(user: UserRow, pickers: Pickers): SafeHtml {
   const base = `/admin/users/${encodeURIComponent(user.id)}`;
   const setBranch = postForm(
     `${base}/branch`,
     'Set branch',
-    [selectField('Branch', 'branchId', branches, user.branch_id ?? '', 'No branch')],
+    [selectField('Branch', 'branchId', pickers.branches, user.branch_id ?? '', 'No branch')],
+    user.version,
+  );
+  const setTeam = postForm(
+    `${base}/team`,
+    'Set team',
+    [
+      selectField('Team', 'unitId', pickers.teams, user.unit_id),
+      checkboxField('Move the deals and loans they own', 'moveBook', false),
+    ],
     user.version,
   );
   const toggle = user.status === 'active' ? 'disable' : 'enable';
   const statusForm = postForm(`${base}/${toggle}`, words(toggle), [], user.version);
-  return html`<div class="actions">${setBranch} ${statusForm}</div>`;
+  return html`<div class="actions">${setBranch} ${setTeam} ${statusForm}</div>`;
 }
 
-function userRow(user: UserRow, branches: Option[] | null): SafeHtml {
+function userRow(user: UserRow, pickers: Pickers | null): SafeHtml {
   const signedIn = user.last_sign_in_at
     ? user.last_sign_in_at.slice(0, 16).replace('T', ' ')
     : 'Never';
@@ -58,18 +79,19 @@ function userRow(user: UserRow, branches: Option[] | null): SafeHtml {
     <td>${user.display_name}</td>
     <td>${pill(words(user.role))}</td>
     <td>${user.branch_name ?? ''}</td>
+    <td>${user.unit_name}</td>
     <td>${pill(words(user.status), user.status === 'active' ? 'good' : 'warn')}</td>
     <td>${signedIn}</td>
-    ${branches ? html`<td>${actionsCell(user, branches)}</td>` : ''}
+    ${pickers ? html`<td>${actionsCell(user, pickers)}</td>` : ''}
   </tr>`;
 }
 
 /** Everyone who has signed in. Managers read it; admins also change branch and status. */
 export function usersPage(db: DatabaseSync, actor: Actor): SafeHtml {
   const isAdmin = actor.role === 'admin';
-  const branches = isAdmin ? branchOptions(db) : null;
-  const headers = ['Email', 'Name', 'Role', 'Branch', 'Status', 'Last sign-in'];
-  const rows = listUsers(db).map((user) => userRow(user, branches));
+  const pickers = isAdmin ? { branches: branchOptions(db), teams: teamOptions(db) } : null;
+  const headers = ['Email', 'Name', 'Role', 'Branch', 'Team', 'Status', 'Last sign-in'];
+  const rows = listUsers(db).map((user) => userRow(user, pickers));
   return layout(
     'Users',
     html`${pageHeader(

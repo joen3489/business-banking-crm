@@ -31,12 +31,13 @@ The `roles` claim maps `CRM.Admin`, `CRM.Manager`, `CRM.Banker` and `CRM.Analyst
 
 The `oid` claim identifies the user. `user.signIn` runs through the command gateway as the system actor `system:sign-in`, so it is audited, and only that actor may run it. It finds the user by `entra_oid`; on a first sign-in it claims a pre-provisioned `users` row with the same email only when that row has no `entra_oid`, and otherwise creates the user. A bound `entra_oid` is never rebound. Every sign-in refreshes email (`preferred_username`, else `email`, lowercased), name, role from the claim, and `last_sign_in_at`. A `disabled` user is refused even with a valid role. An email that already belongs to a row bound to another `oid` (a new `oid` signing in with it, or an email change that collides) is refused with a plain page, "This email is already linked to another Microsoft account; ask an admin." (409), and creates no session.
 
-Commands (admins only): `user.setBranch`, `user.disable` (also deletes the user's sessions, pauses the user's Outlook connection with the reason "User disabled" and deletes its tokens and delta links, with its own audit entry; an admin cannot disable themselves) and `user.enable`.
+Commands (admins only): `user.setBranch`, `user.setUnit` (home team; see `docs/teams.md`), `user.disable` (also deletes the user's sessions, pauses the user's Outlook connection with the reason "User disabled" and deletes its tokens and delta links, with its own audit entry; an admin cannot disable themselves) and `user.enable`.
 
 ## Pages
 
-- `/admin/users` (managers and admins see it; admins change it): email, name, role, branch, status, last sign-in. Roles are read-only here and managed in Entra.
+- `/admin/users` (managers and admins see it; admins change it): email, name, role, branch, team, status, last sign-in. Roles are read-only here and managed in Entra.
 - `/admin/branches` (managers and admins see it; admins add, rename, archive and restore), using `branch.create`, `branch.rename`, `branch.archive` and `branch.restore` (versioned, admins). An archived branch leaves the branch pickers and `user.setBranch` refuses it; users that already hold it keep it. Archived branches list last, tagged Archived.
+- `/admin/teams` (admins only): the team tree, walls and links; see `docs/teams.md`.
 
 ## Entra app registration
 

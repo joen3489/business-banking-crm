@@ -241,6 +241,8 @@ export const RECORD_TYPES: Record<string, string | null> = {
   pipeline_stage: null,
   referral_source: null,
   saved_report: null,
+  unit: null,
+  unit_link: null,
   user: null,
   user_preference: null,
   vendor: null,

@@ -1,10 +1,11 @@
 import { customFieldRoutes } from './custom-field-routes.ts';
 import { page, redirect, runForm } from './forms.ts';
+import type { FieldSpec } from './forms.ts';
 import { choiceListsPage } from './pages/choices.ts';
 import { branchesPage, usersPage } from './pages/users.ts';
 import type { Route, RouteContext } from './router.ts';
 
-function userAction(command: string, spec: Record<string, 'text'>) {
+function userAction(command: string, spec: FieldSpec) {
   return async (context: RouteContext) => {
     await runForm(context, command, spec, { id: context.params.id });
     return redirect('/admin/users');
@@ -78,6 +79,12 @@ export const adminRoutes: Route[] = [
     pattern: '/admin/users/:id/branch',
     access: 'admin',
     handler: userAction('user.setBranch', { branchId: 'text' }),
+  },
+  {
+    method: 'POST',
+    pattern: '/admin/users/:id/team',
+    access: 'admin',
+    handler: userAction('user.setUnit', { unitId: 'text', moveBook: 'flag' }),
   },
   {
     method: 'POST',

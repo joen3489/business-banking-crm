@@ -149,3 +149,22 @@ Mail sync, calendar sync, the sequence runner, vendor review runner, concept int
 - `test/gateway-sight.test.ts`: a North banker's `deal.update` on an East deal is 404 with no audit row, no receipt and no change; the backstop; `handsOff`.
 - `test/schema.test.ts`: the root unit and the stamping and move triggers.
 - `test/sight-harness.ts`: `buildTeams()` (open teams North and South, walled team East, each with an owner and one deal on the same company, built with direct SQL), `addUnit`, `addLink`, `addMember`, `crawl(db, actor, paths)` (GET pages over HTTP as a signed-in actor) and `unguardedSql(db, action)` (every statement that touches a scoped table without a `/*sight:` marker). A module test crawls a viewer's pages, changes work in another team, crawls again, and asserts the bytes are equal.
+
+## Teams admin
+
+Admins manage the tree at `/admin/teams` (Settings, Teams). Managers and below get the no-access page. The page lists every team in tree order with its active people, a **Walled** or **Archived** tag, and per team: rename, move under another team, a wall checkbox, add a team beneath it and archive (restore for an archived one). The top team can only be renamed and given sub-teams. Below the tree, links between two teams are listed with a remove button, and one form makes a share or block (saving a pair that already has a link changes its effect).
+
+`/admin/users` has a Team column for managers and, for admins, a "Set team" form with a tick box "Move the deals and loans they own".
+
+Commands, all admin only and audited (record types `unit`, `unit_link`, `user`):
+
+| Command | Rule |
+| --- | --- |
+| `unit.create { name, parentId }` | Parent exists and is not archived. At most 6 levels, counting the top team as level 1. Sibling names are unique ignoring case (409). |
+| `unit.rename { id, name }` | Versioned. |
+| `unit.move { id, parentId }` | Not the top team. Not under itself or one of its own sub-teams. The moved subtree must fit in 6 levels. Records keep their `unit_id`; sight follows the new position on the next request. |
+| `unit.setSegregated { id, segregated }` | Not the top team (400): it is the commons. |
+| `unit.archive` / `unit.restore` | Archive is refused (409) while the team holds an active user or an unarchived sub-team, and for the top team. Restore needs an unarchived parent. Archived teams stay in the tree and their records stay visible by the same rule. |
+| `unitLink.set { unitAId, unitBId, effect }` | `share` or `block`. The two teams must differ and neither may be an ancestor of the other (400). One link per pair, stored with the lower id first. |
+| `unitLink.remove { id }` | Versioned; the row is deleted. |
+| `user.setUnit { id, unitId, moveBook }` | Target exists and is not archived; 409 when already there. The person's prospect lists, personal sequences, enrollments without a deal and open tasks with no deal or loan always move with them. Only with `moveBook` do the deals they own and loans they are officer of move too (each with its own audit row; a deal's tasks, activities, enrollments and folder follow by trigger). Declared `handsOff`. |

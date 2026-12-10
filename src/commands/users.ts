@@ -105,6 +105,66 @@ export const userSetBranch = defineCommand({
   },
 });
 
+type UnitMember = Row & { unit_id: string };
+
+/** Personal items always follow their person to the new team; no audit row of their own. */
+function movePersonalItems(db: DatabaseSync, userId: string, unitId: string, now: string): void {
+  const personal: [string, string][] = [
+    ['prospect_lists', 'owner_user_id = ?'],
+    ['sequences', "scope = 'personal' AND owner_user_id = ?"],
+    ['sequence_enrollments', 'enrolled_by = ? AND deal_id IS NULL'],
+    ['tasks', "status = 'open' AND deal_id IS NULL AND loan_id IS NULL AND owner_id = ?"],
+  ];
+  for (const [table, where] of personal) {
+    db.prepare(
+      `UPDATE ${table} SET unit_id = ?, version = version + 1, updated_at = ?
+       WHERE unit_id <> ? AND ${where}`,
+    ).run(unitId, now, unitId, userId);
+  }
+}
+
+/** Moves the deals a user owns and the loans they are officer of; each gets its own audit row. */
+function moveBook(db: DatabaseSync, userId: string, unitId: string, now: string): AuditEntry[] {
+  const book: [string, string, string][] = [
+    ['deals', 'deal', 'owner_id'],
+    ['loans', 'loan', 'officer_id'],
+  ];
+  const related: AuditEntry[] = [];
+  for (const [table, type, column] of book) {
+    const rows = db
+      .prepare(`SELECT * FROM ${table} WHERE ${column} = ? AND unit_id <> ?`)
+      .all(userId, unitId) as UnitMember[];
+    for (const before of rows) {
+      updateRow(db, table, before.id, now, { unit_id: unitId });
+      const { recordId, after } = reload(db, table, type, before.id, before);
+      related.push({ recordType: type, recordId, before, after });
+    }
+  }
+  return related;
+}
+
+/** Puts a person in a team. `moveBook` also hands over the deals and loans they own. */
+export const userSetUnit = defineCommand({
+  schema: z.strictObject({ id: idField, unitId: idField, moveBook: z.boolean().default(false) }),
+  roles: ADMIN_ONLY,
+  currentVersion: versionOf('users'),
+  handsOff: true,
+  handler: ({ db, input, now }) => {
+    const before = requireRow<UnitMember>(db, 'users', input.id, 'User');
+    const unit = findRow<{ archived_at: string | null }>(db, 'units', input.unitId);
+    if (!unit || unit.archived_at) {
+      throw new AppError(400, 'Choose a team that exists and is not archived');
+    }
+    if (before.unit_id === input.unitId) {
+      throw new AppError(409, 'This person is already in that team');
+    }
+    updateRow(db, 'users', before.id, now, { unit_id: input.unitId });
+    movePersonalItems(db, before.id, input.unitId, now);
+    const related = input.moveBook ? moveBook(db, before.id, input.unitId, now) : [];
+    return { ...reload(db, 'users', 'user', before.id, before), related };
+  },
+});
+
 const statusSchema = z.strictObject({ id: idField });
 
 /** A disabled user's mailbox stops syncing: the connection is paused and its secrets are deleted. */
@@ -165,6 +225,7 @@ export const userCommands = {
   ...branchArchiveCommands,
   'user.signIn': userSignIn,
   'user.setBranch': userSetBranch,
+  'user.setUnit': userSetUnit,
   'user.disable': userDisable,
   'user.enable': userEnable,
 };
