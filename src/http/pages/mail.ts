@@ -53,7 +53,10 @@ const RULES = html`<ul class="outlook-rules">
     as "CRM private", addresses and domains you exclude, and anything mentioning an account or
     routing number, a Social Security number or a date of birth.
   </li>
-  <li>The CRM can read your mail. It cannot send, change or delete anything in your mailbox.</li>
+  <li>
+    The CRM never changes or deletes anything in your mailbox. It sends only when you press Send or
+    enroll a contact in a sequence, and only when your administrator has turned sending on.
+  </li>
   <li>You can disconnect at any time. That deletes the saved sign-in and stops logging.</li>
 </ul>`;
 
