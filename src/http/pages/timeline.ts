@@ -360,7 +360,9 @@ export function timelineCard(
   const query = view.showHidden ? '&hidden=1' : `&show=${view.mode}`;
   const older = found.length > limit ? olderLink(base, shown[shown.length - 1]!, query) : '';
   const controls = [
-    (WRITERS as readonly string[]).includes(options.actor.role) ? logForms(key, id) : '',
+    (WRITERS as readonly string[]).includes(options.actor.role)
+      ? logForms(db, options.actor, key, id)
+      : '',
     isManager(options.actor) ? filterLinks(base, view.showHidden) : '',
     view.hasHistory ? showChips(base, view.mode) : '',
   ];

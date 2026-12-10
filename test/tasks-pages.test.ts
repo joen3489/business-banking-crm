@@ -16,7 +16,7 @@ import {
   todaySections,
 } from '../src/http/pages/panels.ts';
 import { dealsAttentionSection, teamPipelineSection } from '../src/http/pages/today-deals.ts';
-import { myTasksSection, statTilesSection } from '../src/http/pages/today-sections.ts';
+import { statTilesSection } from '../src/http/pages/today-sections.ts';
 import { ANALYST, BANKER, MANAGER, OTHER_BANKER, freshDatabase, run } from './helpers.ts';
 import { addCompany, addContact } from './loan-fixtures.ts';
 
@@ -168,26 +168,6 @@ test('the Today tiles show the signed-in user figures', () => {
   assert.match(tiles, /\$200,000/);
 });
 
-test('My tasks shows overdue and the next 7 days, at most 12, with Done buttons', () => {
-  const { db } = seed();
-  task(db, BANKER, 'Overdue one', { dueOn: '2026-12-01' });
-  task(db, BANKER, 'In a week', { dueOn: '2026-12-16' });
-  task(db, BANKER, 'Too far', { dueOn: '2026-12-17' });
-  task(db, BANKER, 'Undated');
-  task(db, OTHER_BANKER, 'Theirs', { dueOn: TODAY });
-  const html = myTasksSection(db, BANKER, TODAY).toString();
-  assert.match(html, /Overdue one/);
-  assert.match(html, /In a week/);
-  assert.doesNotMatch(html, /Too far|Undated|Theirs/);
-  assert.match(html, /Done<\/button>/);
-  for (let index = 0; index < 15; index += 1) {
-    task(db, BANKER, `Bulk ${index}`, { dueOn: TODAY });
-  }
-  const crowded = myTasksSection(db, BANKER, TODAY).toString();
-  assert.equal(crowded.match(/<li>/g)?.length, 12);
-  assert.match(myTasksSection(db, ANALYST, TODAY).toString(), /Nothing is due/);
-});
-
 test('Deals needing attention gives each reason and skips healthy or others deals', () => {
   const { db, company } = seed();
   const stamp = (id: string, change: string, ...values: string[]) =>
@@ -224,7 +204,7 @@ test('Deals needing attention gives each reason and skips healthy or others deal
   assert.match(html, /Quiet deal[\s\S]*?No activity yet/);
   assert.match(html, /Stuck deal[\s\S]*?In stage 69 days/);
   assert.doesNotMatch(html, /Healthy deal|Far close|Their past close|Active deal/);
-  assert.equal(dealsAttentionSection(db, ANALYST, TODAY), '');
+  assert.match(dealsAttentionSection(db, ANALYST, TODAY).toString(), /none right now/);
 });
 
 test('Team pipeline is for managers only and links Unassigned', () => {
@@ -242,13 +222,13 @@ test('Team pipeline is for managers only and links Unassigned', () => {
 
 test('Today registers the sections in order, with the badge and manager section by role', async () => {
   const { db } = seed();
-  assert.equal(todaySections.length, 5);
+  assert.equal(todaySections.length, 7);
   task(db, BANKER, 'Overdue chore', { dueOn: addDays(configuredToday(), -2) });
   const banker = await get(db, BANKER, '/');
   assert.equal(banker.status, 200);
   assert.match(banker.body, /Overdue chore/);
   assert.match(banker.body, /class="badge">1</);
-  assert.ok(banker.body.indexOf('Open deals') < banker.body.indexOf('My tasks'));
+  assert.ok(banker.body.indexOf('Open deals') < banker.body.indexOf('Overdue (1)'));
   assert.doesNotMatch(banker.body, /Team pipeline/);
   assert.match((await get(db, MANAGER, '/')).body, /Team pipeline/);
   assert.doesNotMatch((await get(db, OTHER_BANKER, '/')).body, /Overdue chore|class="badge"/);

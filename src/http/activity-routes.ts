@@ -1,5 +1,5 @@
 import { MANAGERS } from '../commands/shared.ts';
-import { page, redirect, runForm } from './forms.ts';
+import { page, readForm, redirect, runForm } from './forms.ts';
 import type { FieldSpec } from './forms.ts';
 import { activityPage } from './pages/activity.ts';
 import { activityPath, linkedRecords } from './pages/timeline.ts';
@@ -19,6 +19,9 @@ const LOG_SPEC: FieldSpec = {
   contactId: 'text',
   dealId: 'text',
   loanId: 'text',
+  followUpWhen: 'text',
+  followUpDate: 'text',
+  followUpTitle: 'text',
 };
 const LINK_SPEC: FieldSpec = {
   companyId: 'text',
@@ -28,7 +31,12 @@ const LINK_SPEC: FieldSpec = {
 };
 
 async function logActivity(context: RouteContext) {
-  const { id } = await runForm(context, 'activity.log', LOG_SPEC, { kind: context.params.kind });
+  const form = await readForm(context);
+  const completeTaskIds = form.getAll('completeTaskId');
+  const { id } = await runForm(context, 'activity.log', LOG_SPEC, {
+    kind: context.params.kind,
+    completeTaskIds,
+  });
   const first = linkedRecords(context.db, [id])[0];
   return redirect(first ? `${first.path}#timeline` : '/');
 }

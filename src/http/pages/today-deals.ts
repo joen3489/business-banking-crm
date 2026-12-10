@@ -7,7 +7,7 @@ import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath, dealPath } from '../paths.ts';
 import { card, pill } from './layout-widgets.ts';
-import { daysUntil } from './record-layout.ts';
+import { daysUntil, emptyRow } from './record-layout.ts';
 import { moneyCell, table } from './widgets.ts';
 
 const ATTENTION_LIMIT = 10;
@@ -101,7 +101,7 @@ export function dealsAttentionSection(db: DatabaseSync, actor: Actor, today: str
     .sort((left, right) => right.reasons.length - left.reasons.length)
     .slice(0, ATTENTION_LIMIT);
   if (flagged.length === 0) {
-    return '';
+    return emptyRow('Deals needing attention: none right now.');
   }
   const items = flagged.map(
     ({ deal, reasons }) =>
@@ -117,7 +117,7 @@ export function dealsAttentionSection(db: DatabaseSync, actor: Actor, today: str
       </li>`,
   );
   return card(
-    'Deals needing attention',
+    `Deals needing attention (${flagged.length})`,
     html`<ul class="attention">
       ${items}
     </ul>`,

@@ -9,7 +9,12 @@ import { companyMembershipPanel, contactMembershipPanel } from './membership-pan
 import { keyDatesSection } from './key-dates.ts';
 import { companyReferralPanel, dealReferralPanel } from './referral-panels.ts';
 import { dealsAttentionSection, teamPipelineSection } from './today-deals.ts';
-import { myTasksSection, statTilesSection } from './today-sections.ts';
+import {
+  dueTodaySection,
+  overdueSection,
+  statTilesSection,
+  upcomingSection,
+} from './today-sections.ts';
 import {
   companyTasksPanel,
   contactTasksPanel,
@@ -57,8 +62,10 @@ export type TodaySection = (db: DatabaseSync, actor: Actor, today: string) => Sa
 
 export const todaySections: TodaySection[] = [
   statTilesSection,
-  myTasksSection,
+  overdueSection,
+  dueTodaySection,
   dealsAttentionSection,
-  teamPipelineSection,
+  upcomingSection,
   keyDatesSection,
+  teamPipelineSection,
 ];

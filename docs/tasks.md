@@ -11,6 +11,7 @@ Every staff role may call every task command; the handler decides on the task.
 | `task.create` | all staff, analysts included | `title`, `type` (default other), `priority` (default normal), `ownerId` (default the actor; disabled users refused), `dueOn`, `notes`, and any of `companyId`, `contactId`, `dealId`, `loanId`. A deal also fills its company when none is given; a loan fills its borrower. |
 | `task.update` | owner, creator, managers | Versioned. Open tasks only: title, type, priority, due date, notes. |
 | `task.complete` | owner, creator, managers | Versioned. With `logActivity`, a call, email or follow-up task that links a record also inserts a note (`insertActivity`) on the same records with the task title and notes. Analysts cannot log activity; other types or unlinked tasks are refused. |
+| `task.snooze` | owner, creator, managers | Versioned. `until` is `tomorrow` or `next_week`; the due date moves to that business day (a weekend lands on Monday). Open tasks only. |
 | `task.cancel`, `task.reopen` | owner, creator, managers | Versioned. Cancel needs an open task; reopen a done or cancelled one. |
 | `task.reassign` | managers, or the owner handing over their own task | Versioned. Open tasks only, to an active user. |
 
@@ -28,6 +29,6 @@ An "Open tasks" panel with a quick-add form sits before the timeline on company,
 
 ## Today
 
-Sections in `todaySections`, in order: stat tiles for the signed-in user (open deals and amount, weighted pipeline, deals won this month, overdue tasks, due today); My tasks (overdue or due within 7 days, at most 12); Deals needing attention (the user's open deals expected to close in the past or within 14 days, with no linked activity for 21 days or none since creation, or in stage over 30 days; at most 10, each with its reasons); for managers, Team pipeline (open deals by owner with count, amount and weighted amount, Unassigned linking to `/deals?owner=unassigned`); then key dates.
+Sections in `todaySections`, in order: stat tiles for the signed-in user; Overdue (the user's open tasks due before today, oldest first); Due today; Deals needing attention (the user's open deals expected to close in the past or within 14 days, with no linked activity for 21 days or none since creation, or in stage over 30 days; at most 10, each with its reasons); Upcoming this week (due in the next 7 days); Key dates (the next 30 days, linking to `/key-dates?owner=mine`); and for managers, Team pipeline. Section headers show counts; a section with nothing in it is one line (`emptyRow`). Each task row has Done, a Snooze select (tomorrow, next week) and links to its records; both return to Today. Only the signed-in user's own tasks appear.
 
 The sidebar Tasks badge counts the user's open tasks due before today (`navCounts`).

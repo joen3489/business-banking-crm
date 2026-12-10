@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { CALL_OUTCOMES, vocabField } from '../domain/vocab.ts';
 import { AppError } from '../errors.ts';
+import { followUpEntries, followUpFields } from './follow-up.ts';
 import { defineCommand } from './gateway.ts';
 import type { CommandRegistry, HandlerOutcome } from './gateway.ts';
 import {
@@ -112,6 +113,7 @@ const logSchema = z
     contactId: optionalId,
     dealId: optionalId,
     loanId: optionalId,
+    ...followUpFields,
   })
   .refine((input) => input.subject || input.body, {
     message: 'Enter a subject or some notes',
@@ -125,7 +127,7 @@ const logSchema = z
 export const activityLog = defineCommand({
   schema: logSchema,
   roles: WRITERS,
-  handler: ({ db, actor, input, now }) => {
+  handler: ({ db, actor, input, now, registry }) => {
     checkKindFields(input.kind, input);
     const id = insertActivity(db, actor, now, {
       ...input,
@@ -133,7 +135,8 @@ export const activityLog = defineCommand({
       linkSource: 'manual',
     });
     const after = requireRow<Row>(db, 'activities', id, 'Activity');
-    return { ...outcome('activity', id, null, after), related: linkAudit(db, id) };
+    const tasks = followUpEntries({ db, actor, now, registry }, input);
+    return { ...outcome('activity', id, null, after), related: [...linkAudit(db, id), ...tasks] };
   },
 });
 

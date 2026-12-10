@@ -83,6 +83,7 @@ export const taskRoutes: Route[] = [
   },
   taskAction('update', UPDATE_FIELDS),
   taskAction('complete', { logActivity: 'flag' }, true),
+  taskAction('snooze', { until: 'text' }, true),
   taskAction('cancel', {}),
   taskAction('reopen', {}),
   taskAction('reassign', { ownerId: 'text' }),

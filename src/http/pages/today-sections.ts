@@ -1,18 +1,21 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { mayManageTask } from '../../commands/tasks.ts';
 import { addDays } from '../../domain/key-dates.ts';
 import { formatCents } from '../../money.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { taskPath } from '../paths.ts';
 import { card, statTiles } from './layout-widgets.ts';
+import { emptyRow } from './record-layout.ts';
+import { postForm, selectField } from './widgets.ts';
+import type { Option } from './widgets.ts';
 import { openDealTotals, wonThisMonth } from './today-deals.ts';
 import { OPEN_ORDER, TASK_SELECT } from './task-data.ts';
 import type { TaskListRow } from './task-data.ts';
 import { completeForm, dueCell, relatedLinks } from './task-widgets.ts';
 
-const MY_TASKS_LIMIT = 12;
-const MY_TASKS_DAYS = 7;
+const UPCOMING_DAYS = 7;
 
 function taskCounts(db: DatabaseSync, ownerId: string, today: string) {
   return db
@@ -49,33 +52,83 @@ export function statTilesSection(db: DatabaseSync, actor: Actor, today: string):
   ]);
 }
 
-/** The user's open tasks that are overdue or due within a week, soonest first. */
-export function myTasksSection(db: DatabaseSync, actor: Actor, today: string): SafeHtml {
+const SNOOZE_OPTIONS: Option[] = [
+  ['tomorrow', 'Tomorrow'],
+  ['next_week', 'Next week'],
+];
+
+function snoozeForm(task: TaskListRow, actor: Actor): SafeHtml | '' {
+  if (!mayManageTask(actor, task)) {
+    return '';
+  }
+  return html`<div class="snooze-form">
+    ${postForm(
+      taskPath(task.id, '/snooze'),
+      'Snooze',
+      [selectField('Snooze until', 'until', SNOOZE_OPTIONS, 'tomorrow')],
+      task.version,
+      { small: true },
+    )}
+  </div>`;
+}
+
+function queueRow(task: TaskListRow, actor: Actor, today: string): SafeHtml {
+  return html`<li>
+    ${completeForm(task, actor)}
+    <span class="attention-text"
+      ><a class="attention-title" href="${taskPath(task.id)}">${task.title}</a>
+      <div class="sub">${relatedLinks(task)}</div></span
+    >
+    ${dueCell(task, today)} ${snoozeForm(task, actor)}
+  </li>`;
+}
+
+type Queue = { title: string; empty: string; where: string; params: string[] };
+
+function queueSection(db: DatabaseSync, actor: Actor, today: string, queue: Queue): SafeHtml {
   const tasks = db
     .prepare(
-      `${TASK_SELECT} WHERE t.status = 'open' AND t.owner_id = ? AND t.due_on <= ?
-       ${OPEN_ORDER} LIMIT ${MY_TASKS_LIMIT}`,
+      `${TASK_SELECT} WHERE t.status = 'open' AND t.owner_id = ? AND ${queue.where} ${OPEN_ORDER}`,
     )
-    .all(actor.id, addDays(today, MY_TASKS_DAYS)) as TaskListRow[];
-  const items = tasks.map(
-    (task) =>
-      html`<li>
-        ${completeForm(task, actor)}
-        <span class="attention-text"
-          ><a class="attention-title" href="${taskPath(task.id)}">${task.title}</a>
-          <div class="sub">${relatedLinks(task)}</div></span
-        >
-        ${dueCell(task, today)}
-      </li>`,
-  );
-  const body = items.length
-    ? html`<ul class="attention">
-        ${items}
-      </ul>`
-    : html`<p class="muted">Nothing is due in the next week.</p>`;
+    .all(actor.id, ...queue.params) as TaskListRow[];
+  if (tasks.length === 0) {
+    return emptyRow(queue.empty);
+  }
+  const items = tasks.map((task) => queueRow(task, actor, today));
   return card(
-    'My tasks',
-    html`${body}
-      <p class="card-link"><a href="/tasks">All tasks</a></p>`,
+    `${queue.title} (${tasks.length})`,
+    html`<ul class="attention">
+      ${items}
+    </ul>`,
   );
+}
+
+/** The user's open tasks due before today, oldest first. */
+export function overdueSection(db: DatabaseSync, actor: Actor, today: string): SafeHtml {
+  return queueSection(db, actor, today, {
+    title: 'Overdue',
+    empty: 'Overdue: nothing is overdue.',
+    where: 't.due_on < ?',
+    params: [today],
+  });
+}
+
+/** The user's open tasks due today. */
+export function dueTodaySection(db: DatabaseSync, actor: Actor, today: string): SafeHtml {
+  return queueSection(db, actor, today, {
+    title: 'Due today',
+    empty: 'Due today: nothing is due today.',
+    where: 't.due_on = ?',
+    params: [today],
+  });
+}
+
+/** The user's open tasks due in the next seven days, soonest first. */
+export function upcomingSection(db: DatabaseSync, actor: Actor, today: string): SafeHtml {
+  return queueSection(db, actor, today, {
+    title: 'Upcoming this week',
+    empty: 'Upcoming this week: nothing is due in the next week.',
+    where: 't.due_on > ? AND t.due_on <= ?',
+    params: [today, addDays(today, UPCOMING_DAYS)],
+  });
 }

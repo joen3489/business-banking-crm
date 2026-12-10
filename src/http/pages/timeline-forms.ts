@@ -1,7 +1,10 @@
+import type { DatabaseSync } from 'node:sqlite';
+import type { Actor } from '../../auth/actor.ts';
 import type { LinkKey } from '../../commands/activities.ts';
 import { CALL_OUTCOMES } from '../../domain/vocab.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
+import { followUpBlock, priorFollowUps } from './follow-up-form.ts';
 import { addDetails } from './record-layout.ts';
 import { postForm, selectField, textAreaField, textField, vocabOptions } from './widgets.ts';
 import type { Option } from './widgets.ts';
@@ -47,20 +50,44 @@ export function activityFields(
   return fields;
 }
 
-function logForm(kind: LogKind, key: LinkKey, recordId: string): SafeHtml {
+/** The call outcome the actor records most often; Connected until they have logged one. */
+function commonOutcome(db: DatabaseSync, actor: Actor): string {
+  const row = db
+    .prepare(
+      `SELECT call_outcome FROM activities
+       WHERE kind = 'call' AND call_outcome IS NOT NULL AND created_by = ?
+       GROUP BY call_outcome ORDER BY count(*) DESC, call_outcome LIMIT 1`,
+    )
+    .get(actor.id) as { call_outcome: string } | undefined;
+  return row?.call_outcome ?? 'connected';
+}
+
+type LogContext = { db: DatabaseSync; actor: Actor; key: LinkKey; recordId: string };
+
+function logForm(kind: LogKind, context: LogContext): SafeHtml {
+  const { db, actor, key, recordId } = context;
   const action = `/activities/log/${kind}`;
   const target = html`<input type="hidden" name="${key}" value="${recordId}" />`;
+  const defaults = {
+    occurredAt: new Date().toISOString().slice(0, 16),
+    callOutcome: commonOutcome(db, actor),
+    direction: 'outbound',
+  };
+  const prior = key === 'dealId' ? priorFollowUps(db, actor, recordId) : [];
   return addDetails({
     id: `log-${kind}`,
     summary: `Log a ${kind}`,
     formAction: action,
-    body: postForm(action, `Log ${kind}`, [target, ...activityFields(kind)]),
+    body: postForm(action, `Log ${kind}`, [
+      target,
+      ...activityFields(kind, defaults),
+      followUpBlock(prior),
+    ]),
   });
 }
 
 /** The three log forms at the top of a record's timeline, posting with the record prefilled. */
-export function logForms(key: LinkKey, recordId: string): SafeHtml {
-  return html`<div class="timeline-log">
-    ${LOG_KINDS.map((kind) => logForm(kind, key, recordId))}
-  </div>`;
+export function logForms(db: DatabaseSync, actor: Actor, key: LinkKey, recordId: string) {
+  const context = { db, actor, key, recordId };
+  return html`<div class="timeline-log">${LOG_KINDS.map((kind) => logForm(kind, context))}</div>`;
 }

@@ -78,7 +78,7 @@ test('the Today section lists my next 30 days, at most ten, with a link to key d
   assert.doesNotMatch(mine, /Birch/);
   const theirs = keyDatesSection(db, OTHER_BANKER, TODAY).toString();
   assert.doesNotMatch(theirs, /2026-11-01|Nov 1, 2026/);
-  assert.equal(keyDatesSection(freshDatabase(), BANKER, TODAY), '');
+  assert.match(keyDatesSection(freshDatabase(), BANKER, TODAY).toString(), /none in the next 30/);
   const crowded = freshDatabase();
   const company = addCompany(crowded, 'Many');
   for (let index = 0; index < 12; index += 1) {

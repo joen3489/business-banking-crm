@@ -5,7 +5,7 @@ import type { KeyDate, KeyDateKind } from '../../domain/key-dates.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { card, listCard, pageHeader, pill } from './layout-widgets.ts';
-import { daysUntil, longDate } from './record-layout.ts';
+import { daysUntil, emptyRow, longDate } from './record-layout.ts';
 import { filterActions, selectField, table } from './widgets.ts';
 import type { Option } from './widgets.ts';
 
@@ -97,7 +97,7 @@ export function keyDatesSection(db: DatabaseSync, actor: Actor, today: string): 
     upcomingOnly: true,
   });
   if (dates.length === 0) {
-    return '';
+    return emptyRow('Key dates: none in the next 30 days.');
   }
   const items = dates.slice(0, TODAY_LIMIT).map(
     (date) =>
@@ -111,7 +111,7 @@ export function keyDatesSection(db: DatabaseSync, actor: Actor, today: string): 
   );
   const more = html`<p class="card-link"><a href="/key-dates?owner=mine">All key dates</a></p>`;
   return card(
-    'Key dates',
+    `Key dates (${dates.length})`,
     html`<ul class="attention">
         ${items}
       </ul>

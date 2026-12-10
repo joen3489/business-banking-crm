@@ -1,6 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import type { Actor } from '../auth/actor.ts';
+import { configuredDateOf } from '../dates.ts';
+import { followUpDue } from '../domain/follow-up.ts';
 import { TASK_TYPES, vocabField } from '../domain/vocab.ts';
 import { AppError } from '../errors.ts';
 import { insertActivity, linkAudit } from './activities.ts';
@@ -226,6 +228,20 @@ const complete = defineCommand({
   },
 });
 
+const snooze = defineCommand({
+  schema: z.strictObject({ id: idField, until: z.enum(['tomorrow', 'next_week']) }),
+  roles: ALL_STAFF,
+  currentVersion: versionOf('tasks'),
+  handler: ({ db, actor, input, now }) => {
+    const before = requireManageable(db, actor, input.id);
+    requireOpen(before);
+    updateRow(db, 'tasks', input.id, now, {
+      due_on: followUpDue(input.until, configuredDateOf(now)),
+    });
+    return reload(db, 'tasks', 'task', input.id, before);
+  },
+});
+
 const cancel = defineCommand({
   schema: z.strictObject({ id: idField }),
   roles: ALL_STAFF,
@@ -277,6 +293,7 @@ export const taskCommands: CommandRegistry = {
   'task.update': update,
   'task.complete': complete,
   'task.reopen': reopen,
+  'task.snooze': snooze,
   'task.cancel': cancel,
   'task.reassign': reassign,
 };
