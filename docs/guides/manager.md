@@ -138,3 +138,18 @@ Journeys:
 
 - The report holds counts only, no message content. Emails logged are those the Outlook connection recorded for that banker.
 - A banker who has not connected Outlook will show few emails. That is a prompt to help them connect, not a performance finding.
+
+## 8. Approve and review vendors
+
+**Goal.** Keep the list of third parties the team may use current.
+
+**Steps.**
+
+1. Open the company's page, find **Vendor** and click **Mark as a vendor**. Choose its categories, status, a review date and notes.
+2. To change a vendor's standing, click **Change status or review date** and choose Approved, On watch or Do not use.
+3. Open **Vendors**, tick **Review due** and click **Filter** to list the vendors whose review date has passed.
+
+**Tips.**
+
+- Do not use stops new orders on deals; orders already placed stay on the record.
+- The Vendor categories list is edited under Settings, Choice lists.

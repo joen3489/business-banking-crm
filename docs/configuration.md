@@ -37,7 +37,7 @@ The code names these values, so they can be renamed and moved but not archived:
 - Payment frequencies: Monthly (the demo data). No code calculates from frequencies.
 
 ### Vendor and broker
-"Broker" and "Borrower" are deal roles. "Vendor" is a company type: of the two company-side lists, the company type is the field a company itself carries, while "roles at a company" describes a person's role at a company. A company's type is a single choice, so a vendor is not also marked LLC; prospecting (P4) adds vendor relationships as a separate field.
+"Broker" and "Borrower" are deal roles. "Vendor" is a company type: of the two company-side lists, the company type is the field a company itself carries, while "roles at a company" describes a person's role at a company. A company's type is a single choice, so a vendor is not also marked LLC; vendor relationships (categories, status, review date) are a separate record described in [vendors](vendors.md), with their own choice list "Vendor categories".
 
 ## Pipelines
 

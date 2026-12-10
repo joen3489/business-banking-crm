@@ -17,6 +17,7 @@ The credit union's internal CRM for business banking: companies, contacts and th
 - [Manager guide](docs/guides/manager.md): team pipeline, reassigning, reports, pipelines and templates.
 - [Admin guide](docs/guides/admin.md): users, choice lists, custom fields, imports and feature switches.
 - [Analyst guide](docs/guides/analyst.md): read-only access, reports and exports.
+- [Vendors](docs/vendors.md): appraisers, title companies and other third parties, and what they are engaged for on deals.
 
 **Leadership**
 

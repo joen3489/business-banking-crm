@@ -29,6 +29,9 @@ import {
   dealSequencePanel,
   sequencesTodaySection,
 } from './sequence-panels.ts';
+import { companyVendorPanel } from './vendor-company-panel.ts';
+import { dealVendorsPanel } from './vendor-deal-panel.ts';
+import { vendorOverdueSection } from './vendor-today.ts';
 import { companyLoansPanel, contactLoansPanel, dealLoansPanel } from './loan-panels.ts';
 
 /**
@@ -57,6 +60,7 @@ export const companyPanels: RecordPanel[] = [
   companyReferralPanel,
   companyTasksPanel,
   companyProspectPanel,
+  companyVendorPanel,
   companyChangesPanel,
 ];
 export const contactPanels: RecordPanel[] = [
@@ -78,6 +82,7 @@ export const dealPanels: RecordPanel[] = [
   dealTasksPanel,
   dealSequencePanel,
   dealReferralPanel,
+  dealVendorsPanel,
   dealChangesPanel,
 ];
 export const loanPanels: RecordPanel[] = [loanTasksPanel, timeline.loanTimelinePanel];
@@ -95,5 +100,6 @@ export const todaySections: TodaySection[] = [
   keyDatesSection,
   sequencesTodaySection,
   prospectingTodaySection,
+  vendorOverdueSection,
   teamPipelineSection,
 ];

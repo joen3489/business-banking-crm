@@ -262,3 +262,19 @@ Every activity from every record is listed at `/activities`, newest first, with 
 - Mail that mentions an account number, routing number, Social Security number or date of birth is skipped automatically and never stored.
 - If a message already logged later gets the CRM private category, its activity is hidden for everyone.
 - Only you and admins can see your connection, your exclusions and your skipped counts.
+
+## 13. Vendors on a deal
+
+**Goal.** Order an appraisal, title work or another third-party report and know when it is late.
+
+**Steps.**
+
+1. On the deal, find **Vendors** and click **Add a vendor**. Choose the vendor (listed as "Appraiser: Company name"), an optional contact, the order date and the fee.
+2. When the report arrives, click **Update** on that line, enter the date received and click **Mark received**. **Cancel order** withdraws an order that is still open.
+3. Today shows "Vendor reports overdue" when an order on one of your deals is over 21 days old and not received. Click **View** for the list.
+4. Open **Vendors** in the menu to see every vendor with its status, review date and average turnaround.
+
+**Tips.**
+
+- A vendor marked **On watch** can be chosen, with a warning. A vendor marked **Do not use** is not offered and the CRM refuses it.
+- On a vendor's company page you can edit its categories and notes. Only managers change its status.

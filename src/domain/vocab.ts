@@ -167,6 +167,18 @@ export const PROSPECT_STATUSES: Vocabulary = defineList('prospect_status', [
   ['converted', 'Converted'],
 ]);
 
+/** What a vendor company does for the business group; a vendor may work in several. */
+export const VENDOR_CATEGORIES: Vocabulary = defineList('vendor_category', [
+  ['appraiser', 'Appraiser'],
+  ['environmental', 'Environmental'],
+  ['title', 'Title'],
+  ['attorney', 'Attorney'],
+  ['cpa', 'CPA'],
+  ['insurance', 'Insurance'],
+  ['surveyor', 'Surveyor'],
+  ['other', 'Other'],
+]);
+
 /** The lists admins manage, in the order the Choice lists page shows them. */
 export const CHOICE_LISTS: readonly { name: string; title: string; vocabulary: Vocabulary }[] = [
   { name: 'entity_type', title: 'Company types', vocabulary: ENTITY_TYPES },
@@ -184,4 +196,5 @@ export const CHOICE_LISTS: readonly { name: string; title: string; vocabulary: V
     vocabulary: DEAL_FOLDER_SUBFOLDERS,
   },
   { name: 'prospect_status', title: 'Prospect statuses', vocabulary: PROSPECT_STATUSES },
+  { name: 'vendor_category', title: 'Vendor categories', vocabulary: VENDOR_CATEGORIES },
 ];
