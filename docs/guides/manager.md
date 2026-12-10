@@ -1,0 +1,139 @@
+# Manager guide
+
+Managers do everything bankers do (see the [banker guide](banker.md)) and also see the whole team's work. Managers can reassign owners, reopen deals, manage pipelines and shared email templates, and read every banker's activity report.
+
+Journeys:
+
+1. [See the team pipeline](#1-see-the-team-pipeline)
+2. [Reassign owners](#2-reassign-owners)
+3. [Reports](#3-reports)
+4. [Manage pipelines and stages](#4-manage-pipelines-and-stages)
+5. [Shared email templates](#5-shared-email-templates)
+6. [Reopen a deal](#6-reopen-a-deal)
+7. [Coach with activity reports](#7-coach-with-activity-reports)
+
+## 1. See the team pipeline
+
+**Goal.** Know where the team's pipeline stands and which deals are stuck.
+
+**Steps.**
+
+1. Open **Today**. Below your own sections, **Team pipeline** lists each owner with open deals, amount and weighted amount.
+2. Open **Pipeline boards**. Use the tabs for each pipeline. Filter by owner (Anyone, Mine, Unassigned or a person), product and expected close (this month or quarter).
+3. Each column header shows the deal count, total and weighted total. Each card shows days in stage (a warning past 30 days) and the expected close (a warning once it is past).
+4. Open **Deals** and filter by owner and status for a list you can download with **Download CSV**. The **Tasks** page has a **Team** tab with everyone's open tasks.
+
+![Today for a manager, with the Team pipeline table](img/manager-today.png)
+
+**Tips.**
+
+- Your own Today tiles count only deals you own. A manager who owns none sees zeros; the Team pipeline table is the team view.
+- Won and lost columns at the right of a board count the last 30 days and link to the matching deal lists.
+
+## 2. Reassign owners
+
+**Goal.** Give a deal to the right banker.
+
+**Steps.**
+
+1. Open the deal. In the **Owner** card at the right, choose a person in **Owner** (or clear it to make the deal Unassigned) and click **Set owner**.
+2. The change appears in the deal's Changes card.
+3. Companies and contacts have an owner in the same place (**Details**, then **Owner**).
+4. For a single task, open it and use its reassign form; the task goes to the person you choose.
+
+**Tips.**
+
+- Bankers can only take a deal that has no owner. Only managers reassign.
+- Key dates follow the loan officer; anniversaries follow the member's owner.
+
+## 3. Reports
+
+**Goal.** Get numbers you can trust, and keep the ones you use.
+
+**Steps.**
+
+1. Open **Reports**. The built-in reports are Pipeline, Conversion, Cycle time, Referral sources, Maturities and reviews and Banker activity.
+2. Open one, set the filters (a date range, owner, product) and click **Filter**. The default range is the current quarter.
+3. Click **Download CSV** for a spreadsheet of the same rows.
+4. For a question the built-ins do not answer, click **New report** (the report builder). Choose what to report on (deals, companies, contacts, loans, memberships, activities, tasks or referral sources), tick the columns, add up to three filters, optionally group, and click **Preview**.
+5. To keep it, type a name under **Save report**, tick **Shared with all staff** if the team should see it, and click **Save report**.
+6. Saved reports are listed on the Reports page. Click one to run it; the owner and admins can edit it.
+
+![The Reports page](img/reports-index.png)
+
+![The report builder](img/report-builder.png)
+
+**Tips.**
+
+- The Pipeline report's totals equal the pipeline board's for the same filters.
+- Conversion also shows why deals were lost, using the member-outcome reasons.
+- A private saved report is visible only to its owner and admins.
+- Reports hold counts and amounts, never email or message content.
+
+## 4. Manage pipelines and stages
+
+**Goal.** Make the pipelines match how the credit union works.
+
+**Steps.**
+
+1. Open **Settings**, then **Pipelines**.
+2. Each pipeline lists its stages with probability and the number of open deals. Click **Edit** on a stage to rename it or change its probability. **Up** and **Down** reorder open stages. **Archive** hides a stage.
+3. To add a stage, use **Add a stage**: enter the Name, choose **Place after** and the default probability, then click **Add stage**.
+4. To start a pipeline, scroll to **New pipeline**, name it and click **Add a pipeline**. It starts with Lead, Won and Lost stages.
+5. **Rename pipeline** renames it. **Archive pipeline** removes it from boards and pickers; its deals and history stay.
+
+![Pipelines settings with stages and open deal counts](img/pipeline-admin.png)
+
+**Tips.**
+
+- The first stage and the Won and Lost stages are built in: you can rename them but not archive or move them.
+- A stage with open deals cannot be archived, nor a pipeline with open deals. The message gives the count: move the deals first.
+- The three pipelines that the Business Banking Concept files into (Commercial lending, SBA lending, Deposits and treasury) cannot be archived.
+
+## 5. Shared email templates
+
+**Goal.** Give every banker good starting emails.
+
+**Steps.**
+
+1. Open **Settings**, then **Email templates**.
+2. Click **Add a template**: enter a Name, Subject and Message, using merge fields such as `{{contact.first_name}}`, `{{company.name}}`, `{{deal.name}}`, `{{deal.amount}}` and `{{banker.name}}`. The page lists every merge field.
+3. Click **Add template**. It now appears on every banker's compose page.
+4. Use **Edit** to change a template, or **Archive** to remove it from the compose page (it can be restored).
+
+**Tips.**
+
+- A banker cannot change a shared template, only their own on **My email templates**.
+- Do not put account, routing or Social Security numbers in a template.
+
+## 6. Reopen a deal
+
+**Goal.** Put a won or lost deal back in play.
+
+**Steps.**
+
+1. Open the closed deal. Under the summary it says "A manager can reopen this deal" for bankers and shows **Reopen at stage** for you.
+2. Choose the open stage and click **Reopen**.
+3. The deal is open again with its closed amount and date cleared, and the Changes card records the reopen.
+
+**Tips.**
+
+- A second win of the same referred deal does not add another thank-you task.
+
+## 7. Coach with activity reports
+
+**Goal.** Have useful one-to-ones from facts.
+
+**Steps.**
+
+1. Open **Reports**, then **Banker activity**.
+2. Set the dates and, optionally, one banker, then click **Filter**. The table shows each banker's calls, meetings, emails logged, notes, tasks completed, deals created and deals won.
+3. Compare with the Pipeline and Cycle time reports: where do deals wait, and who has deals needing attention on Today?
+4. Click **Download CSV** to keep the numbers for a review.
+
+![The Banker activity report](img/report-activity.png)
+
+**Tips.**
+
+- The report holds counts only, no message content. Emails logged are those the Outlook connection recorded for that banker.
+- A banker who has not connected Outlook will show few emails. That is a prompt to help them connect, not a performance finding.

@@ -1,0 +1,255 @@
+# Banker guide
+
+Each journey has a goal, the steps and a few tips. New to the CRM? Read [getting started](getting-started.md) first.
+
+Journeys:
+
+1. [Start the day on Today](#1-start-the-day-on-today)
+2. [Log a call with a follow-up](#2-log-a-call-with-a-follow-up)
+3. [Create a company, a contact and a deal](#3-create-a-company-a-contact-and-a-deal)
+4. [Put people on a deal in roles](#4-put-people-on-a-deal-in-roles)
+5. [Move a deal through stages, win or lose it](#5-move-a-deal-through-stages-win-or-lose-it)
+6. [Deal files in OneDrive and the checklist](#6-deal-files-in-onedrive-and-the-checklist)
+7. [Email a contact from the CRM](#7-email-a-contact-from-the-crm)
+8. [Prospecting lists and the not-contacted filter](#8-prospecting-lists-and-the-not-contacted-filter)
+9. [Upcoming meetings and prep](#9-upcoming-meetings-and-prep)
+10. [Referral sources and the thank-you task](#10-referral-sources-and-the-thank-you-task)
+11. [Loans and key dates](#11-loans-and-key-dates)
+12. [Mark mail private or exclude an address](#12-mark-mail-private-or-exclude-an-address)
+
+## 1. Start the day on Today
+
+**Goal.** See what needs you before anything else.
+
+**Steps.**
+
+1. Click **Today** in the sidebar. The tiles show your open deals and their weighted pipeline, deals won this month, overdue tasks and tasks due today. Only your own deals and tasks count.
+2. Work **Overdue** first, then **Due today**. Each task has a **Done** button, a **Snooze** control (choose Tomorrow or Next week, then press Snooze) and links to the deal, company or contact it is about.
+3. Open **Deals needing attention**. Each row says why: expected close is near or past, no activity for 21 days, or too long in one stage. Click the deal.
+4. Scan **Upcoming this week** and **Key dates** (loan reviews and maturities, membership anniversaries in the next 30 days). **All key dates** opens the full list.
+5. If your Outlook is connected, **Upcoming meetings** lists your next seven days with a **Prep** link.
+
+![Today with upcoming meetings and their Prep links](img/today-meetings.png)
+
+**Tips.**
+
+- The **Tasks** page has tabs Mine, Team, Created by me and Done (30 days), with filters and a CSV download. The number beside Tasks in the sidebar is how many of your tasks are overdue.
+- Snoozing to a weekend day moves the task to Monday.
+
+## 2. Log a call with a follow-up
+
+**Goal.** Record a conversation and never forget the next step.
+
+**Steps.**
+
+1. Open the deal, company or contact the call was about.
+2. In **Timeline**, click **Log a call**.
+3. Fill in Subject, Direction (Outbound or Inbound), Outcome (Connected, Left voicemail, No answer, Wrong number), Minutes and Notes. When defaults to now; direction and outcome start at the ones you use most.
+4. Under **Follow up**, choose Due: Tomorrow, In 3 days, Next week, In 2 weeks or Custom date. Optionally type a Task title; if you leave it empty the task is called "Follow up: <subject>".
+5. Click **Log call**. You return to the timeline with the call at the top, and the follow-up appears in Open tasks and on Today when it is due.
+
+![A deal timeline with upcoming meetings, a logged call and mail logged from Outlook](img/deal-timeline.png)
+
+**Tips.**
+
+- **Log a meeting** and **Log a note** work the same way. Notes have no direction or minutes.
+- On a deal, open follow-up tasks for the primary contact show as checked "Mark done" boxes in the form, so one log can finish the old task and start the next.
+- Follow-up dates that fall on a weekend move to Monday.
+- Calls, meetings and notes you log appear on the contact, the company and the deal that you pick, once each.
+
+## 3. Create a company, a contact and a deal
+
+**Goal.** Put a new relationship into the CRM in the right order.
+
+**Steps.**
+
+1. Search first, so you do not add a duplicate. Type the business name in the search box at the top.
+2. Click **New**, then **Company**. Enter the Legal name (required), and fill in what you know: DBA name, Entity type, industry, revenue, employees, website, phone, address, branch. Click **Create company**. The page opens with a "Prospect" tag.
+3. Click **New**, then **Contact**. Enter First name and Last name, then Title, Email and Phone. In **Company**, start typing the company name and choose it from the list; choose the Role at company (Owner, Officer, CFO and so on). Click **Create contact**.
+4. On the company page, click **New deal** (in the Deals section). Choose the Pipeline and Product, enter the Requested amount and Expected close, choose the Primary contact and, if someone referred them, the Referral source and Referred on date. Leave Name empty to get "<company> <product>". You are the owner. Click **Create deal**.
+5. The new deal starts at the first stage of its pipeline.
+
+**Tips.**
+
+- If the CRM thinks a company or contact already exists it refuses and shows a **Create anyway** checkbox. Check the existing record first.
+- The CRM never merges two records because they share an email or a name.
+- A deal can also be started from **New**, then **Deal**, and choosing the company there.
+- A company becomes a member when someone records a membership (the "Open a membership" link on the company page). Creating a deal does not change that.
+
+## 4. Put people on a deal in roles
+
+**Goal.** Record who is involved in a deal and in what capacity: borrower, guarantor, broker, CPA.
+
+**Steps.**
+
+1. Open the deal. Find **People on this deal**.
+2. Click **Add a person**. Start typing the person's name in **Contact** and choose them.
+3. Choose their **Role**: Decision maker, Borrower signer, Guarantor, Financial contact, Outside CPA, Outside attorney, Referrer, Influencer, Borrower, Broker or Other.
+4. Tick **Make primary contact** if this person is your main contact, then click **Add person**.
+5. The person appears with a role tag. A person may hold several roles: add them again with another role.
+6. To correct a mistake, click **Remove** beside the role. To change the main contact, click **Make primary** beside another person.
+
+![People on a deal with role tags](img/deal-people.png)
+
+**Tips.**
+
+- The person must already be a contact. If not, use "New contact for this company" in the Add a person form.
+- The same person can be a borrower on one deal and a guarantor on another. The contact's page lists every deal and role.
+- Guarantors on a booked loan are recorded on the loan page ("Add a guarantor").
+
+## 5. Move a deal through stages, win or lose it
+
+**Goal.** Keep the deal's stage true, and close it with the right outcome.
+
+**Steps.**
+
+1. Open the deal. Just under the summary is the action bar: **Move to <next stage>**, **Win**, **Lose** and **Other stage**.
+2. When the deal advances, click **Move to <next stage>**. One click moves it, resets the days in stage and updates the probability.
+3. To jump to any open stage, click **Other stage**, choose the stage and click **Move**.
+4. When the member signs, click **Win**. The closed amount defaults to the deal amount and the closed date to today. The deal shows "Won on" and its Loans section offers **Book a loan**.
+5. If it does not go ahead, click **Lose**. Choose the **Reason**, add a Detail if useful, check Closed on and click **Mark lost**.
+6. The **Changes** card and the timeline's **Deal history** record each step.
+
+![A deal's summary and action bar](img/deal-top.png)
+
+**Tips.**
+
+- Lost reasons describe what the member did: Chose another lender, Withdrew, Referred elsewhere, Stopped responding, Duplicate or test, Other. Never record a credit decision here. Credit decisions stay in the loan system.
+- Only a manager can reopen a closed deal.
+- The **Pipeline boards** page shows every stage as a column. On each card, choose a stage and click **Move**. Filters narrow by owner, product and expected close. Wins and losses of the last 30 days sit at the right.
+
+![The commercial lending pipeline board](img/board.png)
+
+- You can take an unowned deal; only a manager can reassign someone else's.
+
+## 6. Deal files in OneDrive and the checklist
+
+**Goal.** Keep a deal's documents in one OneDrive folder and see what is still missing.
+
+**Steps.**
+
+1. Open the deal and find **Files**. Your Outlook must be connected (see [getting started](getting-started.md#connecting-outlook)), and your administrator must have turned files on.
+2. With no folder yet, click **Create deal folder**. The CRM makes a folder named "<Company> - <Deal name>" in your OneDrive with one subfolder for each checklist item (Financials, Tax returns, Legal, Collateral, Correspondence). If the folder already exists in OneDrive, use **Find a folder in your OneDrive** and click **Link folder** on the right one.
+3. The **checklist** shows each subfolder as Done when it holds at least one file, otherwise Missing.
+4. Click a subfolder name to see its files. Click a file to open it in OneDrive.
+5. To add a file, choose it next to "Add a file to <folder>" and click **Upload**.
+6. **Open in OneDrive** opens the folder in a new tab. **Unlink** only forgets the link; the folder stays in OneDrive.
+
+![The Files panel with the checklist](img/deal-files.png)
+
+**Tips.**
+
+- The CRM keeps only the link, never a copy of your files. It reads the folder with your own sign-in each time.
+- A folder lives in the OneDrive of the banker who created it. A colleague who has no access sees "No access in OneDrive", and one who has not connected Outlook sees "Connect Outlook to see files". Share the folder in OneDrive if others need it.
+- Companies and contacts can have a folder too (no subfolders).
+
+## 7. Email a contact from the CRM
+
+**Goal.** Send a clear email from your own mailbox and have it logged for you.
+
+**Steps.**
+
+1. Open the contact, company or deal and click **Email** at the top right. On a deal, the To address starts as the primary contact's.
+2. To start from a template, choose it under **Template** (shared templates, and your own marked "(mine)") and click **Apply template**. The subject and message are filled in, with names and amounts merged.
+3. Check To, Cc, Subject and Message. To attach a document, choose a file under **OneDrive file** and click **Insert OneDrive link**; a line with its name and link is added to the message.
+4. Click **Send**. You return to the record and the email is on the timeline, marked "Sent from the CRM".
+
+![The compose page with a template and a OneDrive link inserted](img/email-compose.png)
+
+**Tips.**
+
+- The CRM sends only to contacts. If an address is not a contact you will be told to add them first.
+- A merge field the CRM cannot fill (for example a deal name on a contact email) is flagged, and Send is refused until you fill it in or delete it.
+- Mail with account, routing or Social Security numbers cannot be sent from here.
+- The OneDrive link opens only for people who already have access to the file. Nothing is shared by inserting it.
+- Your own templates are on **My email templates** in the sidebar. Shared ones are kept by managers.
+
+Sequences: see [sequences](../sequences.md).
+
+## 8. Prospecting lists and the not-contacted filter
+
+**Goal.** Work a list of people you want to reach, and find those you have not spoken to lately.
+
+**Steps.**
+
+1. Open **Prospecting**. Click **New list**, name it and save. Each list shows its entries and counts by status.
+2. To add people, open **Contacts** (or **Companies**), tick the rows, choose your list under "Add the checked rows to" and click **Add to prospect list**.
+3. Open the list. For each entry set the Status (New, Researching, Contacted, Responded, Meeting set, Not now, Converted) and click **Save**. Click **Edit** to set the next follow-up date and a note; a follow-up date creates a task for you.
+4. To find who needs a nudge, use the **Not contacted in** filter (7, 14, 30, 60 or 90 days) and click **Filter**. It lists people never contacted and those whose last call, meeting or email was at least that long ago. Sort by **Last contacted (longest ago first)** to work down the list.
+5. Click **Email** on a row to write to that contact.
+6. When a company is Converted, click **Create a deal** on its row.
+
+![A prospect list filtered to people not contacted in 30 days](img/prospect-not-contacted.png)
+
+**Tips.**
+
+- Only the list's owner (or a manager) can change it. Other bankers cannot open your list.
+- "Last contacted" counts calls, meetings and emails, not notes. The Contacts and Companies lists have the same Not contacted in filter.
+- **Download CSV** exports the filtered rows.
+
+## 9. Upcoming meetings and prep
+
+**Goal.** Walk into each meeting knowing the deal's history.
+
+**Steps.**
+
+1. Your Outlook must be connected and calendar sync turned on by your administrator.
+2. On **Today**, open **Upcoming meetings**: time, subject, contact and deal for the next seven days.
+3. Click **Prep**. It opens the deal (or the contact if there is no deal). Read the timeline: the last calls, emails and notes, the people, the files checklist and open tasks.
+4. After the meeting, click **Log a note** on the same page.
+
+**Tips.**
+
+- Only meetings with a known contact appear. Private or confidential meetings, and meetings with only credit union colleagues, are skipped and shown as counts.
+- A meeting cancelled in Outlook shows as "Cancelled" on the timeline after the next sync.
+- Future meetings appear under **Upcoming** on the contact, company and deal timelines.
+
+## 10. Referral sources and the thank-you task
+
+**Goal.** Know who sends business, and thank them.
+
+**Steps.**
+
+1. Open **Referral sources** to see each source with deals referred, won and booked in the last 12 months. Click **New source** to add one (CPA, attorney, broker, existing member and so on) and optionally link it to a contact or company.
+2. On a deal, find **Referral source** and click **Set referral source** (or **Change referral source**). Choose the source and the date.
+3. When you click **Win** on a referred deal, the CRM adds a task "Thank <source> for referring <company>", due three days after the close. It appears on Today and Tasks.
+4. Finish it with **Done**, or log the call or note you used to thank them.
+
+**Tips.**
+
+- Sources of kind Website, Event and Campaign get no thank-you task.
+- A deal counts toward a source by its referral date. The first source on a company is kept as its first referral.
+- Click **Download CSV** for a spreadsheet.
+
+## 11. Loans and key dates
+
+**Goal.** Keep booked loans attached to the relationship, and never miss a review or maturity.
+
+**Steps.**
+
+1. After you win a deal, click **Book a loan** in the deal's Loans section. The borrower, product and original amount are filled in; enter the loan number and terms and save.
+2. Open **Loans** to see every loan with balance, rate, maturity, officer and status. Filter by status, product, officer or maturing within 30 to 365 days. Click a loan for its page: update the balance, add guarantors, or close it as paid off or charged off.
+3. Open **Key dates** for upcoming loan maturities, annual reviews and membership anniversaries. Choose the Window (30 to 180 days), the Kind and Responsible (Mine). Overdue dates come first.
+4. Today shows your next 30 days of key dates.
+
+**Tips.**
+
+- The loan page records the relationship. Credit decisions stay in the loan system.
+- A loan's dates belong to its loan officer; an anniversary belongs to the member's owner.
+
+## 12. Mark mail private or exclude an address
+
+**Goal.** Keep personal or sensitive correspondence out of the CRM.
+
+**Steps.**
+
+1. **Before it is logged.** In Outlook, give the message or meeting the category **CRM private**. The CRM skips it.
+2. **Exclude a sender.** Open your name menu, **Outlook connection**. Under "Never log mail with", type an address or a domain and click **Exclude**. Click **Remove** to log them again.
+3. **After it is logged.** Click the activity's title on the timeline, then **Hide from timelines**, type a reason and click **Hide**. Managers can unhide it.
+4. Check the counts of what was skipped on the same Outlook page, under "Left out in the last 14 days".
+
+**Tips.**
+
+- Mail that mentions an account number, routing number, Social Security number or date of birth is skipped automatically and never stored.
+- If a message already logged later gets the CRM private category, its activity is hidden for everyone.
+- Only you and admins can see your connection, your exclusions and your skipped counts.

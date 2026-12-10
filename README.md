@@ -8,27 +8,45 @@ The credit union's internal CRM for business banking: companies, contacts and th
 - Local server, signed in as a fixed admin: `npm run dev`, then open http://127.0.0.1:4410.
 - Production settings: [docs/deploy.md](docs/deploy.md).
 
-## Docs
+## Start here
 
-- [foundation](docs/foundation.md): migrations, the command gateway, the page shell.
-- [deploy](docs/deploy.md): the Railway service and backups.
+**Users**
+
+- [Getting started](docs/guides/getting-started.md): what the CRM is for, signing in, the layout, Outlook privacy and roles.
+- [Banker guide](docs/guides/banker.md): daily work on deals, contacts, email, files and prospecting.
+- [Manager guide](docs/guides/manager.md): team pipeline, reassigning, reports, pipelines and templates.
+- [Admin guide](docs/guides/admin.md): users, choice lists, custom fields, imports and feature switches.
+- [Analyst guide](docs/guides/analyst.md): read-only access, reports and exports.
+
+**Leadership**
+
+- [Implementation plan](docs/implementation-plan.md): the plan, owners and decisions.
+- [Demo script](docs/guides/demo-script.md): a 15-minute walk-through in demo mode.
+
+**IT**
+
 - [self-hosting](docs/self-hosting.md): running the CRM on an internal VM with Docker or Node, Entra setup, backups, upgrades and monitoring.
+- [deploy](docs/deploy.md): the Railway service and backups.
 - [auth](docs/auth.md): Microsoft Entra ID sign-in, roles and user administration.
+
+**Developers**
+
+- [spine](docs/spine.md): the design and slice plan.
+- [foundation](docs/foundation.md): migrations, the command gateway, the page shell.
+- [demo](docs/demo.md): demo mode, `npm run demo`, the sample users and the demo Microsoft provider.
 - [mail](docs/mail.md): the Outlook connection, sealed tokens and the access-token helper.
+- [calendar](docs/calendar.md): calendar sync, meetings on timelines and Upcoming meetings on Today.
 - [files](docs/files.md): OneDrive folders on deals, companies and contacts, the checklist and uploads.
 - [email](docs/email.md): sending from a record through the banker's mailbox, merge fields and templates.
 - [activities](docs/activities.md): the timeline of calls, meetings and notes.
 - [tasks](docs/tasks.md): tasks, the task queue and the Today page.
 - [directory](docs/directory.md): companies, contacts, emails and phones, and roles at companies.
-- [import](docs/import.md): CSV import with dry run, source records and duplicate listing.
+- [members](docs/members.md): memberships and lifecycle, the Members list, search and duplicates.
 - [deals](docs/deals.md): pipelines, stages, deals and deal history.
 - [loans](docs/loans.md): loans, guarantors, booking from a won deal and key dates.
-- [members](docs/members.md): memberships and lifecycle, the Members list, search and duplicates.
 - [referral-sources](docs/referral-sources.md): referral sources, attribution on deals and companies, and the thank-you task.
-- [reports](docs/reports.md): the built-in pipeline, conversion, cycle time, referral, maturity and activity reports.
-- [concept-intake](docs/concept-intake.md): the signed endpoint the Business Banking Concept posts conversations to.
-- [reports](docs/reports.md): the built-in reports, saved reports and the report builder.
-- [demo](docs/demo.md): demo mode, `npm run demo`, the sample users and the demo Microsoft provider.
-- [calendar](docs/calendar.md): calendar sync, meetings on timelines and Upcoming meetings on Today.
-- [configuration](docs/configuration.md): admin-managed choice lists, custom fields and pipelines.
 - [prospecting](docs/prospecting.md): prospect lists, follow-up tasks, last contacted and the not-contacted filter.
+- [reports](docs/reports.md): the built-in reports, saved reports and the report builder.
+- [configuration](docs/configuration.md): admin-managed choice lists, custom fields, pipelines and email templates.
+- [import](docs/import.md): CSV import with dry run, source records and duplicate listing.
+- [concept-intake](docs/concept-intake.md): the signed endpoint the Business Banking Concept posts conversations to.

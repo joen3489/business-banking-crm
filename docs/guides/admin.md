@@ -1,0 +1,141 @@
+# Admin guide
+
+Admins do everything managers do (see the [manager guide](manager.md)) and also run the settings that need no developer: users, choice lists, custom fields, imports and the feature switches. The Settings group in the sidebar holds Users, Branches, Pipelines, Choice lists, Custom fields, Email templates and Imports.
+
+Journeys:
+
+1. [Users and roles](#1-users-and-roles)
+2. [Choice lists](#2-choice-lists)
+3. [Custom fields](#3-custom-fields)
+4. [Deal folder subfolders](#4-deal-folder-subfolders)
+5. [Imports with a dry run](#5-imports-with-a-dry-run)
+6. [Feature switches](#6-feature-switches)
+7. [What admins cannot do](#7-what-admins-cannot-do)
+
+## 1. Users and roles
+
+**Goal.** The right people can sign in, with the right role.
+
+**How roles work.** Roles come from Microsoft Entra, not from the CRM. IT creates four app roles in the CRM's Entra app: `CRM.Admin`, `CRM.Manager`, `CRM.Banker` and `CRM.Analyst`. Assigning an Entra group to an app role makes group membership drive CRM roles: adding or removing a person from the group changes their CRM role at their next sign-in, with no change in the CRM. A person with several roles gets the highest. A person with none sees "Your account has not been given access to the CRM".
+
+**Steps.**
+
+1. To give someone access, ask IT to add them to the right Entra group.
+2. They sign in with Microsoft. Their account appears in **Settings**, **Users** at their first sign-in, with their role, status and last sign-in.
+3. To set a branch for a banker (used in reports), choose it in the row and click **Set branch**. Add branches under **Settings**, **Branches** with **Add branch**.
+4. To stop someone using the CRM, click **Disable** on their row. They are signed out, and their Outlook connection is paused and its sign-in deleted. You cannot disable yourself. Click **Enable** to restore them. Also remove them from the Entra group.
+
+**The first admin.** There is no setup screen and no default password. The first person to sign in who is assigned `CRM.Admin` becomes an admin. IT sets this up as part of [self-hosting](../self-hosting.md).
+
+![Users and roles](img/admin-users.png)
+
+**Tips.**
+
+- Role changes in Entra take effect at the person's next sign-in.
+- A sign-in refused with "This email is already linked to another Microsoft account; ask an admin." means the same email arrived from a different Microsoft account. Ask IT to look at the Entra user.
+
+## 2. Choice lists
+
+**Goal.** Change the options in pickers without a developer.
+
+**Steps.**
+
+1. Open **Settings**, **Choice lists**. There is one card per list: Company types, Roles at a company, Deal roles, Products, Lost reasons, Referral source kinds, Task types, Call outcomes, Payment frequencies, Deal folder subfolders and Prospect statuses.
+2. To add an option, click **Add a choice** under the list, type the label and click the add button. It goes last.
+3. To rename, click **Rename**. Records keep their value; only the label changes.
+4. To reorder, click **Up** or **Down**.
+5. To retire an option, click **Archive**, then **Yes, archive**. It disappears from pickers and filters for new work. Records that already use it keep it and show it, and reports keep its label.
+6. An archived option moves to the foot of its card tagged Archived. Click **Restore** to bring it back (it goes last).
+
+![Choice lists](img/admin-choices.png)
+
+**Tips.**
+
+- A choice marked **Used by the system** is named by the code (for example LLC, Decision maker, Term loan, the lost reasons, Website). It can be renamed and moved but not archived.
+- "Stored as" shows the permanent key. It is made once from the first label and never changes when you rename.
+- Lost reasons describe the member's outcome. Do not add a reason that records a credit decision. Credit decisions stay in the loan system.
+- "Vendor" is a company type, while "Broker" and "Borrower" are deal roles.
+
+## 3. Custom fields
+
+**Goal.** Record something the CRM does not have a place for.
+
+**Steps.**
+
+1. Open **Settings**, **Custom fields**. There is a card for Contacts, Companies, Deals and Loans.
+2. On the card, click **Add a field**. Enter a Label, choose the Kind, optionally add Help text and tick **Flag as required**, then click **Add field**.
+3. Kinds: Text, Long text, Number, Money, Date, Choice, Yes or no, Person (staff).
+4. A Choice field gets its own card on **Choice lists** for its options.
+5. The field now shows in a **More details** card on every record of that type. Bankers click **Edit more details** to fill it in.
+6. **Rename** changes label, help or the required flag; **Up** and **Down** reorder; **Archive** hides it from record pages but keeps its values, history and report column.
+
+![Custom fields](img/admin-custom-fields.png)
+
+**Tips.**
+
+- A required field shows "Needed" on empty records but never blocks other edits.
+- Each field is a column, filter and grouping in the report builder.
+- A CSV import fills a custom field when a column header matches its label.
+
+## 4. Deal folder subfolders
+
+**Goal.** Decide which subfolders "Create deal folder" makes, and so what the deal checklist asks for.
+
+**Steps.**
+
+1. Open **Settings**, **Choice lists** and find **Deal folder subfolders**. The starting values are Financials, Tax returns, Legal, Collateral and Correspondence.
+2. Add, rename, reorder or archive them like any list.
+3. New deal folders get one subfolder per active value, and the checklist on a deal lists the same values.
+
+**Tips.**
+
+- Existing folders are not changed. Only folders made afterwards get the new subfolders, though the checklist on any deal follows the current list.
+- A checklist line reads Done when that subfolder holds at least one file.
+
+## 5. Imports with a dry run
+
+**Goal.** Load companies, contacts, deals, memberships and loans from CSV files, safely.
+
+**Steps.**
+
+1. Imports run from the command line by an admin, not from a web page. Ask IT or run, from the CRM folder: `npm run import -- --system hubspot --kind companies --file <path> --actor <your user id or Entra object id>`. Systems are `hubspot` (companies, contacts, deals) and `core` (memberships, loans).
+2. Without `--commit` it is a dry run: every row goes through the real checks and then everything is rolled back. Nothing changes.
+3. Open **Settings**, **Imports**, then the batch, to see the counts, duplicates, errors, warnings and dropped columns.
+4. Fix the file until there are no errors. Run the same command with `--commit` to keep the result.
+5. Run in this order: companies, contacts, deals; memberships, then loans.
+
+**Tips.**
+
+- Real files stay outside Git. The command reads the path you give it.
+- Only mapped columns are read. Others, including any that look like an SSN, tax ID, account or routing number, are dropped and listed.
+- Rows that look like existing records are still created as separate records and listed under duplicates for a person to review. The CRM never merges automatically.
+- A row already imported is skipped on a re-run.
+- Details: [import](../import.md).
+
+## 6. Feature switches
+
+**Goal.** Know which features are on and what IT must do to turn on the rest.
+
+Outlook mail logging, files, calendar and sending are each switched on by IT, not in the CRM. Each is off until the credit union's security review approves its Microsoft permission. Bankers see a plain message while a feature is off.
+
+| Feature         | What bankers get                                          | What it needs from IT                                                                                   |
+| --------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Mail logging    | Email with known contacts logged on timelines             | `Mail.Read` approved in Entra, `CRM_MAIL_SYNC=1` and the `CRM_MAIL_KEY` secret set                      |
+| Files           | OneDrive folders and the deal checklist                   | `Files.ReadWrite` approved, `CRM_MS_FILES=1`                                                            |
+| Calendar        | Meetings on timelines, Upcoming meetings on Today         | `Calendars.Read` approved, `CRM_MS_CALENDAR=1`                                                          |
+| Sending         | The Email button on records, templates                    | `Mail.Send` approved, `CRM_MS_SEND=1`                                                                   |
+
+After IT turns a feature on, ask bankers to open **Outlook connection** and click **Reconnect** so their consent includes the new permission. Until they do, the page says "Reconnect Outlook to turn on files" (or calendar or sending). Mail logging keeps working meanwhile. See [self-hosting](../self-hosting.md) and [deploy](../deploy.md).
+
+To check the state of mail logging, open **Outlook connections** at `/admin/outlook`: each banker, mailbox, status, paused reason, last success and last error. It shows status only, never tokens or message content. A connection that says "Reconnect needed" means that banker must reconnect.
+
+## 7. What admins cannot do
+
+- Read another banker's mail, subjects, skipped mail or exclusions. Admins see connection status only.
+- Connect or use another person's Outlook. Each banker connects their own.
+- Open another banker's OneDrive folder through the CRM. The CRM reads files with the viewer's own sign-in.
+- Change roles inside the CRM. Roles are managed in Entra.
+- Send email as someone else. Bankers send from their own mailbox.
+- See a banker's personal email templates.
+
+Sequences: see [sequences](../sequences.md).
