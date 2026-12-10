@@ -20,7 +20,7 @@ export type Actor = {
   via?: string;
 };
 
-export type AuthMode = 'local' | 'entra';
+export type AuthMode = 'local' | 'entra' | 'demo';
 
 /** Microsoft Entra ID sign-in for one tenant. */
 export type EntraConfig = {
@@ -94,15 +94,31 @@ export function loadEntraConfig(env: Record<string, string | undefined>): EntraC
   return { tenantId: tenantId.toLowerCase(), clientId, clientSecret, publicOrigin: origin.origin };
 }
 
+/** Demo mode shows fictional data to anyone who picks a user, so it never runs beside real sign-in. */
+function assertDemoAllowed(env: Record<string, string | undefined>): void {
+  if (envText(env, 'ENTRA_CLIENT_SECRET')) {
+    throw new Error('CRM_AUTH_MODE=demo is refused when ENTRA_CLIENT_SECRET is set');
+  }
+  if (env.NODE_ENV === 'production' && env.CRM_ALLOW_DEMO !== '1') {
+    throw new Error(
+      'CRM_AUTH_MODE=demo is refused when NODE_ENV=production unless CRM_ALLOW_DEMO=1',
+    );
+  }
+}
+
 export function resolveAuthMode(env: Record<string, string | undefined>): AuthMode {
   const mode = env.CRM_AUTH_MODE;
   if (mode === 'entra') {
     loadEntraConfig(env);
     return mode;
   }
+  if (mode === 'demo') {
+    assertDemoAllowed(env);
+    return mode;
+  }
   if (mode !== 'local') {
     const got = mode === undefined ? 'unset' : mode;
-    throw new Error(`CRM_AUTH_MODE must be "local" or "entra" (got ${got})`);
+    throw new Error(`CRM_AUTH_MODE must be "local", "entra" or "demo" (got ${got})`);
   }
   if (env.NODE_ENV === 'production') {
     throw new Error('CRM_AUTH_MODE=local is refused when NODE_ENV=production');

@@ -7,6 +7,7 @@ import {
 } from '../auth/cookies.ts';
 import { readCookie } from '../auth/sessions.ts';
 import { runCommand } from '../commands/index.ts';
+import { connectDemoOutlook, demoSyncDeps } from '../demo/runtime.ts';
 import { AppError } from '../errors.ts';
 import {
   CONSENT_COOKIE_PATH,
@@ -25,7 +26,11 @@ function consentCookie(context: RouteContext, value: string, maxAgeSeconds: numb
   return cookieHeader(LOGIN_COOKIE, value, { path: CONSENT_COOKIE_PATH, maxAgeSeconds, secure });
 }
 
-function connectRoute(context: RouteContext) {
+async function connectRoute(context: RouteContext) {
+  if (context.auth.mode === 'demo') {
+    await connectDemoOutlook(context.db, context.auth, context.actor);
+    return redirect('/me/outlook');
+  }
   const { url, browserToken } = beginConsent(context.db, context.auth, context.actor);
   const result = redirect(url);
   const cookie = consentCookie(context, browserToken, LOGIN_COOKIE_SECONDS);
@@ -63,16 +68,13 @@ function disconnectRoute(context: RouteContext) {
 async function syncRoute(context: RouteContext) {
   const connection = connectionFor(context.db, context.actor.id);
   const { entra, fetch, mailKey } = context.auth;
-  if (!connection || !entra || !fetch || !mailKey) {
+  if (!connection || !fetch || !mailKey || (!entra && context.auth.mode !== 'demo')) {
     throw new AppError(404, 'Outlook connection not found');
   }
-  const staffDomains = context.auth.staffDomains ?? [];
-  const outcome = await syncConnection(context.db, connection.id, {
-    entra,
-    fetch,
-    mailKey,
-    staffDomains,
-  });
+  const deps = entra
+    ? { entra, fetch, mailKey, staffDomains: context.auth.staffDomains ?? [] }
+    : demoSyncDeps(context.auth);
+  const outcome = await syncConnection(context.db, connection.id, deps);
   return redirect(`/me/outlook?sync=${outcome}`);
 }
 

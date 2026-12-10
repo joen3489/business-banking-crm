@@ -9,7 +9,9 @@ import { createKeyCache } from '../auth/jwks.ts';
 import type { Fetcher } from '../auth/jwks.ts';
 import { SESSION_COOKIE, findSession, readCookie, tokensMatch } from '../auth/sessions.ts';
 import type { CurrentSession } from '../auth/sessions.ts';
+import { demoRuntime } from '../demo/runtime.ts';
 import { AppError } from '../errors.ts';
+import { setDemoBanner } from './html.ts';
 import { configuredToday } from '../dates.ts';
 import { assertCsrf, fillPage } from './csrf.ts';
 import { navCounts } from './nav.ts';
@@ -266,6 +268,9 @@ function buildRuntime(db: DatabaseSync, mode: AuthMode, options: AppOptions): Au
     ensureLocalUser(db);
     return { mode, entra: null, concept: options.concept };
   }
+  if (mode === 'demo') {
+    return demoRuntime(db, options.fetch);
+  }
   if (!options.entra) {
     throw new Error('entra mode needs an Entra config');
   }
@@ -283,6 +288,7 @@ function buildRuntime(db: DatabaseSync, mode: AuthMode, options: AppOptions): Au
 
 export function createApp(db: DatabaseSync, mode: AuthMode, options: AppOptions = {}): http.Server {
   const auth = buildRuntime(db, mode, options);
+  setDemoBanner(mode === 'demo');
   return http.createServer(async (req, res) => {
     const started = performance.now();
     const requestId = randomUUID();

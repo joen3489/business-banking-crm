@@ -362,3 +362,32 @@ body > main {
     margin-top: var(--space-2);
   }
 }
+
+/* Demo mode: a strip pinned to the bottom of every page. */
+.demo-banner {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 100;
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-align: center;
+}
+
+body:has(.demo-banner) {
+  padding-bottom: var(--space-6);
+}
+
+.demo-users {
+  padding: 0;
+  list-style: none;
+}
+
+.demo-users li {
+  margin: var(--space-2) 0;
+}

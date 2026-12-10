@@ -25,3 +25,4 @@ The credit union's internal CRM for business banking: companies, contacts and th
 - [reports](docs/reports.md): the built-in pipeline, conversion, cycle time, referral, maturity and activity reports.
 - [concept-intake](docs/concept-intake.md): the signed endpoint the Business Banking Concept posts conversations to.
 - [reports](docs/reports.md): the built-in reports, saved reports and the report builder.
+- [demo](docs/demo.md): demo mode, `npm run demo`, the sample users and the demo Microsoft provider.

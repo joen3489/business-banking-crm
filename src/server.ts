@@ -1,4 +1,5 @@
 import { isLocalOrigin, loadEntraConfig, resolveAuthMode } from './auth/actor.ts';
+import { demoRuntime, demoSyncDeps } from './demo/runtime.ts';
 import { openDatabase, scheduleOptimize } from './db/connection.ts';
 import { migrate } from './db/migrate.ts';
 import { createApp } from './http/app.ts';
@@ -17,11 +18,15 @@ const db = openDatabase(process.env.CRM_DB_PATH ?? 'data/crm.db');
 migrate(db);
 const port = Number(process.env.CRM_PORT ?? process.env.PORT ?? 4410);
 const host = process.env.CRM_HOST ?? '127.0.0.1';
+const demo = mode === 'demo';
 const entra = mode === 'entra' ? loadEntraConfig(process.env) : undefined;
 const remoteOrigin = entra !== undefined && !isLocalOrigin(entra.publicOrigin);
 const mailKeyRequired = process.env.NODE_ENV === 'production' || remoteOrigin;
 const mailKey = mode === 'entra' ? loadMailKey(process.env, mailKeyRequired) : null;
 const staffDomains = mode === 'entra' ? loadStaffDomains(process.env) : [];
+if (demo) {
+  console.warn('DEMO MODE: anyone can sign in as a sample user. Fictional data only.');
+}
 const concept = loadConceptConfig(process.env) ?? undefined;
 const log = (line: string) => console.log(line);
 const server = createApp(db, mode, { entra, mailKey, staffDomains, concept, log });
@@ -30,6 +35,9 @@ const stopPrune = startDailyPrune(db);
 let stopMailSync: () => Promise<void> = () => Promise.resolve();
 if (entra && mailKey && process.env.CRM_MAIL_SYNC === '1') {
   stopMailSync = startMailSync(db, { entra, fetch, mailKey, staffDomains });
+}
+if (demo) {
+  stopMailSync = startMailSync(db, demoSyncDeps(demoRuntime(db)));
 }
 server.listen(port, host, () => {
   console.log(`CRM listening on http://${host}:${port} (auth: ${mode})`);

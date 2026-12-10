@@ -13,10 +13,11 @@ import {
   hashToken,
   readCookie,
 } from '../auth/sessions.ts';
+import { demoPeople } from '../demo/runtime.ts';
 import { adminRoutes } from './admin-routes.ts';
 import { AppError } from '../errors.ts';
 import { page, redirect } from './forms.ts';
-import { refusalPage, signInPage } from './pages/sign-in.ts';
+import { demoSignInPage, refusalPage, signInPage } from './pages/sign-in.ts';
 import { htmlResult } from './router.ts';
 import type { Route, RouteContext, RouteResult } from './router.ts';
 
@@ -40,6 +41,9 @@ function requireEntra(context: RouteContext) {
 }
 
 function signInRoute(context: RouteContext): RouteResult {
+  if (context.auth.mode === 'demo') {
+    return page(demoSignInPage(demoPeople(context.db)));
+  }
   if (context.auth.mode === 'local' || !context.auth.entra) {
     return redirect('/');
   }
@@ -96,7 +100,26 @@ function signOutRoute(context: RouteContext): RouteResult {
   return withCookies(result, [sessionCookie(context, '', 0)]);
 }
 
+/** Demo mode: the picked sample user gets a real session, like any other sign-in. */
+async function demoSignInRoute(context: RouteContext): Promise<RouteResult> {
+  if (context.auth.mode !== 'demo') {
+    throw new AppError(404, 'Not found');
+  }
+  const chosen = new URLSearchParams(await context.readBody()).get('user');
+  const person = demoPeople(context.db).find((candidate) => candidate.id === chosen);
+  if (!person) {
+    throw new AppError(400, 'Choose one of the demo users');
+  }
+  const previous = readCookie(context.req.headers.cookie, SESSION_COOKIE);
+  if (previous) {
+    deleteSession(context.db, hashToken(previous));
+  }
+  const token = createSession(context.db, person.id);
+  return withCookies(redirect('/'), [sessionCookie(context, token, SESSION_HOURS * 3600)]);
+}
+
 export const authRoutes: Route[] = [
+  { method: 'POST', pattern: '/sign-in/demo', access: 'public', handler: demoSignInRoute },
   { method: 'GET', pattern: '/sign-in', access: 'public', handler: signInRoute },
   { method: 'GET', pattern: '/auth/start', access: 'public', handler: startRoute },
   { method: 'GET', pattern: '/auth/callback', access: 'public', handler: callbackRoute },

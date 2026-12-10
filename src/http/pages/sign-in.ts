@@ -1,4 +1,4 @@
-import { html, layout } from '../html.ts';
+import { csrfField, html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { panel } from './record-layout.ts';
 
@@ -24,6 +24,33 @@ export function refusalPage(message: string): SafeHtml {
       html`<h1>No access</h1>
         <p class="error">${message}</p>
         <p><a href="/sign-in">Back to sign in</a></p>`,
+    ),
+  );
+}
+
+type DemoPerson = { id: string; name: string; role: string };
+
+/** Demo mode's sign-in: pick a sample user. Nothing here is a real account. */
+export function demoSignInPage(people: DemoPerson[]): SafeHtml {
+  const choices = people.map(
+    (person) =>
+      html`<li>
+        <form method="post" action="/sign-in/demo">
+          ${csrfField()}
+          <input type="hidden" name="user" value="${person.id}" />
+          <button class="button" type="submit">${person.name}</button>
+          <span class="muted">${person.role}</span>
+        </form>
+      </li>`,
+  );
+  return layout(
+    'Sign in',
+    panel(
+      html`<h1>Business CRM demo</h1>
+        <p>Pick a sample user. Everything here is fictional test data.</p>
+        <ul class="demo-users">
+          ${choices}
+        </ul>`,
     ),
   );
 }

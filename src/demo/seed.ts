@@ -1,0 +1,270 @@
+/**
+ * Builds the demo database through the real commands, so the audit log, versions and receipts are
+ * genuine. Dates come from `today`, so the demo always looks current.
+ */
+import { randomUUID } from 'node:crypto';
+import type { DatabaseSync } from 'node:sqlite';
+import type { Actor } from '../auth/actor.ts';
+import { runCommand } from '../commands/index.ts';
+import { configuredToday } from '../dates.ts';
+import { ensureDemoUsers } from './runtime.ts';
+import { SEED_COMPANIES, SEED_REFERRAL_SOURCES, demoContactEmail } from './seed-data.ts';
+import type { DemoUserKey } from './seed-data.ts';
+import {
+  SEED_ACTIVITIES,
+  SEED_DEALS,
+  SEED_LOANS,
+  SEED_REPORTS,
+  SEED_TASKS,
+} from './seed-data-work.ts';
+
+type Ids = { id: string };
+
+function addDays(iso: string, days: number): string {
+  const date = new Date(`${iso}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+export type DemoSeed = {
+  companies: string[];
+  contacts: string[][];
+  deals: string[];
+  referrals: string[];
+  loans: string[];
+};
+
+type Seeder = {
+  db: DatabaseSync;
+  today: string;
+  people: Map<DemoUserKey, Actor>;
+};
+
+/** Runs one command; a command on an existing row names the version it was just given (1). */
+function exec(seeder: Seeder, actor: Actor, command: string, input: Record<string, unknown>) {
+  const changesRow = /\.(move|win|lose|complete|updateBalance)$/.test(command);
+  return runCommand(seeder.db, actor, {
+    command,
+    idempotencyKey: randomUUID(),
+    input,
+    expectedVersion: changesRow ? 1 : undefined,
+  }) as Ids;
+}
+
+function person(seeder: Seeder, key: DemoUserKey): Actor {
+  const found = seeder.people.get(key);
+  if (!found) {
+    throw new Error(`No demo user ${key}`);
+  }
+  return found;
+}
+
+function cents(thousands: number): number {
+  return thousands * 100_000;
+}
+
+function seedDirectory(seeder: Seeder, seed: DemoSeed): void {
+  SEED_COMPANIES.forEach((entry, index) => {
+    const actor = person(seeder, entry.owner);
+    const created = exec(seeder, actor, 'company.create', {
+      legalName: entry.name,
+      industry: entry.industry,
+      entityType: entry.entity,
+      city: entry.city,
+      state: entry.state,
+      annualRevenueCents: entry.revenueDollars * 100,
+      employeeCount: entry.employees,
+    });
+    seed.companies.push(created.id);
+    seed.contacts.push(
+      entry.contacts.map(
+        (contact, position) =>
+          exec(seeder, actor, 'contact.create', {
+            firstName: contact[0],
+            lastName: contact[1],
+            title: contact[2],
+            email: demoContactEmail(index, position === 0 ? 0 : 1),
+            phone: `555-01${String(index).padStart(2, '0')}-${position}000`,
+            companyId: created.id,
+            role: contact[3],
+          }).id,
+      ),
+    );
+  });
+  SEED_REFERRAL_SOURCES.forEach((entry) => {
+    const created = exec(seeder, person(seeder, entry.owner), 'referralSource.create', {
+      kind: entry.kind,
+      name: entry.name,
+    });
+    seed.referrals.push(created.id);
+  });
+}
+
+function seedMemberships(seeder: Seeder, seed: DemoSeed): void {
+  const manager = person(seeder, 'marcus');
+  seed.companies.slice(0, 14).forEach((companyId, index) => {
+    exec(seeder, manager, 'membership.open', {
+      companyId,
+      memberNumber: `M-${1001 + index}`,
+      openedOn: addDays(seeder.today, -(400 + index * 130)),
+    });
+  });
+}
+
+function pipelineIds(db: DatabaseSync, key: string) {
+  const pipeline = db.prepare('SELECT id FROM pipelines WHERE key = ?').get(key) as Ids;
+  const stages = db
+    .prepare('SELECT id, key FROM pipeline_stages WHERE pipeline_id = ?')
+    .all(pipeline.id) as { id: string; key: string }[];
+  return { id: pipeline.id, stages: new Map(stages.map((stage) => [stage.key, stage.id])) };
+}
+
+function seedDeals(seeder: Seeder, seed: DemoSeed): void {
+  const { today, db } = seeder;
+  const pipelines = { commercial: pipelineIds(db, 'commercial'), sba: pipelineIds(db, 'sba') };
+  for (const entry of SEED_DEALS) {
+    const actor = person(seeder, entry.owner);
+    const pipeline = pipelines[entry.pipeline];
+    const referral = entry.referral === null ? null : (seed.referrals[entry.referral] ?? null);
+    const created = exec(seeder, actor, 'deal.create', {
+      companyId: seed.companies[entry.company],
+      pipelineId: pipeline.id,
+      product: entry.product,
+      requestedAmountCents: cents(entry.thousands),
+      expectedCloseOn: addDays(today, entry.closeInDays),
+      primaryContactId: seed.contacts[entry.company]?.[0],
+      referralSourceId: referral,
+      referredOn: referral ? addDays(today, entry.closeInDays - 60) : null,
+    });
+    seed.deals.push(created.id);
+    advanceDeal(seeder, actor, created.id, entry, pipeline.stages);
+  }
+}
+
+function advanceDeal(
+  seeder: Seeder,
+  actor: Actor,
+  id: string,
+  entry: (typeof SEED_DEALS)[number],
+  stages: Map<string, string>,
+): void {
+  const closedOn = addDays(seeder.today, entry.closeInDays);
+  if (entry.stage === 'won') {
+    exec(seeder, actor, 'deal.win', { id, closedOn });
+  } else if (entry.stage === 'lost') {
+    exec(seeder, actor, 'deal.lose', { id, lostReason: entry.lostReason, closedOn });
+  } else if (entry.stage !== 'lead' && stages.has(entry.stage)) {
+    exec(seeder, actor, 'deal.move', { id, stageId: stages.get(entry.stage) });
+  }
+}
+
+function seedLoans(seeder: Seeder, seed: DemoSeed): void {
+  const { today } = seeder;
+  let number = 1001;
+  const finish = (actor: Actor, loanId: string, thousands: number) => {
+    seed.loans.push(loanId);
+    const balance = Math.round(cents(thousands) * 0.85);
+    exec(seeder, actor, 'loan.updateBalance', {
+      id: loanId,
+      currentBalanceCents: balance,
+      balanceAsOf: addDays(today, -7),
+    });
+  };
+  for (const entry of SEED_LOANS) {
+    const actor = person(seeder, entry.officer);
+    const created = exec(seeder, actor, 'loan.create', {
+      borrowerCompanyId: seed.companies[entry.company],
+      product: entry.product,
+      originalAmountCents: cents(entry.thousands),
+      status: 'booked',
+      loanNumber: `DL-${number++}`,
+      rateBasisPoints: entry.rateBps,
+      rateType: 'fixed',
+      originatedOn: addDays(today, -entry.originatedDaysAgo),
+      maturityOn: addDays(today, entry.maturesInDays),
+      paymentFrequency: 'monthly',
+      nextReviewOn: addDays(today, entry.reviewInDays),
+    });
+    finish(actor, created.id, entry.thousands);
+  }
+  bookWonDeals(seeder, seed, () => `DL-${number++}`, finish);
+}
+
+function bookWonDeals(
+  seeder: Seeder,
+  seed: DemoSeed,
+  nextNumber: () => string,
+  finish: (actor: Actor, loanId: string, thousands: number) => void,
+): void {
+  SEED_DEALS.forEach((entry, index) => {
+    if (entry.stage !== 'won') {
+      return;
+    }
+    const actor = person(seeder, entry.owner);
+    const originated = addDays(seeder.today, entry.closeInDays);
+    const booked = exec(seeder, actor, 'loan.bookFromDeal', {
+      dealId: seed.deals[index],
+      status: 'booked',
+      loanNumber: nextNumber(),
+      rateBasisPoints: 700,
+      rateType: 'fixed',
+      originatedOn: originated,
+      maturityOn: addDays(originated, 5 * 365),
+      paymentFrequency: 'monthly',
+      nextReviewOn: addDays(seeder.today, 90),
+    });
+    finish(actor, booked.id, entry.thousands);
+  });
+}
+
+function seedWork(seeder: Seeder, seed: DemoSeed): void {
+  const { today } = seeder;
+  for (const entry of SEED_TASKS) {
+    const actor = person(seeder, entry.owner);
+    const created = exec(seeder, actor, 'task.create', {
+      title: entry.title,
+      type: entry.type,
+      ownerId: actor.id,
+      dueOn: addDays(today, entry.dueInDays),
+      companyId: seed.companies[entry.company],
+      dealId: entry.deal === null ? null : seed.deals[entry.deal],
+    });
+    if (entry.done) {
+      exec(seeder, actor, 'task.complete', { id: created.id });
+    }
+  }
+  for (const entry of SEED_ACTIVITIES) {
+    const actor = person(seeder, entry.owner);
+    exec(seeder, actor, 'activity.log', {
+      kind: entry.kind,
+      occurredAt: `${addDays(today, -entry.daysAgo)}T15:00`,
+      subject: entry.subject,
+      body: entry.body,
+      companyId: seed.companies[entry.company],
+      contactId: seed.contacts[entry.company]?.[entry.contact],
+      dealId: entry.deal === null ? null : seed.deals[entry.deal],
+      ...(entry.kind === 'call'
+        ? { direction: 'outbound', callOutcome: 'connected', durationMinutes: 12 }
+        : {}),
+    });
+  }
+  for (const report of SEED_REPORTS) {
+    exec(seeder, person(seeder, report.owner), 'report.save', {
+      name: report.name,
+      shared: true,
+      definition: report.definition,
+    });
+  }
+}
+
+/** Fills an empty, migrated database with the demo's fictional data. */
+export function seedDemo(db: DatabaseSync, today: string = configuredToday()): DemoSeed {
+  const seeder: Seeder = { db, today, people: ensureDemoUsers(db) };
+  const seed: DemoSeed = { companies: [], contacts: [], deals: [], referrals: [], loans: [] };
+  seedDirectory(seeder, seed);
+  seedMemberships(seeder, seed);
+  seedDeals(seeder, seed);
+  seedLoans(seeder, seed);
+  seedWork(seeder, seed);
+  return seed;
+}

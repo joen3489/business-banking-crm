@@ -20,8 +20,11 @@ const GRAPH_ME = 'https://graph.microsoft.com/v1.0/me?$select=mail,userPrincipal
 
 export const UNAVAILABLE_MESSAGE = 'Outlook connection is not available on this server.';
 
-/** True when this server can run the consent flow: Entra sign-in plus a mail key. */
+/** True when this server can run the consent flow: Entra sign-in plus a mail key (or demo mode). */
 export function outlookAvailable(auth: AuthRuntime): boolean {
+  if (auth.mode === 'demo') {
+    return Boolean(auth.fetch && auth.mailKey);
+  }
   return Boolean(auth.entra && auth.fetch && auth.keys && auth.mailKey);
 }
 

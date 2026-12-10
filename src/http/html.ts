@@ -66,6 +66,17 @@ function formBanner(): SafeHtml | string {
   return html`<p class="error" role="alert">${banner.message}${discard}</p>`;
 }
 
+let demoBanner = false;
+
+/** Demo mode puts a strip on every page; createApp sets it once at start. */
+export function setDemoBanner(on: boolean): void {
+  demoBanner = on;
+}
+
+function demoStrip(): SafeHtml | string {
+  return demoBanner ? html`<p class="demo-banner" role="note">Demo: fictional test data</p>` : '';
+}
+
 /**
  * Every page opens two wrapper divs at the session-controls marker (the response step fills in the
  * sidebar and top bar for the signed-in role) and closes them after `<main>`.
@@ -84,6 +95,7 @@ export function layout(title: string, body: SafeHtml): SafeHtml {
         ${new SafeHtml(SESSION_CONTROLS_MARKER)}
         <main id="main" tabindex="-1">${formBanner()}${body}</main>
         </div></div>
+        ${demoStrip()}
       </body>
     </html>`;
 }
