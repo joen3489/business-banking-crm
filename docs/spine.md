@@ -173,6 +173,35 @@ Order: B1 and B2a in parallel; then B2b, B3a, B5a and B6 (loans without booking)
 
 Every slice above has landed, plus two fix slices from advisor reviews: B7c (Outlook sync) and B12 (intake and import).
 
+## Phase 2: the spine of the B2B sales organization (owner goals, December 10, 2026)
+
+The commercial business group is the credit union's first B2B sales organization. This CRM replaces a Salesforce or HubSpot purchase: built in house, run on the credit union's own servers, maintained as code. Its running cost is the code base and the servers.
+
+Principles:
+- Deterministic code. No AI in the request path, sync, sequences or reports. Nothing needs a model to run day to day.
+- Self-hosted. One container or one Node process with SQLite and a backup target the credit union controls (Azure Blob through Litestream, or a file share). No third-party SaaS in the data path apart from Microsoft 365.
+- Microsoft sign-in only. Staff use their existing Entra ID (Azure AD) account; nobody gets a separate password. A signed-in Microsoft session goes straight through without a sign-in page.
+- One model for people: every human is a contact. Businesses are companies related to contacts. Deals belong to a company and carry contacts in roles such as borrower, guarantor, broker, CPA or attorney.
+
+| Slice | Scope | Acceptance |
+| --- | --- | --- |
+| P1 Seamless sign-in | Skip the sign-in page: redirect straight to Entra; silent sign-in when a Microsoft session exists; app roles assigned from Entra groups | A staff member opening the CRM from the Microsoft 365 app launcher lands on Today without clicking |
+| P2 Prospecting and relationship types | Contact and company types (prospect, borrower, broker, CPA, attorney, vendor, partner lender); deal roles add borrower and broker; prospect lists with owner and next follow-up date; vendor relationships on companies | A banker filters "brokers I haven't contacted in 30 days" and works the list |
+| P3 Custom fields | Admins add fields (text, number, money, date, choice, yes/no, user) to contacts, companies, deals and loans; shown on record pages, editable, filterable, in the report builder and CSV import | Add "Broker license state" to contacts, fill it, report on it |
+| P4 Calendar | Graph calendar sync per banker (Calendars.Read): meetings with known contacts become meeting activities on the timeline; upcoming meetings on Today; later, create invites from a record (Calendars.ReadWrite) | A Teams meeting with a borrower appears on their timeline and on Today |
+| P5 Email from the CRM | Send an email from a record through the banker's own mailbox (Mail.Send), logged automatically; templates with merge fields | Send a templated follow-up from a deal and see it on the timeline |
+| P6 Sequences | Multi-step email sequences (send now, follow up after N business days) enrolled in one click for one or many contacts; stop automatically on reply, bounce or meeting booked; daily send limits; every send from the banker's own mailbox | Enroll five brokers; the second email goes only to those who did not reply |
+| P7 Documents | Collect documents per deal (borrower uploads through a request link, and attachments a banker chooses to file from email); checklist per deal type; stored on the credit union's servers with access by deal team | A banker requests a P&L, the borrower uploads it, the checklist ticks |
+| P8 Self-hosting kit | Container image and a plain Node install guide for an internal Linux or Windows server; Litestream to Azure Blob; backup restore drill; health check and log shipping | IT stands up the CRM on an internal VM from the guide alone |
+| P9 Redesign | Two-column record layout, key-facts strip, Today as a work queue, quick log with follow-up, underwriting hand-off checklist, meeting-prep strip, tablet layout | Bankers log a call and set the follow-up in one step |
+
+Decisions needed before building: see the open questions at the end of this section.
+
+Open questions:
+- P5 and P6 need the Mail.Send delegated permission, and P4 needs Calendars.Read; information security must approve each.
+- P7 stores files that will contain account and Social Security numbers. The mail rule (never store mail carrying those numbers) stays; documents need their own storage, retention and access policy approved by information security.
+- P8 hosting target: an internal VM (Linux or Windows), Azure App Service, or Azure Container Apps.
+
 ## Next briefs
 
 Collected from the slices' `NEEDS BRIEF` lines, roughly in priority order:
