@@ -1,5 +1,6 @@
 import { roleMayAccess } from './router.ts';
 import type { Route, RouteContext } from './router.ts';
+import { customCreateInput } from './custom-form.ts';
 import { page, redirect, runForm } from './forms.ts';
 import type { FieldSpec } from './forms.ts';
 import { referralSourcesCsv, referralSourcesPage } from './pages/referral-list.ts';
@@ -60,7 +61,12 @@ export const referralRoutes: Route[] = [
     pattern: '/referral-sources',
     access: 'writer',
     handler: async (context) => {
-      const created = await runForm(context, 'referralSource.create', SOURCE_FIELDS);
+      const created = await runForm(
+        context,
+        'referralSource.create',
+        SOURCE_FIELDS,
+        await customCreateInput(context, 'referral_source'),
+      );
       return redirect(referralSourcePath(created.id));
     },
   },

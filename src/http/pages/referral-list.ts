@@ -9,6 +9,14 @@ import type { RouteResult } from '../router.ts';
 import { referralSourcePath } from '../paths.ts';
 import { NO_METRICS, listSources, metricsBySource, windowStart } from './referral-data.ts';
 import type { Metrics, SourceRow } from './referral-data.ts';
+import {
+  customFilterInputs,
+  listColumnCells,
+  listColumnFields,
+  listColumnHeaders,
+  listColumnValues,
+} from './custom-list.ts';
+import { applyCustomFilters } from '../../domain/custom-filters.ts';
 import { csvButton, listCard, pageHeader, pill } from './layout-widgets.ts';
 import { pageOf, pager, csvQuery } from './paging.ts';
 import { recordIdentity } from './record-layout.ts';
@@ -62,16 +70,18 @@ export function sourcesFor(
 ): SourceWithMetrics[] {
   const filters = filtersFrom(params);
   const metrics = metricsBySource(db, windowStart(configuredToday()));
-  const rows = listSources(db)
-    .filter((source) => matches(source, filters, actor))
-    .map((source) => ({ ...source, metrics: metrics.get(source.id) ?? NO_METRICS }));
+  const found = listSources(db).filter((source) => matches(source, filters, actor));
+  const rows = applyCustomFilters(db, 'referral_source', params, found).map((source) => ({
+    ...source,
+    metrics: metrics.get(source.id) ?? NO_METRICS,
+  }));
   if (filters.sort === 'won') {
     rows.sort((left, right) => right.metrics.wonCents - left.metrics.wonCents);
   }
   return rows;
 }
 
-function sourceRow(source: SourceWithMetrics): SafeHtml {
+function sourceRow(source: SourceWithMetrics, extra: string[]): SafeHtml {
   const { metrics } = source;
   return html`<tr>
     <td>${recordIdentity(referralSourcePath(source.id), source.name)}</td>
@@ -84,16 +94,18 @@ function sourceRow(source: SourceWithMetrics): SafeHtml {
     <td>${formatCents(metrics.wonCents)}</td>
     <td>${metrics.loans}</td>
     <td>${formatCents(metrics.loanCents)}</td>
+    ${listColumnCells(extra)}
   </tr>`;
 }
 
-function filterForm(db: DatabaseSync, filters: Filters): SafeHtml {
+function filterForm(db: DatabaseSync, filters: Filters, params: URLSearchParams): SafeHtml {
   const owners: Option[] = [['mine', 'Mine'], ['unassigned', 'Unassigned'], ...userOptions(db)];
   return html`<form class="filters" method="get" action="/referral-sources">
     ${selectField('Kind', 'kind', vocabOptions(REFERRAL_KINDS), filters.kind, 'All kinds')}
     ${selectField('Owner', 'owner', owners, filters.owner, 'Everyone')}
     ${selectField('Show', 'active', ACTIVE_OPTIONS, filters.active)}
-    ${selectField('Sort by', 'sort', SORT_OPTIONS, filters.sort)} ${filterActions()}
+    ${selectField('Sort by', 'sort', SORT_OPTIONS, filters.sort)}
+    ${customFilterInputs(db, 'referral_source', params)} ${filterActions()}
   </form>`;
 }
 
@@ -122,13 +134,15 @@ export function referralSourcesPage(
   const add = canWrite
     ? html`<a class="button primary" href="/referral-sources/new">New source</a>`
     : '';
-  const rows = slice.rows.map(sourceRow);
+  const columns = listColumnFields(db, 'referral_source');
+  const columnTexts = listColumnValues(db, columns);
+  const rows = slice.rows.map((source) => sourceRow(source, columnTexts(source.id)));
   return layout(
     'Referral sources',
     html`${pageHeader('Referral sources', undefined, [csv, html`${add}`])}
     ${listCard(
-      html`${table(HEADERS, rows, 'No referral sources match.', [6, 7, 8, 9, 10])}${pager(slice, url.searchParams)}`,
-      filterForm(db, filtersFrom(url.searchParams)),
+      html`${table([...HEADERS, ...listColumnHeaders(columns)], rows, 'No referral sources match.', [6, 7, 8, 9, 10])}${pager(slice, url.searchParams)}`,
+      filterForm(db, filtersFrom(url.searchParams), url.searchParams),
     )}`,
   );
 }
@@ -150,6 +164,8 @@ export function referralSourcesCsv(db: DatabaseSync, actor: Actor, url: URL): Ro
     'Loans booked',
     'Loan original amount',
   ];
+  const columns = listColumnFields(db, 'referral_source');
+  const columnTexts = listColumnValues(db, columns);
   const rows = sourcesFor(db, actor, url.searchParams).map((source) => [
     source.name,
     labelOf(REFERRAL_KINDS, source.kind),
@@ -161,6 +177,7 @@ export function referralSourcesCsv(db: DatabaseSync, actor: Actor, url: URL): Ro
     dollars(source.metrics.wonCents),
     source.metrics.loans,
     dollars(source.metrics.loanCents),
+    ...columnTexts(source.id),
   ]);
-  return csvResult('referral-sources.csv', [header, ...rows]);
+  return csvResult('referral-sources.csv', [[...header, ...listColumnHeaders(columns)], ...rows]);
 }

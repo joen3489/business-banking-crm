@@ -198,6 +198,8 @@ export function companiesPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtm
 
 export function companiesCsv(db: DatabaseSync, actor: Actor, url: URL) {
   const found = listCompanies(db, actor, readFilters(url));
+  const columns = listColumnFields(db, 'company');
+  const columnTexts = listColumnValues(db, columns);
   const rows = applyCustomFilters(db, 'company', url.searchParams, found).map((company) => [
     company.legal_name,
     company.dba_name,
@@ -209,9 +211,13 @@ export function companiesCsv(db: DatabaseSync, actor: Actor, url: URL) {
     company.city,
     company.state,
     company.archived_at ? 'archived' : '',
+    ...columnTexts(company.id),
   ]);
   const header = ['Name', 'DBA', 'Entity type', 'Industry', 'Lifecycle', 'Owner'];
-  return csvResult('companies.csv', [[...header, 'Branch', 'City', 'State', 'Archived'], ...rows]);
+  return csvResult('companies.csv', [
+    [...header, 'Branch', 'City', 'State', 'Archived', ...listColumnHeaders(columns)],
+    ...rows,
+  ]);
 }
 
 export function newCompanyPage(db: DatabaseSync): SafeHtml {

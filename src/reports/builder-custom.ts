@@ -12,6 +12,7 @@ const CUSTOM_OF_REPORT: Record<string, CustomObject> = {
   companies: 'company',
   deals: 'deal',
   loans: 'loan',
+  referral_sources: 'referral_source',
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

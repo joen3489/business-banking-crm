@@ -6,7 +6,7 @@ import { postedValue } from './custom-form.ts';
 import { page, parseExpectedVersion, readForm, redirect, runForm } from './forms.ts';
 import { customFieldsPage } from './pages/custom-fields.ts';
 import { versionFieldName } from './pages/custom-details.ts';
-import { companyPath, contactPath, dealPath, loanPath } from './paths.ts';
+import { companyPath, contactPath, dealPath, loanPath, referralSourcePath } from './paths.ts';
 import type { Route, RouteContext } from './router.ts';
 
 const BASE = '/admin/custom-fields';
@@ -15,6 +15,7 @@ const RECORD_PATHS: Record<CustomObject, (id: string) => string> = {
   company: companyPath,
   deal: dealPath,
   loan: loanPath,
+  referral_source: referralSourcePath,
 };
 
 function definitionAction(command: string, spec: Record<string, 'text' | 'flag'>, withId = true) {

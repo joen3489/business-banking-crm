@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { defineList } from './choices.ts';
 import type { Vocabulary } from './choices.ts';
 
-export const CUSTOM_OBJECTS = ['contact', 'company', 'deal', 'loan'] as const;
+export const CUSTOM_OBJECTS = ['contact', 'company', 'deal', 'loan', 'referral_source'] as const;
 export type CustomObject = (typeof CUSTOM_OBJECTS)[number];
 
 export const CUSTOM_KINDS: readonly (readonly [string, string])[] = [
@@ -21,6 +21,7 @@ export const OBJECT_TITLES: Record<CustomObject, string> = {
   company: 'Companies',
   deal: 'Deals',
   loan: 'Loans',
+  referral_source: 'Referral sources',
 };
 
 /** The table each object's records live in. */
@@ -29,6 +30,7 @@ export const OBJECT_TABLES: Record<CustomObject, string> = {
   company: 'companies',
   deal: 'deals',
   loan: 'loans',
+  referral_source: 'referral_sources',
 };
 
 export type CustomField = {

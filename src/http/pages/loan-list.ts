@@ -231,6 +231,8 @@ function dollars(cents: number | null): string {
 export function loansCsv(db: DatabaseSync, actor: Actor, url: URL, today: string): RouteResult {
   const found = listLoans(db, loanFilters(url.searchParams), actor, today);
   const loans = applyCustomFilters(db, 'loan', url.searchParams, found);
+  const columns = listColumnFields(db, 'loan');
+  const columnTexts = listColumnValues(db, columns);
   const header = [
     'Loan number',
     'Borrower',
@@ -242,6 +244,7 @@ export function loansCsv(db: DatabaseSync, actor: Actor, url: URL, today: string
     'Rate',
     'Maturity',
     'Officer',
+    ...listColumnHeaders(columns),
   ];
   const rows = loans.map((loan) => [
     loan.loan_number,
@@ -254,6 +257,7 @@ export function loansCsv(db: DatabaseSync, actor: Actor, url: URL, today: string
     loan.rate_bps === null ? '' : formatRate(loan.rate_bps),
     loan.maturity_on,
     loan.officer_name,
+    ...columnTexts(loan.id),
   ]);
   return csvResult('loans.csv', [header, ...rows]);
 }

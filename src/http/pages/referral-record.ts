@@ -11,6 +11,7 @@ import { NO_METRICS, findSource, metricsBySource, windowStart } from './referral
 import type { Metrics, SourceRow } from './referral-data.ts';
 import { statusPill } from './deals.ts';
 import { card, pageHeader, pill } from './layout-widgets.ts';
+import { customDetailsCard, newRecordInputs } from './custom-details.ts';
 import {
   addDetails,
   breadcrumb,
@@ -51,7 +52,10 @@ function sourceFields(db: DatabaseSync, source: Partial<SourceRow>, actor: Actor
 }
 
 export function newReferralSourcePage(db: DatabaseSync, actor: Actor): SafeHtml {
-  const form = postForm('/referral-sources', 'Create source', sourceFields(db, {}, actor));
+  const form = postForm('/referral-sources', 'Create source', [
+    ...sourceFields(db, {}, actor),
+    ...newRecordInputs(db, 'referral_source'),
+  ]);
   return layout(
     'New referral source',
     html`${breadcrumb('Referral sources', '/referral-sources', 'New source')}
@@ -144,7 +148,7 @@ function summaryCard(db: DatabaseSync, source: SourceRow): SafeHtml {
   );
 }
 
-function sidePanel(db: DatabaseSync, actor: Actor, source: SourceRow): SafeHtml {
+function managePanel(db: DatabaseSync, actor: Actor, source: SourceRow): SafeHtml {
   if (actor.role === 'analyst') {
     return html``;
   }
@@ -161,6 +165,10 @@ function sidePanel(db: DatabaseSync, actor: Actor, source: SourceRow): SafeHtml 
       : postForm(`${base}/deactivate`, 'Deactivate', [], source.version)
     : postForm(`${base}/activate`, 'Activate', [], source.version);
   return card('Manage', html`${edit}${toggle}`);
+}
+
+function sidePanel(db: DatabaseSync, actor: Actor, source: SourceRow): SafeHtml {
+  return html`${managePanel(db, actor, source)}${customDetailsCard(db, actor, 'referral_source', source.id)}`;
 }
 
 export function referralSourcePage(db: DatabaseSync, actor: Actor, id: string): SafeHtml {

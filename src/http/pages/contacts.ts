@@ -153,6 +153,8 @@ export function contactsPage(
 
 export function contactsCsv(db: DatabaseSync, actor: Actor, url: URL) {
   const found = listContacts(db, actor, readFilters(url));
+  const columns = listColumnFields(db, 'contact');
+  const columnTexts = listColumnValues(db, columns);
   const rows = applyCustomFilters(db, 'contact', url.searchParams, found).map((contact) => [
     contact.display_name,
     contact.title,
@@ -161,9 +163,10 @@ export function contactsCsv(db: DatabaseSync, actor: Actor, url: URL) {
     contact.phone,
     contact.owner_name,
     contact.archived_at ? 'archived' : '',
+    ...columnTexts(contact.id),
   ]);
   const header = ['Name', 'Title', 'Companies', 'Email', 'Phone', 'Owner', 'Archived'];
-  return csvResult('contacts.csv', [header, ...rows]);
+  return csvResult('contacts.csv', [[...header, ...listColumnHeaders(columns)], ...rows]);
 }
 
 export function newContactPage(db: DatabaseSync, url: URL): SafeHtml {

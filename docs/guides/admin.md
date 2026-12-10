@@ -63,7 +63,7 @@ Journeys:
 
 **Steps.**
 
-1. Open **Settings**, **Custom fields**. There is a card for Contacts, Companies, Deals and Loans.
+1. Open **Settings**, **Custom fields**. There is a card for Contacts, Companies, Deals, Loans and Referral sources.
 2. On the card, click **Add a field**. Enter a Label, choose the Kind, optionally add Help text and tick **Flag as required**, then click **Add field**.
 3. Kinds: Text, Long text, Number, Money, Date, Choice, Yes or no, Person (staff).
 4. A Choice field gets its own card on **Choice lists** for its options.
@@ -78,6 +78,7 @@ Journeys:
 - Each field is a column, filter and grouping in the report builder.
 - New contact, company, deal and loan forms show the active fields; a required field must be filled when the record is created.
 - Tick **Offer as a filter on the list page** to add the field to the filter form of that list, and **Show as a column on the list page** to add a column.
+- The CSV exports of contacts, companies, deals, loans and referral sources add the same columns as the list, with the same formatting.
 - A CSV import fills a custom field when a column header matches its label.
 
 ### Archived stages and branches

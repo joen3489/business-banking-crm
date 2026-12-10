@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../auth/actor.ts';
 import { CUSTOM_OBJECTS, OBJECT_TITLES, customFields } from '../domain/custom-fields.ts';
 import type { CustomObject } from '../domain/custom-fields.ts';
-import { companyPath, contactPath, dealPath, loanPath } from '../http/paths.ts';
+import { companyPath, contactPath, dealPath, loanPath, referralSourcePath } from '../http/paths.ts';
 import type { Cell, ReportContext, Section } from './table.ts';
 
 type OpenRecord = { id: string; name: string; owner: string | null };
@@ -44,6 +44,13 @@ const SOURCES: Record<CustomObject, Source> = {
     ownerColumn: 't.officer_id',
     open: "t.status IN ('pending', 'booked')",
     path: loanPath,
+  },
+  referral_source: {
+    from: 'referral_sources t',
+    name: 't.name',
+    ownerColumn: 't.owner_id',
+    open: 't.active = 1',
+    path: referralSourcePath,
   },
 };
 
@@ -88,7 +95,7 @@ function sectionFor(db: DatabaseSync, actor: Actor, object: CustomObject): Secti
     }
   }
   return {
-    slug: `${object}s`.replace('companys', 'companies'),
+    slug: object === 'company' ? 'companies' : `${object}s`,
     title: OBJECT_TITLES[object],
     headers: ['Record', 'Owner', 'Missing'],
     rows,

@@ -137,6 +137,8 @@ export function dealsCsvRows(
     params,
     listDeals(db, filtersFrom(params), actor.id),
   );
+  const columns = listColumnFields(db, 'deal');
+  const columnTexts = listColumnValues(db, columns);
   const header = [
     'Deal',
     'Company',
@@ -146,6 +148,7 @@ export function dealsCsvRows(
     'Amount',
     'Owner',
     'Expected close',
+    ...listColumnHeaders(columns),
   ];
   const body = deals.map((deal) => [
     deal.name,
@@ -156,6 +159,7 @@ export function dealsCsvRows(
     deal.amount_cents === null ? null : (deal.amount_cents / 100).toFixed(2),
     deal.owner_name ?? 'Unassigned',
     deal.expected_close_on,
+    ...columnTexts(deal.id),
   ]);
   return [header, ...body];
 }

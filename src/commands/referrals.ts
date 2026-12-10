@@ -5,6 +5,7 @@ import { AppError } from '../errors.ts';
 import { configuredToday } from '../dates.ts';
 import { addDays } from '../domain/key-dates.ts';
 import { REFERRAL_KINDS, vocabField } from '../domain/vocab.ts';
+import { customOnCreate, withCustomValues } from './custom-values.ts';
 import { defineCommand } from './gateway.ts';
 import type { AuditEntry, CommandRegistry } from './gateway.ts';
 import type { DealRow } from './deal-support.ts';
@@ -82,6 +83,7 @@ const create = defineCommand({
     // Left out: the actor owns it. Empty or null: Unassigned.
     ownerId: z.string().nullish(),
     notes: optionalText(2000),
+    custom: customOnCreate,
   }),
   roles: WRITERS,
   handler: ({ db, actor, input, now }) => {
@@ -101,7 +103,8 @@ const create = defineCommand({
       notes: input.notes,
       created_by: actor.id,
     });
-    return reload(db, 'referral_sources', 'referral_source', id, null);
+    const created = reload(db, 'referral_sources', 'referral_source', id, null);
+    return withCustomValues(db, created, 'referral_source', input.custom, now);
   },
 });
 
