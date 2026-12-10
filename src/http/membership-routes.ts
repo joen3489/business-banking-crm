@@ -1,5 +1,6 @@
 import { AppError } from '../errors.ts';
 import { page, redirect, runForm } from './forms.ts';
+import { memberRecordPage } from './pages/member-record.ts';
 import { membersCsv, membersPage } from './pages/members.ts';
 import { companyPath, contactPath } from './paths.ts';
 import type { Route, RouteContext } from './router.ts';
@@ -48,6 +49,11 @@ function changeMembership(command: string, spec: Record<string, 'text'>, access:
 export const membershipRoutes: Route[] = [
   { method: 'GET', pattern: '/members', handler: (c) => page(membersPage(c.db, c.url)) },
   { method: 'GET', pattern: '/members.csv', handler: (c) => membersCsv(c.db, c.url) },
+  {
+    method: 'GET',
+    pattern: '/members/:id',
+    handler: (c) => page(memberRecordPage(c.db, c.actor, c.params.id ?? '')),
+  },
   post('/companies/:id/membership', openFor('companyId', companyPath)),
   post('/contacts/:id/membership', openFor('contactId', contactPath)),
   changeMembership('membership.close', { closedOn: 'text' }, 'writer'),

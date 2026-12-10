@@ -10,3 +10,4 @@ export const loanPath = (id: string, suffix = '') => pathOf('/loans', id, suffix
 export const referralSourcePath = (id: string, suffix = '') =>
   pathOf('/referral-sources', id, suffix);
 export const taskPath = (id: string, suffix = '') => pathOf('/tasks', id, suffix);
+export const memberPath = (id: string, suffix = '') => pathOf('/members', id, suffix);

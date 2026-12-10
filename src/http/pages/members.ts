@@ -4,7 +4,7 @@ import { normalizeName } from '../../domain/normalize.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import type { RouteResult } from '../router.ts';
-import { companyPath, contactPath } from '../paths.ts';
+import { companyPath, contactPath, memberPath } from '../paths.ts';
 import { csvButton, listCard, pageHeader, pill } from './layout-widgets.ts';
 import { pageOf, pager, csvQuery } from './paging.ts';
 import { longDate, recordIdentity } from './record-layout.ts';
@@ -122,7 +122,7 @@ function holderLink(row: MemberRow): SafeHtml {
 function memberRow(row: MemberRow): SafeHtml {
   const status = row.closed_on ? pill(`Closed ${longDate(row.closed_on)}`, 'warn') : '';
   return html`<tr>
-    <td>${row.member_number}</td>
+    <td><a href="${memberPath(row.id)}">${row.member_number}</a></td>
     <td>${holderLink(row)}</td>
     <td>${longDate(row.opened_on)} ${status}</td>
     <td>${row.branch_name ?? ''}</td>
@@ -152,7 +152,10 @@ export function membersPage(db: DatabaseSync, url: URL): SafeHtml {
   return layout(
     'Members',
     html`${pageHeader('Members', undefined, csvButton(`/members.csv${csvQuery(url.searchParams)}`))}
-    ${listCard(html`${table(headers, rows, 'No memberships match.')}${pager(slice, url.searchParams)}`, filterForm(db, filters))}`,
+    ${listCard(
+      html`${table(headers, rows, 'No memberships match.')}${pager(slice, url.searchParams)}`,
+      filterForm(db, filters),
+    )}`,
   );
 }
 

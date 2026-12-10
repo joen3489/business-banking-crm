@@ -7,6 +7,7 @@ import type { BuilderDefinition, ReportFilter } from '../../reports/builder-defi
 import { resolveObject } from '../../reports/builder-custom.ts';
 import { BUILDER_OBJECTS } from '../../reports/builder-fields.ts';
 import type { BuilderField, BuilderObject } from '../../reports/builder-fields.ts';
+import { ME, ME_LABEL, USER_LIST_LIMIT, emailOf, userCount } from '../../reports/builder-users.ts';
 import { mayChange } from '../../reports/builder-saved.ts';
 import type { SavedReport } from '../../reports/builder-saved.ts';
 import { COUNT_SORT } from '../../reports/builder-definition.ts';
@@ -85,12 +86,17 @@ function valueControl(db: DatabaseSync, field: BuilderField | undefined, current
     : textField('Value', current.name, current.value, { max: 500 });
 }
 
-/** A plain select, not the name-typing picker: this is a GET form, which sends ids only. */
+/**
+ * A plain select, not the name-typing picker: this is a GET form, which sends ids only. Past
+ * USER_LIST_LIMIT users it is a text box that takes a name, an email or @me, matched on submit.
+ */
 function userControl(db: DatabaseSync, { name, value }: FilterValue): SafeHtml {
-  const users: Option[] = [...userOptions(db)];
-  return users.length > 0
-    ? selectField('Value', name, users, value, 'Choose a user')
-    : textField('Value', name, value, { max: 500 });
+  if (userCount(db) > USER_LIST_LIMIT) {
+    const shown = value === ME ? ME : emailOf(db, value);
+    return textField('Value (name, email or @me)', name, shown, { max: 500 });
+  }
+  const users: Option[] = [[ME, ME_LABEL], ...userOptions(db)];
+  return selectField('Value', name, users, value, 'Choose a user');
 }
 
 function filterRows(
@@ -153,6 +159,12 @@ function builderForm(
   </form>`;
 }
 
+function noticeList(notices: string[]): SafeHtml {
+  return html`<ul class="builder-notices">
+    ${notices.map((notice) => html`<li>${notice}</li>`)}
+  </ul>`;
+}
+
 function definitionInput(definition: BuilderDefinition): SafeHtml {
   return html`<input type="hidden" name="definition" value="${JSON.stringify(definition)}" />`;
 }
@@ -185,9 +197,10 @@ function saveForms(definition: BuilderDefinition, actor: Actor, saved: SavedRepo
 export function builderPage(
   db: DatabaseSync,
   definition: BuilderDefinition,
-  preview: Section,
+  preview: Section | null,
   actor: Actor,
   saved: SavedReport | null,
+  notices: string[] = [],
 ): SafeHtml {
   const object = resolveObject(db, definition.object) ?? BUILDER_OBJECTS[0];
   if (!object) {
@@ -201,7 +214,7 @@ export function builderPage(
   return layout(
     'Report builder',
     html`${header}${card('Definition', builderForm(db, definition, object, saved?.id ?? ''))}
-    ${card('Preview', sectionTable(preview))}
+    ${card('Preview', preview ? sectionTable(preview) : noticeList(notices))}
     ${card(saved ? 'Saved report' : 'Save this report', saveForms(definition, actor, saved))}`,
   );
 }

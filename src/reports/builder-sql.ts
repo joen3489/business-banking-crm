@@ -6,6 +6,7 @@ import { COUNT_SORT } from './builder-definition.ts';
 import type { BuilderDefinition, ReportFilter } from './builder-definition.ts';
 import { resolveObject } from './builder-custom.ts';
 import { builderField } from './builder-fields.ts';
+import { withViewer } from './builder-users.ts';
 import type { BuilderField, BuilderObject } from './builder-fields.ts';
 import type { Cell, Section } from './table.ts';
 
@@ -89,7 +90,11 @@ function compileFilter(filter: ReportFilter, field: BuilderField): Clause {
   }
 }
 
-function whereClause(definition: BuilderDefinition, object: BuilderObject): Clause {
+function whereClause(
+  definition: BuilderDefinition,
+  object: BuilderObject,
+  viewerId: string | undefined,
+): Clause {
   const sql: string[] = object.where ? [object.where] : [];
   const params: Param[] = [];
   for (const filter of definition.filters) {
@@ -97,7 +102,10 @@ function whereClause(definition: BuilderDefinition, object: BuilderObject): Clau
     if (!field) {
       throw new AppError(400, `Unknown field "${filter.field}".`);
     }
-    const clause = compileFilter(filter, field);
+    const clause = compileFilter(
+      field.type === 'user' ? withViewer(filter, viewerId) : filter,
+      field,
+    );
     sql.push(clause.sql);
     params.push(...clause.params);
   }
@@ -214,15 +222,19 @@ function rowCells(plan: Plan, row: Record<string, unknown>): Cell[] {
   return [group ? toCell(group, row.c0) : null, count, ...totals];
 }
 
-/** Runs a validated definition and returns one table section. */
-export function runBuilder(db: DatabaseSync, definition: BuilderDefinition): Section {
+/** Runs a validated definition and returns one table section. `viewerId` is who "Me" means. */
+export function runBuilder(
+  db: DatabaseSync,
+  definition: BuilderDefinition,
+  viewerId?: string,
+): Section {
   const object = resolveObject(db, definition.object);
   if (!object) {
     throw new AppError(400, 'Unknown report object.');
   }
   const grouped = Boolean(definition.groupBy);
   const plan = grouped ? groupedPlan(definition, object) : listPlan(definition, object);
-  const where = whereClause(definition, object);
+  const where = whereClause(definition, object, viewerId);
   const sql = `SELECT ${plan.select.join(', ')} FROM ${object.from} ${where.sql}
     ${plan.groupSql} ${plan.order} LIMIT ?`;
   const rows = db.prepare(sql).all(...where.params, definition.limit) as Array<

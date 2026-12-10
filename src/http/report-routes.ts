@@ -1,4 +1,6 @@
 import { definitionFromQuery, objectChangeQuery } from '../reports/builder-definition.ts';
+import { resolveObject } from '../reports/builder-custom.ts';
+import { resolveUserFilters } from '../reports/builder-users.ts';
 import { runBuilder } from '../reports/builder-sql.ts';
 import { AppError } from '../errors.ts';
 import { configuredToday } from '../dates.ts';
@@ -54,7 +56,7 @@ function reportRoutesFor(report: ReportDefinition): Route[] {
 
 function savedSection(context: RouteContext) {
   const report = loadSavedReport(context.db, context.actor, context.params.id ?? '');
-  return { report, section: runBuilder(context.db, report.definition) };
+  return { report, section: runBuilder(context.db, report.definition, context.actor.id) };
 }
 
 function definitionOf(form: URLSearchParams): unknown {
@@ -77,11 +79,15 @@ const builderRoutes: Route[] = [
     pattern: '/reports/builder',
     handler: (context) => {
       const params = objectChangeQuery(context.url.searchParams);
-      const definition = definitionFromQuery(params);
+      const typed = definitionFromQuery(params);
+      const object = resolveObject(context.db, typed.object);
+      const { definition, notices } = object
+        ? resolveUserFilters(context.db, typed, object)
+        : { definition: typed, notices: [] };
       const savedId = params.get('saved');
       const saved = savedId ? loadSavedReport(context.db, context.actor, savedId) : null;
-      const preview = runBuilder(context.db, definition);
-      return page(builderPage(context.db, definition, preview, context.actor, saved));
+      const preview = notices.length ? null : runBuilder(context.db, definition, context.actor.id);
+      return page(builderPage(context.db, definition, preview, context.actor, saved, notices));
     },
   },
   {

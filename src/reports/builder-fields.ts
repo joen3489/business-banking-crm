@@ -1,10 +1,17 @@
 import {
+  ACTIVITY_DIRECTIONS,
+  ACTIVITY_KINDS,
+  ACTIVITY_ORIGINS,
   CALL_OUTCOMES,
   ENTITY_TYPES,
+  LIFECYCLE_STAGES,
+  LOAN_STATUSES,
   LOST_REASONS,
   PAYMENT_FREQUENCIES,
   PRODUCTS,
   REFERRAL_KINDS,
+  TASK_PRIORITIES,
+  TASK_STATUSES,
   TASK_TYPES,
 } from '../domain/vocab.ts';
 import type { Vocabulary } from '../domain/vocab.ts';
@@ -13,6 +20,7 @@ import {
   contactPath,
   dealPath,
   loanPath,
+  memberPath,
   referralSourcePath,
   taskPath,
 } from '../http/paths.ts';
@@ -113,7 +121,7 @@ const COMPANIES: BuilderObject = {
     field('employees', 'Employees', 'c.employee_count', 'number'),
     field('city', 'City', 'c.city', 'text'),
     field('state', 'State', 'c.state', 'text'),
-    field('lifecycle', 'Lifecycle', 'c.lifecycle', 'text'),
+    field('lifecycle', 'Lifecycle', 'c.lifecycle', 'vocab', { vocab: LIFECYCLE_STAGES }),
     owner('c.owner_id'),
     field('branch', 'Branch', 'b.name', 'text'),
     field('first_referral', 'First referral source', 'r.name', 'text'),
@@ -131,7 +139,7 @@ const CONTACTS: BuilderObject = {
   fields: [
     field('name', 'Name', 'k.display_name', 'text'),
     field('title', 'Title', 'k.title', 'text'),
-    field('lifecycle', 'Lifecycle', 'k.lifecycle', 'text'),
+    field('lifecycle', 'Lifecycle', 'k.lifecycle', 'vocab', { vocab: LIFECYCLE_STAGES }),
     owner('k.owner_id'),
     field('created', 'Created', 'substr(k.created_at, 1, 10)', 'date'),
   ],
@@ -148,7 +156,7 @@ const LOANS: BuilderObject = {
     field('loan_number', 'Loan number', 'l.loan_number', 'text'),
     field('borrower', 'Borrower', 'c.legal_name', 'text'),
     field('product', 'Product', 'l.product', 'vocab', { vocab: PRODUCTS }),
-    field('status', 'Status', 'l.status', 'text'),
+    field('status', 'Status', 'l.status', 'vocab', { vocab: LOAN_STATUSES }),
     field('original', 'Original amount', 'l.original_amount_cents', 'money'),
     field('balance', 'Current balance', 'l.current_balance_cents', 'money'),
     field('balance_as_of', 'Balance as of', 'l.balance_as_of', 'date'),
@@ -172,6 +180,7 @@ const MEMBERSHIPS: BuilderObject = {
   from: `memberships m LEFT JOIN companies c ON c.id = m.company_id LEFT JOIN contacts k ON k.id = m.contact_id
     LEFT JOIN branches b ON b.id = m.branch_id`,
   idSql: 'm.id',
+  link: { path: memberPath, nameField: 'member_number' },
   fields: [
     field('member_number', 'Member number', 'm.member_number', 'text'),
     field('company', 'Company', 'c.legal_name', 'text'),
@@ -195,10 +204,10 @@ const ACTIVITIES: BuilderObject = {
   where: 'a.hidden_at IS NULL',
   idSql: 'a.id',
   fields: [
-    field('kind', 'Kind', 'a.kind', 'text'),
+    field('kind', 'Kind', 'a.kind', 'vocab', { vocab: ACTIVITY_KINDS }),
     field('occurred', 'Date', 'substr(a.occurred_at, 1, 10)', 'date'),
-    field('origin', 'Origin', 'a.origin', 'text'),
-    field('direction', 'Direction', 'a.direction', 'text'),
+    field('origin', 'Origin', 'a.origin', 'vocab', { vocab: ACTIVITY_ORIGINS }),
+    field('direction', 'Direction', 'a.direction', 'vocab', { vocab: ACTIVITY_DIRECTIONS }),
     field('call_outcome', 'Call outcome', 'a.call_outcome', 'vocab', { vocab: CALL_OUTCOMES }),
     field('minutes', 'Minutes', 'a.duration_minutes', 'number'),
     owner('a.created_by', 'Logged by'),
@@ -218,8 +227,8 @@ const TASKS: BuilderObject = {
   fields: [
     field('title', 'Title', 't.title', 'text'),
     field('type', 'Type', 't.type', 'vocab', { vocab: TASK_TYPES }),
-    field('priority', 'Priority', 't.priority', 'text'),
-    field('status', 'Status', 't.status', 'text'),
+    field('priority', 'Priority', 't.priority', 'vocab', { vocab: TASK_PRIORITIES }),
+    field('status', 'Status', 't.status', 'vocab', { vocab: TASK_STATUSES }),
     owner('t.owner_id'),
     field('due_on', 'Due', 't.due_on', 'date'),
     field('completed', 'Completed', 'substr(t.completed_at, 1, 10)', 'date'),

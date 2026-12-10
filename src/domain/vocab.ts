@@ -179,6 +179,54 @@ export const VENDOR_CATEGORIES: Vocabulary = defineList('vendor_category', [
   ['other', 'Other'],
 ]);
 
+/**
+ * Values fixed by a CHECK in the schema. They are not admin lists (no `choice_values` rows); the
+ * report builder uses them for choice pickers, and a test keeps each equal to its CHECK.
+ */
+export const TASK_STATUSES: Vocabulary = [
+  ['open', 'Open'],
+  ['done', 'Done'],
+  ['cancelled', 'Cancelled'],
+];
+
+export const TASK_PRIORITIES: Vocabulary = [
+  ['low', 'Low'],
+  ['normal', 'Normal'],
+  ['high', 'High'],
+];
+
+export const LOAN_STATUSES: Vocabulary = [
+  ['pending', 'Pending'],
+  ['booked', 'Booked'],
+  ['paid_off', 'Paid off'],
+  ['charged_off', 'Charged off'],
+];
+
+export const LIFECYCLE_STAGES: Vocabulary = [
+  ['prospect', 'Prospect'],
+  ['member', 'Member'],
+  ['former_member', 'Former member'],
+];
+
+export const ACTIVITY_KINDS: Vocabulary = [
+  ['email', 'Email'],
+  ['call', 'Call'],
+  ['meeting', 'Meeting'],
+  ['note', 'Note'],
+];
+
+export const ACTIVITY_ORIGINS: Vocabulary = [
+  ['manual', 'Entered by hand'],
+  ['outlook', 'Outlook'],
+  ['concept', 'Concept intake'],
+  ['import', 'Import'],
+];
+
+export const ACTIVITY_DIRECTIONS: Vocabulary = [
+  ['inbound', 'Inbound'],
+  ['outbound', 'Outbound'],
+];
+
 /** The lists admins manage, in the order the Choice lists page shows them. */
 export const CHOICE_LISTS: readonly { name: string; title: string; vocabulary: Vocabulary }[] = [
   { name: 'entity_type', title: 'Company types', vocabulary: ENTITY_TYPES },

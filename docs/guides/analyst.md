@@ -60,6 +60,8 @@ Journeys:
 
 **Tips.**
 
+- On a user filter (owner, officer, logged by) choose **Me (whoever runs the report)**: a shared saved report then shows each person their own rows. With more than 200 users the value is a text box: type a name, an email or @me. If nobody or several people match, the page says so instead of guessing.
+- Status, priority, lifecycle, kind, origin and direction filters are choice lists. In a memberships report the member number links to the membership page.
 - Custom fields that admins have added are available as columns, filters and groupings.
 - Mail, tokens and message text are never available. Activities show kind, date and who logged them, not subjects or bodies.
 - Hidden activities and archived companies and contacts are left out.
