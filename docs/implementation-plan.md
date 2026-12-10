@@ -13,7 +13,7 @@ The CRM is built in house and runs on the credit union's own server. It needs no
 | Data | Fictional companies, contacts, deals, loans, mail and meetings; the database is rebuilt on every start | Real records imported from today's spreadsheets and HubSpot exports ([import](import.md)); never rebuilt |
 | Outlook mail logging | Built-in fictional mailboxes | Each banker connects their own mailbox (Mail.Read) |
 | OneDrive files | A fictional in-memory OneDrive | The banker's own OneDrive, turned on with `CRM_MS_FILES=1` after Files.ReadWrite is approved |
-| Team library | A fictional library with Marketing and Collateral folders | The shared SharePoint library an admin pastes in Settings, read with each person's own permissions once Sites.Selected (or Files.ReadWrite.All) is approved |
+| Team library | A fictional library with Marketing and Collateral folders | The shared SharePoint library an admin pastes in Settings, read with each person's own permissions once Sites.Selected (or Files.ReadWrite.All, set with `CRM_MS_LIBRARY_SCOPE`) is approved and `CRM_MS_LIBRARY=1` is set; an admin finds the site by name in Settings |
 | Calendar | Fictional meetings | The banker's calendar, turned on with `CRM_MS_CALENDAR=1` after Calendars.Read is approved |
 | Sending email and sequences | Sends go to a fictional outbox and never leave the machine | Sent from the banker's own mailbox, turned on with `CRM_MS_SEND=1` after Mail.Send is approved |
 | Backups | None (data is throwaway) | Nightly checked backups to a file share, 14 daily and 8 weekly copies, plus a quarterly restore drill |

@@ -191,6 +191,7 @@ An Entra administrator does this once, in the Microsoft Entra admin center (entr
 | `User.Read` | Sign-in and connecting Outlook (always) | always on | not applicable |
 | `Mail.Read` | Logging email on timelines (Outlook connection) | `CRM_MAIL_SYNC=1` | Off |
 | `Files.ReadWrite` | OneDrive folders on deals, companies and contacts | `CRM_MS_FILES=1` | Off |
+| `Sites.Selected` (or `Files.ReadWrite.All`) | The shared team library in SharePoint | `CRM_MS_LIBRARY=1` (`CRM_MS_LIBRARY_SCOPE` to change the permission) | Off |
 | `Calendars.Read` | Meetings on timelines and Today | `CRM_MS_CALENDAR=1` | Off |
 | `Mail.Send` | Sending email from a record | `CRM_MS_SEND=1` | Off |
 

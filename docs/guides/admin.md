@@ -100,7 +100,7 @@ An archived pipeline stage appears under **Archived stages** on its pipeline car
 - Existing folders are not changed. Only folders made afterwards get the new subfolders, though the checklist on any deal follows the current list.
 - A checklist line reads Done when that subfolder holds at least one file.
 
-**Team Library.** Open `/admin/library`, paste the web address of the shared SharePoint library (or one folder in it) and click **Save library**; the page is linked from Team Library as **Library settings**. Everyone then browses it with their own sign-in, so SharePoint permissions decide who sees what; someone without access sees "You don't have access to this folder in SharePoint". Share links follow the setting `CRM_SHARE_SCOPE`: `organization` (the default) or `users` (only named people). Anonymous links are never made.
+**Team Library.** Set `CRM_MS_LIBRARY=1` (and, only if your security team prefers it, `CRM_MS_LIBRARY_SCOPE=Files.ReadWrite.All`) and restart; people reconnect Outlook once. Open `/admin/library`, then either search for the SharePoint site by name and pick its library, or paste the web address of the shared SharePoint library (or one folder in it) and click **Save library**; the page is linked from Team Library as **Library settings**. Everyone then browses it with their own sign-in, so SharePoint permissions decide who sees what; someone without access sees "You don't have access to this folder in SharePoint". Share links follow the setting `CRM_SHARE_SCOPE`: `organization` (the default) or `users` (only named people). Anonymous links are never made.
 
 ## 5. Imports with a dry run
 
@@ -136,6 +136,7 @@ Outlook mail logging, files, calendar and sending are each switched on by IT, no
 | --------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | Mail logging    | Email with known contacts logged on timelines             | `Mail.Read` approved in Entra, `CRM_MAIL_SYNC=1` and the `CRM_MAIL_KEY` secret set                      |
 | Files           | OneDrive folders and the deal checklist                   | `Files.ReadWrite` approved, `CRM_MS_FILES=1`                                                            |
+| Team library    | The shared SharePoint library and site picker             | `Sites.Selected` approved, `CRM_MS_LIBRARY=1`                                                           |
 | Calendar        | Meetings on timelines, Upcoming meetings on Today         | `Calendars.Read` approved, `CRM_MS_CALENDAR=1`                                                          |
 | Sending         | The Email button on records, templates                    | `Mail.Send` approved, `CRM_MS_SEND=1`                                                                   |
 

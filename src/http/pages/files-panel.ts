@@ -76,14 +76,13 @@ function fileActions(where: Where, item: DriveItem, writable: boolean): SafeHtml
         >Open in browser</a
       >`
     : '';
-  const share =
-    writable && where.object === 'deal'
-      ? html`<a
-          class="button secondary small"
-          href="${filesActionPath('deal', where.recordId, 'share')}?item=${encodeURIComponent(item.id)}"
-          >Share</a
-        >`
-      : '';
+  const share = writable
+    ? html`<a
+        class="button secondary small"
+        href="${filesActionPath(where.object, where.recordId, 'share')}?item=${encodeURIComponent(item.id)}"
+        >Share</a
+      >`
+    : '';
   return html`<a
       class="button secondary small"
       href="${download}?item=${encodeURIComponent(item.id)}"

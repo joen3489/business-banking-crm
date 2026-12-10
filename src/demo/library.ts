@@ -86,3 +86,74 @@ export function startDemoCopy(
   );
   return new Response(null, { status: 202, headers: { Location: `${MONITOR_HOST}${key}` } });
 }
+
+export class DemoGrants {
+  private readonly grants = new Map<string, Set<string>>();
+  readonly invites: { itemId: string; emails: string[]; roles: string[]; send: boolean }[] = [];
+
+  /** Records who a folder was shared with, so the invited person can open it. */
+  invite(drive: DemoDrive, item: Item, init: RequestInit | undefined): Response {
+    const body = JSON.parse(String(init?.body ?? '{}')) as {
+      recipients?: { email?: string }[];
+      roles?: string[];
+      sendInvitation?: boolean;
+    };
+    const emails = (body.recipients ?? []).map((entry) => (entry.email ?? '').toLowerCase());
+    const roles = body.roles ?? [];
+    const key = `${drive.email}:${item.id}`;
+    const people = this.grants.get(key) ?? new Set<string>();
+    emails.forEach((email) => people.add(email));
+    this.grants.set(key, people);
+    this.invites.push({ itemId: item.id, emails, roles, send: body.sendInvitation === true });
+    return Response.json({ value: emails.map((email) => ({ id: `grant-${email}`, roles })) });
+  }
+
+  /** True when the item, or a folder above it, was shared with this person. */
+  covers(drive: DemoDrive, itemId: string, email: string): boolean {
+    const chain = [];
+    for (let at = drive.items.get(itemId); at; at = drive.items.get(at.parent ?? '')) {
+      chain.push(at.id);
+    }
+    return chain.some((id) => this.grants.get(`${drive.email}:${id}`)?.has(email));
+  }
+}
+
+const SITES = 'https://graph.microsoft.com/v1.0/sites';
+const SITE_LIST = [
+  {
+    id: 'demo-site-business-banking',
+    displayName: 'Business Banking',
+    webUrl: 'https://sharepoint.demo.test/sites/business-banking',
+  },
+  {
+    id: 'demo-site-intranet',
+    displayName: 'Credit Union Intranet',
+    webUrl: 'https://sharepoint.demo.test/sites/intranet',
+  },
+];
+
+/** The demo's SharePoint sites: search by name, one site, a site's libraries (only Business Banking has one). */
+export function demoSitesResponse(url: string): Response | null {
+  if (!url.startsWith(SITES)) {
+    return null;
+  }
+  const parsed = new URL(url);
+  const path = decodeURIComponent(parsed.pathname.replace('/v1.0', ''));
+  const drives = /^\/sites\/([^/]+)\/drives$/.exec(path);
+  if (drives) {
+    const own = drives[1] === SITE_LIST[0]?.id;
+    const value = own
+      ? [{ id: `demo-drive-${LIBRARY_EMAIL}`, name: 'Documents', webUrl: LIBRARY_WEB_ROOT }]
+      : [];
+    return Response.json({ value });
+  }
+  const single = /^\/sites\/([^/]+)$/.exec(path);
+  if (single) {
+    const found = SITE_LIST.find((site) => site.id === single[1]);
+    return found ? Response.json(found) : Response.json({}, { status: 404 });
+  }
+  const term = (parsed.searchParams.get('search') ?? '').toLowerCase();
+  return Response.json({
+    value: SITE_LIST.filter((site) => site.displayName.toLowerCase().includes(term)),
+  });
+}

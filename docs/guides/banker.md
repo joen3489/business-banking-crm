@@ -144,6 +144,7 @@ Journeys:
 - Companies and contacts can have a folder too (no subfolders).
 - Uploading a file adds "Uploaded <file>" to the deal's timeline.
 - **Share** next to a file makes a view link for people in the credit union (or only for the people you name, when your administrator has chosen that). Copy it, or click **Insert in an email**. The timeline records "Shared <file> with ...". The link is never public.
+- When a deal is reassigned and its folder is still in your OneDrive, the deal's Files panel offers **Share folder with <new owner>** (managers and admins see it too). It gives only that person edit access and records it on the timeline; they can then copy the folder to their own OneDrive. Company and contact folders have **Share** beside each file, like deals.
 - **Team Library** (a link at the bottom of Files) lists the team's marketing and collateral files in SharePoint. Open them in the browser, download them, or add a file. On an email, choose a file under **Team library file** and click **Insert library link**; only a link is added.
 - If the deal changes owner, Files says "Folder lives in <name>'s OneDrive". The new owner clicks **Copy folder to my OneDrive**; reload the page until it says the copy is done. The deal then uses the copy and the original stays where it was.
 

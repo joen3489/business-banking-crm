@@ -8,6 +8,7 @@ import { ACCESS_PREFIX, demoGraphResponse } from './graph.ts';
 import type { Clock } from './graph.ts';
 import { DemoCalendar } from './calendar.ts';
 import { DemoDrives } from './drive.ts';
+import { demoSitesResponse } from './library.ts';
 import { DemoSend } from './send.ts';
 
 /** A made-up tenant; it only has to be well formed. */
@@ -47,6 +48,7 @@ export function createDemoMicrosoft(clock: Clock = () => new Date()): DemoMicros
   const handlers: Handler[] = [
     tokenResponse,
     new DemoDrives().respond,
+    (url) => demoSitesResponse(url),
     new DemoCalendar().respond,
     sends.respond,
     mail,

@@ -121,3 +121,26 @@ export async function copyStatus(client: FilesClient, monitorUrl: string): Promi
   }
   return { state: body.status === 'failed' ? 'failed' : 'working' };
 }
+
+/** Whether Graph itself emails the invited person: only with `CRM_SHARE_NOTIFY=1`. */
+export function shareNotify(env: Record<string, string | undefined> = process.env): boolean {
+  return env.CRM_SHARE_NOTIFY === '1';
+}
+
+/**
+ * Gives one named account edit permission on a folder. The invitation goes to that account only,
+ * needs sign-in, and carries no email from Graph unless `notify` is true.
+ */
+export async function inviteEditor(
+  client: FilesClient,
+  folder: Pick<DriveItem, 'driveId' | 'id'>,
+  email: string,
+  notify = shareNotify(),
+): Promise<void> {
+  await postJson(client, `${itemUrl(folder.driveId, folder.id)}/invite`, {
+    recipients: [{ email }],
+    roles: ['write'],
+    requireSignIn: true,
+    sendInvitation: notify,
+  });
+}

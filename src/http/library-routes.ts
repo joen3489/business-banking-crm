@@ -4,14 +4,16 @@ import { FilesError } from '../microsoft/files.ts';
 import type { FilesClient } from '../microsoft/files.ts';
 import { MAX_UPLOAD_BYTES, uploadFile } from '../microsoft/files-write.ts';
 import { resolveSharedFolder } from '../microsoft/files-share.ts';
+import { pickerState, resolvePickedDrive } from './library-picker.ts';
 import { insideFolder, locate } from './files-data.ts';
 import {
   declaredFileSize,
   plainly,
   readUploadFile,
-  requireClient,
-  requireEnabled,
+  requireLibraryClient,
+  requireLibraryOn,
 } from './files-support.ts';
+import { libraryEnabled } from '../mail/consent.ts';
 import { page, readForm, redirect } from './forms.ts';
 import { layout } from './html.ts';
 import { librarySettings, loadLibraryState } from './library-data.ts';
@@ -20,13 +22,14 @@ import { MultipartReader, boundaryOf } from './multipart.ts';
 import {
   LIBRARY_NOTICES,
   LIBRARY_PATH,
+  libraryOffPage,
   libraryPage,
   librarySettingsPage,
 } from './pages/library.ts';
 import type { Route, RouteContext } from './router.ts';
 
 function requireLibrary(context: RouteContext): LibrarySettings {
-  requireEnabled(context);
+  requireLibraryOn(context);
   const library = librarySettings(context.db);
   if (!library) {
     throw new AppError(404, 'The team library has not been set up yet.');
@@ -35,7 +38,9 @@ function requireLibrary(context: RouteContext): LibrarySettings {
 }
 
 async function browseRoute(context: RouteContext) {
-  requireEnabled(context);
+  if (!libraryEnabled(context.auth)) {
+    return page(layout('Team Library', libraryOffPage(context.actor.role === 'admin')));
+  }
   const state = await loadLibraryState(context);
   const notice = LIBRARY_NOTICES[context.url.searchParams.get('files') ?? ''] ?? null;
   const access = {
@@ -49,7 +54,7 @@ async function browseRoute(context: RouteContext) {
 async function downloadRoute(context: RouteContext) {
   const library = requireLibrary(context);
   const itemId = context.url.searchParams.get('item') ?? '';
-  const client = await requireClient(context);
+  const client = await requireLibraryClient(context);
   try {
     const item = await client.getItem(library.drive_id, itemId);
     if (item.isFolder || !(await insideFolder(client, library, item))) {
@@ -96,7 +101,7 @@ async function runUpload(context: RouteContext, library: LibrarySettings): Promi
   if (size > MAX_UPLOAD_BYTES) {
     throw new AppError(413, 'Files over 100 MB cannot be uploaded here.');
   }
-  const client = await requireClient(context);
+  const client = await requireLibraryClient(context);
   const target = await uploadTarget(context, client, library);
   await uploadFile(client, target, file.fileName, size, file.body);
   return 'uploaded';
@@ -125,19 +130,25 @@ async function uploadRoute(context: RouteContext) {
   return redirect(`${LIBRARY_PATH}?${query.toString()}`);
 }
 
-function settingsRoute(context: RouteContext) {
-  requireEnabled(context);
+async function settingsRoute(context: RouteContext) {
+  if (!libraryEnabled(context.auth)) {
+    return page(layout('Team Library settings', libraryOffPage(true)));
+  }
   const notice = context.url.searchParams.get('saved') ? 'Library saved.' : null;
-  return page(
-    layout('Team Library settings', librarySettingsPage(librarySettings(context.db), notice)),
-  );
+  const current = librarySettings(context.db);
+  const picker = await pickerState(context);
+  return page(layout('Team Library settings', librarySettingsPage(current, notice, picker)));
 }
 
 async function saveSettingsRoute(context: RouteContext) {
-  requireEnabled(context);
+  requireLibraryOn(context);
   const form = await readForm(context);
-  const client = await requireClient(context);
-  const resolved = await plainly(() => resolveSharedFolder(client, form.get('address') ?? ''));
+  const client = await requireLibraryClient(context);
+  const driveId = form.get('driveId') ?? '';
+  const siteId = form.get('siteId') ?? '';
+  const resolved = driveId
+    ? await plainly(() => resolvePickedDrive(client, siteId, driveId))
+    : await plainly(() => resolveSharedFolder(client, form.get('address') ?? ''));
   const current = librarySettings(context.db);
   runCommand(context.db, context.actor, {
     command: 'library.configure',

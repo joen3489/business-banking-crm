@@ -4,6 +4,7 @@ import { FilesError } from '../microsoft/files.ts';
 import type { DriveItem } from '../microsoft/files.ts';
 import { createViewLink, shareScope } from '../microsoft/files-share.ts';
 import { folderLink, insideFolder } from './files-data.ts';
+import type { FolderObject } from './files-data.ts';
 import { plainly, requireClient, requireEnabled } from './files-support.ts';
 import { page, readForm } from './forms.ts';
 import { layout } from './html.ts';
@@ -26,10 +27,10 @@ export function parsePeople(raw: string): string[] {
 }
 
 /** The file to share: inside the deal's linked folder, read with the sharer's own token. */
-async function sharedFile(context: RouteContext, itemId: string) {
+async function sharedFile(context: RouteContext, object: FolderObject, itemId: string) {
   requireEnabled(context);
-  const dealId = context.params.id ?? '';
-  const link = folderLink(context.db, 'deal', dealId);
+  const recordId = context.params.id ?? '';
+  const link = folderLink(context.db, object, recordId);
   if (!link || !itemId) {
     throw new AppError(404, 'No such file');
   }
@@ -41,18 +42,19 @@ async function sharedFile(context: RouteContext, itemId: string) {
     }
     return found;
   });
-  return { dealId, item, client };
+  return { recordId, item, client };
 }
 
-async function formRoute(context: RouteContext) {
-  const { dealId, item } = await sharedFile(context, context.url.searchParams.get('item') ?? '');
-  const view = sharePage({ dealId, fileName: item.name }, item.id, shareScope());
+async function formRoute(context: RouteContext, object: FolderObject) {
+  const itemId = context.url.searchParams.get('item') ?? '';
+  const { recordId, item } = await sharedFile(context, object, itemId);
+  const view = sharePage({ object, recordId, fileName: item.name }, item.id, shareScope());
   return page(layout('Share a file', view));
 }
 
-async function createRoute(context: RouteContext) {
+async function createRoute(context: RouteContext, object: FolderObject) {
   const form = await readForm(context);
-  const { dealId, item, client } = await sharedFile(context, form.get('item') ?? '');
+  const { recordId, item, client } = await sharedFile(context, object, form.get('item') ?? '');
   const scope = shareScope();
   const emails = scope === 'users' ? parsePeople(form.get('people') ?? '') : [];
   if (scope === 'users' && emails.length === 0) {
@@ -63,13 +65,32 @@ async function createRoute(context: RouteContext) {
   runCommand(context.db, context.actor, {
     command: 'fileActivity.log',
     idempotencyKey: form.get('idempotencyKey') ?? '',
-    input: { object: 'deal', recordId: dealId, action: 'shared', fileName: item.name, people },
+    input: { object, recordId, action: 'shared', fileName: item.name, people },
   });
-  const view = shareDonePage({ dealId, fileName: item.name }, address, people);
+  const view = shareDonePage({ object, recordId, fileName: item.name }, address, people);
   return page(layout('Link ready', view));
 }
 
-export const shareRoutes: Route[] = [
-  { method: 'GET', pattern: '/deals/:id/files/share', access: 'writer', handler: formRoute },
-  { method: 'POST', pattern: '/deals/:id/files/share', access: 'writer', handler: createRoute },
+const SHARED_OBJECTS: { object: FolderObject; prefix: string }[] = [
+  { object: 'deal', prefix: '/deals' },
+  { object: 'company', prefix: '/companies' },
+  { object: 'contact', prefix: '/contacts' },
 ];
+
+export const shareRoutes: Route[] = SHARED_OBJECTS.flatMap(({ object, prefix }) => {
+  const pattern = `${prefix}/:id/files/share`;
+  return [
+    {
+      method: 'GET' as const,
+      pattern,
+      access: 'writer' as const,
+      handler: (context: RouteContext) => formRoute(context, object),
+    },
+    {
+      method: 'POST' as const,
+      pattern,
+      access: 'writer' as const,
+      handler: (context: RouteContext) => createRoute(context, object),
+    },
+  ];
+});

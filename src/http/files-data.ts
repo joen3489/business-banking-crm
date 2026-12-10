@@ -137,6 +137,15 @@ const MESSAGES: Record<string, string> = {
 
 export const viewerMessage = (status: string): string => MESSAGES[status] ?? '';
 
+const LIBRARY_MESSAGES: Record<string, string> = {
+  ...MESSAGES,
+  'not-connected': 'Connect Outlook to see the team library',
+  reconnect: 'Reconnect Outlook to turn on the team library',
+  unavailable: 'SharePoint could not be reached. Try again in a minute.',
+};
+
+export const libraryViewerMessage = (status: string): string => LIBRARY_MESSAGES[status] ?? '';
+
 /**
  * What the Files panel shows for the person asking. Every OneDrive call uses that person's own
  * token, so Microsoft decides what they see; nothing is kept after the request.

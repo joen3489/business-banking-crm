@@ -1,9 +1,9 @@
 import { AppError } from '../errors.ts';
-import { filesEnabled } from '../mail/consent.ts';
+import { filesEnabled, libraryEnabled } from '../mail/consent.ts';
 import { FilesError } from '../microsoft/files.ts';
 import type { FilesClient } from '../microsoft/files.ts';
-import { viewerFiles } from '../microsoft/viewer.ts';
-import { viewerMessage } from './files-data.ts';
+import { viewerFiles, viewerLibrary } from '../microsoft/viewer.ts';
+import { libraryViewerMessage, viewerMessage } from './files-data.ts';
 import type { MultipartReader } from './multipart.ts';
 import type { RouteContext } from './router.ts';
 
@@ -23,6 +23,15 @@ export async function requireClient(context: RouteContext): Promise<FilesClient>
   return viewer.client;
 }
 
+/** The viewer's own client for the team library, asked for the library permission. */
+export async function requireLibraryClient(context: RouteContext): Promise<FilesClient> {
+  const viewer = await viewerLibrary(context.db, context.auth, context.actor);
+  if (viewer.status !== 'ok') {
+    throw new AppError(400, libraryViewerMessage(viewer.status));
+  }
+  return viewer.client;
+}
+
 /** Runs a OneDrive call, turning its plain failure into a 400 that shows on the form. */
 export async function plainly<T>(work: () => Promise<T>): Promise<T> {
   try {
@@ -38,6 +47,12 @@ export async function plainly<T>(work: () => Promise<T>): Promise<T> {
 export function requireEnabled(context: RouteContext): void {
   if (!filesEnabled(context.auth)) {
     throw new AppError(404, 'Files are not turned on.');
+  }
+}
+
+export function requireLibraryOn(context: RouteContext): void {
+  if (!libraryEnabled(context.auth)) {
+    throw new AppError(404, 'The team library is not turned on yet.');
   }
 }
 

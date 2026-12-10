@@ -26,6 +26,28 @@ export function filesEnabled(
 
 export const CALENDAR_SCOPE = 'Calendars.Read';
 
+/** The two permissions the team library may use; no other value is accepted. */
+export const LIBRARY_SCOPES = ['Sites.Selected', 'Files.ReadWrite.All'] as const;
+export type LibraryScope = (typeof LIBRARY_SCOPES)[number];
+
+/** The library permission: `CRM_MS_LIBRARY_SCOPE`, default `Sites.Selected`; anything else throws. */
+export function libraryScope(env: Record<string, string | undefined> = process.env): LibraryScope {
+  const value = env.CRM_MS_LIBRARY_SCOPE?.trim() || LIBRARY_SCOPES[0];
+  const found = LIBRARY_SCOPES.find((scope) => scope === value);
+  if (!found) {
+    throw new Error(`CRM_MS_LIBRARY_SCOPE must be ${LIBRARY_SCOPES.join(' or ')}, not "${value}".`);
+  }
+  return found;
+}
+
+/** True when the team library is on: `CRM_MS_LIBRARY=1`, or always in demo mode. */
+export function libraryEnabled(
+  auth: { mode: string },
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return auth.mode === 'demo' || env.CRM_MS_LIBRARY === '1';
+}
+
 /** Each optional permission, the flag that turns it on and the scope it adds: one line per feature. */
 const OPTIONAL_SCOPES: readonly (readonly [flag: string, scope: string])[] = [
   ['CRM_MS_FILES', FILES_SCOPE],
@@ -52,6 +74,9 @@ export function sendEnabled(
 /** What consent asks for: the mail scopes, plus each optional scope whose flag is on. */
 export function outlookScopes(env: Record<string, string | undefined> = process.env): string {
   const extra = OPTIONAL_SCOPES.flatMap(([flag, scope]) => (env[flag] === '1' ? [scope] : []));
+  if (env.CRM_MS_LIBRARY === '1') {
+    extra.push(libraryScope(env));
+  }
   return [OUTLOOK_SCOPES, ...extra].join(' ');
 }
 

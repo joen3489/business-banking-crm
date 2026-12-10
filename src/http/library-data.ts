@@ -1,8 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { libraryEnabled } from '../mail/consent.ts';
 import { FilesError } from '../microsoft/files.ts';
 import type { DriveItem, FilesClient } from '../microsoft/files.ts';
-import { viewerFiles } from '../microsoft/viewer.ts';
-import { locate, sortItems, viewerMessage } from './files-data.ts';
+import { viewerLibrary } from '../microsoft/viewer.ts';
+import { libraryViewerMessage, locate, sortItems } from './files-data.ts';
 import type { Crumb } from './files-data.ts';
 import type { FileChoice } from './email-state.ts';
 import type { RouteContext } from './router.ts';
@@ -68,12 +69,12 @@ export async function loadLibraryState(context: RouteContext): Promise<LibrarySt
   if (!library) {
     return { kind: 'unconfigured' };
   }
-  const viewer = await viewerFiles(context.db, context.auth, context.actor);
+  const viewer = await viewerLibrary(context.db, context.auth, context.actor);
   if (viewer.status !== 'ok' && context.actor.role === 'analyst') {
     return { kind: 'message', library, text: ANALYST_MESSAGE, reconnect: false };
   }
   if (viewer.status !== 'ok') {
-    return { kind: 'message', library, text: viewerMessage(viewer.status), reconnect: true };
+    return { kind: 'message', library, text: libraryViewerMessage(viewer.status), reconnect: true };
   }
   try {
     return await listing(viewer.client, library, context.url.searchParams.get('folder') ?? '');
@@ -90,12 +91,12 @@ export async function composeLibrary(
   context: RouteContext,
 ): Promise<{ files: FileChoice[]; note: string }> {
   const library = librarySettings(context.db);
-  if (!library) {
+  if (!library || !libraryEnabled(context.auth)) {
     return { files: [], note: '' };
   }
-  const viewer = await viewerFiles(context.db, context.auth, context.actor);
+  const viewer = await viewerLibrary(context.db, context.auth, context.actor);
   if (viewer.status !== 'ok') {
-    return { files: [], note: viewerMessage(viewer.status) };
+    return { files: [], note: libraryViewerMessage(viewer.status) };
   }
   try {
     return { files: await libraryChoices(viewer.client, library), note: '' };

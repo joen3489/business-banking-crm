@@ -6,6 +6,8 @@ import { icon } from '../icons.ts';
 import { formatSize } from './files-panel.ts';
 import { card, pageHeader } from './layout-widgets.ts';
 import { longDate } from './record-layout.ts';
+import { pickerCard } from './library-picker.ts';
+import type { PickerState } from './library-picker.ts';
 import { postForm, table, textField } from './widgets.ts';
 
 export const LIBRARY_PATH = '/library';
@@ -138,6 +140,7 @@ export function libraryPage(
 export function librarySettingsPage(
   current: LibrarySettings | undefined,
   notice: string | null,
+  picker: PickerState,
 ): SafeHtml {
   const note = notice ? html`<p class="notice" role="status">${notice}</p>` : '';
   const now = current
@@ -167,5 +170,22 @@ export function librarySettingsPage(
         browses it with their own account, so SharePoint permissions decide who sees what.
       </p>
       ${form}`,
+  )}
+  ${pickerCard(picker, current?.version)}`;
+}
+
+/** What the library pages say while `CRM_MS_LIBRARY` is off. Admins are told the setting. */
+export function libraryOffPage(admin: boolean): SafeHtml {
+  const setting = admin
+    ? html`<p class="muted">
+        To turn it on, set <code>CRM_MS_LIBRARY=1</code> on the server and restart it. Everyone then
+        reconnects Outlook once to approve the library permission.
+      </p>`
+    : html`<p class="muted">Ask an admin when it will be turned on.</p>`;
+  return html`${pageHeader('Team Library', 'Marketing, collateral and policy files')}
+  ${card(
+    'Files',
+    html`<p>The team library is not turned on yet.</p>
+      ${setting}`,
   )}`;
 }

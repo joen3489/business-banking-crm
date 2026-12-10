@@ -8,7 +8,7 @@ import {
   accessTokenFor,
 } from '../mail/access-token.ts';
 import type { MailDeps } from '../mail/access-token.ts';
-import { FILES_SCOPE } from '../mail/consent.ts';
+import { FILES_SCOPE, libraryScope } from '../mail/consent.ts';
 import { filesClient } from './files.ts';
 import type { FilesClient } from './files.ts';
 
@@ -37,6 +37,7 @@ export async function viewerFiles(
   db: DatabaseSync,
   auth: AuthRuntime,
   actor: Actor,
+  scope: string = FILES_SCOPE,
 ): Promise<ViewerFiles> {
   const connection = db
     .prepare(
@@ -52,7 +53,7 @@ export async function viewerFiles(
   }
   try {
     const token = await accessTokenFor(db, connection.id, deps, {
-      scope: `${FILES_SCOPE} offline_access`,
+      scope: `${scope} offline_access`,
       pauseOnReauth: false,
     });
     return { status: 'ok', client: filesClient(deps.fetch, token.accessToken) };
@@ -65,4 +66,13 @@ export async function viewerFiles(
     }
     throw error;
   }
+}
+
+/** A client for the team library: the same connection, asked for the library permission instead. */
+export function viewerLibrary(
+  db: DatabaseSync,
+  auth: AuthRuntime,
+  actor: Actor,
+): Promise<ViewerFiles> {
+  return viewerFiles(db, auth, actor, libraryScope());
 }

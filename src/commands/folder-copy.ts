@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { AppError } from '../errors.ts';
+import { insertActivity, linkAudit } from './activity-store.ts';
 import { defineCommand } from './gateway.ts';
 import {
   WRITERS,
@@ -107,7 +108,77 @@ export const recordFolderCopyFinish = defineCommand({
   },
 });
 
+type NewOwner = { id: string; display_name: string; email: string };
+type SharedFolder = FolderRow & { name: string };
+
+/**
+ * The person a deal's folder can be shared with: the deal's current owner, when the folder sits in
+ * someone else's OneDrive. Only that folder's holder (while active), a manager or an admin may.
+ */
+export function requireShareTarget(
+  db: DatabaseSync,
+  actor: { id: string; role: string },
+  folderId: string,
+): { folder: SharedFolder; newOwner: NewOwner } {
+  const folder = requireRow<SharedFolder>(db, 'record_folders', folderId, 'Folder');
+  const row = db
+    .prepare(
+      `SELECT u.id, u.display_name, u.email FROM deals d JOIN users u ON u.id = d.owner_id
+       WHERE d.id = ? AND u.status = 'active'`,
+    )
+    .get(folder.record_id) as NewOwner | undefined;
+  if (folder.object !== 'deal' || !row || row.id === folder.owner_user_id) {
+    throw new AppError(409, "This folder is already in the deal owner's OneDrive");
+  }
+  const holder = db.prepare('SELECT status FROM users WHERE id = ?').get(actor.id) as
+    { status: string } | undefined;
+  const isHolder =
+    actor.id === folder.owner_user_id && holder?.status === 'active' && actor.role !== 'analyst';
+  if (!isHolder && actor.role !== 'manager' && actor.role !== 'admin') {
+    throw new AppError(403, 'Only the folder holder, a manager or an admin can share this folder');
+  }
+  return { folder, newOwner: row };
+}
+
+/** Records that the folder was shared with the deal's owner, and says so on the deal's timeline. */
+export const recordFolderShare = defineCommand({
+  schema: z.strictObject({ id: idField }),
+  roles: WRITERS,
+  handler: ({ db, actor, input, now }) => {
+    const { folder, newOwner } = requireShareTarget(db, actor, input.id);
+    const earlier = db
+      .prepare('SELECT * FROM folder_shares WHERE record_folder_id = ? AND shared_with_user_id = ?')
+      .get(folder.id, newOwner.id) as Row | undefined;
+    if (earlier) {
+      updateRow(db, 'folder_shares', earlier.id, now, { shared_by: actor.id });
+    }
+    const id =
+      earlier?.id ??
+      insertRow(db, 'folder_shares', now, {
+        record_folder_id: folder.id,
+        shared_with_user_id: newOwner.id,
+        shared_by: actor.id,
+      });
+    const note = insertActivity(db, actor, now, {
+      kind: 'note',
+      subject: `Shared folder ${folder.name} with ${newOwner.display_name}`,
+      linkSource: 'system',
+      targets: { dealId: folder.record_id },
+    });
+    const activity = requireRow<Row>(db, 'activities', note, 'Activity');
+    const after = requireRow<Row>(db, 'folder_shares', id, 'Folder share');
+    return {
+      ...outcome('folder_share', id, earlier ?? null, after),
+      related: [
+        { recordType: 'activity', recordId: note, before: null, after: activity },
+        ...linkAudit(db, note),
+      ],
+    };
+  },
+});
+
 export const folderCopyCommands = {
+  'recordFolder.share': recordFolderShare,
   'recordFolder.copyStart': recordFolderCopyStart,
   'recordFolder.copyFinish': recordFolderCopyFinish,
 };

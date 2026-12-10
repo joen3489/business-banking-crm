@@ -1,13 +1,20 @@
 import type { ShareScope } from '../../microsoft/files-share.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
-import { dealPath } from '../paths.ts';
+import { filesActionPath } from './files-panel.ts';
+import type { FolderObject } from '../files-data.ts';
+import { companyPath, contactPath, dealPath } from '../paths.ts';
 import { card, pageHeader } from './layout-widgets.ts';
 import { postForm, textField } from './widgets.ts';
 
-type Shared = { dealId: string; fileName: string };
+type Shared = { object: FolderObject; recordId: string; fileName: string };
 
-const backLink = (dealId: string) => html`<a href="${dealPath(dealId)}#files">Back to the deal</a>`;
+const RECORD_PATHS = { deal: dealPath, company: companyPath, contact: contactPath };
+const recordPath = (shared: Shared, suffix = '') =>
+  RECORD_PATHS[shared.object](shared.recordId, suffix);
+
+const backLink = (shared: Shared) =>
+  html`<a href="${recordPath(shared)}#files">Back to the ${shared.object}</a>`;
 
 function scopeNote(scope: ShareScope): string {
   return scope === 'users'
@@ -27,7 +34,7 @@ export function sharePage(shared: Shared, itemId: string, scope: ShareScope): Sa
         ]
       : [];
   const form = postForm(
-    dealPath(shared.dealId, '/files/share'),
+    filesActionPath(shared.object, shared.recordId, 'share'),
     'Create link',
     [html`<input type="hidden" name="item" value="${itemId}" />`, ...people],
     undefined,
@@ -38,26 +45,26 @@ export function sharePage(shared: Shared, itemId: string, scope: ShareScope): Sa
     'View link',
     html`<p>${scopeNote(scope)}</p>
       ${form}
-      <p>${backLink(shared.dealId)}</p>`,
+      <p>${backLink(shared)}</p>`,
   )}`;
 }
 
 /** The link that was made, to copy or to put in an email. */
 export function shareDonePage(shared: Shared, address: string, people: string): SafeHtml {
   const query = new URLSearchParams({ insertName: shared.fileName, insertUrl: address });
-  const compose = `${dealPath(shared.dealId, '/email')}?${query.toString()}`;
+  const compose = `${recordPath(shared, '/email')}?${query.toString()}`;
   const who = people ? `with ${people}` : 'with people in the credit union';
   return html`${pageHeader('Link ready', `${shared.fileName} shared ${who}`)}
   ${card(
     'View link',
-    html`<p>The timeline on the deal now says you shared this file.</p>
+    html`<p>The timeline on the ${shared.object} now says you shared this file.</p>
       <label
         >Link to copy
         <input type="text" readonly value="${address}" />
       </label>
       <p>
         <a class="button secondary small" href="${compose}">Insert in an email</a>
-        ${backLink(shared.dealId)}
+        ${backLink(shared)}
       </p>`,
   )}`;
 }

@@ -13,6 +13,7 @@ import { DEMO_USERS, SEED_COMPANIES } from './seed-data.ts';
 import {
   LIBRARY_EMAIL,
   MONITOR_HOST,
+  DemoGrants,
   libraryWebUrl,
   linkResponse,
   seedLibrary,
@@ -141,6 +142,7 @@ export class DemoDrives {
     [LIBRARY_EMAIL, 'Team Library'] as const,
   ]);
   private readonly copies = new Map<string, CopyResult>();
+  readonly grants = new DemoGrants();
 
   private driveOf(email: string, now: Date): DemoDrive {
     let drive = this.drives.get(email);
@@ -221,13 +223,22 @@ export class DemoDrives {
       return missing();
     }
     const owner = (match[1] ?? '').slice(demoDriveId('').length);
-    const open = owner === viewer.email || owner === LIBRARY_EMAIL || match[3] === '/copy';
-    if (!open || !this.known(owner)) {
+    const drive = this.openable(owner, viewer, match[2] ?? '', match[3] ?? '', now);
+    if (!drive) {
       return denied();
     }
-    const drive = this.driveOf(owner, now);
     const item = drive.items.get(match[2] ?? '');
     return item ? { drive, item, rest: match[3] ?? '' } : missing();
+  }
+
+  /** The owner's drive when the viewer may open it: their own, the library, a copy source, or shared. */
+  private openable(owner: string, viewer: DemoDrive, itemId: string, rest: string, now: Date) {
+    if (!this.known(owner)) {
+      return null;
+    }
+    const drive = this.driveOf(owner, now);
+    const open = owner === viewer.email || owner === LIBRARY_EMAIL || rest === '/copy';
+    return open || this.grants.covers(drive, itemId, viewer.email) ? drive : null;
   }
 
   /** The library and every demo user's drive exist; nothing else does. */
@@ -276,6 +287,7 @@ export class DemoDrives {
       'POST :name': () => this.openSession(call),
       'POST /createLink': () => linkResponse(item, call.init),
       'POST permissions': () => json({ value: [] }),
+      'POST /invite': () => this.grants.invite(call.viewer, call.item, call.init),
       'POST /copy': () => this.copy(call),
     };
     return (handlers[`${method} ${kind}`] ?? missing)();
