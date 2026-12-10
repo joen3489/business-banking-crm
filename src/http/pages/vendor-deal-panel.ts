@@ -1,5 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { canSee } from '../../auth/scope.ts';
+import { sightOf } from '../../auth/sight.ts';
 import { categoriesOf } from '../../commands/vendors.ts';
 import { vendorContactChoices } from '../../commands/vendor-contacts.ts';
 import { configuredToday } from '../../dates.ts';
@@ -140,12 +142,13 @@ function entryItem(
 
 /** Vendors engaged on a deal, with the form to add one (approved and on-watch vendors only). */
 export function dealVendorsPanel(db: DatabaseSync, actor: Actor, dealId: string): SafeHtml | '' {
-  if (!db.prepare('SELECT 1 FROM deals WHERE id = ?').get(dealId)) {
+  const sight = sightOf(db, actor);
+  if (!canSee(db, sight, 'deals', dealId)) {
     return '';
   }
   const writable = actor.role !== 'analyst';
   const add = writable ? addForm(db, dealId) : '';
-  const entries = engagementsOfDeal(db, dealId);
+  const entries = engagementsOfDeal(db, sight, dealId);
   if (entries.length === 0) {
     return emptyRow('No vendors engaged', add);
   }

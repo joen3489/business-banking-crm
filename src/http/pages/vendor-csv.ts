@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { sightOf } from '../../auth/sight.ts';
 import { VENDOR_STATUSES, statusLabel } from '../../domain/vendors.ts';
 import { VENDOR_CATEGORIES, labelOf } from '../../domain/vocab.ts';
 import { listOrders, listVendors } from './vendor-data.ts';
@@ -23,9 +24,10 @@ const VENDOR_HEADERS = [
 ];
 
 /** Every vendor the list filters match (not just the current page), with the scorecard. */
-export function vendorsCsvRows(db: DatabaseSync, url: URL, today: string): Cell[][] {
-  const vendors = listVendors(db, vendorFiltersFrom(url.searchParams), today);
-  const cards = scorecards(db, today);
+export function vendorsCsvRows(db: DatabaseSync, actor: Actor, url: URL, today: string): Cell[][] {
+  const sight = sightOf(db, actor);
+  const vendors = listVendors(db, sight, vendorFiltersFrom(url.searchParams), today);
+  const cards = scorecards(db, sight, today);
   const rows = vendors.map((vendor) => {
     const card = cards.get(vendor.id) ?? EMPTY_SCORECARD;
     const categories = (vendor.categories ?? '').split(',').filter(Boolean).sort();
@@ -60,7 +62,7 @@ const ORDER_HEADERS = [
 
 /** Every engagement the orders filters match, with the contact and the fee in cents. */
 export function ordersCsvRows(db: DatabaseSync, actor: Actor, url: URL, today: string): Cell[][] {
-  const orders = listOrders(db, orderFiltersFrom(url, actor), today);
+  const orders = listOrders(db, sightOf(db, actor), orderFiltersFrom(url, actor), today);
   const rows = orders.map((order) => [
     order.deal_name,
     order.owner_name,

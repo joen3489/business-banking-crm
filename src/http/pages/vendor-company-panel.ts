@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { sightOf } from '../../auth/sight.ts';
 import { categoriesOf } from '../../commands/vendors.ts';
 import { configuredToday } from '../../dates.ts';
 import { VENDOR_STATUSES } from '../../domain/vendors.ts';
@@ -123,15 +124,16 @@ export function companyVendorPanel(
   if (!vendor) {
     return canMark ? emptyRow('Not a vendor', markForm(companyId)) : '';
   }
+  const sight = sightOf(db, actor);
   const held = categoriesOf(db, vendor.id);
-  const score = scorecardOf(db, configuredToday(), vendor.id);
+  const score = scorecardOf(db, sight, configuredToday(), vendor.id);
   const stats = html`<p class="sub">Last 12 months</p>
     <p>
       ${score.engagements} engagements · received on time ${onTimeText(score)} · average turnaround
       ${daysText(score.averageDays)} · median ${daysText(score.medianDays)} · average fee
       ${feeText(score.averageFeeCents)} · ${score.cancelled} cancelled
     </p>`;
-  const rows = engagementsOfVendor(db, vendor.id).map(engagementRow);
+  const rows = engagementsOfVendor(db, sight, vendor.id).map(engagementRow);
   const worked = table(
     ['Deal', 'Category', 'Ordered', 'Received', 'Fee'],
     rows,

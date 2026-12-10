@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { sightOf } from '../../auth/sight.ts';
 import { configuredToday } from '../../dates.ts';
 import { REFERRAL_KINDS, labelOf } from '../../domain/vocab.ts';
 import { formatCents } from '../../money.ts';
@@ -69,7 +70,8 @@ export function sourcesFor(
   params: URLSearchParams,
 ): SourceWithMetrics[] {
   const filters = filtersFrom(params);
-  const metrics = metricsBySource(db, windowStart(configuredToday()));
+  const sight = sightOf(db, actor);
+  const metrics = metricsBySource(db, sight, windowStart(configuredToday()));
   const found = listSources(db).filter((source) => matches(source, filters, actor));
   const rows = applyCustomFilters(db, 'referral_source', params, found).map((source) => ({
     ...source,

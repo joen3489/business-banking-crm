@@ -1,3 +1,4 @@
+import { SYSTEM_SIGHT } from '../src/auth/sight.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { DatabaseSync } from 'node:sqlite';
@@ -195,7 +196,7 @@ test('turnaround is the average days from ordered to received, in SQL', () => {
   engage(db, dealId, vendorId, '2026-11-12');
   run(db, BANKER, 'dealVendor.receive', { id: one.id, receivedOn: '2026-11-11' }, 1);
   run(db, BANKER, 'dealVendor.receive', { id: two.id, receivedOn: '2026-11-25' }, 1);
-  const stats = turnaroundOf(db, vendorId);
+  const stats = turnaroundOf(db, SYSTEM_SIGHT, vendorId);
   assert.equal(stats.received, 2);
   assert.equal(stats.averageDays, 12.5);
 });
@@ -210,9 +211,9 @@ test('overdue means ordered more than 21 days ago and not received', () => {
   engage(db, otherDeal, vendorId, '2026-10-01');
   const received = engage(db, dealId, vendorId, '2026-10-01');
   run(db, BANKER, 'dealVendor.receive', { id: received.id, receivedOn: '2026-10-05' }, 1);
-  assert.equal(overdueCount(db, BANKER.id, '2026-12-10'), 1);
-  assert.equal(overdueCount(db, null, '2026-12-10'), 2);
-  const orders = listOrders(db, { overdue: true, ownerId: null }, '2026-12-10');
+  assert.equal(overdueCount(db, SYSTEM_SIGHT, BANKER.id, '2026-12-10'), 1);
+  assert.equal(overdueCount(db, SYSTEM_SIGHT, null, '2026-12-10'), 2);
+  const orders = listOrders(db, SYSTEM_SIGHT, { overdue: true, ownerId: null }, '2026-12-10');
   assert.equal(orders.length, 2);
 });
 

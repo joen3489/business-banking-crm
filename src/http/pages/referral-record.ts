@@ -1,5 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { visibleSql } from '../../auth/scope.ts';
+import { sightOf } from '../../auth/sight.ts';
+import type { Sight } from '../../auth/sight.ts';
 import { AppError } from '../../errors.ts';
 import { configuredToday } from '../../dates.ts';
 import { REFERRAL_KINDS, labelOf } from '../../domain/vocab.ts';
@@ -88,13 +91,13 @@ type ReferredDeal = {
   amount: number | null;
 };
 
-function dealsCard(db: DatabaseSync, sourceId: string): SafeHtml {
+function dealsCard(db: DatabaseSync, sight: Sight, sourceId: string): SafeHtml {
   const deals = db
     .prepare(
       `SELECT d.id, d.name, d.company_id, c.legal_name, d.status,
               CASE WHEN d.status = 'won' THEN d.closed_amount_cents ELSE d.amount_cents END AS amount
        FROM deals d JOIN companies c ON c.id = d.company_id
-       WHERE d.referral_source_id = ?
+       WHERE d.referral_source_id = ? AND ${visibleSql(sight, 'deals', 'd')}
        ORDER BY coalesce(d.referred_on, substr(d.created_at, 1, 10)) DESC, d.id`,
     )
     .all(sourceId) as ReferredDeal[];
@@ -133,9 +136,10 @@ function linkedLine(source: SourceRow): string {
   return source.linked_name ?? '';
 }
 
-function summaryCard(db: DatabaseSync, source: SourceRow): SafeHtml {
-  const recent = metricsBySource(db, windowStart(configuredToday())).get(source.id) ?? NO_METRICS;
-  const all = metricsBySource(db, '0000-01-01').get(source.id) ?? NO_METRICS;
+function summaryCard(db: DatabaseSync, sight: Sight, source: SourceRow): SafeHtml {
+  const recent =
+    metricsBySource(db, sight, windowStart(configuredToday())).get(source.id) ?? NO_METRICS;
+  const all = metricsBySource(db, sight, '0000-01-01').get(source.id) ?? NO_METRICS;
   return card(
     'Summary',
     html`${summaryList([
@@ -176,6 +180,7 @@ export function referralSourcePage(db: DatabaseSync, actor: Actor, id: string): 
   if (!source) {
     throw new AppError(404, 'Referral source not found');
   }
+  const sight = sightOf(db, actor);
   const badge = source.active ? undefined : pill('Inactive', 'warn');
   return layout(
     source.name,
@@ -187,7 +192,7 @@ export function referralSourcePage(db: DatabaseSync, actor: Actor, id: string): 
       symbol: 'handshake',
     })}
     ${recordColumns(
-      [summaryCard(db, source), dealsCard(db, id), companiesCard(db, id)],
+      [summaryCard(db, sight, source), dealsCard(db, sight, id), companiesCard(db, id)],
       sidePanel(db, actor, source),
     )}`,
   );

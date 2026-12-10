@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { sightOf } from '../../auth/sight.ts';
 import { VENDOR_STATUSES } from '../../domain/vendors.ts';
 import { VENDOR_CATEGORIES, labelOf } from '../../domain/vocab.ts';
 import { formatCents } from '../../money.ts';
@@ -68,15 +69,16 @@ const HEADERS = [
   'Overdue',
 ];
 
-export function vendorsPage(db: DatabaseSync, url: URL, today: string): SafeHtml {
+export function vendorsPage(db: DatabaseSync, actor: Actor, url: URL, today: string): SafeHtml {
+  const sight = sightOf(db, actor);
   const filters = vendorFiltersFrom(url.searchParams);
-  const slice = pageOf(listVendors(db, filters, today), url.searchParams);
+  const slice = pageOf(listVendors(db, sight, filters, today), url.searchParams);
   const form = html`<form class="filters" method="get" action="/vendors">
     ${selectField('Category', 'category', vocabOptions(VENDOR_CATEGORIES), filters.category, 'All')}
     ${selectField('Status', 'status', STATUS_OPTIONS, filters.status, 'All')}
     ${checkboxField('Review due', 'review', filters.reviewDue)} ${filterActions()}
   </form>`;
-  const cards = scorecards(db, today);
+  const cards = scorecards(db, sight, today);
   const rows = slice.rows.map((vendor) =>
     vendorRow(vendor, cards.get(vendor.id) ?? EMPTY_SCORECARD, today),
   );
@@ -126,7 +128,7 @@ export function orderFiltersFrom(url: URL, actor: Actor): OrderFilters {
 export function ordersPage(db: DatabaseSync, actor: Actor, url: URL, today: string): SafeHtml {
   const overdue = url.searchParams.get('overdue') === '1';
   const mine = url.searchParams.get('owner') === 'mine';
-  const orders = listOrders(db, orderFiltersFrom(url, actor), today);
+  const orders = listOrders(db, sightOf(db, actor), orderFiltersFrom(url, actor), today);
   const slice = pageOf(orders, url.searchParams);
   const form = html`<form class="filters" method="get" action="/vendors/orders">
     <label

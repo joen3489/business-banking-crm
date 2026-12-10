@@ -1,4 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { visibleSql } from '../../auth/scope.ts';
+import type { Sight } from '../../auth/sight.ts';
 import { addMonths } from '../../dates.ts';
 
 export type Metrics = {
@@ -21,17 +23,24 @@ export function windowStart(today: string): string {
  * created), how many of those were won, their closed amount, and the loans booked from them
  * (pending loans do not count).
  */
-export function metricsBySource(db: DatabaseSync, from: string): Map<string, Metrics> {
+export function metricsBySource(
+  db: DatabaseSync,
+  sight: Sight,
+  from: string,
+): Map<string, Metrics> {
   const rows = db
     .prepare(
       `WITH facts AS (
          SELECT d.referral_source_id AS source_id, d.status, d.closed_amount_cents,
-                (SELECT count(*) FROM loans l WHERE l.deal_id = d.id AND l.status <> 'pending') AS loans,
+                (SELECT count(*) FROM loans l WHERE l.deal_id = d.id AND l.status <> 'pending'
+                    AND ${visibleSql(sight, 'loans', 'l')}) AS loans,
                 (SELECT coalesce(sum(l.original_amount_cents), 0) FROM loans l
-                  WHERE l.deal_id = d.id AND l.status <> 'pending') AS loan_cents
+                  WHERE l.deal_id = d.id AND l.status <> 'pending'
+                    AND ${visibleSql(sight, 'loans', 'l')}) AS loan_cents
          FROM deals d
          WHERE d.referral_source_id IS NOT NULL
            AND coalesce(d.referred_on, substr(d.created_at, 1, 10)) >= ?
+           AND ${visibleSql(sight, 'deals', 'd')}
        )
        SELECT source_id, count(*) AS referred,
               sum(status = 'won') AS won,

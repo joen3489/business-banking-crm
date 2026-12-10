@@ -1,4 +1,6 @@
 import { runCommand } from '../commands/index.ts';
+import { visibleSql } from '../auth/scope.ts';
+import { sightOf } from '../auth/sight.ts';
 import { configuredToday } from '../dates.ts';
 import { AppError } from '../errors.ts';
 import { page, parseExpectedVersion, readForm, redirect, runForm } from './forms.ts';
@@ -55,8 +57,12 @@ function engagementAction(verb: string, command: string, spec: FieldSpec): Route
     handler: async (context: RouteContext) => {
       const dealId = context.params.id ?? '';
       const id = context.params.engagement ?? '';
+      const sight = sightOf(context.db, context.actor);
       const found = context.db
-        .prepare('SELECT 1 FROM deal_vendors WHERE id = ? AND deal_id = ?')
+        .prepare(
+          `SELECT 1 FROM deal_vendors e
+           WHERE e.id = ? AND e.deal_id = ? AND ${visibleSql(sight, 'deal_vendors', 'e')}`,
+        )
         .get(id, dealId);
       if (!found) {
         throw new AppError(404, 'Not found');
@@ -87,13 +93,17 @@ export const vendorRoutes: Route[] = [
   {
     method: 'GET',
     pattern: '/vendors',
-    handler: (context) => page(vendorsPage(context.db, context.url, configuredToday())),
+    handler: (context) =>
+      page(vendorsPage(context.db, context.actor, context.url, configuredToday())),
   },
   {
     method: 'GET',
     pattern: '/vendors.csv',
     handler: (context) =>
-      csvResult('vendors.csv', vendorsCsvRows(context.db, context.url, configuredToday())),
+      csvResult(
+        'vendors.csv',
+        vendorsCsvRows(context.db, context.actor, context.url, configuredToday()),
+      ),
   },
   {
     method: 'GET',

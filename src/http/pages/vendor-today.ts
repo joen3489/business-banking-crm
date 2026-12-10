@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { sightOf } from '../../auth/sight.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { emptyRow } from './record-layout.ts';
@@ -11,7 +12,7 @@ export function vendorOverdueSection(db: DatabaseSync, actor: Actor, today: stri
     return '';
   }
   const mine = actor.role === 'banker';
-  const count = overdueCount(db, mine ? actor.id : null, today);
+  const count = overdueCount(db, sightOf(db, actor), mine ? actor.id : null, today);
   if (count === 0) {
     return '';
   }

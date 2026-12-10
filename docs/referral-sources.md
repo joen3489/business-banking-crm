@@ -21,3 +21,7 @@ Writers (admin, manager, banker) unless noted. Updates take `expectedVersion`.
 - The deal page has a Referral source panel with a set or change form; the company page has a Referral panel showing the first referral source, with a correction form for managers.
 
 A deal counts toward a period by its referral date, else the day it was created. Styles are in `src/http/static/deals.css`.
+
+## Team visibility
+
+Referral sources are a shared directory; the deals behind them are not. Deals referred, won, won amount, loans booked and their amount, the "Deals referred" list on a source page, and the CSV count only deals (and their loans) the viewer's team can see. The deal page's Referral panel is absent for a deal the viewer cannot see.

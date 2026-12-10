@@ -1,5 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { visibleSql } from '../../auth/scope.ts';
+import { sightOf } from '../../auth/sight.ts';
 import { configuredToday } from '../../dates.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
@@ -20,7 +22,8 @@ export function dealReferralPanel(db: DatabaseSync, actor: Actor, dealId: string
   const deal = db
     .prepare(
       `SELECT d.version, d.referral_source_id, d.referred_on, r.name AS source_name
-       FROM deals d LEFT JOIN referral_sources r ON r.id = d.referral_source_id WHERE d.id = ?`,
+       FROM deals d LEFT JOIN referral_sources r ON r.id = d.referral_source_id
+       WHERE d.id = ? AND ${visibleSql(sightOf(db, actor), 'deals', 'd')}`,
     )
     .get(dealId) as DealReferral | undefined;
   if (!deal) {

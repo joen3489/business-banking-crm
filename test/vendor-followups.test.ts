@@ -1,3 +1,4 @@
+import { SYSTEM_SIGHT } from '../src/auth/sight.ts';
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
@@ -153,8 +154,8 @@ test('do not use vendors get no review task, and only the review run may sweep',
 test('the scorecard counts the last 12 months in SQL and shows no data as empty', () => {
   const db = freshDatabase();
   const { vendorId } = makeVendor(db);
-  assert.equal(scorecardOf(db, '2026-12-10', vendorId).engagements, 0);
-  assert.equal(scorecardOf(db, '2026-12-10', vendorId).averageDays, null);
+  assert.equal(scorecardOf(db, SYSTEM_SIGHT, '2026-12-10', vendorId).engagements, 0);
+  assert.equal(scorecardOf(db, SYSTEM_SIGHT, '2026-12-10', vendorId).averageDays, null);
   const receive = (orderedOn: string, receivedOn: string, feeCents: number) => {
     const added = order(db, vendorId, { orderedOn, feeCents });
     run(db, BANKER, 'dealVendor.receive', { id: added.id, receivedOn }, 1);
@@ -165,7 +166,7 @@ test('the scorecard counts the last 12 months in SQL and shows no data as empty'
   receive('2024-01-01', '2024-01-05', 900_000);
   const cancelled = order(db, vendorId, { orderedOn: '2026-12-01' });
   run(db, BANKER, 'dealVendor.cancel', { id: cancelled.id }, 1);
-  const card = scorecardOf(db, '2026-12-10', vendorId);
+  const card = scorecardOf(db, SYSTEM_SIGHT, '2026-12-10', vendorId);
   assert.equal(card.engagements, 4);
   assert.equal(card.received, 3);
   assert.equal(card.onTime, 2);

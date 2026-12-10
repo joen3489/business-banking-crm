@@ -1,4 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { visibleSql } from '../../auth/scope.ts';
+import type { Sight } from '../../auth/sight.ts';
 import { addMonths } from '../../dates.ts';
 import { OVERDUE_AFTER_DAYS } from '../../domain/vendors.ts';
 import { formatCents } from '../../money.ts';
@@ -25,14 +27,16 @@ export const SCORECARD_MONTHS = 12;
  */
 export function scorecards(
   db: DatabaseSync,
+  sight: Sight,
   today: string,
   vendorId: string | null = null,
 ): Map<string, Scorecard> {
   const rows = db
     .prepare(
       `WITH recent AS (
-         SELECT * FROM deal_vendors
-         WHERE ordered_on >= ?1 AND ordered_on <= ?2 AND (?3 IS NULL OR vendor_id = ?3)
+         SELECT * FROM deal_vendors dv
+         WHERE dv.ordered_on >= ?1 AND dv.ordered_on <= ?2 AND (?3 IS NULL OR dv.vendor_id = ?3)
+           AND ${visibleSql(sight, 'deal_vendors', 'dv')}
        ),
        turnaround AS (
          SELECT vendor_id, julianday(received_on) - julianday(ordered_on) AS days
@@ -78,8 +82,13 @@ export const EMPTY_SCORECARD: Scorecard = {
   cancelled: 0,
 };
 
-export function scorecardOf(db: DatabaseSync, today: string, vendorId: string): Scorecard {
-  return scorecards(db, today, vendorId).get(vendorId) ?? EMPTY_SCORECARD;
+export function scorecardOf(
+  db: DatabaseSync,
+  sight: Sight,
+  today: string,
+  vendorId: string,
+): Scorecard {
+  return scorecards(db, sight, today, vendorId).get(vendorId) ?? EMPTY_SCORECARD;
 }
 
 const DASH = '—';

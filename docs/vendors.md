@@ -48,3 +48,7 @@ When an order is more than 21 days old and not received, Today shows one line, "
 ## Demo
 
 `npm run demo` adds six vendors (one on watch and past its review date, one do not use) with engagements on demo deals, one of them overdue.
+
+## Team visibility
+
+Vendors are a shared directory, but engagements belong to a deal, so every engagement list, count and figure reads through `visibleSql` on `deal_vendors`. Another team's engagements never appear in the vendor list's overdue column, the scorecard, Vendor orders, the CSV files, the company page's vendor panel, Today's overdue line or turnaround. A deal the viewer cannot see answers 404, and so does an engagement route or command for it.

@@ -1,3 +1,4 @@
+import { SYSTEM_SIGHT } from '../src/auth/sight.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { DatabaseSync } from 'node:sqlite';
@@ -205,8 +206,8 @@ test('metrics count referred, won, lost and open deals and booked loans', () => 
   const terms = { status: 'booked', loanNumber: 'L-1', maturityOn: '2030-01-01', dealId: won.id };
   run(db, BANKER, 'loan.bookFromDeal', terms);
   run(db, BANKER, 'loan.bookFromDeal', { ...terms, loanNumber: 'L-2', status: 'pending' });
-  const metrics = metricsBySource(db, '2000-01-01').get(source.id);
+  const metrics = metricsBySource(db, SYSTEM_SIGHT, '2000-01-01').get(source.id);
   const expected = { referred: 3, won: 1, wonCents: 500_000, loans: 1, loanCents: 500_000 };
   assert.deepEqual(metrics, expected);
-  assert.equal(metricsBySource(db, '2999-01-01').get(source.id), undefined);
+  assert.equal(metricsBySource(db, SYSTEM_SIGHT, '2999-01-01').get(source.id), undefined);
 });

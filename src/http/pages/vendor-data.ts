@@ -1,4 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { visibleSql } from '../../auth/scope.ts';
+import type { Sight } from '../../auth/sight.ts';
 import { overdueCutoff } from '../../domain/vendors.ts';
 
 export type VendorListRow = {
@@ -15,6 +17,7 @@ export type VendorFilters = { category: string; status: string; reviewDue: boole
 
 export function listVendors(
   db: DatabaseSync,
+  sight: Sight,
   filters: VendorFilters,
   today: string,
 ): VendorListRow[] {
@@ -23,8 +26,9 @@ export function listVendors(
       `SELECT v.id, v.company_id, c.legal_name AS company_name, v.status, v.review_on,
               (SELECT group_concat(category) FROM vendor_categories WHERE vendor_id = v.id)
                 AS categories,
-              (SELECT count(*) FROM deal_vendors
-               WHERE vendor_id = v.id AND status = 'ordered' AND ordered_on < ?1) AS overdue
+              (SELECT count(*) FROM deal_vendors dv
+               WHERE dv.vendor_id = v.id AND dv.status = 'ordered' AND dv.ordered_on < ?1
+                 AND ${visibleSql(sight, 'deal_vendors', 'dv')}) AS overdue
        FROM vendors v JOIN companies c ON c.id = v.company_id
        WHERE (?2 = '' OR v.status = ?2)
          AND (?3 = '' OR EXISTS (SELECT 1 FROM vendor_categories k
@@ -71,37 +75,59 @@ const ENGAGEMENT_SELECT = `SELECT e.id, e.version, e.deal_id, d.name AS deal_nam
   LEFT JOIN contacts k ON k.id = e.contact_id
   LEFT JOIN users u ON u.id = d.owner_id`;
 
-export function engagementsOfDeal(db: DatabaseSync, dealId: string): Engagement[] {
+export function engagementsOfDeal(db: DatabaseSync, sight: Sight, dealId: string): Engagement[] {
   return db
-    .prepare(`${ENGAGEMENT_SELECT} WHERE e.deal_id = ? ORDER BY e.ordered_on DESC, e.id`)
+    .prepare(
+      `${ENGAGEMENT_SELECT} WHERE e.deal_id = ? AND ${visibleSql(sight, 'deal_vendors', 'e')}
+       ORDER BY e.ordered_on DESC, e.id`,
+    )
     .all(dealId) as Engagement[];
 }
 
-export function engagementsOfVendor(db: DatabaseSync, vendorId: string): Engagement[] {
+export function engagementsOfVendor(
+  db: DatabaseSync,
+  sight: Sight,
+  vendorId: string,
+): Engagement[] {
   return db
-    .prepare(`${ENGAGEMENT_SELECT} WHERE e.vendor_id = ? ORDER BY e.ordered_on DESC, e.id`)
+    .prepare(
+      `${ENGAGEMENT_SELECT} WHERE e.vendor_id = ? AND ${visibleSql(sight, 'deal_vendors', 'e')}
+       ORDER BY e.ordered_on DESC, e.id`,
+    )
     .all(vendorId) as Engagement[];
 }
 
 export type OrderFilters = { overdue: boolean; ownerId: string | null };
 
 /** Engagements across deals; unreceived ones first. Overdue means ordered before the cutoff. */
-export function listOrders(db: DatabaseSync, filters: OrderFilters, today: string): Engagement[] {
+export function listOrders(
+  db: DatabaseSync,
+  sight: Sight,
+  filters: OrderFilters,
+  today: string,
+): Engagement[] {
   return db
     .prepare(
       `${ENGAGEMENT_SELECT}
        WHERE (?1 = 0 OR (e.status = 'ordered' AND e.ordered_on < ?2))
          AND (?3 IS NULL OR d.owner_id = ?3)
+         AND ${visibleSql(sight, 'deal_vendors', 'e')}
        ORDER BY e.status <> 'ordered', e.ordered_on, e.id`,
     )
     .all(filters.overdue ? 1 : 0, overdueCutoff(today), filters.ownerId) as Engagement[];
 }
 
-export function overdueCount(db: DatabaseSync, ownerId: string | null, today: string): number {
+export function overdueCount(
+  db: DatabaseSync,
+  sight: Sight,
+  ownerId: string | null,
+  today: string,
+): number {
   const row = db
     .prepare(
       `SELECT count(*) AS n FROM deal_vendors e JOIN deals d ON d.id = e.deal_id
-       WHERE e.status = 'ordered' AND e.ordered_on < ?1 AND (?2 IS NULL OR d.owner_id = ?2)`,
+       WHERE e.status = 'ordered' AND e.ordered_on < ?1 AND (?2 IS NULL OR d.owner_id = ?2)
+         AND ${visibleSql(sight, 'deal_vendors', 'e')}`,
     )
     .get(overdueCutoff(today), ownerId) as { n: number };
   return row.n;
@@ -110,11 +136,13 @@ export function overdueCount(db: DatabaseSync, ownerId: string | null, today: st
 export type Turnaround = { received: number; averageDays: number | null };
 
 /** Received count and average days from ordered to received, computed in SQL. */
-export function turnaroundOf(db: DatabaseSync, vendorId: string): Turnaround {
+export function turnaroundOf(db: DatabaseSync, sight: Sight, vendorId: string): Turnaround {
   const row = db
     .prepare(
       `SELECT count(*) AS received, AVG(julianday(received_on) - julianday(ordered_on)) AS average_days
-       FROM deal_vendors WHERE vendor_id = ? AND status = 'received'`,
+       FROM deal_vendors dv
+       WHERE dv.vendor_id = ? AND dv.status = 'received'
+         AND ${visibleSql(sight, 'deal_vendors', 'dv')}`,
     )
     .get(vendorId) as { received: number; average_days: number | null };
   return { received: row.received, averageDays: row.average_days };
