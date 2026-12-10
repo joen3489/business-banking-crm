@@ -183,7 +183,7 @@ test('goal.set and goal.remove: managers within their line, upsert, and a refusa
   const stored = db.prepare('SELECT * FROM goals WHERE id = ?').get(goal.id);
   assert.equal(stored?.period_start, '2026-10-01');
   assert.equal(stored?.unit_id, units.north);
-  const again = run(db, actors.northManager, 'goal.set', { ...input, target: 80_000_000 });
+  const again = run(db, actors.northManager, 'goal.set', { ...input, target: 80_000_000 }, 1);
   assert.equal(again.id, goal.id);
   assert.equal(again.version, 2);
   assert.equal(count(db, 'goals'), 1);
@@ -204,10 +204,10 @@ test('goal.set and goal.remove: managers within their line, upsert, and a refusa
     403,
   );
   assert.equal(
-    statusOf(() => run(db, actors.eastManager, 'goal.remove', { id: goal.id })),
+    statusOf(() => run(db, actors.eastManager, 'goal.remove', { id: goal.id }, 2)),
     404,
   );
-  run(db, MANAGER, 'goal.remove', { id: goal.id });
+  run(db, MANAGER, 'goal.remove', { id: goal.id }, 2);
   assert.equal(count(db, 'goals'), 0);
 });
 

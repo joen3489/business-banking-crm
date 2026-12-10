@@ -7,12 +7,14 @@ import type { PeriodKind } from '../../domain/forecast.ts';
 import { PRODUCTS, labelOf } from '../../domain/vocab.ts';
 import { goalGrid, metricColumns, progressText, shiftPeriod } from '../../goals/grid.ts';
 import type { GridRow } from '../../goals/grid.ts';
+import { encodeVersions } from '../../goals/form-versions.ts';
 import { visibleGoals } from '../../goals/progress.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { card, csvButton, listCard, pageHeader } from './layout-widgets.ts';
 import { addDetails } from './record-layout.ts';
 import {
+  FieldHtml,
   dateField,
   moneyField,
   postForm,
@@ -90,6 +92,12 @@ function ownerOptions(db: DatabaseSync, sight: Sight): Option[] {
   ];
 }
 
+/** The versions of the targets on screen, so a save over a changed target is refused. */
+function versionsField(encoded: string): SafeHtml {
+  const draw = () => html`<input type="hidden" name="versions" value="${encoded}" />`;
+  return new FieldHtml('versions', 'versions', draw);
+}
+
 function setForm(db: DatabaseSync, sight: Sight, view: GoalsView): SafeHtml {
   const metrics: Option[] = metricColumns().map((metric) => [metric, METRIC_LABELS[metric]]);
   const body = postForm(BASE, 'Save target', [
@@ -108,6 +116,7 @@ function setForm(db: DatabaseSync, sight: Sight, view: GoalsView): SafeHtml {
     ),
     moneyField('Target in dollars (amounts)', 'targetDollars', null),
     textField('Target count (deals, calls, meetings)', 'targetCount', '', { max: 9 }),
+    versionsField(encodeVersions(visibleGoals(db, sight))),
   ]);
   return addDetails({ id: 'set', summary: 'Set a target', formAction: BASE, body });
 }
@@ -119,7 +128,10 @@ function removeForm(db: DatabaseSync, sight: Sight, view: GoalsView): SafeHtml |
   );
   const options: Option[] = goals.map((goal) => {
     const owner = names.get(`${goal.owner_type}:${goal.owner_id}`) ?? goal.owner_id;
-    return [goal.id, `${owner}: ${METRIC_LABELS[goal.metric as keyof typeof METRIC_LABELS]}`];
+    return [
+      `${goal.id}:${goal.version}`,
+      `${owner}: ${METRIC_LABELS[goal.metric as keyof typeof METRIC_LABELS]}`,
+    ];
   });
   if (options.length === 0) {
     return '';

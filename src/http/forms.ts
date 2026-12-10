@@ -76,13 +76,14 @@ export async function runForm(
   command: string,
   spec: FieldSpec,
   extra: Record<string, unknown> = {},
+  versionOverride?: number,
 ): Promise<CommandResult> {
   const form = await readForm(context);
   return runCommand(context.db, context.actor, {
     command,
     idempotencyKey: form.get('idempotencyKey') ?? '',
     input: { ...formFields(form, spec), ...extra },
-    expectedVersion: parseExpectedVersion(form.get('expectedVersion')),
+    expectedVersion: versionOverride ?? parseExpectedVersion(form.get('expectedVersion')),
   }) as CommandResult;
 }
 

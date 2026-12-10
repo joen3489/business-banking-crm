@@ -1,10 +1,11 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { SIGHT_CHECKED } from '../auth/scope.ts';
-import { auditKey, isCustomObject } from '../domain/custom-fields.ts';
+import { auditKey, customFieldById, isCustomObject } from '../domain/custom-fields.ts';
 import { AppError } from '../errors.ts';
 import { defineCommand } from './gateway.ts';
 import type { CommandRegistry } from './gateway.ts';
+import { importHeadersOf, redactSourcePayloads, redactStoredMessage } from './redact-reach.ts';
 import { ADMIN_ONLY, idField, requireRow, updateRow } from './shared.ts';
 import type { Row } from './shared.ts';
 
@@ -41,7 +42,14 @@ function plainTarget(db: DatabaseSync, input: Input, now: string): Target {
   return {
     auditType: input.recordType,
     auditKey: input.field,
-    apply: () => updateRow(db, spec.table, input.recordId, now, { [input.field]: REDACTED }),
+    apply: () => {
+      updateRow(db, spec.table, input.recordId, now, { [input.field]: REDACTED });
+      if (input.recordType === 'activity') {
+        redactStoredMessage(db, input.recordId, input.field);
+      }
+      const headers = importHeadersOf(input.recordType, input.field);
+      redactSourcePayloads(db, input.recordType, input.recordId, headers);
+    },
   };
 }
 
@@ -54,14 +62,22 @@ function customTarget(db: DatabaseSync, input: Input, now: string): Target {
   if (!held || !isCustomObject(held.object)) {
     throw new AppError(404, 'Custom value not found');
   }
+  const field = customFieldById(db, input.field);
+  const keepsText = field?.kind === 'text' || field?.kind === 'long_text';
   return {
     auditType: held.object,
     auditKey: auditKey(input.field),
     apply: () => {
-      db.prepare(
-        `UPDATE custom_values ${SIGHT_CHECKED} SET value = ?, version = version + 1, updated_at = ?
-         WHERE field_id = ? AND record_id = ?`,
-      ).run(REDACTED, now, input.field, input.recordId);
+      // A number, date, choice or person cannot hold the marker text: clearing deletes the row,
+      // which every custom value reader treats as an empty value.
+      const statement = keepsText
+        ? `UPDATE custom_values ${SIGHT_CHECKED} SET value = ?, version = version + 1, updated_at = ?
+           WHERE field_id = ? AND record_id = ?`
+        : `DELETE FROM custom_values ${SIGHT_CHECKED} WHERE field_id = ? AND record_id = ?`;
+      const values = keepsText ? [REDACTED, now] : [];
+      db.prepare(statement).run(...values, input.field, input.recordId);
+      const headers = field ? [field.label, field.key] : [];
+      redactSourcePayloads(db, held.object, input.recordId, headers);
     },
   };
 }

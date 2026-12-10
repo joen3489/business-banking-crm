@@ -21,6 +21,8 @@ export const FILES_NOTICES: Record<string, string> = {
   'no-access': 'No access in OneDrive',
   busy: 'OneDrive is busy. Try again in a minute.',
   'bad-name': 'Give the file a name.',
+  'sensitive-name':
+    'The file name looks like an account, routing or Social Security number. Rename the file; the CRM never stores it.',
   failed: 'The upload did not finish. Try again.',
 };
 

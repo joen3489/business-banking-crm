@@ -20,13 +20,18 @@ Not screened by this check: identifiers (any field whose name ends in `Id` or `I
 
 An import row with such text is a row error and the row is not stored. Loan numbers like `DL-1002`, amounts, 10 and 11 digit phone numbers, ZIP codes and dates without birth wording pass. The exact rules are in [mail](mail.md).
 
+## File names
+
+A file's name is screened by the same rules before the CRM shares or uploads it. A name such as `Acct 4471 statement.pdf` or `Checking 2291 Nov.pdf` (four or more digits near a bank word) is refused with the usual notice, before any OneDrive link or upload is made, so a file is never shared without a timeline note. Names with a year (`2025 tax return.pdf`) or no bank word pass. The rule is not loosened for names: four digits beside "checking" or "account" are indistinguishable from the end of an account number, so such files are renamed first.
+
 ## Redacting a field
 
 Text stored before the screen existed, or text that got through, can be removed by an administrator. The command `record.redact { recordType, recordId, field, reason }` (admin only) works in one transaction:
 
-1. It replaces the field on the live row with `[redacted]` and raises the row's version.
+1. It replaces the field on the live row with `[redacted]` and raises the row's version. A custom value of a number, money, date, choice, yes or no, or person field cannot hold that text, so redaction clears it instead (the value row is removed, as when a banker empties the field).
 2. It replaces that field in the before and after snapshot of every `audit_log` entry of the record.
-3. It writes its own audit entry: who, when, the record, the field name and the reason. The removed text is never copied anywhere.
+3. It reaches the copies of the text. For an email activity, the same field of the stored mail message (`subject`, or `body_text` for the body) becomes `[redacted]`, so `/activities/:id/message` no longer shows it. For a field an import fills (a contact's title, a deal's name, a custom field named by a CSV column), the cell holding that value in the `payload` of every source record linked to the row becomes `[redacted]`; the row hash and the rest of the payload stay.
+4. It writes its own audit entry: who, when, the record, the field name and the reason. The removed text is never copied anywhere.
 
 Record types and fields: `activity` (subject, body), `task` (title, notes), `deal` (name, lost detail), `company` (notes, DBA name), `contact` (notes, title), `loan` (notes, collateral), and `custom_value` (`recordId` is the record holding the value, `field` the custom field id). Redaction does not unhide an activity, and a hidden activity stays hidden.
 
@@ -35,5 +40,7 @@ Redaction replaces text on that record only. A copy elsewhere (an activity logge
 In the app, admins see a folded "Redact a field" form on an activity and on the Changes panel of a company, contact or deal: pick the field, give a reason.
 
 ## What an examiner sees
+
+`mail_messages` and `source_records` stay append-only too. Their triggers allow only the redaction: the message's subject or body text may become `[redacted]`, and a source record's payload may change, each only while an unapplied `audit_redactions` row names the activity (and that field) or the linked record. Identity columns are pinned and every other update or delete is refused.
 
 `audit_log` stays append-only. A database trigger refuses every UPDATE and DELETE except one: rewriting `before_json` and `after_json` of an entry of a record while an unapplied row for that record exists in `audit_redactions`. The command writes that row and marks it applied in the same transaction, so no redaction can stay open. `audit_redactions` also refuses deletes and any update other than marking a row applied. After a redaction the history shows `[redacted]` where the text was, the redaction entry names the administrator, time, field and reason, and `audit_redactions` keeps one row per redaction.

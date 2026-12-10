@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import { requireManages } from '../auth/scope.ts';
-import { unitVisible } from '../auth/sight.ts';
+import { ambientSight, requireManages } from '../auth/scope.ts';
+import { SYSTEM_SIGHT, unitVisible } from '../auth/sight.ts';
 import { GOAL_METRICS, allowsProduct, periodStartOf } from '../domain/forecast.ts';
 import { PRODUCTS, vocabField } from '../domain/vocab.ts';
 import { AppError } from '../errors.ts';
@@ -44,9 +44,32 @@ function owningUnit(db: DatabaseSync, ownerType: string, ownerId: string): strin
   return user.unit_id ?? ownerId;
 }
 
+type GoalInput = z.infer<typeof goalInput>;
+
+function findGoal(db: DatabaseSync, input: GoalInput): GoalRow | undefined {
+  const product = input.product || null;
+  const periodStart = periodStartOf(input.period, input.periodStart);
+  return db
+    .prepare(
+      `SELECT * FROM goals WHERE owner_type = ? AND owner_id = ? AND period = ?
+         AND period_start = ? AND metric = ? AND COALESCE(product, '') = ?`,
+    )
+    .get(input.ownerType, input.ownerId, input.period, periodStart, input.metric, product ?? '') as
+    GoalRow | undefined;
+}
+
+/** The version of a goal the running command may see; a goal of a hidden team reads as absent. */
+function visibleVersion(goal: GoalRow | undefined): number | undefined {
+  return goal && unitVisible(ambientSight() ?? SYSTEM_SIGHT, goal.unit_id)
+    ? Number(goal.version)
+    : undefined;
+}
+
 const set = defineCommand({
   schema: goalInput,
   roles: MANAGERS,
+  currentVersion: (db, input) => visibleVersion(findGoal(db, input)),
+  createsWhenMissing: true,
   handler: ({ db, actor, input, now, sight }) => {
     const product = input.product || null;
     if (product && !allowsProduct(input.metric)) {
@@ -55,19 +78,7 @@ const set = defineCommand({
     const unitId = owningUnit(db, input.ownerType, input.ownerId);
     requireManages(sight, unitId);
     const periodStart = periodStartOf(input.period, input.periodStart);
-    const existing = db
-      .prepare(
-        `SELECT * FROM goals WHERE owner_type = ? AND owner_id = ? AND period = ?
-           AND period_start = ? AND metric = ? AND COALESCE(product, '') = ?`,
-      )
-      .get(
-        input.ownerType,
-        input.ownerId,
-        input.period,
-        periodStart,
-        input.metric,
-        product ?? '',
-      ) as GoalRow | undefined;
+    const existing = findGoal(db, input);
     if (existing) {
       updateRow(db, 'goals', existing.id, now, { target: input.target, unit_id: unitId });
       return reload(db, 'goals', 'goal', existing.id, existing);
@@ -90,6 +101,7 @@ const set = defineCommand({
 const remove = defineCommand({
   schema: z.strictObject({ id: idField }),
   roles: MANAGERS,
+  currentVersion: (db, input) => visibleVersion(findRow<GoalRow>(db, 'goals', input.id)),
   handler: ({ db, input, sight }) => {
     const before = findRow<GoalRow>(db, 'goals', input.id);
     if (!before || !unitVisible(sight, before.unit_id)) {

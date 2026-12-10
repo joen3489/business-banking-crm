@@ -1,3 +1,4 @@
+import { screenInput } from './screen.ts';
 import { z } from 'zod';
 import { defineCommand } from './gateway.ts';
 import { linkAudit, insertActivity } from './activity-store.ts';
@@ -90,6 +91,20 @@ export const fileActivityLog = defineCommand({
     };
   },
 });
+
+/**
+ * Runs the sensitive-number screen of `fileActivity.log` on its input, so a route can refuse a file
+ * name before any Microsoft call: either the file is shared or uploaded and logged, or neither.
+ */
+export function screenFileActivity(input: {
+  object: string;
+  recordId: string;
+  action: 'uploaded' | 'shared';
+  fileName: string;
+  people?: string;
+}): void {
+  screenInput('fileActivity.log', input);
+}
 
 export const libraryCommands = {
   'library.configure': libraryConfigure,

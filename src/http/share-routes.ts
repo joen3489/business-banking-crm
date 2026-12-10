@@ -1,4 +1,5 @@
 import { runCommand } from '../commands/index.ts';
+import { screenFileActivity } from '../commands/library.ts';
 import { AppError } from '../errors.ts';
 import { FilesError } from '../microsoft/files.ts';
 import type { DriveItem } from '../microsoft/files.ts';
@@ -60,12 +61,14 @@ async function createRoute(context: RouteContext, object: FolderObject) {
   if (scope === 'users' && emails.length === 0) {
     throw new AppError(400, 'Name at least one person to share with');
   }
-  const address = await plainly(() => createViewLink(client, item, scope, emails));
   const people = emails.join(', ');
+  const input = { object, recordId, action: 'shared' as const, fileName: item.name, people };
+  screenFileActivity(input);
+  const address = await plainly(() => createViewLink(client, item, scope, emails));
   runCommand(context.db, context.actor, {
     command: 'fileActivity.log',
     idempotencyKey: form.get('idempotencyKey') ?? '',
-    input: { object, recordId, action: 'shared', fileName: item.name, people },
+    input,
   });
   const view = shareDonePage({ object, recordId, fileName: item.name }, address, people);
   return page(layout('Link ready', view));

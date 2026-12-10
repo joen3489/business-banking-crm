@@ -1,5 +1,6 @@
 import { SIGHT_CHECKED } from '../auth/scope.ts';
 import { runCommand } from '../commands/index.ts';
+import { screenFileActivity } from '../commands/library.ts';
 import { activeChoices } from '../domain/choices.ts';
 import { DEAL_FOLDER_SUBFOLDERS } from '../domain/vocab.ts';
 import { AppError } from '../errors.ts';
@@ -260,6 +261,15 @@ async function runUpload(context: RouteContext, link: FolderLink): Promise<Uploa
     throw new AppError(413, 'Files over 100 MB cannot be uploaded here.');
   }
   const folderId = context.url.searchParams.get('folder') ?? '';
+  const logged = { object: link.object, recordId: link.record_id, action: 'uploaded' as const };
+  try {
+    screenFileActivity({ ...logged, fileName: file.fileName });
+  } catch (error) {
+    if (error instanceof AppError && error.status === 400) {
+      return 'sensitive-name';
+    }
+    throw error;
+  }
   await uploadInto(context, link, folderId, { fileName: file.fileName, size, body: file.body });
   logUpload(context, link, file.fileName);
   return 'uploaded';

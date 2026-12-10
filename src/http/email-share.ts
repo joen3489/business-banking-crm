@@ -1,5 +1,6 @@
 import type { ComposeContext } from './email-data.ts';
 import { runCommand } from '../commands/index.ts';
+import { screenFileActivity } from '../commands/library.ts';
 import { isEmail } from '../domain/normalize.ts';
 import { AppError } from '../errors.ts';
 import { FilesError } from '../microsoft/files.ts';
@@ -105,12 +106,20 @@ export async function shareWithRecipients(
   const to = parseAddresses(form.get('to') ?? '');
   requireKnownRecipients(context.db, to, []);
   const { client, item } = await fileToShare(context, target.context, form.get('shareFile') ?? '');
-  const address = await plainly(() => createViewLink(client, item, 'users', to));
   const { object, recordId } = target.context;
+  const input = {
+    object,
+    recordId,
+    action: 'shared' as const,
+    fileName: item.name,
+    people: to.join(', '),
+  };
+  screenFileActivity(input);
+  const address = await plainly(() => createViewLink(client, item, 'users', to));
   runCommand(context.db, context.actor, {
     command: 'fileActivity.log',
     idempotencyKey: crypto.randomUUID(),
-    input: { object, recordId, action: 'shared', fileName: item.name, people: to.join(', ') },
+    input,
   });
   return reloadWithLink(
     target,

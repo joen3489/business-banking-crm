@@ -21,20 +21,33 @@ export type Harness = {
 };
 
 /** A seeded demo app whose Microsoft can be bent by a rule, with every drive call recorded. */
-export async function start(rule: Rule = () => null): Promise<Harness> {
+export async function start(
+  rule: Rule = () => null,
+  /** Rewrites the text of every drive GET answer, so a test can give a stored file another name. */
+  rewrite: (text: string) => string = (text) => text,
+): Promise<Harness> {
   const db = openDatabase(':memory:');
   migrate(db);
   const seed = seedDemo(db);
   const inner = createDemoMicrosoft().fetch;
   const drive: Harness['drive'] = [];
-  const wrapped = ((input: string | URL | Request, init?: RequestInit) => {
+  const wrapped = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
     if (url.includes('/drive')) {
       const token = new Headers(init?.headers).get('authorization') ?? '';
       drive.push({ url, token: token.replace('Bearer ', '') });
     }
     const forced = rule(url, init);
-    return forced ? Promise.resolve(forced) : inner(input, init);
+    if (forced) {
+      return forced;
+    }
+    const answer = await inner(input, init);
+    const reading = url.includes('/drive') && (init?.method ?? 'GET') === 'GET';
+    if (!reading) {
+      return answer;
+    }
+    const text = await answer.text();
+    return new Response(rewrite(text), { status: answer.status, headers: answer.headers });
   }) as typeof fetch;
   const server = createApp(db, 'demo', { fetch: wrapped });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
