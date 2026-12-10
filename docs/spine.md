@@ -178,29 +178,37 @@ Every slice above has landed, plus two fix slices from advisor reviews: B7c (Out
 The commercial business group is the credit union's first B2B sales organization. This CRM replaces a Salesforce or HubSpot purchase: built in house, run on the credit union's own servers, maintained as code. Its running cost is the code base and the servers.
 
 Principles:
+- Works every time. A real team depends on it daily, so consistency beats cleverness: every change is tested, audited and reversible, and the same input always gives the same result.
 - Deterministic code. No AI in the request path, sync, sequences or reports. Nothing needs a model to run day to day.
-- Self-hosted. One container or one Node process with SQLite and a backup target the credit union controls (Azure Blob through Litestream, or a file share). No third-party SaaS in the data path apart from Microsoft 365.
+- Configurable without code. Admins change fields, choice lists, pipelines and stages, deal roles, document checklists, email templates and sequences from admin pages. Routine changes never need a developer or a coding agent. Removing a field or choice archives it; data is never deleted by a configuration change. Every configuration change is a command with an audit entry.
+- Self-hosted. One Node process with SQLite and a backup target the credit union controls. Most likely an internal VM; the setup kit settles the target. No third-party SaaS in the data path apart from Microsoft 365.
 - Microsoft sign-in only. Staff use their existing Entra ID (Azure AD) account; nobody gets a separate password. A signed-in Microsoft session goes straight through without a sign-in page.
+- Files stay in OneDrive. The CRM stores no documents, only links and file details (name, size, owner, modified date). Bankers keep using the storage the credit union already approved.
+- Demo-able without Microsoft. Every Microsoft feature sits behind a provider with two implementations: Graph, and a demo provider with built-in test data. Demo mode runs the whole product (sign-in as a sample banker, mail logging, calendar, OneDrive links, sending, sequences) with no tenant, no permissions and no network. Demo mode is refused in production and shows a "Demo: test data" banner on every page.
 - One model for people: every human is a contact. Businesses are companies related to contacts. Deals belong to a company and carry contacts in roles such as borrower, guarantor, broker, CPA or attorney.
 
 | Slice | Scope | Acceptance |
 | --- | --- | --- |
+| P0 Demo mode | `CRM_DEMO=1`: sign in by picking a sample banker; demo Microsoft provider for mail, calendar, OneDrive and sending; `npm run demo` builds a fresh database of fictional companies, contacts, deals, loans, mail and meetings and starts the server; refused when `NODE_ENV=production` | From a clean checkout, `npm run demo` shows a full pipeline, timelines with logged mail, and every Phase 2 feature as it lands, with no Microsoft setup |
 | P1 Seamless sign-in | Skip the sign-in page: redirect straight to Entra; silent sign-in when a Microsoft session exists; app roles assigned from Entra groups | A staff member opening the CRM from the Microsoft 365 app launcher lands on Today without clicking |
-| P2 Prospecting and relationship types | Contact and company types (prospect, borrower, broker, CPA, attorney, vendor, partner lender); deal roles add borrower and broker; prospect lists with owner and next follow-up date; vendor relationships on companies | A banker filters "brokers I haven't contacted in 30 days" and works the list |
-| P3 Custom fields | Admins add fields (text, number, money, date, choice, yes/no, user) to contacts, companies, deals and loans; shown on record pages, editable, filterable, in the report builder and CSV import | Add "Broker license state" to contacts, fill it, report on it |
-| P4 Calendar | Graph calendar sync per banker (Calendars.Read): meetings with known contacts become meeting activities on the timeline; upcoming meetings on Today; later, create invites from a record (Calendars.ReadWrite) | A Teams meeting with a borrower appears on their timeline and on Today |
-| P5 Email from the CRM | Send an email from a record through the banker's own mailbox (Mail.Send), logged automatically; templates with merge fields | Send a templated follow-up from a deal and see it on the timeline |
-| P6 Sequences | Multi-step email sequences (send now, follow up after N business days) enrolled in one click for one or many contacts; stop automatically on reply, bounce or meeting booked; daily send limits; every send from the banker's own mailbox | Enroll five brokers; the second email goes only to those who did not reply |
-| P7 Documents | Collect documents per deal (borrower uploads through a request link, and attachments a banker chooses to file from email); checklist per deal type; stored on the credit union's servers with access by deal team | A banker requests a P&L, the borrower uploads it, the checklist ticks |
-| P8 Self-hosting kit | Container image and a plain Node install guide for an internal Linux or Windows server; Litestream to Azure Blob; backup restore drill; health check and log shipping | IT stands up the CRM on an internal VM from the guide alone |
-| P9 Redesign | Two-column record layout, key-facts strip, Today as a work queue, quick log with follow-up, underwriting hand-off checklist, meeting-prep strip, tablet layout | Bankers log a call and set the follow-up in one step |
+| P2 Admin configuration | Admin pages for choice lists (contact and company types, deal types, deal roles, lost reasons, referral kinds), pipelines and stages (add, rename, reorder, archive) and document checklists per deal type; archived values stay on old records | An admin adds the deal role "Broker" and a "Vendor" company type without a code change |
+| P3 Custom fields | Admins add, rename, reorder and archive fields (text, number, money, date, choice, yes/no, user) on contacts, companies, deals and loans; shown on record pages, editable, filterable, in the report builder and CSV import | Add "Broker license state" to contacts, fill it, report on it, archive it, and the old values remain in history |
+| P4 Prospecting | Prospect lists with owner, status and next follow-up date; "not contacted in N days" filters; vendor relationships on companies | A banker filters "brokers I haven't contacted in 30 days" and works the list |
+| P5 OneDrive links | "Attach OneDrive file" on deals, companies and contacts: pick a file from the banker's OneDrive (Graph file picker or path search), store the link and file details, and create a sharing link limited to named people when needed; document checklist items tick when a file is attached; "Insert OneDrive link" in CRM email | A banker attaches the borrower's P&L from OneDrive to the deal, the checklist ticks, and the link goes into a follow-up email |
+| P6 Calendar | Graph calendar sync per banker (Calendars.Read): meetings with known contacts become meeting activities on the timeline; upcoming meetings on Today; later, create invites from a record (Calendars.ReadWrite) | A Teams meeting with a borrower appears on their timeline and on Today |
+| P7 Email from the CRM | Send an email from a record through the banker's own mailbox (Mail.Send), logged automatically; admin-managed templates with merge fields | Send a templated follow-up from a deal and see it on the timeline |
+| P8 Sequences | Admin- or banker-built multi-step sequences (send now, follow up after N business days) enrolled in one click for one or many contacts; stop automatically on reply, bounce or meeting booked; daily send limits; every send from the banker's own mailbox | Enroll five brokers; the second email goes only to those who did not reply |
+| P9 Self-hosting kit | Hosting checklist for IT that settles the target (internal Linux or Windows VM expected); install guide; nightly backups with a restore drill; health check and log shipping | IT stands up the CRM on an internal VM from the guide alone |
+| P10 Redesign | Two-column record layout, key-facts strip, Today as a work queue, quick log with follow-up, underwriting hand-off checklist, meeting-prep strip, tablet layout | Bankers log a call and set the follow-up in one step |
 
-Decisions needed before building: see the open questions at the end of this section.
+Settled with the owner (December 10, 2026):
+- Documents live in OneDrive; the CRM keeps links only. The rule against storing mail with account or Social Security numbers is unchanged.
+- Microsoft integrations are built against Graph now; permissions are requested in parallel. Demo mode covers showing the product before they are granted.
+- Custom fields and choice lists are admin-managed. New record types are out of scope for now.
 
 Open questions:
-- P5 and P6 need the Mail.Send delegated permission, and P4 needs Calendars.Read; information security must approve each.
-- P7 stores files that will contain account and Social Security numbers. The mail rule (never store mail carrying those numbers) stays; documents need their own storage, retention and access policy approved by information security.
-- P8 hosting target: an internal VM (Linux or Windows), Azure App Service, or Azure Container Apps.
+- Information security approval for Files.Read (plus Files.ReadWrite for sharing links), Calendars.Read and Mail.Send.
+- Hosting target, expected to be an internal VM; P9's checklist settles it.
 
 ## Next briefs
 
