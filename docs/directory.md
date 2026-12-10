@@ -25,3 +25,11 @@ Duplicates are allowed but never silent: `company.create` refuses with 409 when 
 - `/contacts`, `/contacts/new` (`?companyId=` preselects the company), `/contacts/:id`: emails and phones with add, edit, make primary and remove; then the timeline (the first `contactPanels` entry), companies with roles and an end button, then the remaining `contactPanels` entries; the side column has owner, edit and archive.
 
 Company and contact pages are the only place that draw `companyPanels` and `contactPanels`. Styles are in `src/http/static/directory.css`.
+
+## Team visibility
+
+Companies, contacts and memberships are one shared directory: every list, record page, picker and the member list show them to everyone. Only work is filtered by the viewer's sight (`docs/teams.md`). The last-contact column and the "not contacted" filter count only activities the viewer can see.
+
+- Today: open deals, weighted pipeline, won this month, overdue and due-today tasks, the task queues, deals needing attention (including their last activity) and the manager Team pipeline table count only work the viewer can see.
+- The sidebar overdue-task badge counts only visible tasks.
+- Search lists and counts deals and loans the viewer can see. Companies, people, member numbers and referral sources are shared. A loan number in a hidden unit finds nothing and never jumps to the loan.

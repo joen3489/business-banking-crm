@@ -1,6 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { visibleSql } from '../../auth/scope.ts';
 import { sightOf } from '../../auth/sight.ts';
+import type { Sight } from '../../auth/sight.ts';
 import { mayManageTask } from '../../commands/tasks.ts';
 import { addDays } from '../../domain/key-dates.ts';
 import { formatCents } from '../../money.ts';
@@ -18,20 +20,21 @@ import { completeForm, dueCell, relatedLinks } from './task-widgets.ts';
 
 const UPCOMING_DAYS = 7;
 
-function taskCounts(db: DatabaseSync, ownerId: string, today: string) {
+function taskCounts(db: DatabaseSync, sight: Sight, ownerId: string, today: string) {
   return db
     .prepare(
       `SELECT COALESCE(SUM(due_on < ?), 0) AS overdue, COALESCE(SUM(due_on = ?), 0) AS due_today
-       FROM tasks WHERE status = 'open' AND owner_id = ?`,
+       FROM tasks t WHERE t.status = 'open' AND t.owner_id = ? AND ${visibleSql(sight, 'tasks', 't')}`,
     )
     .get(today, today, ownerId) as { overdue: number; due_today: number };
 }
 
 /** The signed-in user's pipeline and task figures. */
 export function statTilesSection(db: DatabaseSync, actor: Actor, today: string): SafeHtml {
-  const open = openDealTotals(db, actor.id);
-  const won = wonThisMonth(db, actor.id, today);
-  const tasks = taskCounts(db, actor.id, today);
+  const sight = sightOf(db, actor);
+  const open = openDealTotals(db, sight, actor.id);
+  const won = wonThisMonth(db, sight, actor.id, today);
+  const tasks = taskCounts(db, sight, actor.id, today);
   return statTiles([
     {
       label: 'Open deals',

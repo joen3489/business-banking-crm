@@ -1,4 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { visibleSql } from '../../auth/scope.ts';
+import type { Sight } from '../../auth/sight.ts';
 import { normalizeName, normalizePhone } from '../../domain/normalize.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
@@ -85,7 +87,7 @@ function simpleQuery(sql: string, text: string, path: (id: string) => string): Q
   };
 }
 
-function queries(text: string): [string, Query][] {
+function queries(sight: Sight, text: string): [string, Query][] {
   return [
     ['Companies', companyQuery(text)],
     ['People', contactQuery(text)],
@@ -93,8 +95,9 @@ function queries(text: string): [string, Query][] {
     [
       'Deals',
       simpleQuery(
-        `SELECT id, name AS title, status AS detail FROM deals
-         WHERE lower(name) ${LIKE} ORDER BY name COLLATE NOCASE, id`,
+        `SELECT d.id, d.name AS title, d.status AS detail FROM deals d
+         WHERE lower(d.name) ${LIKE} AND ${visibleSql(sight, 'deals', 'd')}
+         ORDER BY d.name COLLATE NOCASE, d.id`,
         text,
         dealPath,
       ),
@@ -102,8 +105,9 @@ function queries(text: string): [string, Query][] {
     [
       'Loans',
       simpleQuery(
-        `SELECT id, loan_number AS title, status AS detail FROM loans
-         WHERE lower(loan_number) ${LIKE} ORDER BY loan_number, id`,
+        `SELECT l.id, l.loan_number AS title, l.status AS detail FROM loans l
+         WHERE lower(l.loan_number) ${LIKE} AND ${visibleSql(sight, 'loans', 'l')}
+         ORDER BY l.loan_number, l.id`,
         text,
         loanPath,
       ),
@@ -121,8 +125,13 @@ function queries(text: string): [string, Query][] {
 }
 
 /** Every type's first hits with its full count; `only` (a group key) lists that type's hits in full. */
-export function searchAll(db: DatabaseSync, text: string, only?: string): SearchGroup[] {
-  return queries(text)
+export function searchAll(
+  db: DatabaseSync,
+  sight: Sight,
+  text: string,
+  only?: string,
+): SearchGroup[] {
+  return queries(sight, text)
     .filter(([label]) => !only || groupKey(label) === only)
     .map(([label, query]) => {
       const limit = only ? SHOW_ALL_LIMIT : SEARCH_LIMIT;

@@ -1,5 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { visibleSql } from '../../auth/scope.ts';
+import { sightOf } from '../../auth/sight.ts';
+import type { Sight } from '../../auth/sight.ts';
 import { MANAGERS } from '../../commands/shared.ts';
 import { addDays } from '../../domain/key-dates.ts';
 import { formatCents } from '../../money.ts';
@@ -22,20 +25,25 @@ const TOTALS = `count(*) AS count, COALESCE(SUM(amount_cents), 0) AS amount,
     AS weighted`;
 
 /** A user's open deals: how many, their amount, and the amount weighted by stage probability. */
-export function openDealTotals(db: DatabaseSync, ownerId: string): DealTotals {
+export function openDealTotals(db: DatabaseSync, sight: Sight, ownerId: string): DealTotals {
   return db
-    .prepare(`SELECT ${TOTALS} FROM deals WHERE status = 'open' AND owner_id = ?`)
+    .prepare(
+      `SELECT ${TOTALS} FROM deals d
+       WHERE d.status = 'open' AND d.owner_id = ? AND ${visibleSql(sight, 'deals', 'd')}`,
+    )
     .get(ownerId) as DealTotals;
 }
 
 /** A user's deals won in the month of `today`, with the amount they closed for. */
-export function wonThisMonth(db: DatabaseSync, ownerId: string, today: string) {
+export function wonThisMonth(db: DatabaseSync, sight: Sight, ownerId: string, today: string) {
   const monthStart = `${today.slice(0, 7)}-01`;
   const nextMonthStart = `${addDays(monthStart, 31).slice(0, 7)}-01`;
   return db
     .prepare(
       `SELECT count(*) AS count, COALESCE(SUM(COALESCE(closed_amount_cents, amount_cents)), 0) AS amount
-       FROM deals WHERE status = 'won' AND owner_id = ? AND closed_on >= ? AND closed_on < ?`,
+       FROM deals d
+       WHERE d.status = 'won' AND d.owner_id = ? AND d.closed_on >= ? AND d.closed_on < ?
+         AND ${visibleSql(sight, 'deals', 'd')}`,
     )
     .get(ownerId, monthStart, nextMonthStart) as { count: number; amount: number };
 }
@@ -78,16 +86,17 @@ export function attentionReasons(deal: AttentionDeal, today: string): string[] {
   return reasons;
 }
 
-function openDealsOf(db: DatabaseSync, ownerId: string): AttentionDeal[] {
+function openDealsOf(db: DatabaseSync, sight: Sight, ownerId: string): AttentionDeal[] {
   return db
     .prepare(
       `SELECT d.id, d.name, d.company_id, c.legal_name AS company_name, d.expected_close_on,
               d.stage_entered_at, d.created_at,
               (SELECT max(a.occurred_at) FROM activities a
                  JOIN activity_links l ON l.activity_id = a.id
-                WHERE l.deal_id = d.id AND a.hidden_at IS NULL) AS last_activity
+                WHERE l.deal_id = d.id AND a.hidden_at IS NULL
+                  AND ${visibleSql(sight, 'activities', 'a')}) AS last_activity
        FROM deals d JOIN companies c ON c.id = d.company_id
-       WHERE d.status = 'open' AND d.owner_id = ?
+       WHERE d.status = 'open' AND d.owner_id = ? AND ${visibleSql(sight, 'deals', 'd')}
        ORDER BY d.name COLLATE NOCASE, d.id`,
     )
     .all(ownerId) as AttentionDeal[];
@@ -95,7 +104,7 @@ function openDealsOf(db: DatabaseSync, ownerId: string): AttentionDeal[] {
 
 /** The user's open deals that are due to close, gone quiet or stuck in a stage. */
 export function dealsAttentionSection(db: DatabaseSync, actor: Actor, today: string) {
-  const flagged = openDealsOf(db, actor.id)
+  const flagged = openDealsOf(db, sightOf(db, actor), actor.id)
     .map((deal) => ({ deal, reasons: attentionReasons(deal, today) }))
     .filter((entry) => entry.reasons.length > 0)
     .sort((left, right) => right.reasons.length - left.reasons.length)
@@ -135,7 +144,7 @@ export function teamPipelineSection(db: DatabaseSync, actor: Actor): SafeHtml | 
     .prepare(
       `SELECT d.owner_id, u.display_name AS owner_name, ${TOTALS}
        FROM deals d LEFT JOIN users u ON u.id = d.owner_id
-       WHERE d.status = 'open'
+       WHERE d.status = 'open' AND ${visibleSql(sightOf(db, actor), 'deals', 'd')}
        GROUP BY d.owner_id ORDER BY d.owner_id IS NULL, u.display_name COLLATE NOCASE`,
     )
     .all() as OwnerTotals[];

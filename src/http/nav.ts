@@ -1,5 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../auth/actor.ts';
+import { visibleSql } from '../auth/scope.ts';
+import { sightOf } from '../auth/sight.ts';
 import type { CurrentSession } from '../auth/sessions.ts';
 import { html } from './html.ts';
 import type { SafeHtml } from './html.ts';
@@ -11,9 +13,11 @@ export { icon } from './icons.ts';
 export type NavCounts = { overdueTasks: number };
 
 export function navCounts(db: DatabaseSync, actor: Actor, today: string): NavCounts {
+  const visible = visibleSql(sightOf(db, actor), 'tasks', 't');
   const row = db
     .prepare(
-      "SELECT count(*) AS n FROM tasks WHERE status = 'open' AND owner_id = ? AND due_on < ?",
+      `SELECT count(*) AS n FROM tasks t
+       WHERE t.status = 'open' AND t.owner_id = ? AND t.due_on < ? AND ${visible}`,
     )
     .get(actor.id, today) as { n: number };
   return { overdueTasks: row.n };

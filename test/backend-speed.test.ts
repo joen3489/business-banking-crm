@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import { sightOf } from '../src/auth/sight.ts';
 import { openDatabase } from '../src/db/connection.ts';
 import { likePattern, ownerFilter } from '../src/http/pages/filters.ts';
 import { changesCard } from '../src/http/pages/record-changes.ts';
@@ -150,8 +151,8 @@ test('deals won this month use a half-open month range', () => {
   setClosed.run('2026-12-01', BANKER.id, dealIds[0]!);
   setClosed.run('2026-12-31', BANKER.id, dealIds[1]!);
   setClosed.run('2027-01-01', BANKER.id, dealIds[2]!);
-  assert.equal(wonThisMonth(db, BANKER.id, '2026-12-09').count, 2);
-  assert.equal(wonThisMonth(db, BANKER.id, '2027-01-15').count, 1);
+  assert.equal(wonThisMonth(db, sightOf(db, BANKER), BANKER.id, '2026-12-09').count, 2);
+  assert.equal(wonThisMonth(db, sightOf(db, BANKER), BANKER.id, '2027-01-15').count, 1);
 });
 
 test('shared filters: literal LIKE patterns and the owner clause', () => {
