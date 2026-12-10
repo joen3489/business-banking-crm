@@ -148,6 +148,14 @@ export const PAYMENT_FREQUENCIES: Vocabulary = defineList('payment_frequency', [
   ['at_maturity', 'At maturity'],
 ]);
 
+export const DEAL_FOLDER_SUBFOLDERS: Vocabulary = defineList('deal_folder_subfolders', [
+  ['financials', 'Financials'],
+  ['tax_returns', 'Tax returns'],
+  ['legal', 'Legal'],
+  ['collateral', 'Collateral'],
+  ['correspondence', 'Correspondence'],
+]);
+
 /** The lists admins manage, in the order the Choice lists page shows them. */
 export const CHOICE_LISTS: readonly { name: string; title: string; vocabulary: Vocabulary }[] = [
   { name: 'entity_type', title: 'Company types', vocabulary: ENTITY_TYPES },
@@ -159,4 +167,9 @@ export const CHOICE_LISTS: readonly { name: string; title: string; vocabulary: V
   { name: 'task_type', title: 'Task types', vocabulary: TASK_TYPES },
   { name: 'call_outcome', title: 'Call outcomes', vocabulary: CALL_OUTCOMES },
   { name: 'payment_frequency', title: 'Payment frequencies', vocabulary: PAYMENT_FREQUENCIES },
+  {
+    name: 'deal_folder_subfolders',
+    title: 'Deal folder subfolders',
+    vocabulary: DEAL_FOLDER_SUBFOLDERS,
+  },
 ];

@@ -9,6 +9,7 @@ import type { SafeHtml } from '../html.ts';
 import { companyPath, contactPath } from '../paths.ts';
 import { customDetailsCard } from './custom-details.ts';
 import { companyPanels } from './panels.ts';
+import type { PanelExtras } from './panels.ts';
 import { card, csvButton, listCard, pageHeader, pill } from './layout-widgets.ts';
 import {
   addDetails,
@@ -290,10 +291,15 @@ function sideColumn(db: DatabaseSync, actor: Actor, company: CompanyRow): SafeHt
   return [details, more, panel(html`${owner}${edit}${archiveForm(base, company)}`)];
 }
 
-export function companyPage(db: DatabaseSync, actor: Actor, id: string): SafeHtml {
+export function companyPage(
+  db: DatabaseSync,
+  actor: Actor,
+  id: string,
+  extras: PanelExtras = {},
+): SafeHtml {
   const company = loadCompany(db, id);
   const badges = html`${lifecyclePill(company.lifecycle)}${company.archived_at ? pill('Archived', 'warn') : ''}`;
-  const panels = companyPanels.map((draw) => html`${draw(db, actor, id)}`);
+  const panels = companyPanels.map((draw) => html`${draw(db, actor, id, extras)}`);
   return layout(
     company.legal_name,
     html`${recordHeader({

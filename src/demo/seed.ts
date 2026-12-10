@@ -7,6 +7,8 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../auth/actor.ts';
 import { runCommand } from '../commands/index.ts';
 import { configuredToday } from '../dates.ts';
+import { DEMO_DEAL_FOLDERS } from './drive-data.ts';
+import { demoDealFolder } from './drive.ts';
 import { ensureDemoUsers } from './runtime.ts';
 import { SEED_COMPANIES, SEED_REFERRAL_SOURCES, demoContactEmail } from './seed-data.ts';
 import type { DemoUserKey } from './seed-data.ts';
@@ -158,6 +160,21 @@ function advanceDeal(
   }
 }
 
+/** Links the deals that have a demo OneDrive folder to it, as the folder's owner. */
+function seedFolders(seeder: Seeder, seed: DemoSeed): void {
+  for (const entry of DEMO_DEAL_FOLDERS.slice(0, 1)) {
+    const folder = demoDealFolder(entry.deal);
+    exec(seeder, person(seeder, entry.owner), 'recordFolder.link', {
+      object: 'deal',
+      recordId: seed.deals[entry.deal],
+      driveId: folder.driveId,
+      itemId: folder.itemId,
+      name: folder.name,
+      webUrl: folder.webUrl,
+    });
+  }
+}
+
 function seedLoans(seeder: Seeder, seed: DemoSeed): void {
   const { today } = seeder;
   let number = 1001;
@@ -264,6 +281,7 @@ export function seedDemo(db: DatabaseSync, today: string = configuredToday()): D
   seedDirectory(seeder, seed);
   seedMemberships(seeder, seed);
   seedDeals(seeder, seed);
+  seedFolders(seeder, seed);
   seedLoans(seeder, seed);
   seedWork(seeder, seed);
   return seed;

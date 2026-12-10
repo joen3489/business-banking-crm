@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import type { EntraConfig } from '../auth/actor.ts';
 import { ACCESS_PREFIX, demoGraphResponse } from './graph.ts';
 import type { Clock } from './graph.ts';
+import { DemoDrives } from './drive.ts';
 
 /** A made-up tenant; it only has to be well formed. */
 export const DEMO_ENTRA: EntraConfig = {
@@ -35,11 +36,10 @@ function tokenResponse(url: string, init: RequestInit | undefined): Response | n
   return Response.json({ access_token: `${ACCESS_PREFIX}${mailbox}`, expires_in: 3600 });
 }
 
-const handlers: Handler[] = [tokenResponse, demoGraphResponse];
-
 export type DemoMicrosoft = { fetch: typeof fetch };
 
 export function createDemoMicrosoft(clock: Clock = () => new Date()): DemoMicrosoft {
+  const handlers: Handler[] = [tokenResponse, new DemoDrives().respond, demoGraphResponse];
   const demoFetch = (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const url = String(input);
     const now = clock();

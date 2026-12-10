@@ -27,13 +27,24 @@ import { companyLoansPanel, contactLoansPanel, dealLoansPanel } from './loan-pan
  * A section on a record page, drawn by the module that owns its data. Record pages draw every
  * panel registered for their type, in order; a later slice adds its panel with one line here.
  */
-export type RecordPanel = (db: DatabaseSync, actor: Actor, recordId: string) => SafeHtml | '';
+export type RecordPanel = (
+  db: DatabaseSync,
+  actor: Actor,
+  recordId: string,
+  extras?: PanelExtras,
+) => SafeHtml | '';
+
+/** Sections that need a call to Microsoft are drawn before the page, then handed to their panel here. */
+export type PanelExtras = { files?: SafeHtml };
+
+const filesPanel: RecordPanel = (_db, _actor, _id, extras) => extras?.files ?? '';
 
 // One entry per line, so slices adding panels in parallel merge cleanly. Timeline comes first, Changes last.
 export const companyPanels: RecordPanel[] = [
   timeline.companyTimelinePanel,
   companyMembershipPanel,
   companyDealsPanel,
+  filesPanel,
   companyLoansPanel,
   companyReferralPanel,
   companyTasksPanel,
@@ -43,6 +54,7 @@ export const contactPanels: RecordPanel[] = [
   timeline.contactTimelinePanel,
   contactMembershipPanel,
   contactDealsPanel,
+  filesPanel,
   contactLoansPanel,
   contactTasksPanel,
   contactChangesPanel,
@@ -50,6 +62,7 @@ export const contactPanels: RecordPanel[] = [
 export const dealPanels: RecordPanel[] = [
   timeline.dealTimelinePanel,
   dealContactsPanel,
+  filesPanel,
   dealLoansPanel,
   dealTasksPanel,
   dealReferralPanel,

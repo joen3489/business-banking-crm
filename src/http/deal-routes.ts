@@ -1,5 +1,6 @@
 import { page, readForm, redirect, runForm } from './forms.ts';
 import type { FieldSpec } from './forms.ts';
+import { filesExtras } from './files-routes.ts';
 import { csvResult } from './pages/widgets.ts';
 import { dealPage } from './pages/deal-record.ts';
 import { newDealPage } from './pages/deal-forms.ts';
@@ -100,7 +101,11 @@ export const dealRoutes: Route[] = [
   {
     method: 'GET',
     pattern: '/deals/:id',
-    handler: (context) => page(dealPage(context.db, context.actor, context.params.id ?? '')),
+    handler: async (context) => {
+      const id = context.params.id ?? '';
+      const extras = await filesExtras(context, 'deal', id);
+      return page(dealPage(context.db, context.actor, id, extras));
+    },
   },
   dealAction('deal.update', 'update', UPDATE_FIELDS),
   dealAction('deal.setOwner', 'owner', { ownerId: 'text' }),

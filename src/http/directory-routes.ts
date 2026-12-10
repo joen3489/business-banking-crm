@@ -1,3 +1,4 @@
+import { filesExtras } from './files-routes.ts';
 import type { FieldSpec } from './forms.ts';
 import { page, redirect, runForm } from './forms.ts';
 import { companyPath, contactPath } from './paths.ts';
@@ -92,7 +93,10 @@ export const directoryRoutes: Route[] = [
   get('/companies.csv', (c) => companiesCsv(c.db, c.actor, c.url)),
   get('/contacts.csv', (c) => contactsCsv(c.db, c.actor, c.url)),
   get('/companies/new', (c) => page(newCompanyPage(c.db)), 'writer'),
-  get('/companies/:id', (c) => page(companyPage(c.db, c.actor, c.params.id ?? ''))),
+  get('/companies/:id', async (c) => {
+    const id = c.params.id ?? '';
+    return page(companyPage(c.db, c.actor, id, await filesExtras(c, 'company', id)));
+  }),
   post(
     '/companies',
     createAction('company.create', { ...COMPANY_SPEC, confirmDuplicate: 'flag' }, companyPath),
@@ -108,7 +112,10 @@ export const directoryRoutes: Route[] = [
   post('/companies/:id/people/:child/end', childAction('companyContact.end', {}, COMPANY_LINK)),
   get('/contacts', (c) => page(contactsPage(c.db, c.actor, c.url))),
   get('/contacts/new', (c) => page(newContactPage(c.db, c.url)), 'writer'),
-  get('/contacts/:id', (c) => page(contactPage(c.db, c.actor, c.params.id ?? ''))),
+  get('/contacts/:id', async (c) => {
+    const id = c.params.id ?? '';
+    return page(contactPage(c.db, c.actor, id, await filesExtras(c, 'contact', id)));
+  }),
   post('/contacts', createAction('contact.create', NEW_CONTACT_SPEC, contactPath)),
   post('/contacts/:id/update', recordAction('contact.update', CONTACT_SPEC, contactPath)),
   post('/contacts/:id/owner', recordAction('contact.setOwner', OWNER, contactPath)),

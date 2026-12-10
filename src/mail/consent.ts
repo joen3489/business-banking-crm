@@ -13,6 +13,21 @@ import { mailAad, sealSecret } from './seal.ts';
 
 /** Read-only mail, and nothing that sends. */
 export const OUTLOOK_SCOPES = 'openid profile offline_access User.Read Mail.Read';
+export const FILES_SCOPE = 'Files.ReadWrite';
+
+/** True when OneDrive files are on: `CRM_MS_FILES=1`, or always in demo mode. */
+export function filesEnabled(
+  auth: { mode: string },
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return auth.mode === 'demo' || env.CRM_MS_FILES === '1';
+}
+
+/** What consent asks for: the mail scopes, plus OneDrive files only when the flag is on. */
+export function outlookScopes(env: Record<string, string | undefined> = process.env): string {
+  return env.CRM_MS_FILES === '1' ? `${OUTLOOK_SCOPES} ${FILES_SCOPE}` : OUTLOOK_SCOPES;
+}
+
 export const CONSENT_CALLBACK_PATH = '/me/outlook/callback';
 /** The path of the `crm_login` cookie that binds a consent to its browser. */
 export const CONSENT_COOKIE_PATH = '/me/outlook';
@@ -45,7 +60,7 @@ export function beginConsent(db: DatabaseSync, auth: AuthRuntime, actor: Actor):
   requireAvailable(auth);
   return beginAuthorize(db, auth.entra!, {
     returnTo: `${OUTLOOK_RETURN_PREFIX}${actor.id}`,
-    scope: OUTLOOK_SCOPES,
+    scope: outlookScopes(),
     redirectPath: CONSENT_CALLBACK_PATH,
     extra: { prompt: 'select_account', login_hint: userEmail(db, actor.id) },
   });

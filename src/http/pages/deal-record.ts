@@ -12,6 +12,7 @@ import { statusPill } from './deals.ts';
 import { card } from './layout-widgets.ts';
 import { customDetailsCard } from './custom-details.ts';
 import { dealPanels } from './panels.ts';
+import type { PanelExtras } from './panels.ts';
 import { longDate, money, recordColumns, recordHeader, summaryList } from './record-layout.ts';
 import type { SummaryItem } from './record-layout.ts';
 
@@ -97,13 +98,18 @@ function relatedLinks(deal: DealDetail): SafeHtml {
   </dl>`;
 }
 
-export function dealPage(db: DatabaseSync, actor: Actor, id: string): SafeHtml {
+export function dealPage(
+  db: DatabaseSync,
+  actor: Actor,
+  id: string,
+  extras: PanelExtras = {},
+): SafeHtml {
   const deal = loadDealDetail(db, id);
   if (!deal) {
     throw new AppError(404, 'Deal not found');
   }
   const canWrite = actor.role !== 'analyst';
-  const panels = dealPanels.map((panel) => panel(db, actor, id));
+  const panels = dealPanels.map((panel) => panel(db, actor, id, extras));
   const main = html`${card('Summary', html`${relatedLinks(deal)} ${summaryList(summaryItems(db, deal))}`)}
   ${canWrite ? stageActions(db, actor, deal) : ''} ${panels}`;
   const ownerBody = html`<p>${deal.owner_name ?? 'Unassigned'}</p>

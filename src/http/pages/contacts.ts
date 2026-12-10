@@ -9,6 +9,7 @@ import type { SafeHtml } from '../html.ts';
 import { companyPath, contactPath } from '../paths.ts';
 import { customDetailsCard } from './custom-details.ts';
 import { contactPanels } from './panels.ts';
+import type { PanelExtras } from './panels.ts';
 import { pageOf, pager } from './paging.ts';
 import { card, csvButton, listCard, pageHeader, pill } from './layout-widgets.ts';
 import {
@@ -283,10 +284,15 @@ function sideColumn(db: DatabaseSync, actor: Actor, contact: ContactRow): SafeHt
   ];
 }
 
-export function contactPage(db: DatabaseSync, actor: Actor, id: string): SafeHtml {
+export function contactPage(
+  db: DatabaseSync,
+  actor: Actor,
+  id: string,
+  extras: PanelExtras = {},
+): SafeHtml {
   const contact = loadContact(db, id);
   const badges = html`${lifecyclePill(contact.lifecycle)}${contact.archived_at ? pill('Archived', 'warn') : ''}`;
-  const panels = contactPanels.map((draw) => html`${draw(db, actor, id)}`);
+  const panels = contactPanels.map((draw) => html`${draw(db, actor, id, extras)}`);
   return layout(
     contact.display_name,
     html`${recordHeader({

@@ -96,6 +96,20 @@ function storeRotated(db: DatabaseSync, rotation: Rotation, body: Record<string,
   );
 }
 
+/** The refresh token is valid, but the user has not agreed to the scope asked for (files). */
+export class ScopeNotGrantedError extends Error {
+  constructor() {
+    super('The Outlook connection has not been given this permission');
+    this.name = 'ScopeNotGrantedError';
+  }
+}
+
+function refuseScope(): never {
+  throw new ScopeNotGrantedError();
+}
+
+export type TokenOptions = { scope?: string; pauseOnReauth?: boolean };
+
 export type AccessToken = { accessToken: string; expiresAt: string };
 
 const REAUTH_ERRORS = ['invalid_grant', 'interaction_required', 'consent_required'];
@@ -117,33 +131,46 @@ function unsealOrPause(db: DatabaseSync, connectionId: string, stored: Stored, k
   }
 }
 
+function requestToken(deps: MailDeps, refreshToken: string, scope = OUTLOOK_SCOPES) {
+  const timed: MailDeps = {
+    ...deps,
+    fetch: (url, init) =>
+      deps.fetch(url, { ...init, signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS) }),
+  };
+  return postToTokenEndpoint(timed, {
+    grant_type: 'refresh_token',
+    refresh_token: refreshToken,
+    scope,
+  });
+}
+
+function expiryOf(body: Record<string, unknown>): string {
+  const seconds = typeof body.expires_in === 'number' ? body.expires_in : 3600;
+  return new Date(Date.now() + seconds * 1000).toISOString();
+}
+
 /**
  * A fresh Graph access token for a connection, from its sealed refresh token. A rotated refresh
  * token is sealed and stored; `invalid_grant`, `interaction_required`, `consent_required` or an
- * unreadable stored token pause the connection.
+ * unreadable stored token pause the connection, unless `pauseOnReauth` is false (a scope the
+ * banker has not yet agreed to), which throws `ScopeNotGrantedError` and leaves mail running.
  */
 export async function accessTokenFor(
   db: DatabaseSync,
   connectionId: string,
   deps: MailDeps,
+  options: TokenOptions = {},
 ): Promise<AccessToken> {
   const stored = readStored(db, connectionId);
   if (stored?.status !== 'active' || !stored.sealed_refresh_token) {
     throw new AccessTokenUnavailableError('The Outlook connection is not active');
   }
   const refreshToken = unsealOrPause(db, connectionId, stored, deps.mailKey);
-  const timed: typeof deps = {
-    ...deps,
-    fetch: (url, init) =>
-      deps.fetch(url, { ...init, signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS) }),
-  };
-  const { ok, body } = await postToTokenEndpoint(timed, {
-    grant_type: 'refresh_token',
-    refresh_token: refreshToken,
-    scope: OUTLOOK_SCOPES,
-  });
+  const { ok, body } = await requestToken(deps, refreshToken, options.scope);
   if (needsReauth(body)) {
-    return pauseForReconnect(db, stored, connectionId, RECONNECT_REASON);
+    return options.pauseOnReauth === false
+      ? refuseScope()
+      : pauseForReconnect(db, stored, connectionId, RECONNECT_REASON);
   }
   if (!ok || typeof body?.access_token !== 'string') {
     throw new AccessTokenUnavailableError('Microsoft did not return an access token');
@@ -151,9 +178,5 @@ export async function accessTokenFor(
   const aad = mailAad(stored.user_id, connectionId);
   const currentSealed = stored.sealed_refresh_token;
   storeRotated(db, { connectionId, aad, currentSealed, key: deps.mailKey }, body);
-  const seconds = typeof body.expires_in === 'number' ? body.expires_in : 3600;
-  return {
-    accessToken: body.access_token,
-    expiresAt: new Date(Date.now() + seconds * 1000).toISOString(),
-  };
+  return { accessToken: body.access_token, expiresAt: expiryOf(body) };
 }
