@@ -6,13 +6,14 @@ import { configuredToday } from '../dates.ts';
 import { leftoverFields } from '../domain/email-merge.ts';
 import { AppError } from '../errors.ts';
 import { sendEnabled } from '../mail/consent.ts';
-import { parseAddresses, requireKnownRecipients } from '../mail/recipients.ts';
+import { parseAddresses, requireKnownRecipients, unknownCc } from '../mail/recipients.ts';
 import { sensitiveReason } from '../domain/sensitive.ts';
 import { SENDER_MESSAGES, SendError, viewerSender } from '../microsoft/send.ts';
 import { isShareableLink } from '../microsoft/trusted-urls.ts';
-import { contactAddresses, loadComposeContext } from './email-data.ts';
+import { companyPrimaryContact, contactAddresses, loadComposeContext } from './email-data.ts';
 import type { ComposeContext, ComposeObject } from './email-data.ts';
 import { composeFiles } from './email-files.ts';
+import { addCcContacts, shareWithRecipients } from './email-share.ts';
 import { composeLibrary } from './library-data.ts';
 import { bodyToHtml } from './email-html.ts';
 import { composeState, usableTemplates } from './email-state.ts';
@@ -78,7 +79,10 @@ function entryTarget(context: RouteContext): Target {
   }
   const object = entry.contact_id ? 'contact' : 'company';
   const recordId = entry.contact_id ?? entry.company_id!;
-  const compose = loadComposeContext(context.db, object, recordId, sight);
+  const loaded = loadComposeContext(context.db, object, recordId, sight);
+  const compose = entry.contact_id
+    ? loaded
+    : { ...loaded, defaultContactId: companyPrimaryContact(context.db, recordId) };
   const base = `/prospecting/${encodeURIComponent(listId)}`;
   return {
     context: compose,
@@ -134,6 +138,7 @@ async function composeRoute(context: RouteContext, target: Target) {
     files,
     filesNote: note || library.note,
     library: library.files,
+    unknownCc: unknownCc(db, parseAddresses(state.cc)),
   };
   return page(layout('New email', composePage(view)));
 }
@@ -141,7 +146,7 @@ async function composeRoute(context: RouteContext, target: Target) {
 type Draft = { to: string[]; cc: string[]; subject: string; body: string };
 
 /** Every refusal that needs no call to Microsoft. */
-function checkDraft(context: RouteContext, draft: Draft): void {
+function checkDraft(context: RouteContext, draft: Draft, ccAllowed: boolean): void {
   if (!draft.subject.trim() || !draft.body.trim()) {
     throw new AppError(400, 'Give the email a subject and a message');
   }
@@ -155,7 +160,7 @@ function checkDraft(context: RouteContext, draft: Draft): void {
       `Fill in or remove ${left.map((field) => `{{${field}}}`).join(', ')} before sending`,
     );
   }
-  requireKnownRecipients(context.db, draft.to, draft.cc);
+  requireKnownRecipients(context.db, draft.to, ccAllowed ? [] : draft.cc);
 }
 
 function alreadySent(context: RouteContext, key: string): boolean {
@@ -167,24 +172,35 @@ function alreadySent(context: RouteContext, key: string): boolean {
   );
 }
 
-async function sendRoute(context: RouteContext, target: Target) {
-  requireSending(context);
-  const form = await readForm(context);
-  const key = form.get('idempotencyKey') ?? '';
-  const done = redirect(recordHref(target));
-  if (alreadySent(context, key)) {
-    return done;
-  }
-  const draft: Draft = {
+function draftOf(form: URLSearchParams): Draft {
+  return {
     to: parseAddresses(form.get('to') ?? ''),
     cc: parseAddresses(form.get('cc') ?? ''),
     subject: (form.get('subject') ?? '').trim(),
     body: (form.get('body') ?? '').replace(/\r\n?/g, '\n'),
   };
-  checkDraft(context, draft);
+}
+
+async function sendRoute(context: RouteContext, target: Target) {
+  requireSending(context);
+  const form = await readForm(context);
+  if (form.has('_share')) {
+    return shareWithRecipients(context, target, form);
+  }
+  const key = form.get('idempotencyKey') ?? '';
+  const done = redirect(recordHref(target));
+  if (alreadySent(context, key)) {
+    return done;
+  }
+  const draft = draftOf(form);
+  const addCc = form.has('addCcContacts');
+  checkDraft(context, draft, addCc);
   const viewer = await viewerSender(context.db, context.auth, context.actor);
   if (viewer.status !== 'ok') {
     throw new AppError(400, SENDER_MESSAGES[viewer.status] ?? 'Sending is not available');
+  }
+  if (addCc) {
+    addCcContacts(context, target.context, draft);
   }
   const mail = { ...draft, htmlBody: bodyToHtml(draft.body) };
   const sent = await viewer.sender.send(mail).catch((error: unknown) => {

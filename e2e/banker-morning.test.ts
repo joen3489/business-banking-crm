@@ -26,14 +26,14 @@ journey('Banker morning (Priya)', async (env) => {
   await callForm.locator('textarea[name="body"]').fill('Wants a line for seasonal inventory');
   await callForm.locator('select[name="followUpWhen"]').selectOption({ label: 'Next week' });
   await callForm.getByRole('button', { name: 'Log call' }).click();
-  await expect(page.getByText('Seasonal inventory call')).toBeVisible();
-  await expect(page.getByText('Follow up: Seasonal inventory call')).toBeVisible();
+  await expect(page.getByText('Seasonal inventory call', { exact: true })).toBeVisible();
+  await expect(page.getByText('Follow up: Seasonal inventory call', { exact: true })).toBeVisible();
 
   await openFolded(page, 'Add a task');
   const taskForm = page.locator('form[action="/tasks"]');
   await taskForm.locator('input[name="title"]').fill('Collect two years of tax returns');
   await taskForm.getByRole('button', { name: 'Add task' }).click();
-  await expect(page.getByText('Collect two years of tax returns')).toBeVisible();
+  await expect(page.getByText('Collect two years of tax returns', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Move to Discovery' }).click();
   await expect(page.getByText('Discovery (stage 2 of 6)')).toBeVisible();

@@ -19,6 +19,8 @@ export type ComposeView = {
   files: FileChoice[];
   filesNote: string;
   library: FileChoice[];
+  /** Cc addresses that are not contacts yet; the page offers to add them. */
+  unknownCc: string[];
 };
 
 /** A field drawn from the page's own values, so a template or a link can change it on reload. */
@@ -97,7 +99,34 @@ function fileRow(view: ComposeView): SafeHtml {
     </div>
     <p class="muted">
       The link opens only for people who already have access to the file in OneDrive.
+    </p>
+    ${shareRow(view, options)}`;
+}
+
+/** Makes a link that only the people in To can open, and puts it in the message. */
+function shareRow(view: ComposeView, options: Option[]): SafeHtml {
+  return html`<div class="compose-tools">
+      ${selectField('Share a file with the recipients', 'shareFile', options, '', 'Choose a file')}
+      <button type="submit" class="small" name="_share" value="1" formnovalidate>
+        Share with the recipients
+      </button>
+    </div>
+    <p class="muted">
+      Only the people in To can open the shared link, and they can only view the file.
     </p>`;
+}
+
+function ccContactRow(view: ComposeView): SafeHtml {
+  if (view.unknownCc.length === 0) {
+    return html``;
+  }
+  const who = view.unknownCc.join(', ');
+  return html`<div class="compose-tools">
+    <button type="submit" name="addCcContacts" value="1">Add as contact and send</button>
+    <p class="muted">
+      ${who} is not a contact yet. This adds them as a contact on the company of this record.
+    </p>
+  </div>`;
 }
 
 function libraryRow(view: ComposeView): SafeHtml {
@@ -109,7 +138,10 @@ function libraryRow(view: ComposeView): SafeHtml {
       ${selectField('Team library file', 'library', options, view.state.libraryId, 'Choose a file')}
       ${reloadButton(view, 'library', 'Insert library link')}
     </div>
-    <p class="muted">A link only: the file is never attached.</p>`;
+    <p class="muted">
+      A link only: the file is never attached. The CRM does not make sharing links for library
+      files, so people outside the credit union cannot open them this way.
+    </p>`;
 }
 
 function warningList(warnings: string[]): SafeHtml {
@@ -140,6 +172,7 @@ export function composePage(view: ComposeView): SafeHtml {
     bodyField(state.body),
     fileRow(view),
     libraryRow(view),
+    ccContactRow(view),
     warningList(state.warnings),
   ];
   const form = postForm(view.action, 'Send', fields, undefined, { variant: 'primary' });

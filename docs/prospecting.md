@@ -33,6 +33,12 @@ All are for admins, managers and bankers; analysts read only. A list and its ent
 - Contacts and Companies lists have a checkbox column and an "Add the checked rows to" list picker with an "Add to prospect list" button. It is a plain form post and needs no script. It shows when the user can write and has a list.
 - Contact and company pages have a Prospecting panel with their lists, status and follow-up, and an "Add to a prospect list" form.
 
+## Already a relationship
+
+Each list row shows a note under the name when the entry's company (or its contact's current company) has work held by someone else. "Already a relationship: Tom Reyes has an open deal and a booked loan." names only bankers whose open deals and pending or booked loans the viewer can see. When open work sits in a team the viewer cannot see, the row says only "Another team works this company. Check with your manager before pitching new credit." with no names, amounts or team.
+
+Choosing Converted on such a company opens a second page with the same notes and a "Mark converted anyway" button; `/deals/new?companyId=` shows them above the deal form. An email started from a company-only entry opens with the company's first current contact that has an email address in To.
+
 ## CSV import
 
 `npm run import -- prospects <list name> <path> --as <owner email> --actor <admin>` fills a list from a CSV of company names and optional contact names and emails. It matches existing records only when exactly one matches and otherwise creates new ones; it is a dry run unless `--commit` is given. Details are in [import](import.md).

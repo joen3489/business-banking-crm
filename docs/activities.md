@@ -22,6 +22,10 @@ Other slices create activities from their own handlers with `insertActivity(db, 
 
 A contact's timeline also holds activities linked to any deal the contact is on (`deal_contacts`), each marked "via <deal>", and that contact's deals' history events (created, stage moves, won, lost, reopened, owner and amount changes) as compact rows labelled with the deal. A deal's timeline interleaves its own history with its activities and with activities on its contacts dated on or after the day the deal was created, marked "via <contact>". Activities are deduplicated. `?show=all|activities|history` (chips All / Activities / Deal history) filters both; the hidden switch shows hidden activities only, with no history rows. Hidden activities, including private mail, follow the same rules as before. Older pages carry the filter in the cursor link.
 
+## Calls and notes from a deal
+
+The log forms on a deal page have a "Spoke with" picker (the deal's people, then the company's current contacts); the choice is saved as the activity's contact link next to the deal link. The form also lists the deal's open tasks, and the open follow-ups of its primary contact, as "Mark done" checkboxes: follow-ups start ticked, other tasks start unticked. Ticked tasks are completed in the same transaction.
+
 ## Changes card
 
 `changesCard` in `src/http/pages/record-changes.ts` is a panel on company, contact and deal pages after the timeline, visible to every staff role. It lists the last 25 `audit_log` rows for the record (`?changes=all` lists up to 200) with time, who (user name; `system:mail` and `outlook` as Outlook, `system:concept` as Concept intake, `import` as Import, other `system:` as System) and each changed field as "Label: old → new". Owner, stage, company, pipeline, primary contact and referral source ids show as names, cents as dollars and basis points as percent. `id`, `version`, `created_at`, `updated_at`, `created_by`, other ids, `*_json` fields, and `subject`, `body`, `body_text`, `body_preview` and `snippet` are never shown, and only the `company`, `contact` and `deal` record types are read, so mail audit rows never appear.

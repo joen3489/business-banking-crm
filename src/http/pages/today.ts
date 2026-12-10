@@ -17,9 +17,12 @@ export function todayPage(
   const body = sections.some((section) => section !== '')
     ? sections
     : card('Getting started', html`<p>Your pipeline, tasks and key dates will appear here.</p>`);
-  return layout(
-    'Today',
-    html`${pageHeader('Today', `Welcome, ${actor.name}`)}
-    ${undoNotice(db, actor, today, doneTaskId)} ${body}`,
-  );
+  const header = pageHeader('Today', `Welcome, ${actor.name}`, newRelationship(actor));
+  return layout('Today', html`${header} ${undoNotice(db, actor, today, doneTaskId)} ${body}`);
+}
+
+function newRelationship(actor: Actor): SafeHtml | undefined {
+  return actor.role === 'analyst'
+    ? undefined
+    : html`<a class="button primary" href="/relationships/new">New relationship</a>`;
 }

@@ -27,6 +27,7 @@ import { sequenceEnrollmentCommands } from './sequence-enroll.ts';
 import { sequenceRunCommands } from './sequence-run.ts';
 import { prospectListCommands } from './prospect-lists.ts';
 import { prospectEntryCommands } from './prospect-entries.ts';
+import { relationshipCommands } from './relationship.ts';
 import { vendorCommands } from './vendors.ts';
 import { userPreferenceCommands } from './user-preferences.ts';
 import { redactionCommands } from './redact.ts';
@@ -64,6 +65,7 @@ export const commandRegistry: CommandRegistry = {
   ...sequenceEnrollmentCommands,
   ...sequenceRunCommands,
   ...vendorCommands,
+  ...relationshipCommands,
   ...userPreferenceCommands,
   ...redactionCommands,
 };

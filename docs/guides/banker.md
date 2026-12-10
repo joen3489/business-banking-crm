@@ -76,6 +76,14 @@ Journeys:
 - A deal can also be started from **New**, then **Deal**, and choosing the company there.
 - A company becomes a member when someone records a membership (the "Open a membership" link on the company page). Creating a deal does not change that.
 
+### New relationship in one form
+
+New, then Relationship (or the button on Today) takes the company, the main contact, a second person such as a guarantor and the first deal on one page. You land on the deal.
+
+### Calls from a deal
+
+"Spoke with" on the log forms saves who you talked to, and the open tasks of the deal can be ticked done in the same step. In prospecting lists a note under a name says when another banker already works the company; marking such a prospect Converted asks once more. In an email, "Share a file with the recipients" makes a link only the people in To can open, and "Add as contact and send" adds a new Cc address as a contact.
+
 ## 4. Put people on a deal in roles
 
 **Goal.** Record who is involved in a deal and in what capacity: borrower, guarantor, broker, CPA.

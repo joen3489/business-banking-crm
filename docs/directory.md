@@ -26,6 +26,12 @@ Duplicates are allowed but never silent: `company.create` refuses with 409 when 
 
 Company and contact pages are the only place that draw `companyPanels` and `contactPanels`. Styles are in `src/http/static/directory.css`.
 
+## New relationship
+
+`GET /relationships/new` and `POST /relationships` (admins, managers, bankers), linked from the header's New menu and from Today. One form takes a company (pick an existing one, or name a new one; the duplicate check and "Create anyway" are the company form's), a main contact (pick or type, with the role at the company and the role on the deal), an optional second person such as a guarantor, and an optional deal (pipeline, name, product, amount, expected close).
+
+`relationship.create` runs `company.create`, `contact.create` or `companyContact.add`, `deal.create` and `dealContact.add` inside one transaction, so every row has its audit entry and a failure leaves nothing behind. The main contact becomes the deal's primary contact. The page lands on the deal, or on the company when no deal was asked for.
+
 ## Team visibility
 
 Companies, contacts and memberships are one shared directory: every list, record page, picker and the member list show them to everyone. Only work is filtered by the viewer's sight (`docs/teams.md`). The last-contact column and the "not contacted" filter count only activities the viewer can see.

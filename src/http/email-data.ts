@@ -49,6 +49,20 @@ function currentContacts(db: DatabaseSync, companyId: string): string[] {
   return rows.map((row) => row.id);
 }
 
+/** The company's first current person with an email address, oldest role first. */
+export function companyPrimaryContact(db: DatabaseSync, companyId: string): string | null {
+  const row = db
+    .prepare(
+      `SELECT cc.contact_id AS id FROM company_contacts cc
+       JOIN contacts c ON c.id = cc.contact_id
+       WHERE cc.company_id = ? AND cc.ended_on IS NULL AND c.archived_at IS NULL
+         AND EXISTS (SELECT 1 FROM contact_methods m WHERE m.contact_id = c.id AND m.kind = 'email')
+       ORDER BY cc.created_at, cc.id LIMIT 1`,
+    )
+    .get(companyId) as { id: string } | undefined;
+  return row?.id ?? null;
+}
+
 function onlyOpenDealOfCompany(db: DatabaseSync, companyId: string, sight: Sight): string | null {
   const rows = db
     .prepare(

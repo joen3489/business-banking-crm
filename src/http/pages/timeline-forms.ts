@@ -66,6 +66,24 @@ function commonOutcome(db: DatabaseSync, actor: Actor): string {
   return row?.call_outcome ?? 'connected';
 }
 
+/** "Spoke with": the deal's people first, then the company's current contacts. */
+function spokeWithField(db: DatabaseSync, actor: Actor, dealId: string): SafeHtml {
+  const sight = sightOf(db, actor);
+  const rows = db
+    .prepare(
+      `SELECT c.id, c.display_name FROM contacts c
+       WHERE c.archived_at IS NULL AND (
+         c.id IN (SELECT x.contact_id FROM deal_contacts x JOIN deals d ON d.id = x.deal_id
+                  WHERE d.id = ? AND ${visibleSql(sight, 'deals', 'd')})
+         OR c.id IN (SELECT m.contact_id FROM company_contacts m JOIN deals d ON d.company_id = m.company_id
+                  WHERE d.id = ? AND m.ended_on IS NULL AND ${visibleSql(sight, 'deals', 'd')}))
+       ORDER BY c.display_name COLLATE NOCASE, c.id`,
+    )
+    .all(dealId, dealId) as { id: string; display_name: string }[];
+  const options: Option[] = rows.map((row) => [row.id, row.display_name] as const);
+  return selectField('Spoke with', 'contactId', options, '', 'No one in particular');
+}
+
 type LogContext = { db: DatabaseSync; actor: Actor; key: LinkKey; recordId: string };
 
 function logForm(kind: LogKind, context: LogContext): SafeHtml {
@@ -77,13 +95,16 @@ function logForm(kind: LogKind, context: LogContext): SafeHtml {
     callOutcome: commonOutcome(db, actor),
     direction: 'outbound',
   };
-  const prior = key === 'dealId' ? priorFollowUps(db, actor, recordId) : [];
+  const isDeal = key === 'dealId';
+  const prior = isDeal ? priorFollowUps(db, actor, recordId) : [];
+  const spoke = isDeal ? [spokeWithField(db, actor, recordId)] : [];
   return addDetails({
     id: `log-${kind}`,
     summary: `Log a ${kind}`,
     formAction: action,
     body: postForm(action, `Log ${kind}`, [
       target,
+      ...spoke,
       ...activityFields(kind, defaults),
       followUpBlock(prior),
     ]),

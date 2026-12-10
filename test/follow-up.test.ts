@@ -131,7 +131,7 @@ test('logging can finish the primary contact follow-up in the same write', async
     dueOn: configuredToday(),
   }).id;
   const page = await get(db, BANKER, `/deals/${deal}`);
-  assert.match(page.body, /name="completeTaskId" value="[^"]+" checked/);
+  assert.match(page.body, /name="completeTaskId"\s+value="[^"]+"\s+checked/);
   assert.match(page.body, /Mark done: Chase documents/);
   run(db, BANKER, 'activity.log', {
     kind: 'call',

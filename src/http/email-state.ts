@@ -86,7 +86,7 @@ function pickedLink(inputs: Inputs, state: ComposeState, action: string | null |
   if (action === 'library') {
     return inputs.library.find((choice) => choice.id === state.libraryId);
   }
-  return inputs.values ? undefined : inputs.insert;
+  return inputs.values && action !== 'insert' ? undefined : inputs.insert;
 }
 
 /**

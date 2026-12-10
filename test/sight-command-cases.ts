@@ -253,6 +253,8 @@ export const UNSCOPED_COMMANDS: Record<string, string> = {
   'choice.move': setting,
   'choice.archive': setting,
   'choice.restore': setting,
+  'relationship.create':
+    'creates a company, people and a new deal from shared ids; every nested command is checked',
   'deal.create': 'new work from shared company and contact ids, stamped to the creator team',
   'referralSource.create': directory,
   'referralSource.update': directory,

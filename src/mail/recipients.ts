@@ -47,14 +47,23 @@ export function requireKnownRecipients(db: DatabaseSync, to: string[], cc: strin
       throw new AppError(400, `“${address}” is not an email address`);
     }
   }
-  const strangers = [
-    ...to.filter((address) => !isContactAddress(db, address)),
-    ...cc.filter((address) => !isContactAddress(db, address) && !isStaffAddress(db, address)),
-  ];
-  if (strangers.length > 0) {
+  const toStrangers = to.filter((address) => !isContactAddress(db, address));
+  const ccStrangers = unknownCc(db, cc);
+  if (toStrangers.length > 0) {
     throw new AppError(
       400,
-      `The CRM sends only to contacts. Add ${strangers.join(', ')} as a contact first.`,
+      `The CRM sends only to contacts. Add ${[...toStrangers, ...ccStrangers].join(', ')} as a contact first.`,
     );
   }
+  if (ccStrangers.length > 0) {
+    throw new AppError(
+      400,
+      `${ccStrangers.join(', ')} is not a contact. Choose "Add as contact and send" to add them to the record's company and send.`,
+    );
+  }
+}
+
+/** Cc addresses that are neither a contact nor a staff member. */
+export function unknownCc(db: DatabaseSync, cc: string[]): string[] {
+  return cc.filter((address) => !isContactAddress(db, address) && !isStaffAddress(db, address));
 }

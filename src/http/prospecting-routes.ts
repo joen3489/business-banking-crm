@@ -7,7 +7,8 @@ import { page, readForm, redirect, runForm } from './forms.ts';
 import type { FieldSpec } from './forms.ts';
 import { listPath, prospectListCsv, prospectListPage } from './pages/prospect-list.ts';
 import { prospectingPage } from './pages/prospect-index.ts';
-import type { Route, RouteContext } from './router.ts';
+import { convertConfirmPage, entryCompanyId, relationshipNotes } from './pages/prospect-flag.ts';
+import type { Route, RouteContext, RouteResult } from './router.ts';
 
 const RETURN_TO = /^\/(contacts|companies)\/[^/?#\\]+$/;
 
@@ -28,7 +29,9 @@ async function addEntries(context: RouteContext) {
 }
 
 /** A POST on one entry of the list in the path; 404 when the entry is on another list. */
-function entryAction(verb: string, command: string, spec: FieldSpec): Route {
+type Before = (context: RouteContext, listId: string) => Promise<RouteResult | undefined>;
+
+function entryAction(verb: string, command: string, spec: FieldSpec, before?: Before): Route {
   return {
     method: 'POST',
     pattern: `/prospecting/:id/entries/:entry/${verb}`,
@@ -44,6 +47,10 @@ function entryAction(verb: string, command: string, spec: FieldSpec): Route {
         .get(context.params.entry ?? '', listId);
       if (!found) {
         throw new AppError(404, 'Not found');
+      }
+      const early = await before?.(context, listId);
+      if (early) {
+        return early;
       }
       await runForm(context, command, spec, { id: context.params.entry });
       return redirect(listPath(listId));
@@ -63,6 +70,24 @@ function listAction(verb: string, command: string, spec: FieldSpec): Route {
     },
   };
 }
+
+/** Marking Converted on a company someone else works asks first, on a second page. */
+const confirmConversion: Before = async (context, listId) => {
+  const form = await readForm(context);
+  if (form.get('status') !== 'converted' || form.has('confirmRelationship')) {
+    return undefined;
+  }
+  const entryId = context.params.entry ?? '';
+  const notes = relationshipNotes(context.db, context.actor, entryCompanyId(context.db, entryId));
+  if (notes.length === 0) {
+    return undefined;
+  }
+  const row = context.db
+    .prepare('SELECT version FROM prospect_entries WHERE id = ?')
+    .get(entryId) as { version: number };
+  const action = listPath(listId, `/entries/${encodeURIComponent(entryId)}/status`);
+  return page(convertConfirmPage({ notes, action, version: row.version, back: listPath(listId) }));
+};
 
 const CREATE_LIST: FieldSpec = { name: 'text', description: 'text', ownerId: 'text' };
 
@@ -105,7 +130,7 @@ export const prospectingRoutes: Route[] = [
   listAction('rename', 'prospectList.rename', { name: 'text', description: 'text' }),
   listAction('archive', 'prospectList.archive', {}),
   listAction('restore', 'prospectList.restore', {}),
-  entryAction('status', 'prospectEntry.setStatus', { status: 'text' }),
+  entryAction('status', 'prospectEntry.setStatus', { status: 'text' }, confirmConversion),
   entryAction('follow-up', 'prospectEntry.setFollowUp', { date: 'text' }),
   entryAction('note', 'prospectEntry.note', { note: 'text' }),
   entryAction('remove', 'prospectEntry.remove', {}),

@@ -10,6 +10,7 @@ import type { DealDetail, StageInfo } from './deal-data.ts';
 import { newRecordInputs } from './custom-details.ts';
 import { nextStepInputs, termInputs } from './deal-terms.ts';
 import { pageHeader, card } from './layout-widgets.ts';
+import { relationshipFlag } from './prospect-flag.ts';
 import { addDetails, breadcrumb, longDate } from './record-layout.ts';
 import {
   companyOptions,
@@ -72,7 +73,7 @@ export function newDealPage(db: DatabaseSync, actor: Actor, companyId: string): 
   return layout(
     'New deal',
     html`${breadcrumb('Deals', '/deals', 'New deal')} ${pageHeader('New deal')}
-    ${card('Deal', form)}`,
+    ${relationshipFlag(db, actor, companyId || null)} ${card('Deal', form)}`,
   );
 }
 

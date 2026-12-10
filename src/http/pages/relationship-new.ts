@@ -1,0 +1,106 @@
+import type { DatabaseSync } from 'node:sqlite';
+import { COMPANY_ROLES, DEAL_ROLES, ENTITY_TYPES, PRODUCTS } from '../../domain/vocab.ts';
+import { html, layout } from '../html.ts';
+import type { SafeHtml } from '../html.ts';
+import { createAnywayField } from './directory-widgets.ts';
+import { pipelineOptions } from './deal-data.ts';
+import { card, pageHeader } from './layout-widgets.ts';
+import { breadcrumb } from './record-layout.ts';
+import {
+  FieldHtml,
+  companyOptions,
+  contactOptions,
+  dateField,
+  moneyField,
+  postForm,
+  selectField,
+  textField,
+  vocabOptions,
+} from './widgets.ts';
+
+export const RELATIONSHIP_ACTION = '/relationships';
+
+function companyFields(db: DatabaseSync): SafeHtml[] {
+  return [
+    selectField('Existing company', 'companyId', companyOptions(db), '', 'A new company'),
+    textField('New company legal name', 'companyLegalName', '', { max: 200 }),
+    selectField('Entity type', 'companyEntityType', vocabOptions(ENTITY_TYPES), '', 'Not set'),
+    textField('Website', 'companyWebsite', '', { max: 200 }),
+    textField('Phone', 'companyPhone', '', { max: 40 }),
+    ...createAnywayField(RELATIONSHIP_ACTION),
+  ];
+}
+
+/** Fields for one person: pick a contact or type a new one, and their roles. */
+function personFields(db: DatabaseSync, prefix: string, dealRole: string): SafeHtml[] {
+  const text = (label: string, name: string, max = 80) =>
+    textField(label, `${prefix}${name}`, '', { max });
+  return [
+    selectField('Existing contact', `${prefix}ContactId`, contactOptions(db), '', 'A new person'),
+    text('First name', 'FirstName'),
+    text('Last name', 'LastName'),
+    text('Title', 'Title', 120),
+    text('Email', 'Email', 200),
+    text('Phone', 'Phone', 40),
+    selectField(
+      'Role at the company',
+      `${prefix}CompanyRole`,
+      vocabOptions(COMPANY_ROLES),
+      'owner',
+    ),
+    selectField('Role on the deal', `${prefix}DealRole`, vocabOptions(DEAL_ROLES), dealRole),
+  ];
+}
+
+function dealFields(db: DatabaseSync): SafeHtml[] {
+  return [
+    selectField('Pipeline', 'dealPipelineId', pipelineOptions(db), '', 'No deal yet'),
+    textField('Deal name (default: company and product)', 'dealName', '', { max: 200 }),
+    selectField('Product', 'dealProduct', vocabOptions(PRODUCTS), 'term_loan'),
+    moneyField('Requested amount', 'dealRequestedAmountDollars', null),
+    dateField('Expected close', 'dealExpectedCloseOn'),
+  ];
+}
+
+/** A group of fields that redraws every field in it with what a failed post submitted. */
+function fieldset(legend: string, note: string, fields: SafeHtml[]): SafeHtml {
+  const draw = (posted?: URLSearchParams) => {
+    const shown = fields.map((field) =>
+      posted && field instanceof FieldHtml ? field.redraw(posted) : field,
+    );
+    return html`<fieldset class="relationship-part">
+      <legend>${legend}</legend>
+      <p class="muted">${note}</p>
+      ${shown}
+    </fieldset>`;
+  };
+  return new FieldHtml(legend, legend, draw);
+}
+
+/** One form for the company, its people and the first deal. */
+export function newRelationshipPage(db: DatabaseSync): SafeHtml {
+  const fields = [
+    fieldset(
+      'Company',
+      'Pick one that exists, or leave it blank and name a new one.',
+      companyFields(db),
+    ),
+    fieldset(
+      'Main contact',
+      "The person you work with. They become the deal's primary contact.",
+      personFields(db, 'primary', 'decision_maker'),
+    ),
+    fieldset(
+      'Second person (optional)',
+      'For example a guarantor. Leave empty to skip.',
+      personFields(db, 'second', 'guarantor'),
+    ),
+    fieldset('Deal (optional)', 'Choose a pipeline to open a deal now.', dealFields(db)),
+  ];
+  const form = postForm(RELATIONSHIP_ACTION, 'Create relationship', fields);
+  return layout(
+    'New relationship',
+    html`${breadcrumb('Companies', '/companies', 'New relationship')}
+    ${pageHeader('New relationship')} ${card('Company, people and deal', form)}`,
+  );
+}

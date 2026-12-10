@@ -28,6 +28,7 @@ import { emailTemplateRoutes } from './email-template-routes.ts';
 import { sequenceRoutes } from './sequence-routes.ts';
 import { vendorRoutes } from './vendor-routes.ts';
 import { unitRoutes } from './unit-routes.ts';
+import { relationshipRoutes } from './relationship-routes.ts';
 import type { Route, RouteContext, RouteResult } from './router.ts';
 import { hashedStylesheet, isStylesheetFile, plainStylesheet } from './static-assets.ts';
 
@@ -119,4 +120,5 @@ export const routes: Route[] = [
   ...sequenceRoutes,
   ...vendorRoutes,
   ...unitRoutes,
+  ...relationshipRoutes,
 ];

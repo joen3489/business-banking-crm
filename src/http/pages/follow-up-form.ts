@@ -11,16 +11,23 @@ import type { Option } from './widgets.ts';
 
 const WHEN_OPTIONS: Option[] = [...FOLLOW_UP_CHOICES, ['custom', 'Custom date']];
 
-type OpenFollowUp = { id: string; title: string; owner_id: string; created_by: string };
+type OpenFollowUp = {
+  id: string;
+  title: string;
+  type: string;
+  owner_id: string;
+  created_by: string;
+};
 
-/** The open follow-up tasks of a deal's primary contact that the actor may finish. */
+/** The deal's open tasks, and open follow-ups of its primary contact, that the actor may finish. */
 export function priorFollowUps(db: DatabaseSync, actor: Actor, dealId: string): OpenFollowUp[] {
   const sight = sightOf(db, actor);
   const tasks = db
     .prepare(
-      `SELECT t.id, t.title, t.owner_id, t.created_by FROM tasks t
-       JOIN deals d ON d.primary_contact_id = t.contact_id
-       WHERE d.id = ? AND t.status = 'open' AND t.type = 'follow_up'
+      `SELECT DISTINCT t.id, t.title, t.type, t.owner_id, t.created_by, t.due_on FROM tasks t
+       JOIN deals d ON d.id = t.deal_id
+         OR (d.primary_contact_id = t.contact_id AND t.type = 'follow_up')
+       WHERE d.id = ? AND t.status = 'open'
          AND ${visibleSql(sight, 'tasks', 't')} AND ${visibleSql(sight, 'deals', 'd')}
        ORDER BY t.due_on IS NULL, t.due_on, t.id`,
     )
@@ -32,7 +39,12 @@ function completeBoxes(tasks: OpenFollowUp[]): SafeHtml[] {
   return tasks.map(
     (task) =>
       html`<label class="check-row">
-        <input type="checkbox" name="completeTaskId" value="${task.id}" checked />
+        <input
+          type="checkbox"
+          name="completeTaskId"
+          value="${task.id}"
+          ${task.type === 'follow_up' ? 'checked' : ''}
+        />
         Mark done: ${task.title}
       </label>`,
   );

@@ -15,6 +15,7 @@ import { card, csvButton, listCard, pageHeader, pill } from './layout-widgets.ts
 import { entryFilters, listEntries } from './prospect-data.ts';
 import type { EntryFilters, EntryRow } from './prospect-data.ts';
 import { prospectActions } from './prospect-actions.ts';
+import { relationshipFlag } from './prospect-flag.ts';
 import { entryEnrollForm, entryPickBox } from './sequence-enroll.ts';
 import { csvQuery, pageOf, pager } from './paging.ts';
 import { addDetails, longDate, recordIdentity } from './record-layout.ts';
@@ -141,13 +142,14 @@ function entryRow(
   today: string,
   canEmail: boolean,
   pick = false,
+  flag: SafeHtml | string = '',
 ) {
   const path = entry.contact_id ? contactPath(entry.contact_id) : companyPath(entry.company_id!);
   const days = daysSinceContact(entry.last_contact, today);
   return html`<tr>
     ${pick ? entryPickBox(entry.id, entry.name) : ''}
     <td class="prospect-name">
-      ${recordIdentity(path, entry.name, entry.contact_id ? '' : 'No contact yet')}
+      ${recordIdentity(path, entry.name, entry.contact_id ? '' : 'No contact yet')} ${flag}
     </td>
     <td>${typeCell(entry)}</td>
     <td class="prospect-status">${statusCell(list, entry, writable)}</td>
@@ -207,7 +209,15 @@ export function prospectListPage(
   const enroll =
     canEmail && writable ? entryEnrollForm(db, actor, list.id, url.searchParams, all.length) : '';
   const rows = slice.rows.map((entry) =>
-    entryRow(list, entry, writable, today, canEmail, enroll !== ''),
+    entryRow(
+      list,
+      entry,
+      writable,
+      today,
+      canEmail,
+      enroll !== '',
+      relationshipFlag(db, actor, entry.deal_company_id),
+    ),
   );
   const base = writable ? [...HEADERS, ''] : HEADERS;
   const headers = enroll !== '' ? ['', ...base] : base;

@@ -1,0 +1,82 @@
+import { runCommand } from '../commands/index.ts';
+import { parseDollars } from '../money.ts';
+import { page, readForm, redirect } from './forms.ts';
+import { RELATIONSHIP_ACTION, newRelationshipPage } from './pages/relationship-new.ts';
+import { companyPath, dealPath } from './paths.ts';
+import type { Route, RouteContext } from './router.ts';
+
+const text = (form: URLSearchParams, name: string): string | null =>
+  (form.get(name) ?? '').trim() || null;
+
+const PERSON_FIELDS = ['ContactId', 'FirstName', 'LastName', 'Title', 'Email', 'Phone'];
+
+function personInput(form: URLSearchParams, prefix: string): Record<string, unknown> | null {
+  if (!PERSON_FIELDS.some((name) => text(form, `${prefix}${name}`))) {
+    return null;
+  }
+  return {
+    contactId: text(form, `${prefix}ContactId`),
+    firstName: text(form, `${prefix}FirstName`),
+    lastName: text(form, `${prefix}LastName`),
+    title: text(form, `${prefix}Title`),
+    email: text(form, `${prefix}Email`),
+    phone: text(form, `${prefix}Phone`),
+    companyRole: text(form, `${prefix}CompanyRole`),
+    dealRole: text(form, `${prefix}DealRole`),
+    confirmDuplicate: form.has('confirmDuplicate'),
+  };
+}
+
+function companyInput(form: URLSearchParams): Record<string, unknown> | null {
+  if (text(form, 'companyId')) {
+    return null;
+  }
+  return {
+    legalName: text(form, 'companyLegalName') ?? '',
+    entityType: text(form, 'companyEntityType'),
+    website: text(form, 'companyWebsite'),
+    phone: text(form, 'companyPhone'),
+    confirmDuplicate: form.has('confirmDuplicate'),
+  };
+}
+
+function dealInput(form: URLSearchParams): Record<string, unknown> | null {
+  const pipelineId = text(form, 'dealPipelineId');
+  if (!pipelineId) {
+    return null;
+  }
+  const amount = text(form, 'dealRequestedAmountDollars');
+  return {
+    pipelineId,
+    name: text(form, 'dealName'),
+    product: text(form, 'dealProduct'),
+    requestedAmountCents: amount === null ? null : parseDollars(amount),
+    expectedCloseOn: text(form, 'dealExpectedCloseOn'),
+  };
+}
+
+async function createRelationship(context: RouteContext) {
+  const form = await readForm(context);
+  const result = runCommand(context.db, context.actor, {
+    command: 'relationship.create',
+    idempotencyKey: form.get('idempotencyKey') ?? '',
+    input: {
+      companyId: text(form, 'companyId'),
+      company: companyInput(form),
+      primary: personInput(form, 'primary') ?? {},
+      second: personInput(form, 'second'),
+      deal: dealInput(form),
+    },
+  }) as { dealId: string | null; companyId: string };
+  return redirect(result.dealId ? dealPath(result.dealId) : companyPath(result.companyId));
+}
+
+export const relationshipRoutes: Route[] = [
+  {
+    method: 'GET',
+    pattern: '/relationships/new',
+    access: 'writer',
+    handler: (context) => page(newRelationshipPage(context.db)),
+  },
+  { method: 'POST', pattern: RELATIONSHIP_ACTION, access: 'writer', handler: createRelationship },
+];

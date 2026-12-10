@@ -24,6 +24,11 @@ The message is plain text. It is sent as simple HTML: blank lines make paragraph
 
 The compose page reads only what the sender can see: a deal the sender cannot see answers 404 (also from a prospect entry), and the one open deal named for a contact or company, with its `{{deal.*}}` merge values, is chosen among visible deals only. The files offered come from the folder in the sender's sight.
 
+Sharing and Cc:
+
+- **Share a file with the recipients** (shown with the OneDrive list) makes a view link only the To recipients can open, through the same code as the files panel (`createViewLink` with named people, whatever `CRM_SHARE_SCOPE` says), records "shared" on the timeline, and reloads the page with the link added to the message and the typed text kept. Team library files are links only: the CRM makes no sharing links for them, and the page says so.
+- **Add as contact and send** appears when the Cc holds an address that is neither a contact nor staff. It checks the text and sender first, then creates a contact on the record's company (name from the part before the @) and sends. To addresses must still be existing contacts, and the sensitive-number check applies as always.
+
 ## Merge fields
 
 Replaced the same way every time when a template is applied: `{{contact.first_name}}`, `{{contact.last_name}}`, `{{contact.full_name}}`, `{{company.name}}`, `{{deal.name}}`, `{{deal.amount}}`, `{{banker.name}}`, `{{banker.email}}`, `{{today}}`.
