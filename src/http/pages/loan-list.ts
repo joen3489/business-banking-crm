@@ -3,7 +3,16 @@ import type { Actor } from '../../auth/actor.ts';
 import { PRODUCTS, labelOf } from '../../domain/vocab.ts';
 import { addDays } from '../../domain/key-dates.ts';
 import { formatCents, formatRate } from '../../money.ts';
+import { applyCustomFilters } from '../../domain/custom-filters.ts';
 import { companyPath, loanPath } from '../paths.ts';
+import {
+  customFilterInputs,
+  listColumnCells,
+  listColumnFields,
+  listColumnHeaders,
+  listColumnValues,
+} from './custom-list.ts';
+
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { csvButton, listCard, pageHeader, pill, statTiles, words } from './layout-widgets.ts';
@@ -126,7 +135,7 @@ export function outstanding(loan: LoanListRow): number {
   return loan.current_balance_cents ?? loan.original_amount_cents;
 }
 
-function loanRow(loan: LoanListRow): SafeHtml {
+function loanRow(loan: LoanListRow, extra: string[]): SafeHtml {
   return html`<tr>
     <td>
       <a class="record-identity" href="${loanPath(loan.id)}">${loan.loan_number ?? 'No number'}</a>
@@ -138,6 +147,7 @@ function loanRow(loan: LoanListRow): SafeHtml {
     <td>${longDate(loan.maturity_on)}</td>
     <td>${loan.officer_name ?? ''}</td>
     <td>${statusPill(loan.status)}</td>
+    ${listColumnCells(extra)}
   </tr>`;
 }
 
@@ -145,14 +155,14 @@ function officerOptions(db: DatabaseSync): Option[] {
   return [['mine', 'Mine'], ...userOptions(db)];
 }
 
-function filterForm(db: DatabaseSync, filters: LoanFilters): SafeHtml {
+function filterForm(db: DatabaseSync, filters: LoanFilters, params: URLSearchParams): SafeHtml {
   const windows: Option[] = MATURITY_WINDOWS.map((days) => [String(days), `Within ${days} days`]);
   return html`<form class="filters" method="get" action="/loans">
     ${selectField('Status', 'status', STATUS_FILTERS, filters.status)}
     ${selectField('Product', 'product', vocabOptions(PRODUCTS), filters.product, 'All products')}
     ${selectField('Officer', 'officer', officerOptions(db), filters.officer, 'Everyone')}
     ${selectField('Maturing', 'maturingWithin', windows, String(filters.maturingWithin ?? ''), 'Any time')}
-    ${filterActions()}
+    ${customFilterInputs(db, 'loan', params)} ${filterActions()}
   </form>`;
 }
 
@@ -171,11 +181,14 @@ export function loansPage(
   canWrite: boolean,
 ): SafeHtml {
   const filters = loanFilters(url.searchParams);
-  const loans = listLoans(db, filters, actor, today);
+  const found = listLoans(db, filters, actor, today);
+  const loans = applyCustomFilters(db, 'loan', url.searchParams, found);
   const totals = loanTotals(loans);
   const csv = csvButton(`/loans.csv${csvQuery(url.searchParams)}`);
   const slice = pageOf(loans, url.searchParams);
   const add = canWrite ? html`<a class="button primary" href="/loans/new">New loan</a>` : '';
+  const columns = listColumnFields(db, 'loan');
+  const columnTexts = listColumnValues(db, columns);
   const headers = [
     'Loan',
     'Borrower',
@@ -185,6 +198,7 @@ export function loansPage(
     'Maturity',
     'Officer',
     'Status',
+    ...listColumnHeaders(columns),
   ];
   return layout(
     'Loans',
@@ -198,7 +212,15 @@ export function loansPage(
         note: 'Balance, else original',
       },
     ])}
-    ${listCard(html`${table(headers, slice.rows.map(loanRow), 'No loans match.', [4, 5])}${pager(slice, url.searchParams)}`, filterForm(db, filters))}`,
+    ${listCard(
+      html`${table(
+        headers,
+        slice.rows.map((loan) => loanRow(loan, columnTexts(loan.id))),
+        'No loans match.',
+        [4, 5],
+      )}${pager(slice, url.searchParams)}`,
+      filterForm(db, filters, url.searchParams),
+    )}`,
   );
 }
 
@@ -207,7 +229,8 @@ function dollars(cents: number | null): string {
 }
 
 export function loansCsv(db: DatabaseSync, actor: Actor, url: URL, today: string): RouteResult {
-  const loans = listLoans(db, loanFilters(url.searchParams), actor, today);
+  const found = listLoans(db, loanFilters(url.searchParams), actor, today);
+  const loans = applyCustomFilters(db, 'loan', url.searchParams, found);
   const header = [
     'Loan number',
     'Borrower',

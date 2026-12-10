@@ -42,6 +42,8 @@ const createField = defineCommand({
     kind: kindField,
     helpText: optionalText(300),
     required: z.boolean().default(false),
+    filterable: z.boolean().default(false),
+    showInList: z.boolean().default(false),
   }),
   roles: ADMIN_ONLY,
   handler: ({ db, input, now }) => {
@@ -63,6 +65,8 @@ const createField = defineCommand({
       kind: input.kind,
       choice_list: input.kind === 'choice' ? `custom:${input.object}:${key}` : null,
       required: input.required ? 1 : 0,
+      filterable: input.filterable ? 1 : 0,
+      show_in_list: input.showInList ? 1 : 0,
       position: nextPosition(db, input.object),
       help_text: input.helpText,
     });
@@ -70,13 +74,19 @@ const createField = defineCommand({
   },
 });
 
-/** Changes what people read: the label, the help text and whether the field is flagged as required. */
+function flagOf(given: boolean | undefined, held: number): number {
+  return given === undefined ? held : given ? 1 : 0;
+}
+
+/** Changes what people read: the label, the help text and the required, filterable and show-in-list flags. */
 const relabelField = defineCommand({
   schema: z.strictObject({
     id: idField,
     label: labelField,
     helpText: optionalText(300),
     required: z.boolean().optional(),
+    filterable: z.boolean().optional(),
+    showInList: z.boolean().optional(),
   }),
   roles: ADMIN_ONLY,
   currentVersion: versionOf('custom_fields'),
@@ -85,7 +95,9 @@ const relabelField = defineCommand({
     updateRow(db, 'custom_fields', input.id, now, {
       label: input.label,
       help_text: input.helpText,
-      required: input.required === undefined ? before.required : input.required ? 1 : 0,
+      required: flagOf(input.required, before.required),
+      filterable: flagOf(input.filterable, before.filterable),
+      show_in_list: flagOf(input.showInList, before.show_in_list),
     });
     return finish(db, input.id, before);
   },

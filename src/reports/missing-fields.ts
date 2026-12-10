@@ -1,0 +1,105 @@
+import type { DatabaseSync } from 'node:sqlite';
+import type { Actor } from '../auth/actor.ts';
+import { CUSTOM_OBJECTS, OBJECT_TITLES, customFields } from '../domain/custom-fields.ts';
+import type { CustomObject } from '../domain/custom-fields.ts';
+import { companyPath, contactPath, dealPath, loanPath } from '../http/paths.ts';
+import type { Cell, ReportContext, Section } from './table.ts';
+
+type OpenRecord = { id: string; name: string; owner: string | null };
+
+type Source = {
+  from: string;
+  name: string;
+  ownerColumn: string;
+  open: string;
+  path: (id: string) => string;
+};
+
+/** Where each record type's open records live, who owns them, and what "open" means. */
+const SOURCES: Record<CustomObject, Source> = {
+  contact: {
+    from: 'contacts t',
+    name: 't.display_name',
+    ownerColumn: 't.owner_id',
+    open: 't.archived_at IS NULL',
+    path: contactPath,
+  },
+  company: {
+    from: 'companies t',
+    name: 't.legal_name',
+    ownerColumn: 't.owner_id',
+    open: 't.archived_at IS NULL',
+    path: companyPath,
+  },
+  deal: {
+    from: 'deals t',
+    name: 't.name',
+    ownerColumn: 't.owner_id',
+    open: "t.status = 'open'",
+    path: dealPath,
+  },
+  loan: {
+    from: 'loans t JOIN companies c ON c.id = t.borrower_company_id',
+    name: "coalesce(t.loan_number || ' ', '') || c.legal_name",
+    ownerColumn: 't.officer_id',
+    open: "t.status IN ('pending', 'booked')",
+    path: loanPath,
+  },
+};
+
+/** Bankers see their own records; everyone else (managers, admins, analysts) sees all of them. */
+function openRecords(db: DatabaseSync, actor: Actor, object: CustomObject): OpenRecord[] {
+  const source = SOURCES[object];
+  const own = actor.role === 'banker';
+  const scope = own ? `AND ${source.ownerColumn} = ?` : '';
+  return db
+    .prepare(
+      `SELECT t.id, ${source.name} AS name, u.display_name AS owner
+       FROM ${source.from} LEFT JOIN users u ON u.id = ${source.ownerColumn}
+       WHERE ${source.open} ${scope}
+       ORDER BY name COLLATE NOCASE, t.id`,
+    )
+    .all(...(own ? [actor.id] : [])) as OpenRecord[];
+}
+
+function heldFields(db: DatabaseSync, object: CustomObject): Map<string, Set<string>> {
+  const rows = db
+    .prepare('SELECT record_id, field_id FROM custom_values WHERE object = ?')
+    .all(object) as { record_id: string; field_id: string }[];
+  const held = new Map<string, Set<string>>();
+  for (const row of rows) {
+    held.set(row.record_id, (held.get(row.record_id) ?? new Set()).add(row.field_id));
+  }
+  return held;
+}
+
+function sectionFor(db: DatabaseSync, actor: Actor, object: CustomObject): Section {
+  const required = customFields(db, object).filter((field) => field.required === 1);
+  const held = heldFields(db, object);
+  const rows: Cell[][] = [];
+  for (const record of required.length ? openRecords(db, actor, object) : []) {
+    const missing = required.filter((field) => !held.get(record.id)?.has(field.id));
+    if (missing.length > 0) {
+      rows.push([
+        { text: record.name, href: SOURCES[object].path(record.id) },
+        record.owner ?? 'Unassigned',
+        missing.map((field) => field.label).join(', '),
+      ]);
+    }
+  }
+  return {
+    slug: `${object}s`.replace('companys', 'companies'),
+    title: OBJECT_TITLES[object],
+    headers: ['Record', 'Owner', 'Missing'],
+    rows,
+    numeric: [],
+    empty: required.length
+      ? 'No open record is missing a required field.'
+      : 'This record type has no required custom fields.',
+  };
+}
+
+/** Open records missing a required custom field, one table per record type. */
+export function missingFieldSections(context: ReportContext): Section[] {
+  return CUSTOM_OBJECTS.map((object) => sectionFor(context.db, context.actor, object));
+}

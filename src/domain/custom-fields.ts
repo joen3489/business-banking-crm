@@ -42,6 +42,8 @@ export type CustomField = {
   position: number;
   archived_at: string | null;
   help_text: string | null;
+  filterable: number;
+  show_in_list: number;
   version: number;
 };
 

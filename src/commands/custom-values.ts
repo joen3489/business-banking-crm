@@ -5,6 +5,7 @@ import {
   OBJECT_TABLES,
   CUSTOM_OBJECTS,
   auditKey,
+  customFields,
   customFieldById,
   fieldVocabulary,
 } from '../domain/custom-fields.ts';
@@ -236,6 +237,67 @@ const setManyValues = defineCommand({
     });
   },
 });
+
+/** The custom values a create form posts: one entry per active field of the record type. */
+export const customOnCreate = z
+  .array(z.strictObject({ fieldId: idField, value: rawValue }))
+  .max(100)
+  .optional();
+
+type CreateEntry = { fieldId: string; value?: RawValue };
+
+function requireFilled(db: DatabaseSync, object: CustomObject, entries: CreateEntry[]): void {
+  const filled = new Set<string>();
+  for (const entry of entries) {
+    const field = requireActiveField(db, entry.fieldId, object);
+    if (canonicalValue(db, field, entry.value, null) !== null) {
+      filled.add(field.id);
+    }
+  }
+  const missing = customFields(db, object).filter(
+    (field) => field.required && !filled.has(field.id),
+  );
+  if (missing.length > 0) {
+    throw new AppError(400, `${missing.map((field) => field.label).join(', ')}: required`);
+  }
+}
+
+/**
+ * Saves the custom values of a form that just created a record, in the same transaction, and adds
+ * their audit entry to the outcome. When values are posted, required fields must be filled; a
+ * create without them (an import, concept intake) is left alone.
+ */
+export function withCustomValues(
+  db: DatabaseSync,
+  outcome: HandlerOutcome,
+  object: CustomObject,
+  entries: CreateEntry[] | undefined,
+  now: string,
+): HandlerOutcome {
+  if (!entries) {
+    return outcome;
+  }
+  requireFilled(db, object, entries);
+  const changes: Change[] = [];
+  for (const entry of entries) {
+    const field = requireActiveField(db, entry.fieldId, object);
+    const change = writeValue(db, field, outcome.recordId, entry.value, now);
+    if (change) {
+      changes.push(change);
+    }
+  }
+  if (changes.length === 0) {
+    return outcome;
+  }
+  const { recordType, recordId, before, after } = outcomeOf(
+    object,
+    outcome.recordId,
+    changes,
+    null,
+  );
+  const audit = { recordType, recordId, before, after };
+  return { ...outcome, related: [...(outcome.related ?? []), audit] };
+}
 
 export const customValueCommands: CommandRegistry = {
   'customValue.set': setValue,

@@ -2,6 +2,7 @@ import { activitySections } from './activity.ts';
 import { conversionSections } from './conversion.ts';
 import { cycleTimeSections } from './cycle-time.ts';
 import { maturitySections } from './maturities.ts';
+import { missingFieldSections } from './missing-fields.ts';
 import { pipelineSections } from './pipeline.ts';
 import { referralSections } from './referrals.ts';
 import type { ReportDefinition } from './table.ts';
@@ -48,5 +49,12 @@ export const REPORTS: readonly ReportDefinition[] = [
     summary: 'Calls, meetings, emails logged and notes, tasks completed, deals created and won.',
     controls: ['range', 'banker'],
     build: activitySections,
+  },
+  {
+    slug: 'missing-fields',
+    title: 'Missing required fields',
+    summary: 'Open contacts, companies, deals and loans that lack a required custom field.',
+    controls: [],
+    build: missingFieldSections,
   },
 ];

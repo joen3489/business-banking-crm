@@ -49,7 +49,7 @@ Settings, Custom fields (admins only) shows one card per record type: contacts, 
 
 Kinds: text (200 characters), long text (2000), number (whole or decimal), money (cents), date (ISO), choice, yes or no, and person (an active user).
 
-Storage (migration 0014): `custom_fields` (`object`, `key` unique per object, `label`, `kind`, `choice_list`, `required`, `position`, `archived_at`, `help_text`, `version`) and `custom_values` (`PRIMARY KEY (field_id, record_id)`, `value` as canonical text, `version`). Canonical text is integer cents, an ISO date, `1` or `0`, a user id or a choice key. Clearing a value deletes its row.
+Storage (migration 0014): `custom_fields` (`object`, `key` unique per object, `label`, `kind`, `choice_list`, `required`, `position`, `archived_at`, `help_text`, `filterable`, `show_in_list`, `version`) and `custom_values` (`PRIMARY KEY (field_id, record_id)`, `value` as canonical text, `version`). Canonical text is integer cents, an ISO date, `1` or `0`, a user id or a choice key. Clearing a value deletes its row.
 
 Commands:
 - Admin only, versioned and audited: `customField.create` (the key is a slug of the label, made once; a choice field gets its list), `customField.relabel` (label, help text, required), `customField.move`, `customField.archive`, `customField.restore`.
@@ -60,6 +60,12 @@ Record pages: a "More details" card in the side column of contact, company, deal
 History: a value change is audited on the record (`contact`, `company`, `deal` or `loan`) with images keyed `custom:<field id>`, so the Changes card of contacts, companies and deals reads "Broker license state: TX → OK". Archiving a field removes it from record pages and keeps its values, its history lines and its report column (labelled "(archived)").
 
 Reports: for contacts, companies, deals and loans the report builder lists each custom field as a column, filter, sort and grouping. Choice, yes or no and person fields filter by equals, number, money and date fields by range, and text fields by the new "contains" operator, which also works on built-in text fields.
+
+New records: the new contact, company, deal and loan forms show the active fields with the same widgets as the record page. The values are saved in the same transaction as the record, through the optional `custom` input of `contact.create`, `company.create`, `deal.create` and `loan.create` (a list of field and value). When `custom` is present every required field must be filled, with a plain 400 naming the missing ones and nothing saved; a create without `custom` (CSV import, concept intake, booking a loan from a deal) is not blocked, and the "Missing required fields" report finds those records. The audit entry of the value changes is written with the create.
+
+List pages: two admin flags on a field (columns `filterable` and `show_in_list`, set on the Add and Rename forms and by `customField.create` and `customField.relabel`). A filterable field adds inputs to the filter form of the contacts, companies, deals or loans list: a choice, yes or no or person field is a picker, a text field is "contains", and number, money and date fields are a from and to range. The query parameters are `cf_<field id>` and `cf_<field id>_min` / `_max`. A parameter whose id is not the UUID of an active, filterable field of that list's type is refused with a 400, and values are always bound parameters, never part of the SQL. A record without a value never matches a filter. A "show in list" field adds a column. The CSV links of the contacts and companies lists carry the custom filters.
+
+Report: Reports, Missing required fields has one table for each record type with the open records (not archived; deals open; loans pending or booked) that lack a value for any required active field: record link, owner and the missing labels. Bankers see records they own (the loan officer for loans); managers, admins and analysts see all.
 
 CSV import: a column whose header matches an active field's label or key (case-insensitive, and not a built-in column) fills that field on the new record for company, contact, deal and loan files. Money reads as dollars, choices by label or key, people by email or name. A bad value makes the row an error.
 

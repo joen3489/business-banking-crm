@@ -52,7 +52,7 @@ Journeys:
 
 **Steps.**
 
-1. Open **Reports**. The built-in reports are Pipeline, Conversion, Cycle time, Referral sources, Maturities and reviews and Banker activity.
+1. Open **Reports**. The built-in reports are Pipeline, Conversion, Cycle time, Referral sources, Maturities and reviews, Banker activity and Missing required fields.
 2. Open one, set the filters (a date range, owner, product) and click **Filter**. The default range is the current quarter.
 3. Click **Download CSV** for a spreadsheet of the same rows.
 4. For a question the built-ins do not answer, click **New report** (the report builder). Choose what to report on (deals, companies, contacts, loans, memberships, activities, tasks or referral sources), tick the columns, add up to three filters, optionally group, and click **Preview**.
@@ -66,6 +66,7 @@ Journeys:
 **Tips.**
 
 - The Pipeline report's totals equal the pipeline board's for the same filters.
+- Missing required fields lists, for each record type, the open records that lack a required custom field, with the owner and a link. Bankers see only their own records; you see everyone's.
 - Conversion also shows why deals were lost, using the member-outcome reasons.
 - A private saved report is visible only to its owner and admins.
 - Reports hold counts and amounts, never email or message content.

@@ -67,7 +67,7 @@ function userChoices(db: DatabaseSync, current: string): Option[] {
   );
 }
 
-function pickerFor(db: DatabaseSync, field: CustomField, value: string): Option[] {
+export function pickerFor(db: DatabaseSync, field: CustomField, value: string): Option[] {
   if (field.kind === 'user') {
     return userChoices(db, value);
   }
@@ -98,6 +98,11 @@ function inputFor(db: DatabaseSync, field: CustomField, held: StoredValue | unde
   }
   const value = held?.value ?? '';
   return selectField(label, name, pickerFor(db, field, value), value, 'Not set');
+}
+
+/** The inputs of a new-record form: every active field of the type, empty, with the record page's widgets. */
+export function newRecordInputs(db: DatabaseSync, object: CustomObject): SafeHtml[] {
+  return customFields(db, object).map((field) => inputFor(db, field, undefined));
 }
 
 function versionInput(field: CustomField, held: StoredValue | undefined): SafeHtml {

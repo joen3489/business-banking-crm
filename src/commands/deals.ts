@@ -6,6 +6,7 @@ import { dealCloseCommands } from './deal-close.ts';
 import { firstStageOf, openStageOf, recordDealEvent, requireOpenDeal } from './deal-support.ts';
 import type { DealRow } from './deal-support.ts';
 import { adoptFirstReferral } from './referrals.ts';
+import { customOnCreate, withCustomValues } from './custom-values.ts';
 import { defineCommand } from './gateway.ts';
 import type { CommandRegistry } from './gateway.ts';
 import {
@@ -58,6 +59,7 @@ const create = defineCommand({
     primaryContactId: optionalId,
     referralSourceId: optionalId,
     referredOn: optionalDate,
+    custom: customOnCreate,
   }),
   roles: WRITERS,
   handler: ({ db, actor, input, now }) => {
@@ -115,7 +117,8 @@ const create = defineCommand({
     });
     const adopted = adoptFirstReferral(db, now, company.id, input.referralSourceId);
     const created = reload(db, 'deals', 'deal', id, null);
-    return adopted ? { ...created, related: [adopted] } : created;
+    const withReferral = adopted ? { ...created, related: [adopted] } : created;
+    return withCustomValues(db, withReferral, 'deal', input.custom, now);
   },
 });
 

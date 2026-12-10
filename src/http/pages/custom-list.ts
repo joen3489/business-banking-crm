@@ -1,0 +1,93 @@
+import type { DatabaseSync } from 'node:sqlite';
+import { FILTER_PREFIX, filterableFields } from '../../domain/custom-filters.ts';
+import { customFields } from '../../domain/custom-fields.ts';
+import type { CustomField, CustomObject } from '../../domain/custom-fields.ts';
+import { html } from '../html.ts';
+import type { SafeHtml } from '../html.ts';
+import { displayValue, pickerFor } from './custom-details.ts';
+import { dateField, selectField, textField } from './widgets.ts';
+
+function rangeInputs(field: CustomField, params: URLSearchParams): SafeHtml[] {
+  const name = `${FILTER_PREFIX}${field.id}`;
+  const held = (suffix: string) => params.get(`${name}_${suffix}`) ?? '';
+  if (field.kind === 'date') {
+    return [
+      dateField(`${field.label} from`, `${name}_min`, held('min')),
+      dateField(`${field.label} to`, `${name}_max`, held('max')),
+    ];
+  }
+  const unit = field.kind === 'money' ? ' ($)' : '';
+  return [
+    textField(`${field.label} from${unit}`, `${name}_min`, held('min'), { max: 20 }),
+    textField(`${field.label} to${unit}`, `${name}_max`, held('max'), { max: 20 }),
+  ];
+}
+
+function filterInputs(db: DatabaseSync, field: CustomField, params: URLSearchParams): SafeHtml[] {
+  const name = `${FILTER_PREFIX}${field.id}`;
+  const held = params.get(name) ?? '';
+  switch (field.kind) {
+    case 'choice':
+    case 'yes_no':
+    case 'user':
+      return [selectField(field.label, name, pickerFor(db, field, ''), held, 'Any')];
+    case 'number':
+    case 'money':
+    case 'date':
+      return rangeInputs(field, params);
+    default:
+      return [textField(`${field.label} contains`, name, held, { max: 100 })];
+  }
+}
+
+/** The filter inputs of a list's filter form: one set per field the admin flagged as filterable. */
+export function customFilterInputs(
+  db: DatabaseSync,
+  object: CustomObject,
+  params: URLSearchParams,
+): SafeHtml[] {
+  return filterableFields(db, object).flatMap((field) => filterInputs(db, field, params));
+}
+
+/** The custom-filter part of a query string, to carry on a CSV link; empty or starting with "&". */
+export function customQuery(params: URLSearchParams): string {
+  const kept = new URLSearchParams();
+  for (const [name, value] of params) {
+    if (name.startsWith(FILTER_PREFIX) && value !== '') {
+      kept.append(name, value);
+    }
+  }
+  const text = kept.toString();
+  return text ? `&${text}` : '';
+}
+
+/** Fields flagged "show in list": each adds a column to its list. */
+export function listColumnFields(db: DatabaseSync, object: CustomObject): CustomField[] {
+  return customFields(db, object).filter((field) => field.show_in_list === 1);
+}
+
+export function listColumnHeaders(fields: CustomField[]): string[] {
+  return fields.map((field) => field.label);
+}
+
+/** A function giving a record's column texts. */
+export function listColumnValues(
+  db: DatabaseSync,
+  fields: CustomField[],
+): (id: string) => string[] {
+  const held = new Map<string, string>();
+  for (const field of fields) {
+    const rows = db
+      .prepare('SELECT record_id, value FROM custom_values WHERE field_id = ?')
+      .all(field.id) as { record_id: string; value: string }[];
+    for (const row of rows) {
+      held.set(`${field.id}|${row.record_id}`, displayValue(db, field, row.value));
+    }
+  }
+  return (id) => fields.map((field) => held.get(`${field.id}|${id}`) ?? '');
+}
+
+/** A row's custom columns as table cells. */
+export function listColumnCells(texts: string[]): SafeHtml {
+  return html`${texts.map((text) => html`<td>${text}</td>`)}`;
+}

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { AppError } from '../errors.ts';
 import { ENTITY_TYPES, COMPANY_ROLES, vocabField } from '../domain/vocab.ts';
 import { normalizeEmail, normalizeName } from '../domain/normalize.ts';
+import { customOnCreate, withCustomValues } from './custom-values.ts';
 import { defineCommand } from './gateway.ts';
 import type { CommandRegistry } from './gateway.ts';
 import { assertActiveUser, assertExists, assertMayAssign, nullable } from './directory-shared.ts';
@@ -84,7 +85,11 @@ function refuseDuplicateCompany(db: DatabaseSync, name: string): void {
 }
 
 const companyCreate = defineCommand({
-  schema: z.strictObject({ ...companyFields, confirmDuplicate: z.boolean().default(false) }),
+  schema: z.strictObject({
+    ...companyFields,
+    confirmDuplicate: z.boolean().default(false),
+    custom: customOnCreate,
+  }),
   roles: WRITERS,
   handler: ({ db, actor, input, now }) => {
     if (!input.confirmDuplicate) {
@@ -96,7 +101,8 @@ const companyCreate = defineCommand({
       owner_id: actor.role === 'banker' ? actor.id : null,
       created_by: actor.id,
     });
-    return reload(db, 'companies', 'company', id, null);
+    const created = reload(db, 'companies', 'company', id, null);
+    return withCustomValues(db, created, 'company', input.custom, now);
   },
 });
 
@@ -163,6 +169,7 @@ const contactCreate = defineCommand({
       companyId: optionalId,
       role: nullable(vocabField(COMPANY_ROLES)),
       confirmDuplicate: z.boolean().default(false),
+      custom: customOnCreate,
     })
     .refine(hasName, { message: 'Enter a first or last name', path: ['lastName'] }),
   roles: WRITERS,
@@ -191,7 +198,8 @@ const contactCreate = defineCommand({
         role: input.role ?? 'other',
       });
     }
-    return reload(db, 'contacts', 'contact', id, null);
+    const created = reload(db, 'contacts', 'contact', id, null);
+    return withCustomValues(db, created, 'contact', input.custom, now);
   },
 });
 

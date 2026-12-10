@@ -2,6 +2,7 @@ import { configuredToday } from '../dates.ts';
 import { AppError } from '../errors.ts';
 import { page, redirect, runForm } from './forms.ts';
 import type { FieldSpec } from './forms.ts';
+import { customCreateInput } from './custom-form.ts';
 import { CREATE_SPEC, TERM_SPEC, UPDATE_SPEC } from './pages/loan-forms.ts';
 import { loansCsv, loansPage } from './pages/loan-list.ts';
 import { loanNewPage } from './pages/loan-new.ts';
@@ -69,7 +70,12 @@ export const loanRoutes: Route[] = [
     pattern: '/loans',
     access: 'writer',
     handler: async (context) => {
-      const created = await runForm(context, 'loan.create', CREATE_SPEC);
+      const created = await runForm(
+        context,
+        'loan.create',
+        CREATE_SPEC,
+        await customCreateInput(context, 'loan'),
+      );
       return redirect(loanPath(created.id));
     },
   },

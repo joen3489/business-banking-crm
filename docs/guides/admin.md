@@ -76,6 +76,8 @@ Journeys:
 
 - A required field shows "Needed" on empty records but never blocks other edits.
 - Each field is a column, filter and grouping in the report builder.
+- New contact, company, deal and loan forms show the active fields; a required field must be filled when the record is created.
+- Tick **Offer as a filter on the list page** to add the field to the filter form of that list, and **Show as a column on the list page** to add a column.
 - A CSV import fills a custom field when a column header matches its label.
 
 ### Archived stages and branches

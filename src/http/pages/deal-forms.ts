@@ -7,6 +7,7 @@ import type { SafeHtml } from '../html.ts';
 import { dealPath } from '../paths.ts';
 import { activeStages, pipelineOptions } from './deal-data.ts';
 import type { DealDetail, StageInfo } from './deal-data.ts';
+import { newRecordInputs } from './custom-details.ts';
 import { pageHeader, card } from './layout-widgets.ts';
 import { addDetails, breadcrumb, longDate } from './record-layout.ts';
 import {
@@ -39,6 +40,7 @@ export function newDealPage(db: DatabaseSync, actor: Actor, companyId: string): 
     selectField('Primary contact', 'primaryContactId', contactOptions(db), '', 'None'),
     selectField('Referral source', 'referralSourceId', referralSourceOptions(db), '', 'None'),
     dateField('Referred on', 'referredOn'),
+    ...newRecordInputs(db, 'deal'),
   ]);
   return layout(
     'New deal',

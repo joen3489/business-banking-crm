@@ -1,4 +1,6 @@
 import { emailExtras } from './email-routes.ts';
+import type { CustomObject } from '../domain/custom-fields.ts';
+import { customCreateInput } from './custom-form.ts';
 import { sendEnabled } from '../mail/consent.ts';
 import { filesExtras } from './files-routes.ts';
 import type { FieldSpec } from './forms.ts';
@@ -57,9 +59,14 @@ function recordAction(command: string, spec: FieldSpec, path: (id: string) => st
   };
 }
 
-function createAction(command: string, spec: FieldSpec, path: (id: string) => string) {
+function createAction(
+  command: string,
+  spec: FieldSpec,
+  path: (id: string) => string,
+  object: CustomObject,
+) {
   return async (context: RouteContext) => {
-    const created = await runForm(context, command, spec);
+    const created = await runForm(context, command, spec, await customCreateInput(context, object));
     return redirect(path(created.id));
   };
 }
@@ -110,7 +117,12 @@ export const directoryRoutes: Route[] = [
   }),
   post(
     '/companies',
-    createAction('company.create', { ...COMPANY_SPEC, confirmDuplicate: 'flag' }, companyPath),
+    createAction(
+      'company.create',
+      { ...COMPANY_SPEC, confirmDuplicate: 'flag' },
+      companyPath,
+      'company',
+    ),
   ),
   post('/companies/:id/update', recordAction('company.update', COMPANY_SPEC, companyPath)),
   post('/companies/:id/owner', recordAction('company.setOwner', OWNER, companyPath)),
@@ -136,7 +148,7 @@ export const directoryRoutes: Route[] = [
       }),
     );
   }),
-  post('/contacts', createAction('contact.create', NEW_CONTACT_SPEC, contactPath)),
+  post('/contacts', createAction('contact.create', NEW_CONTACT_SPEC, contactPath, 'contact')),
   post('/contacts/:id/update', recordAction('contact.update', CONTACT_SPEC, contactPath)),
   post('/contacts/:id/owner', recordAction('contact.setOwner', OWNER, contactPath)),
   post('/contacts/:id/archive', recordAction('contact.archive', {}, contactPath)),

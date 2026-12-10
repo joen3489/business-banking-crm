@@ -1,5 +1,6 @@
 import { page, readForm, redirect, runForm } from './forms.ts';
 import type { FieldSpec } from './forms.ts';
+import { customCreateInput } from './custom-form.ts';
 import { emailExtras } from './email-routes.ts';
 import { filesExtras } from './files-routes.ts';
 import { csvResult } from './pages/widgets.ts';
@@ -95,7 +96,12 @@ export const dealRoutes: Route[] = [
     pattern: '/deals',
     access: 'writer',
     handler: async (context) => {
-      const created = await runForm(context, 'deal.create', CREATE_FIELDS);
+      const created = await runForm(
+        context,
+        'deal.create',
+        CREATE_FIELDS,
+        await customCreateInput(context, 'deal'),
+      );
       return redirect(dealPath(created.id));
     },
   },

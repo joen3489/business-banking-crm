@@ -27,11 +27,19 @@ function directionField(value: string): SafeHtml {
   return html`<input type="hidden" name="direction" value="${value}" />`;
 }
 
+function listFlagFields(field?: CustomField): SafeHtml[] {
+  return [
+    checkboxField('Offer as a filter on the list page', 'filterable', field?.filterable === 1),
+    checkboxField('Show as a column on the list page', 'showInList', field?.show_in_list === 1),
+  ];
+}
+
 function editFields(field: CustomField): SafeHtml[] {
   return [
     textField('Label', 'label', field.label, { required: true, max: 60 }),
     textField('Help text', 'helpText', field.help_text ?? '', { max: 300 }),
     checkboxField('Flag as required', 'required', field.required === 1),
+    ...listFlagFields(field),
   ];
 }
 
@@ -60,6 +68,8 @@ function rowActions(field: CustomField): SafeHtml {
 function fieldRow(field: CustomField): SafeHtml {
   const marks = [
     field.required ? pill('Required', 'info') : '',
+    field.filterable ? pill('Filter', 'neutral') : '',
+    field.show_in_list ? pill('Column', 'neutral') : '',
     field.archived_at ? pill('Archived', 'neutral') : '',
   ];
   const choices = field.choice_list
@@ -87,6 +97,7 @@ function addForm(object: CustomObject): SafeHtml {
       selectField('Kind', 'kind', [...CUSTOM_KINDS], 'text'),
       textField('Help text', 'helpText', '', { max: 300 }),
       checkboxField('Flag as required', 'required', false),
+      ...listFlagFields(),
     ]),
   });
 }

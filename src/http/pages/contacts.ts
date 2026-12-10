@@ -7,7 +7,16 @@ import type { FieldSpec } from '../forms.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath, contactPath } from '../paths.ts';
-import { customDetailsCard } from './custom-details.ts';
+import { applyCustomFilters } from '../../domain/custom-filters.ts';
+import { customDetailsCard, newRecordInputs } from './custom-details.ts';
+import {
+  customFilterInputs,
+  customQuery,
+  listColumnCells,
+  listColumnFields,
+  listColumnHeaders,
+  listColumnValues,
+} from './custom-list.ts';
 import { contactPanels } from './panels.ts';
 import type { PanelExtras } from './panels.ts';
 import { bulkEnrollControls } from './sequence-enroll.ts';
@@ -90,7 +99,7 @@ function contactFields(contact?: ContactRow): SafeHtml[] {
   ];
 }
 
-function contactRow(contact: ContactListRow, pick: boolean): SafeHtml {
+function contactRow(contact: ContactListRow, pick: boolean, extra: string[]): SafeHtml {
   const archived = contact.archived_at ? pill('Archived', 'warn') : '';
   return html`<tr>
     ${pick ? pickBox('contactId', contact.id, contact.display_name) : ''}
@@ -102,6 +111,7 @@ function contactRow(contact: ContactListRow, pick: boolean): SafeHtml {
     <td>${contact.email ?? ''}</td>
     <td>${contact.phone ?? ''}</td>
     <td>${contact.owner_name ?? ''}</td>
+    ${listColumnCells(extra)}
   </tr>`;
 }
 
@@ -112,26 +122,38 @@ export function contactsPage(
   canEnroll = false,
 ): SafeHtml {
   const filters = readFilters(url);
-  const slice = pageOf(listContacts(db, actor, filters), url.searchParams);
+  const found = applyCustomFilters(
+    db,
+    'contact',
+    url.searchParams,
+    listContacts(db, actor, filters),
+  );
+  const slice = pageOf(found, url.searchParams);
+  const columns = listColumnFields(db, 'contact');
+  const columnTexts = listColumnValues(db, columns);
   const enroll = canEnroll && canWrite(actor) ? bulkEnrollControls(db, actor) : '';
   const pick = bulkEnabled(db, actor, enroll !== '');
-  const rows = slice.rows.map((contact) => contactRow(contact, pick));
-  const headers = ['Contact', 'Company', 'Email', 'Phone', 'Owner'];
+  const rows = slice.rows.map((contact) => contactRow(contact, pick, columnTexts(contact.id)));
+  const headers = ['Contact', 'Company', 'Email', 'Phone', 'Owner', ...listColumnHeaders(columns)];
   const add = canWrite(actor)
     ? html`<a class="button primary" href="/contacts/new">New contact</a>`
     : html``;
   return layout(
     'Contacts',
-    html`${pageHeader('Contacts', undefined, [csvButton(`/contacts.csv?${filterQuery(filters)}`), add])}
+    html`${pageHeader('Contacts', undefined, [csvButton(`/contacts.csv?${filterQuery(filters)}${customQuery(url.searchParams)}`), add])}
     ${listCard(
       html`${bulkAddForm(db, actor, table(pick ? ['', ...headers] : headers, rows, 'No contacts match.'), enroll)}${pager(slice, url.searchParams)}`,
-      filterForm(db, filters, [notContactedFilter(filters)]),
+      filterForm(db, filters, [
+        notContactedFilter(filters),
+        ...customFilterInputs(db, 'contact', url.searchParams),
+      ]),
     )}`,
   );
 }
 
 export function contactsCsv(db: DatabaseSync, actor: Actor, url: URL) {
-  const rows = listContacts(db, actor, readFilters(url)).map((contact) => [
+  const found = listContacts(db, actor, readFilters(url));
+  const rows = applyCustomFilters(db, 'contact', url.searchParams, found).map((contact) => [
     contact.display_name,
     contact.title,
     contact.companies,
@@ -152,6 +174,7 @@ export function newContactPage(db: DatabaseSync, url: URL): SafeHtml {
     textField('Phone', 'phone', '', { max: 40 }),
     selectField('Company', 'companyId', companyOptions(db), companyId, 'No company'),
     selectField('Role at company', 'role', vocabOptions(COMPANY_ROLES), 'employee'),
+    ...newRecordInputs(db, 'contact'),
     ...createAnywayField('/contacts'),
   ];
   return layout(

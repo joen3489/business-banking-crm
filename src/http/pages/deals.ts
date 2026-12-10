@@ -4,7 +4,16 @@ import { formatCents } from '../../money.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath, dealPath } from '../paths.ts';
+import { applyCustomFilters } from '../../domain/custom-filters.ts';
 import { listDeals, pipelineOptions } from './deal-data.ts';
+import {
+  customFilterInputs,
+  listColumnCells,
+  listColumnFields,
+  listColumnHeaders,
+  listColumnValues,
+} from './custom-list.ts';
+
 import type { DealFilters, DealListRow } from './deal-data.ts';
 import { csvButton, listCard, pageHeader, pill } from './layout-widgets.ts';
 import type { Tone } from './layout-widgets.ts';
@@ -48,17 +57,18 @@ function ownerOptions(db: DatabaseSync): Option[] {
   return [['mine', 'Mine'], ['unassigned', 'Unassigned'], ...userOptions(db)];
 }
 
-function filterForm(db: DatabaseSync, filters: DealFilters): SafeHtml {
+function filterForm(db: DatabaseSync, filters: DealFilters, params: URLSearchParams): SafeHtml {
   return html`<form class="filters" method="get" action="/deals">
     ${textField('Search', 'q', filters.text, { max: 100 })}
     ${selectField('Pipeline', 'pipelineId', pipelineOptions(db), filters.pipelineId, 'All pipelines')}
     ${selectField('Stage', 'stageId', stageOptions(db), filters.stageId, 'All stages')}
     ${selectField('Owner', 'owner', ownerOptions(db), filters.owner, 'Anyone')}
-    ${selectField('Status', 'status', STATUS_OPTIONS, filters.status)} ${filterActions()}
+    ${selectField('Status', 'status', STATUS_OPTIONS, filters.status)}
+    ${customFilterInputs(db, 'deal', params)} ${filterActions()}
   </form>`;
 }
 
-function dealRowHtml(deal: DealListRow): SafeHtml {
+function dealRowHtml(deal: DealListRow, extra: string[]): SafeHtml {
   return html`<tr>
     <td>${recordIdentity(dealPath(deal.id), deal.name)}</td>
     <td><a href="${companyPath(deal.company_id)}">${deal.company_name}</a></td>
@@ -67,6 +77,7 @@ function dealRowHtml(deal: DealListRow): SafeHtml {
     <td>${deal.owner_name ?? 'Unassigned'}</td>
     <td>${deal.expected_close_on ?? ''}</td>
     <td>${statusPill(deal.status)}</td>
+    ${listColumnCells(extra)}
   </tr>`;
 }
 
@@ -76,9 +87,11 @@ export function totalCents(deals: DealListRow[]): number {
 
 export function dealsPage(db: DatabaseSync, actor: Actor, params: URLSearchParams): SafeHtml {
   const filters = filtersFrom(params);
-  const deals = listDeals(db, filters, actor.id);
+  const deals = applyCustomFilters(db, 'deal', params, listDeals(db, filters, actor.id));
   const slice = pageOf(deals, params);
-  const rows = slice.rows.map(dealRowHtml);
+  const columns = listColumnFields(db, 'deal');
+  const columnTexts = listColumnValues(db, columns);
+  const rows = slice.rows.map((deal) => dealRowHtml(deal, columnTexts(deal.id)));
   const totals = html`<tr class="total">
     <td><strong>Total (${deals.length})</strong></td>
     <td></td>
@@ -87,8 +100,18 @@ export function dealsPage(db: DatabaseSync, actor: Actor, params: URLSearchParam
     <td></td>
     <td></td>
     <td></td>
+    ${columns.map(() => html`<td></td>`)}
   </tr>`;
-  const headers = ['Deal', 'Company', 'Stage', 'Amount', 'Owner', 'Expected close', 'Status'];
+  const headers = [
+    'Deal',
+    'Company',
+    'Stage',
+    'Amount',
+    'Owner',
+    'Expected close',
+    'Status',
+    ...listColumnHeaders(columns),
+  ];
   const canWrite = actor.role !== 'analyst';
   const actions = canWrite
     ? html`<a class="button primary" href="/deals/new">New deal</a>`
@@ -98,7 +121,7 @@ export function dealsPage(db: DatabaseSync, actor: Actor, params: URLSearchParam
     html`${pageHeader('Deals', undefined, [csvButton(`/deals.csv${csvQuery(params)}`), html`${actions ?? ''}`])}
     ${listCard(
       html`${table(headers, deals.length ? [...rows, totals] : [], 'No deals match.', [4])}${pager(slice, params)}`,
-      filterForm(db, filters),
+      filterForm(db, filters, params),
     )}`,
   );
 }
@@ -108,7 +131,12 @@ export function dealsCsvRows(
   actor: Actor,
   params: URLSearchParams,
 ): Array<Array<string | number | null>> {
-  const deals = listDeals(db, filtersFrom(params), actor.id);
+  const deals = applyCustomFilters(
+    db,
+    'deal',
+    params,
+    listDeals(db, filtersFrom(params), actor.id),
+  );
   const header = [
     'Deal',
     'Company',

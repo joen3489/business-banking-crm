@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { PAYMENT_FREQUENCIES, PRODUCTS, vocabField } from '../domain/vocab.ts';
 import { AppError } from '../errors.ts';
+import { customOnCreate, withCustomValues } from './custom-values.ts';
 import { defineCommand } from './gateway.ts';
 import type { CommandRegistry } from './gateway.ts';
 import {
@@ -139,13 +140,15 @@ export const loanCreate = defineCommand({
     product: vocabField(PRODUCTS),
     originalAmountCents: nonNegativeCents,
     status: openStatus,
+    custom: customOnCreate,
   }),
   roles: WRITERS,
   handler: (context) => {
-    const { db, input } = context;
+    const { db, input, now } = context;
     requireExisting(db, 'companies', input.borrowerCompanyId, 'Borrower company');
     requireExisting(db, 'deals', input.dealId, 'Deal');
-    return insertLoan(context, input);
+    const created = insertLoan(context, input);
+    return withCustomValues(db, created, 'loan', input.custom, now);
   },
 });
 

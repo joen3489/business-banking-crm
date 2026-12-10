@@ -7,7 +7,17 @@ import type { FieldSpec } from '../forms.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath, contactPath } from '../paths.ts';
-import { customDetailsCard } from './custom-details.ts';
+import { applyCustomFilters } from '../../domain/custom-filters.ts';
+import { customDetailsCard, newRecordInputs } from './custom-details.ts';
+import {
+  customFilterInputs,
+  customQuery,
+  listColumnCells,
+  listColumnFields,
+  listColumnHeaders,
+  listColumnValues,
+} from './custom-list.ts';
+
 import { companyPanels } from './panels.ts';
 import type { PanelExtras } from './panels.ts';
 import { bulkAddForm, bulkEnabled, pickBox } from './prospect-panel.ts';
@@ -130,7 +140,7 @@ function companyFields(db: DatabaseSync, existing?: CompanyRow): SafeHtml[] {
   ];
 }
 
-function companyRow(company: CompanyListRow, pick: boolean): SafeHtml {
+function companyRow(company: CompanyListRow, pick: boolean, extra: string[]): SafeHtml {
   const archived = company.archived_at ? pill('Archived', 'warn') : '';
   return html`<tr>
     ${pick ? pickBox('companyId', company.id, company.legal_name) : ''}
@@ -142,31 +152,53 @@ function companyRow(company: CompanyListRow, pick: boolean): SafeHtml {
     <td>${company.owner_name ?? ''}</td>
     <td>${company.branch_name ?? ''}</td>
     <td>${company.city ?? ''}</td>
+    ${listColumnCells(extra)}
   </tr>`;
 }
 
 export function companiesPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtml {
   const filters = readFilters(url);
   const branch = selectField('Branch', 'branch', branchOptions(db), filters.branch, 'Any');
-  const slice = pageOf(listCompanies(db, actor, filters), url.searchParams);
+  const found = applyCustomFilters(
+    db,
+    'company',
+    url.searchParams,
+    listCompanies(db, actor, filters),
+  );
+  const slice = pageOf(found, url.searchParams);
+  const columns = listColumnFields(db, 'company');
+  const columnTexts = listColumnValues(db, columns);
   const pick = bulkEnabled(db, actor);
-  const rows = slice.rows.map((company) => companyRow(company, pick));
-  const headers = ['Company', 'Lifecycle', 'Owner', 'Branch', 'City'];
+  const rows = slice.rows.map((company) => companyRow(company, pick, columnTexts(company.id)));
+  const headers = [
+    'Company',
+    'Lifecycle',
+    'Owner',
+    'Branch',
+    'City',
+    ...listColumnHeaders(columns),
+  ];
   const add = canWrite(actor)
     ? html`<a class="button primary" href="/companies/new">New company</a>`
     : html``;
   return layout(
     'Companies',
-    html`${pageHeader('Companies', undefined, [csvButton(`/companies.csv?${filterQuery(filters)}`), add])}
+    html`${pageHeader('Companies', undefined, [csvButton(`/companies.csv?${filterQuery(filters)}${customQuery(url.searchParams)}`), add])}
     ${listCard(
       html`${bulkAddForm(db, actor, table(pick ? ['', ...headers] : headers, rows, 'No companies match.'))}${pager(slice, url.searchParams)}`,
-      filterForm(db, filters, [lifecycleFilter(filters), branch, notContactedFilter(filters)]),
+      filterForm(db, filters, [
+        lifecycleFilter(filters),
+        branch,
+        notContactedFilter(filters),
+        ...customFilterInputs(db, 'company', url.searchParams),
+      ]),
     )}`,
   );
 }
 
 export function companiesCsv(db: DatabaseSync, actor: Actor, url: URL) {
-  const rows = listCompanies(db, actor, readFilters(url)).map((company) => [
+  const found = listCompanies(db, actor, readFilters(url));
+  const rows = applyCustomFilters(db, 'company', url.searchParams, found).map((company) => [
     company.legal_name,
     company.dba_name,
     labelOf(ENTITY_TYPES, company.entity_type),
@@ -183,7 +215,11 @@ export function companiesCsv(db: DatabaseSync, actor: Actor, url: URL) {
 }
 
 export function newCompanyPage(db: DatabaseSync): SafeHtml {
-  const fields = [...companyFields(db), ...createAnywayField('/companies')];
+  const fields = [
+    ...companyFields(db),
+    ...newRecordInputs(db, 'company'),
+    ...createAnywayField('/companies'),
+  ];
   return layout(
     'New company',
     html`${pageHeader('New company')}

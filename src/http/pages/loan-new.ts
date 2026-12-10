@@ -4,6 +4,7 @@ import { PRODUCTS, labelOf } from '../../domain/vocab.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath, dealPath } from '../paths.ts';
+import { newRecordInputs } from './custom-details.ts';
 import { loanFormFields, termFields } from './loan-forms.ts';
 import { card, pageHeader } from './layout-widgets.ts';
 import { breadcrumb, money, summaryList } from './record-layout.ts';
@@ -61,7 +62,10 @@ export function loanNewPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtml 
     ? html`<p>${deal.name} is not won yet, so a loan cannot be booked from it.</p>`
     : '';
   const companyId = deal?.company_id ?? url.searchParams.get('companyId') ?? '';
-  const fields = loanFormFields(db, { borrower_company_id: companyId }, actor.id, true);
+  const fields = [
+    ...loanFormFields(db, { borrower_company_id: companyId }, actor.id, true),
+    ...newRecordInputs(db, 'loan'),
+  ];
   return layout(
     'New loan',
     html`${header}${card('Loan', html`${note}${postForm('/loans', 'Create loan', fields)}`)}`,
