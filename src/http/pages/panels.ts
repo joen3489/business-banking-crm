@@ -6,6 +6,7 @@ import { companyChangesPanel, contactChangesPanel, dealChangesPanel } from './re
 import { contactDealsPanel, dealContactsPanel } from './deal-contacts.ts';
 import { companyDealsPanel } from './deal-panels.ts';
 import { companyMembershipPanel, contactMembershipPanel } from './membership-panel.ts';
+import { upcomingMeetingsSection } from './calendar.ts';
 import { keyDatesSection } from './key-dates.ts';
 import { companyProspectPanel, contactProspectPanel } from './prospect-panel.ts';
 import { companyReferralPanel, dealReferralPanel } from './referral-panels.ts';
@@ -80,6 +81,7 @@ export const todaySections: TodaySection[] = [
   statTilesSection,
   overdueSection,
   dueTodaySection,
+  upcomingMeetingsSection,
   dealsAttentionSection,
   upcomingSection,
   keyDatesSection,

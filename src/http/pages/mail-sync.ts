@@ -13,6 +13,12 @@ const SKIP_LABELS: Record<string, string> = {
   no_contact: 'No matching contact',
   internal_only: 'Only credit union addresses',
   malformed: 'Messages Outlook sent in an unreadable form',
+  event_private: 'Meetings marked private or confidential',
+  event_crm_private: 'Meetings marked CRM private',
+  event_excluded: 'Meetings with an excluded address or domain',
+  event_sensitive: 'Meetings with account, routing or Social Security numbers',
+  event_internal: 'Meetings with only credit union attendees',
+  event_no_contact: 'Meetings with no matching contact',
 };
 
 export const SYNC_NOTICES: Record<string, string> = {
@@ -60,7 +66,7 @@ export function skipCard(db: DatabaseSync, connectionId: string, today: string):
   return card(
     'Left out in the last 14 days',
     html`<p>Counts only. Nothing about these messages is kept.</p>
-      ${table(['Reason', 'Messages'], rows, 'Nothing has been left out.', [2])}`,
+      ${table(['Reason', 'Count'], rows, 'Nothing has been left out.', [2])}`,
   );
 }
 

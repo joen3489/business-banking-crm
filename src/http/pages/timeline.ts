@@ -17,6 +17,7 @@ import { card, pill, words } from './layout-widgets.ts';
 import { subline } from './record-layout.ts';
 import type { RecordPanel } from './panels.ts';
 import { logForms } from './timeline-forms.ts';
+import { CANCELLED_COLUMN, isUpcomingMeeting, timelineList } from './calendar-timeline.ts';
 
 export type TimelineTarget = Partial<Record<LinkKey, string>>;
 export type TimelineOptions = {
@@ -44,6 +45,7 @@ export type TimelineRow = {
   hidden_reason: string | null;
   created_by: string;
   author: string | null;
+  cancelled: number;
 };
 
 export type LinkedRecord = {
@@ -157,7 +159,7 @@ function fetchRows(
   const limit = (options.limit ?? PAGE_SIZE) + 1;
   return db
     .prepare(
-      `SELECT a.*, u.display_name AS author FROM (${scope.sql}) s
+      `SELECT a.*, u.display_name AS author, ${CANCELLED_COLUMN} FROM (${scope.sql}) s
        JOIN activities a ON a.id = s.activity_id
        LEFT JOIN users u ON u.id = a.created_by
        WHERE a.hidden_at IS ${showHidden ? 'NOT NULL' : 'NULL'} ${after}
@@ -253,14 +255,15 @@ function itemHtml(row: TimelineRow, links: LinkedRecord[], context: ItemContext)
   const others = links.filter((link) => link.recordId !== context.current && link !== via);
   const linkList = others.map((link) => html`<a href="${link.path}">${link.label}</a> `);
   const hidden = row.hidden_at ? pill('Hidden', 'warn') : '';
-  return html`<li class="timeline-item">
+  const cancelled = row.cancelled ? pill('Cancelled', 'warn') : '';
+  return html`<li class="${row.cancelled ? 'timeline-item timeline-cancelled' : 'timeline-item'}">
     <span class="timeline-icon">${icon(KIND_ICONS[row.kind] ?? 'file')}</span>
     <div class="timeline-main">
       <div class="timeline-head">
         <a class="record-identity" href="${activityPath(row.id)}"
           >${row.subject ?? words(row.kind)}</a
         >
-        ${pill(words(row.kind))} ${hidden}
+        ${pill(words(row.kind))} ${hidden} ${cancelled}
         ${via ? html`<span class="timeline-via">via <a href="${via.path}">${via.name}</a></span>` : ''}
       </div>
       ${subline(metaText(row))} ${bodyBlock(row.body)}
@@ -351,13 +354,17 @@ export function timelineCard(
   const limit = options.limit ?? PAGE_SIZE;
   const found = pageEntries(db, key, id, options, view.mode);
   const shown = found.slice(0, limit);
-  const items = entryItems(db, shown, key, id);
+  const nowStamp = new Date().toISOString();
+  const soon = (entry: Entry) => entry.row !== undefined && isUpcomingMeeting(entry.row, nowStamp);
+  const upcoming = entryItems(db, shown.filter(soon).reverse(), key, id);
+  const past = entryItems(
+    db,
+    shown.filter((entry) => !soon(entry)),
+    key,
+    id,
+  );
   const empty = view.showHidden ? 'No hidden activity.' : 'No activity yet.';
-  const list = items.length
-    ? html`<ol class="timeline">
-        ${items}
-      </ol>`
-    : html`<p class="muted">${empty}</p>`;
+  const list = timelineList(upcoming, past, empty);
   const query = view.showHidden ? '&hidden=1' : `&show=${view.mode}`;
   const older = found.length > limit ? olderLink(base, shown[shown.length - 1]!, query) : '';
   const controls = [

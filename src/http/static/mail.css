@@ -22,3 +22,22 @@
 .outlook-rules li {
   margin-bottom: var(--space-2);
 }
+
+.timeline-heading {
+  margin: var(--space-3) 0 var(--space-2);
+  font-size: var(--text-sm, 0.875rem);
+  color: var(--muted);
+}
+
+.timeline-cancelled .record-identity {
+  text-decoration: line-through;
+}
+
+.timeline-cancelled {
+  opacity: 0.75;
+}
+
+.meeting-prep {
+  margin-left: auto;
+  white-space: nowrap;
+}

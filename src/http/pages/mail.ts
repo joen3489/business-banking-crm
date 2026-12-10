@@ -4,6 +4,8 @@ import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { card, listCard, pageHeader, pill, words } from './layout-widgets.ts';
 import type { Tone } from './layout-widgets.ts';
+import { calendarCard } from './calendar.ts';
+import type { CalendarState } from './calendar.ts';
 import { exclusionCard, skipCard, syncCard } from './mail-sync.ts';
 import { postForm, table } from './widgets.ts';
 
@@ -17,7 +19,7 @@ export type ConnectionView = {
   connected_at: string;
   last_success_at: string | null;
   last_error: string | null;
-};
+} & CalendarState;
 
 const STATUS_TONES: Record<string, Tone> = {
   active: 'good',
@@ -34,7 +36,8 @@ export function connectionFor(db: DatabaseSync, userId: string): ConnectionView 
   return db
     .prepare(
       `SELECT c.id, c.user_id, u.display_name, c.mailbox, c.status, c.paused_reason,
-              c.connected_at, c.last_success_at, c.last_error
+              c.connected_at, c.last_success_at, c.last_error, c.calendar_synced_at,
+              c.calendar_denied_at, c.calendar_error
        FROM mail_connections c JOIN users u ON u.id = c.user_id WHERE c.user_id = ?`,
     )
     .get(userId) as ConnectionView | undefined;
@@ -88,12 +91,17 @@ function buttons(connection: ConnectionView | undefined, available: boolean): Sa
   return html`<div class="actions">${connect} ${disconnect}</div>`;
 }
 
+function calendarSection(connection: ConnectionView | undefined, on: boolean): SafeHtml | '' {
+  return on && connection && connection.status !== 'disconnected' ? calendarCard(connection) : '';
+}
+
 /** The signed-in user's own connection and nobody else's. */
 export function outlookPage(
   db: DatabaseSync,
   actor: Actor,
   available: boolean,
   notice?: string,
+  calendar = false,
 ): SafeHtml {
   const connection = connectionFor(db, actor.id);
   const canConnect = actor.role !== 'analyst';
@@ -107,6 +115,7 @@ export function outlookPage(
     ${notice ? html`<p class="notice">${notice}</p>` : ''}
     ${card('Your connection', html`${state}${canConnect ? buttons(connection, available) : ''}`)}
     ${connection?.status === 'active' ? syncCard(canConnect && available) : ''}
+    ${calendarSection(connection, calendar)}
     ${connection ? skipCard(db, connection.id, new Date().toISOString().slice(0, 10)) : ''}
     ${exclusionCard(db, actor.id, canConnect)} ${card('What is logged', RULES)}`,
   );

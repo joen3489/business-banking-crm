@@ -7,6 +7,7 @@ import type { StoredMessageInput } from '../commands/mail-sync.ts';
 import { saveCursor } from '../commands/mail-store.ts';
 import { ReconnectNeededError, accessTokenFor } from './access-token.ts';
 import type { MailDeps } from './access-token.ts';
+import { calendarOn, syncCalendar } from '../calendar/sync.ts';
 import { FOLDERS, GraphGoneError, GraphThrottledError, firstDeltaUrl, readDelta } from './graph.ts';
 import type { DeltaPage, Folder, GraphAuth } from './graph.ts';
 
@@ -16,6 +17,8 @@ const LEASE_MS = 4 * 60 * 1000;
 export type SyncDeps = MailDeps & {
   /** The credit union's own email domains: never matched to contacts. */
   staffDomains: string[];
+  /** Calendar sync on; absent means `CRM_MS_CALENDAR=1` decides. */
+  calendar?: boolean;
   /** Tests set the clock. */
   clock?: () => Date;
 };
@@ -242,6 +245,10 @@ export async function syncConnection(
   const run: RunContext = { db, connectionId, leaseToken: lease.token, deps };
   try {
     await syncFolders(run);
+    if (calendarOn(deps)) {
+      extendLease(run);
+      await syncCalendar(db, connectionId, deps);
+    }
     record(run, { ok: true });
     return 'synced';
   } catch (error) {

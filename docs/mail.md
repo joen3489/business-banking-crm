@@ -1,6 +1,6 @@
 # Outlook connection
 
-Each banker connects their own mailbox once, through Microsoft Graph with delegated permissions. There is no tenant-wide mailbox access. Once connected, mail with known contacts is logged onto their timelines (sections below).
+Each banker connects their own mailbox once (calendar sync uses the same connection: see `docs/calendar.md`), through Microsoft Graph with delegated permissions. There is no tenant-wide mailbox access. Once connected, mail with known contacts is logged onto their timelines (sections below).
 
 ## Settings
 
@@ -75,3 +75,5 @@ Skips are kept as counts in `mail_skip_counts` by connection, day and reason: re
 - `POST /me/outlook/exclusions`, `POST /me/outlook/exclusions/:id/remove`.
 
 Logged email appears on contact, company and deal timelines like any activity, marked "Logged from Outlook".
+
+Meetings from the banker's calendar are logged the same way: `docs/calendar.md`. Their skip counts appear on the same page under `event_` reasons.

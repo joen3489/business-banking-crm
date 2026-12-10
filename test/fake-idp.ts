@@ -70,6 +70,8 @@ export class FakeIdp {
   /** Refresh tokens Microsoft still honours; a refresh answers with a new one when `rotate` is on. */
   validRefreshTokens = new Set<string>();
   rotate = true;
+  /** A scope the user has not agreed to: a refresh asking for it answers `consent_required`. */
+  refuseScope = '';
   lastRefreshScope = '';
   private issued = 0;
   private readonly codes = new Map<string, { idToken: string; challenge: string }>();
@@ -114,6 +116,9 @@ export class FakeIdp {
   private refresh(form: URLSearchParams): Response {
     const old = form.get('refresh_token') ?? '';
     this.lastRefreshScope = form.get('scope') ?? '';
+    if (this.refuseScope && this.lastRefreshScope.includes(this.refuseScope)) {
+      return Response.json({ error: 'consent_required' }, { status: 400 });
+    }
     if (!this.validRefreshTokens.has(old)) {
       return Response.json({ error: 'invalid_grant' }, { status: 400 });
     }

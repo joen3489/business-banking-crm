@@ -23,9 +23,26 @@ export function filesEnabled(
   return auth.mode === 'demo' || env.CRM_MS_FILES === '1';
 }
 
-/** What consent asks for: the mail scopes, plus OneDrive files only when the flag is on. */
+export const CALENDAR_SCOPE = 'Calendars.Read';
+
+/** Each optional permission, the flag that turns it on and the scope it adds: one line per feature. */
+const OPTIONAL_SCOPES: readonly (readonly [flag: string, scope: string])[] = [
+  ['CRM_MS_FILES', FILES_SCOPE],
+  ['CRM_MS_CALENDAR', CALENDAR_SCOPE],
+];
+
+/** True when calendar sync is on: `CRM_MS_CALENDAR=1`, or always in demo mode. */
+export function calendarEnabled(
+  auth: { mode: string },
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return auth.mode === 'demo' || env.CRM_MS_CALENDAR === '1';
+}
+
+/** What consent asks for: the mail scopes, plus each optional scope whose flag is on. */
 export function outlookScopes(env: Record<string, string | undefined> = process.env): string {
-  return env.CRM_MS_FILES === '1' ? `${OUTLOOK_SCOPES} ${FILES_SCOPE}` : OUTLOOK_SCOPES;
+  const extra = OPTIONAL_SCOPES.flatMap(([flag, scope]) => (env[flag] === '1' ? [scope] : []));
+  return [OUTLOOK_SCOPES, ...extra].join(' ');
 }
 
 export const CONSENT_CALLBACK_PATH = '/me/outlook/callback';

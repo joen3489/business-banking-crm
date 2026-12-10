@@ -1,0 +1,109 @@
+import type { DatabaseSync } from 'node:sqlite';
+import type { Actor } from '../../auth/actor.ts';
+import { html } from '../html.ts';
+import type { SafeHtml } from '../html.ts';
+import { card } from './layout-widgets.ts';
+import { emptyRow } from './record-layout.ts';
+import { linkedRecords, whenText } from './timeline.ts';
+import type { LinkedRecord } from './timeline.ts';
+
+const UPCOMING_DAYS = 7;
+const DAY_MS = 86_400_000;
+
+type MeetingRow = { activity_id: string; subject: string | null; start_at: string };
+
+/** The signed-in banker's own meetings: only rows of their own connection, never another banker's. */
+function ownMeetings(db: DatabaseSync, actor: Actor, from: Date): MeetingRow[] {
+  return db
+    .prepare(
+      `SELECT e.activity_id, a.subject, e.start_at
+       FROM calendar_events e
+       JOIN mail_connections c ON c.id = e.connection_id AND c.user_id = ?
+       JOIN activities a ON a.id = e.activity_id
+       WHERE e.cancelled = 0 AND a.hidden_at IS NULL AND e.start_at > ? AND e.start_at <= ?
+       ORDER BY e.start_at, e.id`,
+    )
+    .all(
+      actor.id,
+      from.toISOString(),
+      new Date(from.getTime() + UPCOMING_DAYS * DAY_MS).toISOString(),
+    ) as MeetingRow[];
+}
+
+function linkList(links: LinkedRecord[]): SafeHtml[] {
+  return links.map((link) => html`<a href="${link.path}">${link.name}</a> `);
+}
+
+function meetingRow(meeting: MeetingRow, links: LinkedRecord[]): SafeHtml {
+  const mine = links.filter((link) => link.activityId === meeting.activity_id);
+  const contacts = mine.filter((link) => link.key === 'contactId');
+  const deals = mine.filter((link) => link.key === 'dealId');
+  const prep = deals[0] ?? contacts[0];
+  return html`<li>
+    <span class="attention-text"
+      ><span class="attention-title">${meeting.subject ?? 'Meeting'}</span>
+      <div class="sub">
+        ${whenText(meeting.start_at)} ${linkList(contacts)} ${linkList(deals)}
+      </div></span
+    >
+    ${prep ? html`<a class="meeting-prep" href="${prep.path}">Prep</a>` : ''}
+  </li>`;
+}
+
+/** The banker's meetings in the next seven days. Drawn only once their calendar has synced. */
+export function upcomingMeetingsSection(db: DatabaseSync, actor: Actor): SafeHtml | '' {
+  const synced = db
+    .prepare('SELECT calendar_synced_at FROM mail_connections WHERE user_id = ?')
+    .get(actor.id) as { calendar_synced_at: string | null } | undefined;
+  if (!synced?.calendar_synced_at) {
+    return '';
+  }
+  const meetings = ownMeetings(db, actor, new Date());
+  if (!meetings.length) {
+    return emptyRow('Upcoming meetings: none in the next 7 days.');
+  }
+  const links = linkedRecords(
+    db,
+    meetings.map((meeting) => meeting.activity_id),
+  );
+  return card(
+    `Upcoming meetings (${meetings.length})`,
+    html`<ul class="attention">
+      ${meetings.map((meeting) => meetingRow(meeting, links))}
+    </ul>`,
+  );
+}
+
+export type CalendarState = {
+  connected_at: string;
+  calendar_synced_at: string | null;
+  calendar_denied_at: string | null;
+  calendar_error: string | null;
+};
+
+export const RECONNECT_CALENDAR = 'Reconnect Outlook to turn on calendar';
+
+/** What the connection page says about calendar, or nothing when calendar is not turned on. */
+export function calendarCard(state: CalendarState): SafeHtml {
+  const denied =
+    state.calendar_denied_at !== null && state.calendar_denied_at >= state.connected_at;
+  const status = denied
+    ? RECONNECT_CALENDAR
+    : state.calendar_synced_at
+      ? `Last read ${state.calendar_synced_at.slice(0, 16).replace('T', ' ')} UTC`
+      : 'Calendar is read with the next sync.';
+  const error =
+    !denied && state.calendar_error ? html`<p>Last error: ${state.calendar_error}</p>` : '';
+  return card(
+    'Calendar',
+    html`<p>${status}</p>
+      ${error}
+      <p>
+        Meetings from 30 days back to 60 days ahead are checked at every sync. A meeting with a
+        known contact becomes a meeting on their timeline (subject, time, place and who is
+        attending). Never stored: the invitation text, online-meeting links, meetings marked private
+        or confidential, meetings categorized "CRM private", and meetings with no matching contact
+        or only credit union attendees. The CRM cannot change your calendar.
+      </p>`,
+  );
+}

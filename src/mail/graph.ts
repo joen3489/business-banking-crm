@@ -102,21 +102,25 @@ async function isSyncStateGone(response: Response): Promise<boolean> {
   return body?.error?.code === 'SyncStateNotFound' || response.status === 410;
 }
 
-function requestOnce(auth: GraphAuth, url: string): Promise<Response> {
+function requestOnce(auth: GraphAuth, url: string, prefer: string): Promise<Response> {
   return auth.fetch(url, {
-    headers: { Authorization: `Bearer ${auth.accessToken}`, Prefer: PREFER },
+    headers: { Authorization: `Bearer ${auth.accessToken}`, Prefer: prefer },
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
 }
 
-async function getJson(auth: GraphAuth, url: string): Promise<Record<string, unknown>> {
+export async function getJson(
+  auth: GraphAuth,
+  url: string,
+  prefer = PREFER,
+): Promise<Record<string, unknown>> {
   if (!url.startsWith(`${GRAPH_ROOT}/`)) {
     throw new GraphHttpError(400);
   }
-  let response = await requestOnce(auth, url);
+  let response = await requestOnce(auth, url, prefer);
   if (response.status === 401) {
     auth.accessToken = await auth.renew();
-    response = await requestOnce(auth, url);
+    response = await requestOnce(auth, url, prefer);
   }
   if (response.status === 429 || response.status === 503) {
     throw new GraphThrottledError(retryAfterSeconds(response));

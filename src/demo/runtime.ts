@@ -68,6 +68,7 @@ export function demoSyncDeps(auth: AuthRuntime): SyncDeps {
     fetch: auth.fetch ?? demoMicrosoft.fetch,
     mailKey: auth.mailKey ?? DEMO_MAIL_KEY,
     staffDomains: auth.staffDomains ?? [DEMO_STAFF_DOMAIN],
+    calendar: true,
   };
 }
 

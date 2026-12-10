@@ -12,6 +12,7 @@ import { AppError } from '../errors.ts';
 import {
   CONSENT_COOKIE_PATH,
   beginConsent,
+  calendarEnabled,
   completeConsent,
   outlookAvailable,
 } from '../mail/consent.ts';
@@ -94,7 +95,15 @@ export const mailRoutes: Route[] = [
     pattern: '/me/outlook',
     handler: (context) => {
       const notice = SYNC_NOTICES[context.url.searchParams.get('sync') ?? ''];
-      return page(outlookPage(context.db, context.actor, outlookAvailable(context.auth), notice));
+      return page(
+        outlookPage(
+          context.db,
+          context.actor,
+          outlookAvailable(context.auth),
+          notice,
+          calendarEnabled(context.auth),
+        ),
+      );
     },
   },
   { method: 'POST', pattern: '/me/outlook/sync', access: 'writer', handler: syncRoute },

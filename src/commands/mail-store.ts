@@ -43,6 +43,9 @@ export type StoreContext = {
   staffDomains: string[];
 };
 
+/** What linking an activity to its contacts needs: shared with calendar sync. */
+export type LinkContext = Pick<StoreContext, 'db' | 'actor' | 'now'> & { related: AuditEntry[] };
+
 type PageState = StoreContext & {
   ownDomains: Set<string>;
   exclusions: Exclusions;
@@ -218,7 +221,7 @@ function insertMessage(state: PageState, message: StoredMessageInput): string {
 }
 
 function addLink(
-  state: PageState,
+  state: LinkContext,
   activityId: string,
   key: LinkKey,
   recordId: string | null,
@@ -245,7 +248,7 @@ function addLink(
   }
 }
 
-function linkContacts(state: PageState, activityId: string, contacts: string[]): void {
+export function linkContacts(state: LinkContext, activityId: string, contacts: string[]): void {
   for (const contactId of contacts) {
     addLink(state, activityId, 'contactId', contactId);
     for (const companyId of currentCompanies(state.db, contactId)) {

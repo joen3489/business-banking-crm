@@ -4,6 +4,7 @@ import type { Actor } from '../auth/actor.ts';
 import { AppError } from '../errors.ts';
 import { defineCommand } from './gateway.ts';
 import { ADMIN_ONLY, WRITERS, idField, reload, updateRow } from './shared.ts';
+import { calendarCommands } from './calendar.ts';
 import { mailExclusionCommands } from './mail-exclusions.ts';
 import { mailSyncCommands } from './mail-sync.ts';
 import type { Row } from './shared.ts';
@@ -146,4 +147,5 @@ export const mailCommands = {
   'mail.pause': mailPause,
   ...mailSyncCommands,
   ...mailExclusionCommands,
+  ...calendarCommands,
 };
