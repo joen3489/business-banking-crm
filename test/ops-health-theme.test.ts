@@ -76,6 +76,11 @@ test('a Light or Dark choice persists in a cookie and sets the page theme', asyn
     assert.ok(system.includes('data-theme="system"'));
     assert.ok(system.includes('aria-pressed="true"'));
 
+    const light = await (
+      await fetch(`${base}/`, { headers: { cookie: 'crm_theme=light' } })
+    ).text();
+    assert.ok(light.includes('data-theme="light"'));
+
     const reply = await postTheme(base, { theme: 'dark', returnTo: '/tasks' });
     assert.equal(reply.status, 303);
     assert.equal(reply.headers.get('location'), '/tasks');
@@ -86,10 +91,6 @@ test('a Light or Dark choice persists in a cookie and sets the page theme', asyn
     const dark = await (await fetch(`${base}/`, { headers: { cookie: 'crm_theme=dark' } })).text();
     assert.ok(dark.includes('<html lang="en" data-theme="dark">'));
     assert.ok(/value="dark"\s+aria-pressed="true"/.test(dark));
-    const light = await (
-      await fetch(`${base}/`, { headers: { cookie: 'crm_theme=light' } })
-    ).text();
-    assert.ok(light.includes('data-theme="light"'));
   });
 });
 

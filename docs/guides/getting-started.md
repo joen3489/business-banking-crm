@@ -26,7 +26,7 @@ In the demo, the sign-in page lists five sample users instead; pick one. Everyth
 - **Sidebar.** Today, Tasks and Key dates at the top. Then groups: Sales (Deals, Pipeline boards, Prospecting, Referral sources, My email templates), Relationships (Companies, Contacts, Members, Loans) and Insights (Reports). Managers and admins also see a Settings group. Click a group name to fold or open it. The number beside Tasks is your overdue tasks.
 - **Search.** The box at the top searches companies, contacts, deals and loans. Press Enter to see the results grouped by type.
 - **New.** The green button at the top opens a menu: Deal, Company, Contact, Task, Loan, Referral source. Analysts do not get it.
-- **Your name.** The menu at the top right holds your role, a Light, Dark or System theme choice, your Outlook connection and Sign out.
+- **Your name.** The menu at the top right holds your role, a Light, Dark or System theme choice (saved on your account, so it follows you to any browser), your Outlook connection and Sign out.
 - **Today.** The home page: your open deals, tasks, deals needing attention, upcoming meetings and key dates.
 
 ![Today for a banker: tiles, then overdue tasks](img/today-banker.png)

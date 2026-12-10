@@ -227,7 +227,22 @@ function methodItem(contact: ContactRow, method: MethodRow, writable: boolean): 
     ),
   });
   const remove = postForm(`${base}/remove`, 'Remove', [], method.version);
-  return html`<li>${method.value}${label} ${primary} ${makePrimary} ${edit} ${remove}</li>`;
+  const works = method.bounced_at
+    ? addDetails({
+        id: `works-${method.id}`,
+        summary: 'Email works again',
+        formAction: `${base}/email-works`,
+        body: postForm(
+          `${base}/email-works`,
+          'Clear the bounce flag',
+          [textField('Note', 'note', '', { required: true, max: 200 })],
+          method.version,
+        ),
+      })
+    : '';
+  return html`<li>
+    ${method.value}${label} ${primary} ${makePrimary} ${works} ${edit} ${remove}
+  </li>`;
 }
 
 function contactMethodsCard(db: DatabaseSync, actor: Actor, contact: ContactRow): SafeHtml {

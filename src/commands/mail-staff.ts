@@ -1,4 +1,6 @@
+import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
+import type { Actor } from '../auth/actor.ts';
 import { AppError } from '../errors.ts';
 import { mayUnlinkEmail } from '../mail/message-access.ts';
 import { defineCommand } from './gateway.ts';
@@ -8,30 +10,63 @@ import type { Row } from './shared.ts';
 type LinkRow = Record<string, string | null> & { id: string };
 type EmailActivity = Row & { mail_message_id: string | null };
 
+type Chosen = { link: LinkRow; extras: LinkRow[] };
+
+/** The link asked for plus the extra company and deal links ticked with it, each checked like a single unlink. */
+function chooseLinks(
+  db: DatabaseSync,
+  actor: Actor,
+  input: { id: string; linkId: string; alsoLinkIds: string[] },
+): Chosen {
+  const find = (linkId: string) =>
+    db
+      .prepare('SELECT * FROM activity_links WHERE id = ? AND activity_id = ?')
+      .get(linkId, input.id) as LinkRow | undefined;
+  const link = find(input.linkId);
+  if (!link) {
+    throw new AppError(404, 'Logged email not found');
+  }
+  const extras = [...new Set(input.alsoLinkIds)]
+    .filter((linkId) => linkId !== input.linkId)
+    .map((linkId) => {
+      const extra = find(linkId);
+      if (!extra || !(extra.company_id || extra.deal_id)) {
+        throw new AppError(404, 'Logged email not found');
+      }
+      return extra;
+    });
+  for (const each of [link, ...extras]) {
+    if (!mayUnlinkEmail(db, actor, input.id, each)) {
+      throw new AppError(403, 'Only the mailbox owner, the record owner or an admin can unlink');
+    }
+  }
+  return { link, extras };
+}
+
 /**
- * Takes a logged email off one record's timeline. The link goes; the message stays in the owner's
- * mailbox, and the stored copy stays for retention. When this was the only link, the logged
- * activity goes too. Allowed for admins, the banker whose mailbox holds the message and the owner
- * of the record. Audit rows carry ids only, never the subject or body.
+ * Takes a logged email off one record's timeline, and off the company and deal links ticked with
+ * it. The links go; the message stays in the owner's mailbox, and the stored copy stays for
+ * retention. When no link is left, the logged activity goes too. Every link must be one the actor
+ * may unlink: admins, the banker whose mailbox holds the message and the owner of the record.
+ * Audit rows carry ids only, never the subject or body.
  */
 export const mailUnlinkMessage = defineCommand({
-  schema: z.strictObject({ id: idField, linkId: idField }),
+  schema: z.strictObject({
+    id: idField,
+    linkId: idField,
+    alsoLinkIds: z.array(idField).max(50).default([]),
+  }),
   roles: WRITERS,
   handler: ({ db, actor, input }) => {
     const activity = requireRow<EmailActivity>(db, 'activities', input.id, 'Email');
-    const link = db
-      .prepare('SELECT * FROM activity_links WHERE id = ? AND activity_id = ?')
-      .get(input.linkId, input.id) as LinkRow | undefined;
-    if (!activity.mail_message_id || !link) {
+    if (!activity.mail_message_id) {
       throw new AppError(404, 'Logged email not found');
     }
-    if (!mayUnlinkEmail(db, actor, input.id, link)) {
-      throw new AppError(403, 'Only the mailbox owner, the record owner or an admin can unlink');
-    }
-    const others = db
-      .prepare('SELECT count(*) AS n FROM activity_links WHERE activity_id = ? AND id <> ?')
-      .get(input.id, input.linkId) as { n: number };
-    const removed = others.n === 0;
+    const { link, extras } = chooseLinks(db, actor, input);
+    const left = db
+      .prepare('SELECT count(*) AS n FROM activity_links WHERE activity_id = ?')
+      .get(input.id) as { n: number };
+    const removed = left.n === extras.length + 1;
     if (removed) {
       refuseIf(
         db,
@@ -41,7 +76,9 @@ export const mailUnlinkMessage = defineCommand({
         'This email belongs to a sequence send; hide it from timelines instead',
       );
     }
-    db.prepare('DELETE FROM activity_links WHERE id = ?').run(input.linkId);
+    for (const each of [link, ...extras]) {
+      db.prepare('DELETE FROM activity_links WHERE id = ?').run(each.id);
+    }
     if (removed) {
       db.prepare('DELETE FROM activities WHERE id = ?').run(input.id);
     }
@@ -51,13 +88,19 @@ export const mailUnlinkMessage = defineCommand({
       before: { id: input.id, version: activity.version, kind: 'email' },
       after: null,
     };
+    const extraEntries = extras.map((each) => ({
+      recordType: 'activity_link',
+      recordId: each.id,
+      before: each,
+      after: null,
+    }));
     return {
       recordType: 'activity_link',
       recordId: link.id,
       before: link,
       after: null,
       result: { id: input.id, version: activity.version, activityRemoved: removed },
-      related: removed ? [gone] : [],
+      related: [...extraEntries, ...(removed ? [gone] : [])],
     };
   },
 });

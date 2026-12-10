@@ -8,7 +8,7 @@ import type { SafeHtml } from '../html.ts';
 import { card } from './layout-widgets.ts';
 import { recordColumns, recordHeader, summaryList } from './record-layout.ts';
 import { activityPath, whenText } from './timeline.ts';
-import { postForm, table } from './widgets.ts';
+import { table } from './widgets.ts';
 
 export function storedMessagePath(activityId: string): string {
   return `${activityPath(activityId)}/message`;
@@ -89,13 +89,8 @@ function unlinkForm(
   if (!linkId || !link || !mayUnlinkEmail(db, actor, activityId, link)) {
     return '';
   }
-  return postForm(
-    activityPath(activityId, `/links/${encodeURIComponent(linkId)}/unlink-email`),
-    'Unlink from this record',
-    [],
-    undefined,
-    { confirm: true, variant: 'secondary' },
-  );
+  const href = activityPath(activityId, `/links/${encodeURIComponent(linkId)}/unlink-email`);
+  return html`<a class="button secondary" href="${href}">Unlink from this record</a>`;
 }
 
 type EmailRow = { id: string; kind: string; origin: string };

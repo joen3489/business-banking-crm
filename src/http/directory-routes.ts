@@ -166,6 +166,10 @@ export const directoryRoutes: Route[] = [
     childAction('contactMethod.makePrimary', {}, CONTACT_METHOD),
   ),
   post(
+    '/contacts/:id/methods/:child/email-works',
+    childAction('contactMethod.clearBounce', { note: 'text' }, CONTACT_METHOD),
+  ),
+  post(
     '/contacts/:id/methods/:child/remove',
     childAction('contactMethod.remove', {}, CONTACT_METHOD),
   ),

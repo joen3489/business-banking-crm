@@ -1,3 +1,6 @@
+import { randomUUID } from 'node:crypto';
+import type { DatabaseSync } from 'node:sqlite';
+import { runCommand } from '../commands/index.ts';
 import { cookieHeader, cookiesAreSecure } from '../auth/cookies.ts';
 import { readCookie } from '../auth/sessions.ts';
 import type { CurrentSession } from '../auth/sessions.ts';
@@ -24,6 +27,33 @@ function isThemeChoice(value: unknown): value is ThemeChoice {
 export function themeOf(cookieHeaderValue: string | undefined): ThemeChoice {
   const value = readCookie(cookieHeaderValue, THEME_COOKIE);
   return isThemeChoice(value) ? value : 'system';
+}
+
+/**
+ * The theme to show: the account's saved choice when it has one, else the cookie (which also serves
+ * the sign-in page). A cookie set before the account saved anything is adopted by the first save.
+ */
+export function themeFor(
+  db: DatabaseSync,
+  session: CurrentSession | null,
+  cookieHeaderValue: string | undefined,
+): ThemeChoice {
+  return accountTheme(db, session) ?? themeOf(cookieHeaderValue);
+}
+
+/** The account's saved choice; a database that cannot answer never stops a page. */
+function accountTheme(db: DatabaseSync, session: CurrentSession | null): ThemeChoice | null {
+  if (!session) {
+    return null;
+  }
+  try {
+    const row = db
+      .prepare('SELECT theme FROM user_preferences WHERE user_id = ?')
+      .get(session.actor.id) as { theme: string } | undefined;
+    return row && isThemeChoice(row.theme) ? row.theme : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Sets the page's theme attribute. System leaves it alone, so the browser's setting decides. */
@@ -65,6 +95,13 @@ async function setThemeRoute(context: RouteContext): Promise<RouteResult> {
   const choice = form.get('theme');
   if (!isThemeChoice(choice)) {
     throw new AppError(400, 'Choose Light, Dark or System');
+  }
+  if (context.session) {
+    runCommand(context.db, context.actor, {
+      command: 'user.setTheme',
+      idempotencyKey: randomUUID(),
+      input: { theme: choice },
+    });
   }
   const cookie = cookieHeader(THEME_COOKIE, choice, {
     path: '/',

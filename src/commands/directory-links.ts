@@ -6,6 +6,7 @@ import { isEmail, normalizeEmail, normalizePhone } from '../domain/normalize.ts'
 import { defineCommand } from './gateway.ts';
 import type { AuditEntry } from './gateway.ts';
 import { nullable } from './directory-shared.ts';
+import { contactMethodClearBounce } from './method-bounce.ts';
 import {
   idField,
   insertRow,
@@ -237,6 +238,7 @@ export const directoryLinkCommands = {
   'contactMethod.update': contactMethodUpdate,
   'contactMethod.remove': contactMethodRemove,
   'contactMethod.makePrimary': contactMethodMakePrimary,
+  'contactMethod.clearBounce': contactMethodClearBounce,
   'companyContact.add': companyContactAdd,
   'companyContact.end': companyContactEnd,
   'companyContact.update': companyContactUpdate,

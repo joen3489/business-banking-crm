@@ -17,6 +17,7 @@ import {
   deltaPage,
   graphMessage,
 } from './fake-graph.ts';
+import { addCompany } from './deal-helpers.ts';
 import { ENTRA } from './fake-idp.ts';
 import { makeDeal } from './vendor-helpers.ts';
 import {
@@ -278,4 +279,71 @@ test('a second mailbox seeing an email does not restore a deal link staff remove
       .get(activity, deal),
     undefined,
   );
+});
+
+function addCompanyLink(env: Env, companyId: string): string {
+  const id = randomUUID();
+  env.db
+    .prepare(
+      `INSERT INTO activity_links (id, activity_id, company_id, link_source, created_by, created_at)
+       VALUES (?, ?, ?, 'system', ?, '2026-01-01T00:00:00Z')`,
+    )
+    .run(id, env.activity, companyId, BANKER.id);
+  return id;
+}
+
+test('unlinking can take the company link that came with it, in one command', async () => {
+  const env = await loggedEmail();
+  const companyLink = addCompanyLink(env, addCompany(env.db, 'Acme Bakery LLC'));
+  await asActor(env.db, BANKER, async (get) => {
+    const page = await get(`/activities/${env.activity}/links/${env.linkId}/unlink-email`);
+    assert.equal(page.status, 200);
+    assert.match(page.text, /Company: Acme Bakery LLC/);
+    assert.match(page.text, new RegExp(`name="alsoLinkIds" value="${companyLink}"`));
+  });
+  run(env.db, BANKER, 'mail.unlinkMessage', {
+    id: env.activity,
+    linkId: env.linkId,
+    alsoLinkIds: [companyLink],
+  });
+  assert.equal(count(env.db, 'activity_links'), 0);
+  assert.equal(count(env.db, 'activities'), 0);
+  const audit = env.db
+    .prepare("SELECT count(*) AS n FROM audit_log WHERE record_type = 'activity_link'")
+    .get() as { n: number };
+  assert.equal(audit.n, 2);
+});
+
+test('unlinking one link leaves the others when none are ticked', async () => {
+  const env = await loggedEmail();
+  addCompanyLink(env, addCompany(env.db, 'Acme Bakery LLC'));
+  run(env.db, BANKER, 'mail.unlinkMessage', { id: env.activity, linkId: env.linkId });
+  assert.equal(count(env.db, 'activity_links'), 1);
+  assert.equal(count(env.db, 'activities'), 1);
+});
+
+test('another banker is refused the extra links, and nothing changes', async () => {
+  const env = await loggedEmail();
+  const companyLink = addCompanyLink(env, addCompany(env.db, 'Acme Bakery LLC'));
+  run(env.db, ADMIN, 'contact.setOwner', { id: env.contact, ownerId: OTHER_BANKER.id }, 1);
+  const attempt = (alsoLinkIds: string[]) => () =>
+    run(env.db, OTHER_BANKER, 'mail.unlinkMessage', {
+      id: env.activity,
+      linkId: env.linkId,
+      alsoLinkIds,
+    });
+  assert.equal(statusOf(attempt([companyLink])), 403);
+  assert.equal(count(env.db, 'activity_links'), 2);
+  assert.equal(statusOf(attempt([randomUUID()])), 404);
+  await asActor(env.db, OTHER_BANKER, async (get) => {
+    const page = await get(`/activities/${env.activity}/links/${env.linkId}/unlink-email`);
+    assert.equal(page.status, 200);
+    assert.doesNotMatch(page.text, /Acme Bakery/);
+  });
+  await asActor(env.db, ANALYST, async (get) => {
+    assert.equal(
+      (await get(`/activities/${env.activity}/links/${env.linkId}/unlink-email`)).status,
+      403,
+    );
+  });
 });

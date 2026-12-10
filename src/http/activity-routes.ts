@@ -2,6 +2,7 @@ import { MANAGERS } from '../commands/shared.ts';
 import { page, readForm, redirect, runForm } from './forms.ts';
 import type { FieldSpec } from './forms.ts';
 import { storedMessagePage } from './pages/mail-message.ts';
+import { unlinkEmailPage } from './pages/mail-unlink.ts';
 import { activityPage } from './pages/activity.ts';
 import { activitiesPage } from './pages/activity-list.ts';
 import { activityPath, linkedRecords } from './pages/timeline.ts';
@@ -67,7 +68,13 @@ async function unlinkEmail(context: RouteContext) {
   const back = linkedRecords(context.db, [id]).find(
     (link) => link.linkId === context.params.linkId,
   );
-  await runForm(context, 'mail.unlinkMessage', {}, { id, linkId: context.params.linkId });
+  const form = await readForm(context);
+  await runForm(
+    context,
+    'mail.unlinkMessage',
+    {},
+    { id, linkId: context.params.linkId, alsoLinkIds: form.getAll('alsoLinkIds') },
+  );
   return redirect(back ? `${back.path}#timeline` : '/');
 }
 
@@ -107,6 +114,13 @@ export const activityRoutes: Route[] = [
     handler: activityAction('activity.unlink', {}, (context) => ({
       linkId: context.params.linkId,
     })),
+  },
+  {
+    method: 'GET',
+    pattern: '/activities/:id/links/:linkId/unlink-email',
+    access: 'writer',
+    handler: (context) =>
+      page(unlinkEmailPage(context.db, context.actor, context.params.id!, context.params.linkId!)),
   },
   {
     method: 'POST',
