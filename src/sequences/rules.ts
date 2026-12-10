@@ -59,13 +59,25 @@ function contactHasAddress(db: DatabaseSync, enrollment: EnrollmentRow): boolean
   );
 }
 
+/** The address is flagged as bouncing on the contact. */
+function isBouncing(db: DatabaseSync, enrollment: EnrollmentRow): boolean {
+  return (
+    db
+      .prepare(
+        `SELECT 1 FROM contact_methods
+         WHERE contact_id = ? AND kind = 'email' AND value_normalized = ? AND bounced_at IS NOT NULL`,
+      )
+      .get(enrollment.contact_id, enrollment.email) !== undefined
+  );
+}
+
 /** A logged message from the contact's address after the enrollment began. */
 function hasReplied(db: DatabaseSync, enrollment: EnrollmentRow): boolean {
   return (
     db
       .prepare(
         `SELECT 1 FROM mail_messages m
-         WHERE lower(m.from_address) = ? AND m.sent_at > ?
+         WHERE lower(m.from_address) = ? AND m.sent_at > ? AND m.auto_reply = 0
            AND EXISTS (SELECT 1 FROM activities a WHERE a.mail_message_id = m.id)`,
       )
       .get(enrollment.email, enrollment.started_at) !== undefined
@@ -106,6 +118,9 @@ export function stopReasonFor(
   const excluded = isExcluded(loadExclusions(db, enrollment.enrolled_by), [enrollment.email]);
   if (excluded || !contactHasAddress(db, enrollment)) {
     return 'no_email';
+  }
+  if (isBouncing(db, enrollment)) {
+    return 'bounced';
   }
   if (hasMeeting(db, enrollment)) {
     return 'meeting';

@@ -11,6 +11,7 @@ const SKIP_LABELS: Record<string, string> = {
   excluded: 'Excluded address or domain',
   sensitive: 'Account, routing, Social Security or birth date',
   no_contact: 'No matching contact',
+  bounce: 'Delivery failure reports',
   internal_only: 'Only credit union addresses',
   malformed: 'Messages Outlook sent in an unreadable form',
   event_private: 'Meetings marked private or confidential',

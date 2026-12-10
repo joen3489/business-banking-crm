@@ -164,6 +164,8 @@ Journeys:
 - The OneDrive link opens only for people who already have access to the file. Nothing is shared by inserting it.
 - Your own templates are on **My email templates** in the sidebar. Shared ones are kept by managers.
 
+A delivery failure report for a sequence email stops that enrollment ("Stopped: bounced") and puts an "Email bounced" warning on the contact's address. Enrolling that contact is skipped until the address is replaced. An out-of-office reply shows on the timeline as "Out of office reply" and does not stop the sequence.
+
 Sequences: see [sequences](../sequences.md).
 
 **Mail logged from Outlook.** The search box at the top of every page finds companies, contacts, deals and loans. On a timeline entry logged from your Outlook you can click **View message** to read the stored subject, text and people on it (only you and administrators can). If it landed on the wrong record, click **Unlink from this record** and confirm; the email stays in your Outlook, and if that was its only record it leaves the CRM timeline entirely. The owner of the record can unlink it too. If your Outlook connection is paused, the notice on **Outlook connection** says why.

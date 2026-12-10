@@ -8,9 +8,11 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../auth/actor.ts';
 import { insertActivity } from '../commands/activity-store.ts';
 import { runCommand } from '../commands/index.ts';
+import { recordBounce } from '../commands/mail-inbound.ts';
+import { findBouncedSend } from '../sequences/inbound.ts';
 import { mergeTemplate } from '../sequences/plan.ts';
 import { sweepStops } from '../sequences/runner.ts';
-import { nextSendAt } from '../sequences/schedule.ts';
+import { nextSendAt, sendRuleOf } from '../sequences/schedule.ts';
 
 const HOUR_MS = 3_600_000;
 const STEPS: readonly [template: string, delay: number][] = [
@@ -45,12 +47,22 @@ function storeMessage(
   from: string,
   to: string,
   text: [string, string],
+  autoReply = false,
 ) {
   const id = randomUUID();
   db.prepare(
-    `INSERT INTO mail_messages (id, internet_message_id, sent_at, from_address, subject, body_text, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-  ).run(id, `<demo-seq-${id}@mail.cu-demo.test>`, at, from, text[0], text[1], at);
+    `INSERT INTO mail_messages (id, internet_message_id, sent_at, from_address, subject, body_text, created_at, auto_reply)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    id,
+    `<demo-seq-${id}@mail.cu-demo.test>`,
+    at,
+    from,
+    text[0],
+    text[1],
+    at,
+    autoReply ? 1 : 0,
+  );
   db.prepare("INSERT INTO mail_recipients (message_id, address, role) VALUES (?, ?, 'to')").run(
     id,
     to,
@@ -79,12 +91,7 @@ function secondStepDue(db: DatabaseSync, sequenceId: string, startedAt: Date): s
       'SELECT delay_business_days AS d FROM sequence_steps WHERE sequence_id = ? AND position = 2',
     )
     .get(sequenceId) as { d: number };
-  const rule = {
-    start: sequence.send_window_start,
-    end: sequence.send_window_end,
-    businessDaysOnly: true,
-  };
-  return nextSendAt(startedAt, next.d, rule);
+  return nextSendAt(startedAt, next.d, sendRuleOf(db, { ...sequence, business_days_only: 1 }));
 }
 
 function insertEnrollment(
@@ -174,6 +181,49 @@ function seedReply(seeding: Seeding, contactId: string, mailbox: string): void {
   });
 }
 
+/** The second broker's automatic out-of-office reply: a timeline note, and the enrollment stays active. */
+function seedOutOfOffice(seeding: Seeding, contactId: string, mailbox: string): void {
+  const { db, banker, startedAt } = seeding;
+  const at = new Date(startedAt.getTime() + 2 * HOUR_MS).toISOString();
+  const messageId = storeMessage(
+    db,
+    at,
+    addressOf(db, contactId),
+    mailbox,
+    ['Automatic reply: Introduction from Priya Nair, business banking', ''],
+    true,
+  );
+  insertActivity(db, banker, at, {
+    kind: 'email',
+    occurredAt: at,
+    subject: 'Out of office reply',
+    direction: 'inbound',
+    origin: 'outlook',
+    linkSource: 'participant',
+    mailMessageId: messageId,
+    targets: { contactId },
+  });
+}
+
+/** The third broker's address bounced: the same detection the mail sync runs stops the enrollment. */
+function seedBounce(seeding: Seeding, contactId: string): void {
+  const { db, banker, startedAt } = seeding;
+  const sent = db
+    .prepare(
+      `SELECT s.internet_message_id AS id FROM sequence_sends s
+       JOIN sequence_enrollments e ON e.id = s.enrollment_id WHERE e.contact_id = ?`,
+    )
+    .get(contactId) as { id: string };
+  const hit = findBouncedSend(db, banker.id, {
+    from: { address: 'mailer-daemon@mail.cu-demo.test' },
+    subject: 'Undeliverable: Introduction from Priya Nair, business banking',
+    body: '',
+    headers: { 'in-reply-to': sent.id },
+  });
+  const at = new Date(startedAt.getTime() + HOUR_MS).toISOString();
+  recordBounce({ db, actor: banker, now: at, related: [] }, hit!);
+}
+
 export function seedSequences(
   db: DatabaseSync,
   manager: Actor,
@@ -199,5 +249,7 @@ export function seedSequences(
   };
   const mailbox = brokerContactIds.map((contactId) => seedFirstSend(seeding, contactId));
   seedReply(seeding, brokerContactIds[0]!, mailbox[0]!);
+  seedOutOfOffice(seeding, brokerContactIds[1]!, mailbox[1]!);
+  seedBounce(seeding, brokerContactIds[2]!);
   sweepStops(db);
 }

@@ -85,6 +85,16 @@ function primaryEmail(db: DatabaseSync, contactId: string): string | null {
   return row?.email ?? null;
 }
 
+function isBouncing(db: DatabaseSync, contactId: string, email: string): boolean {
+  const row = db
+    .prepare(
+      `SELECT 1 FROM contact_methods
+       WHERE contact_id = ? AND kind = 'email' AND value_normalized = ? AND bounced_at IS NOT NULL`,
+    )
+    .get(contactId, email);
+  return row !== undefined;
+}
+
 function skipReason(
   db: DatabaseSync,
   sequenceId: string,
@@ -97,6 +107,9 @@ function skipReason(
   }
   if (!email) {
     return 'No email address';
+  }
+  if (isBouncing(db, contact.id, email)) {
+    return 'Email bounced';
   }
   if (isExcluded(loadExclusions(db, sender.id), [email])) {
     return 'Address is on your exclusion list';

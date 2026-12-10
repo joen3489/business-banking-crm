@@ -13,7 +13,7 @@ import { sensitiveReason } from '../mail/sensitive.ts';
 import { mergeTemplate } from './plan.ts';
 import { nextStepOf, stopReasonFor } from './rules.ts';
 import type { EnrollmentRow, StepRow } from './rules.ts';
-import { inSendWindow, localDay } from './schedule.ts';
+import { inSendWindow, localDay, sendRuleOf } from './schedule.ts';
 
 export type SequenceDeps = MailDeps & {
   /** Tests set the clock. */
@@ -64,7 +64,7 @@ export function sweepStops(db: DatabaseSync, now: Date = new Date()): number {
   for (const enrollment of open) {
     const step = nextStepOf(db, enrollment);
     const reason = stopReasonFor(db, enrollment, step ? step.stop_on_reply === 1 : true);
-    if (reason && reason !== 'bounced') {
+    if (reason) {
       stopWith(context, enrollment.id, reason);
     }
   }
@@ -221,11 +221,7 @@ function loadDue(context: Context, enrollment: EnrollmentRow): Due | null {
 
 function withinLimits(context: Context, due: Due): boolean {
   const { sequence, enrollment } = due;
-  const rule = {
-    start: sequence.send_window_start,
-    end: sequence.send_window_end,
-    businessDaysOnly: sequence.business_days_only === 1,
-  };
+  const rule = sendRuleOf(context.db, sequence);
   const zone = context.deps.timeZone ?? configuredTimeZone();
   return (
     inSendWindow(context.now, rule, zone) &&

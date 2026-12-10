@@ -1,0 +1,129 @@
+import type { DatabaseSync } from 'node:sqlite';
+
+/** What a stored message needs for the checks: its sender, subject, body and the few headers kept. */
+export type InboundMessage = {
+  from: { address: string } | null;
+  subject: string;
+  body: string;
+  headers: Record<string, string>;
+};
+
+export type InboundKind = 'bounce' | 'auto_reply' | 'normal';
+
+const BOUNCE_SENDERS = new Set(['mailer-daemon', 'postmaster']);
+const BOUNCE_SUBJECTS = [
+  'undeliverable:',
+  'delivery status notification (failure)',
+  'mail delivery failed',
+];
+const AUTO_SUBJECTS = ['automatic reply:', 'out of office:', 'auto:'];
+
+/** The header names kept from Graph: only what these checks read. */
+export const KEPT_HEADERS = [
+  'in-reply-to',
+  'references',
+  'auto-submitted',
+  'x-auto-response-suppress',
+  'precedence',
+  'x-failed-recipients',
+  'content-type',
+] as const;
+
+const startsWithAny = (text: string, prefixes: string[]): boolean =>
+  prefixes.some((prefix) => text.startsWith(prefix));
+
+function isBounce(message: InboundMessage): boolean {
+  const local = (message.from?.address ?? '').split('@')[0]?.toLowerCase() ?? '';
+  const subject = message.subject.trim().toLowerCase();
+  const report = (message.headers['content-type'] ?? '').toLowerCase().includes('delivery-status');
+  return (
+    BOUNCE_SENDERS.has(local) ||
+    startsWithAny(subject, BOUNCE_SUBJECTS) ||
+    report ||
+    'x-failed-recipients' in message.headers
+  );
+}
+
+function isAutoReply(message: InboundMessage): boolean {
+  const { headers } = message;
+  const submitted = headers['auto-submitted']?.trim().toLowerCase();
+  const precedence = headers.precedence?.trim().toLowerCase();
+  return (
+    (submitted !== undefined && submitted !== 'no') ||
+    'x-auto-response-suppress' in headers ||
+    precedence === 'auto_reply' ||
+    startsWithAny(message.subject.trim().toLowerCase(), AUTO_SUBJECTS)
+  );
+}
+
+/** Deterministic: a non-delivery report, an automatic reply (out of office), or ordinary mail. */
+export function classifyInbound(message: InboundMessage): InboundKind {
+  if (isBounce(message)) {
+    return 'bounce';
+  }
+  return isAutoReply(message) ? 'auto_reply' : 'normal';
+}
+
+export type BouncedSend = { enrollmentId: string; contactId: string; email: string; open: boolean };
+
+type EnrollmentHit = { id: string; contact_id: string; email: string; status: string };
+
+const toHit = (row: EnrollmentHit): BouncedSend => ({
+  enrollmentId: row.id,
+  contactId: row.contact_id,
+  email: row.email,
+  open: row.status === 'active' || row.status === 'paused',
+});
+
+/** Message ids a header names, with and without angle brackets. */
+function referencedIds(message: InboundMessage): string[] {
+  const text = `${message.headers['in-reply-to'] ?? ''} ${message.headers.references ?? ''}`;
+  return text
+    .split(/\s+/)
+    .filter(Boolean)
+    .flatMap((id) => {
+      const bare = id.replace(/^<|>$/g, '');
+      return [bare, `<${bare}>`];
+    });
+}
+
+function byReference(db: DatabaseSync, userId: string, ids: string[]): BouncedSend | null {
+  if (ids.length === 0) {
+    return null;
+  }
+  const marks = ids.map(() => '?').join(', ');
+  const row = db
+    .prepare(
+      `SELECT e.id, e.contact_id, e.email, e.status FROM sequence_sends s
+       JOIN sequence_enrollments e ON e.id = s.enrollment_id
+       WHERE e.enrolled_by = ? AND s.internet_message_id IN (${marks})
+       ORDER BY s.sent_at DESC LIMIT 1`,
+    )
+    .get(userId, ...ids) as EnrollmentHit | undefined;
+  return row ? toHit(row) : null;
+}
+
+function byRecipient(db: DatabaseSync, userId: string, body: string): BouncedSend | null {
+  const text = body.toLowerCase();
+  const open = db
+    .prepare(
+      `SELECT id, contact_id, email, status FROM sequence_enrollments
+       WHERE enrolled_by = ? AND status IN ('active', 'paused') ORDER BY started_at, id`,
+    )
+    .all(userId) as EnrollmentHit[];
+  const hit = open.find((row) => text.includes(row.email));
+  return hit ? toHit(hit) : null;
+}
+
+/**
+ * The sequence send a non-delivery report is about, among this banker's own enrollments only: a
+ * header naming a stored sent message id, else the address of an open enrollment in the report body.
+ * Null when it references nothing of ours.
+ */
+export function findBouncedSend(
+  db: DatabaseSync,
+  userId: string,
+  message: InboundMessage,
+): BouncedSend | null {
+  return byReference(db, userId, referencedIds(message)) ?? byRecipient(db, userId, message.body);
+}

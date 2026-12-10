@@ -6,6 +6,7 @@ import { sendEnabled } from '../mail/consent.ts';
 import { SENDER_MESSAGES, viewerSender } from '../microsoft/send.ts';
 import { page, readForm, redirect, runForm } from './forms.ts';
 import type { FieldSpec } from './forms.ts';
+import { holidaysPage } from './pages/holidays.ts';
 import { enrollPreviewPage } from './pages/sequence-enroll.ts';
 import { entryFilters, listEntries } from './pages/prospect-data.ts';
 import { viewableList } from './pages/prospect-list.ts';
@@ -166,7 +167,32 @@ function listRoutes(base: string, scope: 'shared' | 'personal', access: Access):
   ];
 }
 
+function holidayPost(pattern: string, command: string, spec: FieldSpec, withId: boolean): Route {
+  return {
+    method: 'POST',
+    pattern,
+    access: 'admin',
+    handler: async (context) => {
+      await runForm(context, command, spec, withId ? { id: context.params.id } : {});
+      return redirect('/admin/holidays');
+    },
+  };
+}
+
+const holidayRoutes: Route[] = [
+  {
+    method: 'GET',
+    pattern: '/admin/holidays',
+    access: 'admin',
+    handler: (context) => page(holidaysPage(context.db, configuredToday())),
+  },
+  holidayPost('/admin/holidays', 'holiday.add', { date: 'text', name: 'text' }, false),
+  holidayPost('/admin/holidays/federal', 'holiday.addFederal', { year: 'int' }, false),
+  holidayPost('/admin/holidays/:id/remove', 'holiday.remove', {}, true),
+];
+
 export const sequenceRoutes: Route[] = [
+  ...holidayRoutes,
   ...listRoutes('/sequences', 'personal', 'writer'),
   ...listRoutes('/admin/sequences', 'shared', 'manager'),
   post('/sequences/enroll/preview', previewRoute),

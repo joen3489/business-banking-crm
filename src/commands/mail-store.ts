@@ -12,6 +12,8 @@ import {
 } from '../mail/match.ts';
 import type { Exclusions } from '../mail/match.ts';
 import { sensitiveReason } from '../mail/sensitive.ts';
+import { classifyInbound, findBouncedSend } from '../sequences/inbound.ts';
+import { recordBounce } from './mail-inbound.ts';
 import { insertActivity, linkActivity } from './activity-store.ts';
 import type { LinkKey } from './activity-store.ts';
 import type { AuditEntry } from './gateway.ts';
@@ -26,7 +28,8 @@ export type SkipReason =
   | 'sensitive'
   | 'no_contact'
   | 'internal_only'
-  | 'malformed';
+  | 'malformed'
+  | 'bounce';
 
 export const PRIVATE_CATEGORY = 'crm private';
 const EXCERPT_CHARS = 20_000;
@@ -144,7 +147,7 @@ function hideLogged(state: PageState, message: StoredMessageInput): void {
   });
 }
 
-type Decision = { skip: SkipReason } | { contacts: string[] };
+type Decision = { skip: SkipReason } | { contacts: string[]; auto: boolean };
 
 function decide(state: PageState, message: StoredMessageInput): Decision {
   if (message.isDraft) {
@@ -168,7 +171,22 @@ function decide(state: PageState, message: StoredMessageInput): Decision {
     return { skip: 'internal_only' };
   }
   const contacts = matchContacts(state.db, addresses);
-  return contacts.length ? { contacts } : { skip: 'no_contact' };
+  return contacts.length
+    ? { contacts, auto: state.folder === 'inbox' && classifyInbound(message) === 'auto_reply' }
+    : { skip: 'no_contact' };
+}
+
+/** A non-delivery report in the inbox: never stored; it stops the sequence send it is about. */
+function screenBounce(state: PageState, message: StoredMessageInput): Decision | null {
+  const ordinary = message.isDraft || message.isInvitation || isPrivate(message);
+  if (ordinary || state.folder !== 'inbox' || classifyInbound(message) !== 'bounce') {
+    return null;
+  }
+  const hit = findBouncedSend(state.db, state.userId, message);
+  if (hit) {
+    recordBounce(state, hit);
+  }
+  return { skip: 'bounce' };
 }
 
 function existingMessageId(state: PageState, message: StoredMessageInput): string | undefined {
@@ -183,14 +201,14 @@ function existingMessageId(state: PageState, message: StoredMessageInput): strin
   return row?.id;
 }
 
-function insertMessage(state: PageState, message: StoredMessageInput): string {
+function insertMessage(state: PageState, message: StoredMessageInput, auto = false): string {
   const { db } = state;
   const id = randomUUID();
   db.prepare(
     `INSERT INTO mail_messages
        (id, internet_message_id, conversation_id, sent_at, from_address, from_name, subject,
-        body_text, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        body_text, created_at, auto_reply)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     id,
     message.internetMessageId,
@@ -199,8 +217,9 @@ function insertMessage(state: PageState, message: StoredMessageInput): string {
     message.from?.address ?? '',
     message.from?.name ?? null,
     message.subject,
-    message.body,
+    auto ? '' : message.body,
     state.now,
+    auto ? 1 : 0,
   );
   const recipient = db.prepare(
     'INSERT OR IGNORE INTO mail_recipients (message_id, address, name, role) VALUES (?, ?, ?, ?)',
@@ -258,14 +277,20 @@ export function linkContacts(state: LinkContext, activityId: string, contacts: s
   }
 }
 
-function newActivity(state: PageState, message: StoredMessageInput, contacts: string[]): string {
-  const messageId = insertMessage(state, message);
+/** An out-of-office reply is a timeline entry only: its text is not kept and it never counts as a reply. */
+function newActivity(
+  state: PageState,
+  message: StoredMessageInput,
+  contacts: string[],
+  auto: boolean,
+): string {
+  const messageId = insertMessage(state, message, auto);
   const outbound = state.folder === 'sentitems';
   const activityId = insertActivity(state.db, state.actor, state.now, {
     kind: 'email',
     occurredAt: outbound ? message.sentAt : message.receivedAt,
-    subject: message.subject,
-    body: message.body.slice(0, EXCERPT_CHARS),
+    subject: auto ? 'Out of office reply' : message.subject,
+    body: auto ? null : message.body.slice(0, EXCERPT_CHARS),
     direction: outbound ? 'outbound' : 'inbound',
     origin: 'outlook',
     linkSource: 'participant',
@@ -282,9 +307,14 @@ function newActivity(state: PageState, message: StoredMessageInput, contacts: st
 }
 
 /** Stores a matched message once, however many mailboxes saw it; each mailbox adds its sighting. */
-function storeMatched(state: PageState, message: StoredMessageInput, contacts: string[]): boolean {
+function storeMatched(
+  state: PageState,
+  message: StoredMessageInput,
+  decision: { contacts: string[]; auto: boolean },
+): boolean {
+  const { contacts, auto } = decision;
   const existing = existingMessageId(state, message);
-  const messageId = existing ?? newActivity(state, message, contacts);
+  const messageId = existing ?? newActivity(state, message, contacts, auto);
   const sighting = state.db
     .prepare(
       `INSERT OR IGNORE INTO mail_sightings (connection_id, graph_id, folder, message_id, seen_at)
@@ -318,11 +348,11 @@ export function storePage(
     result.skipped.malformed = (result.skipped.malformed ?? 0) + 1;
   }
   for (const message of messages) {
-    const decision = decide(state, message);
+    const decision = screenBounce(state, message) ?? decide(state, message);
     if ('skip' in decision) {
       countSkip(context, decision.skip);
       result.skipped[decision.skip] = (result.skipped[decision.skip] ?? 0) + 1;
-    } else if (storeMatched(state, message, decision.contacts)) {
+    } else if (storeMatched(state, message, decision)) {
       result.stored += 1;
     }
   }

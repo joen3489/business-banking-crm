@@ -151,4 +151,6 @@ To check the state of mail logging, open **Outlook connections** at `/admin/outl
 - Send email as someone else. Bankers send from their own mailbox.
 - See a banker's personal email templates.
 
+Holidays: open Settings, Sequences, then "Holidays sequences skip" (`/admin/holidays`). Add a date and name, remove one, or click "Add US Federal Reserve holidays for <year>" for this year or next. Sequences count business days without weekends or these dates. A Sunday holiday moves to Monday; a Saturday holiday is not moved.
+
 Sequences: see [sequences](../sequences.md).

@@ -5,6 +5,7 @@ import { AppError } from '../errors.ts';
 import type { StepRow } from '../sequences/rules.ts';
 import type { TemplateRow } from './email-templates.ts';
 import { defineCommand } from './gateway.ts';
+import { holidayCommands } from './holidays.ts';
 import {
   WRITERS,
   findRow,
@@ -268,6 +269,7 @@ export const sequenceStepRemove = defineCommand({
 });
 
 export const sequenceCommands = {
+  ...holidayCommands,
   'sequence.create': sequenceCreate,
   'sequence.update': sequenceUpdate,
   'sequence.archive': setArchived(true),

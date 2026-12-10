@@ -70,7 +70,9 @@ export function enrollmentTable(rows: EnrollmentView[]): SafeHtml {
       html`<tr>
         <td>
           <a href="${contactPath(row.contact_id)}">${row.contact_name}</a>
-          <div class="sub">${row.email}</div>
+          <div class="sub">
+            ${row.email} ${row.email_bounced ? pill('Email bounced', 'warn') : ''}
+          </div>
         </td>
         <td>${row.sender_name}</td>
         <td>${statusCell(row)}</td>

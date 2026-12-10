@@ -45,6 +45,7 @@ export const messageSchema = z.strictObject({
   categories: z.array(z.string().max(200)).max(100),
   isDraft: z.boolean(),
   isInvitation: z.boolean(),
+  headers: z.record(z.string().max(100), z.string().max(2000)).default({}),
 });
 
 export type StoredMessageInput = z.infer<typeof messageSchema>;

@@ -60,6 +60,12 @@ function summaryCard(db: DatabaseSync, row: SequenceRow): SafeHtml {
 }
 
 /** The sequences of one scope, with an add form: shared (Settings) or the banker's own. */
+function holidaysLink(actor: Actor): SafeHtml | string {
+  return actor.role === 'admin'
+    ? card('Business days', html`<p><a href="/admin/holidays">Holidays sequences skip</a></p>`)
+    : '';
+}
+
 export function sequencesPage(
   db: DatabaseSync,
   actor: Actor,
@@ -94,7 +100,7 @@ export function sequencesPage(
           'Shared sequences',
           html`<p><a href="/admin/sequences">Open the shared sequences</a></p>`,
         )
-      : '';
+      : holidaysLink(actor);
   return layout(
     title,
     html`${pageHeader(title, subtitle)}

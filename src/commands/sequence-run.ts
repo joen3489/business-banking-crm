@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import type { Actor } from '../auth/actor.ts';
 import { AppError } from '../errors.ts';
-import { nextSendAt } from '../sequences/schedule.ts';
+import { nextSendAt, sendRuleOf } from '../sequences/schedule.ts';
 import { nextStepOf, stopReasonFor } from '../sequences/rules.ts';
 import type { EnrollmentRow, StepRow } from '../sequences/rules.ts';
 import { defineCommand, runNested } from './gateway.ts';
@@ -85,11 +85,7 @@ function advance(
     return;
   }
   const sequence = requireRow<SequenceRow>(db, 'sequences', step.sequence_id, 'Sequence');
-  const rule = {
-    start: sequence.send_window_start,
-    end: sequence.send_window_end,
-    businessDaysOnly: sequence.business_days_only === 1,
-  };
+  const rule = sendRuleOf(db, sequence);
   updateRow(db, TABLE, enrollment.id, now, {
     current_step: following.position,
     next_send_at: nextSendAt(new Date(at), following.delay_business_days, rule),
@@ -259,6 +255,7 @@ export const sequenceEnrollmentAutoStop = defineCommand({
     id: idField,
     reason: z.enum([
       'replied',
+      'bounced',
       'meeting',
       'contact_archived',
       'no_email',

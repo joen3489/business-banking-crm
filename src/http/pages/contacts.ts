@@ -199,7 +199,9 @@ function loadContact(db: DatabaseSync, id: string): ContactRow {
 
 function methodItem(contact: ContactRow, method: MethodRow, writable: boolean): SafeHtml {
   const base = contactPath(contact.id, `/methods/${encodeURIComponent(method.id)}`);
-  const primary = method.is_primary ? pill('Primary', 'good') : '';
+  const primary = html`${method.is_primary ? pill('Primary', 'good') : ''}${
+    method.bounced_at ? pill('Email bounced', 'warn') : ''
+  }`;
   const label = method.label ? html` <span class="sub">${method.label}</span>` : '';
   if (!writable) {
     return html`<li>${method.value}${label} ${primary}</li>`;

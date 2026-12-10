@@ -2,11 +2,12 @@
 
 A sequence is a short series of emails sent from a banker's own mailbox, one step at a time, to contacts enrolled in it. Sending needs `CRM_MS_SEND=1` and the runner needs `CRM_MAIL_SYNC=1` (demo mode has both). With sending off, the sequence routes answer 404, no sequence page shows an enroll control, and nothing is sent.
 
-## Tables (migration 0019)
+## Tables
 
 - `sequences`: name, owner, `shared` flag, send window (`window_start`, `window_end`, `weekdays_only`), `daily_limit`, `archived_at`, `version`.
 - `sequence_steps`: position, `delay_days` (business days after the previous step), template, `stop_on_reply`.
 - `sequence_enrollments`: sequence, contact, banker, `status` (`active`, `paused`, `stopped`, `completed`), `current_step`, `next_send_at`, `started_at`, `stop_reason`, `pause_reason`. One active or paused enrollment per contact and sequence.
+- `holidays`: `on_date` (unique), `name`. Contact email rows carry `bounced_at`; stored mail carries `auto_reply`.
 - `sequence_sends`: one row per `(enrollment, step)`, state `intent` or `sent`. The unique key is what prevents a second send of the same step.
 
 ## Building
@@ -25,7 +26,7 @@ Every route first shows a preview: who will be enrolled, who is skipped and why 
 
 After each mail sync the runner first sweeps stop rules over all active enrollments, then sends what is due.
 
-- Send time is the window start (`CRM_TIME_ZONE`) after the step's business days. Weekends are skipped; there is no holiday calendar.
+- Send time is the window start (`CRM_TIME_ZONE`) after the step's business days. Weekends and the dates in the holiday calendar are skipped.
 - A send outside the window waits for the next window.
 - The daily limit counts all of the banker's sequence sends (intent or sent) on the local day across all sequences, against the sequence's `daily_limit`.
 - Merge fields are resolved at send time. A contact flagged sensitive, or an unknown merge field, pauses the enrollment instead of sending.
@@ -44,15 +45,31 @@ Checked at the sweep and again inside every claim:
 - `archived`: the contact is archived.
 - `no_email`: the address was removed from the contact or is on the sender's mail exclusions.
 - `meeting`: a meeting activity linked to the contact was created after the enrollment started.
-- `replied`: a logged inbound message from the contact's address is dated after the enrollment started, and the next step has `stop_on_reply`.
-- `unenrolled` and `bounced`: chosen by a banker with Unenroll.
+- `replied`: a logged inbound message from the contact's address is dated after the enrollment started, and the next step has `stop_on_reply`. Automatic replies (`auto_reply`) never count.
+- `bounced`: the contact's address is flagged as bouncing (see below).
+- `unenrolled`: chosen by a banker with Unenroll.
 
 A stop writes a note "Sequence stopped: reason" on the contact timeline. Pause and Resume are manual.
 
+## Holidays
+
+Admins manage the calendar at `/admin/holidays`, linked from the shared sequences page. "Add US Federal Reserve holidays for <year>" (this year or next) computes New Year's Day, Martin Luther King Jr. Day, Washington's Birthday, Memorial Day, Juneteenth, Independence Day, Labor Day, Columbus Day, Veterans Day, Thanksgiving and Christmas in code. A Sunday holiday is observed on Monday; a Saturday holiday is not moved. Dates already listed are kept. The send schedule and the send window both use the calendar.
+
+## Bounces and out-of-office replies
+
+During mail sync, inbox messages are checked before they are stored, with deterministic rules and only the headers Graph returns (In-Reply-To, References, Auto-Submitted, X-Auto-Response-Suppress, Precedence, X-Failed-Recipients, Content-Type).
+
+- A non-delivery report: sender `mailer-daemon` or `postmaster`, a subject starting "Undeliverable:", "Delivery Status Notification (Failure)" or "Mail delivery failed", a delivery-status content type or an X-Failed-Recipients header. It counts only when it references one of that banker's sequence sends (a stored sent message id in In-Reply-To or References) or names the address of that banker's open enrollment in its body. Then the enrollment stops as `bounced`, the address is flagged, and the contact page and enrollments page show an "Email bounced" pill. Enrolling skips a flagged address ("Email bounced"). The report is never stored or logged; only the "Sequence stopped: bounced" note is. A report that references nothing is counted as skipped mail ("Delivery failure reports"). Replacing the address on the contact clears the flag.
+- An automatic reply: Auto-Submitted other than "no", X-Auto-Response-Suppress, Precedence `auto_reply`, or a subject starting "Automatic reply:", "Out of Office:" or "Auto:". It is stored as an inbound "Out of office reply" entry without its text, marked `auto_reply`, and does not stop the sequence.
+
+Messages with account, routing or Social Security numbers follow the usual rule: automatic replies are skipped; a report is never stored.
+
 ## Commands
+
+`holiday.add`, `holiday.remove`, `holiday.addFederal` (admins).
 
 `sequence.create`, `sequence.update`, `sequence.archive`, `sequence.restore`, `sequenceStep.add`, `.update`, `.move`, `.remove`, `sequence.enroll`, `sequenceEnrollment.stop`, `.pause`, `.resume`, `.resolve`. The runner uses admin-only internal commands: `sequenceStep.claim`, `sequenceStep.record`, `sequenceEnrollment.hold`, `sequenceEnrollment.autoStop`.
 
 ## Demo
 
-The seed adds the shared sequence "Broker intro, 3 touches" with three broker contacts enrolled by Priya a day ago. The first step is sent; one broker has replied and shows "Stopped: replied".
+The seed adds the shared sequence "Broker intro, 3 touches" with three broker contacts enrolled by Priya a day ago. The first step is sent; one broker has replied and shows "Stopped: replied", one sent an out-of-office reply and stays active, and one address bounced and shows "Stopped: bounced" with a warning pill.

@@ -203,13 +203,14 @@ export type MethodRow = {
   label: string | null;
   value: string;
   is_primary: number;
+  bounced_at: string | null;
   version: number;
 };
 
 export function methodsOfContact(db: DatabaseSync, contactId: string): MethodRow[] {
   return db
     .prepare(
-      `SELECT id, kind, label, value, is_primary, version FROM contact_methods
+      `SELECT id, kind, label, value, is_primary, bounced_at, version FROM contact_methods
        WHERE contact_id = ? ORDER BY kind, is_primary DESC, created_at, id`,
     )
     .all(contactId) as MethodRow[];

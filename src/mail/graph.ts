@@ -1,4 +1,5 @@
 import type { Fetcher } from '../auth/jwks.ts';
+import { KEPT_HEADERS } from '../sequences/inbound.ts';
 
 export const GRAPH_ROOT = 'https://graph.microsoft.com/v1.0';
 export const FOLDERS = ['inbox', 'sentitems'] as const;
@@ -7,9 +8,10 @@ export type Folder = (typeof FOLDERS)[number];
 const WINDOW_DAYS = 30;
 const MAX_BODY_CHARS = 100_000;
 const MAX_SUBJECT_CHARS = 1000;
+const MAX_HEADER_CHARS = 2000;
 const DEFAULT_RETRY_SECONDS = 60;
 const SELECT =
-  'id,internetMessageId,conversationId,subject,from,toRecipients,ccRecipients,sentDateTime,receivedDateTime,body,categories,isDraft';
+  'id,internetMessageId,conversationId,subject,from,toRecipients,ccRecipients,sentDateTime,receivedDateTime,body,categories,isDraft,internetMessageHeaders';
 const PREFER = 'outlook.body-content-type="text", IdType="ImmutableId", odata.maxpagesize=50';
 const REQUEST_TIMEOUT_MS = 30_000;
 
@@ -65,6 +67,8 @@ export type GraphMessage = {
   categories: string[];
   isDraft: boolean;
   isInvitation: boolean;
+  /** The few headers kept (lowercase names), when Graph returned them. */
+  headers: Record<string, string>;
 };
 
 export type DeltaPage = {
@@ -150,6 +154,19 @@ function peopleOf(value: unknown): Person[] {
   return list.flatMap((entry) => personOf(entry) ?? []);
 }
 
+/** Only the headers the bounce and automatic-reply checks read. */
+function keptHeaders(item: Record<string, unknown>): Record<string, string> {
+  const list = Array.isArray(item.internetMessageHeaders) ? item.internetMessageHeaders : [];
+  const kept: Record<string, string> = {};
+  for (const entry of list as { name?: unknown; value?: unknown }[]) {
+    const name = textOf(entry?.name).toLowerCase();
+    if ((KEPT_HEADERS as readonly string[]).includes(name)) {
+      kept[name] = textOf(entry.value).slice(0, MAX_HEADER_CHARS);
+    }
+  }
+  return kept;
+}
+
 function isInvitation(item: Record<string, unknown>): boolean {
   const type = textOf(item['@odata.type']);
   const meeting = textOf(item.meetingMessageType);
@@ -177,6 +194,7 @@ export function parseMessage(item: Record<string, unknown>): GraphMessage | null
     categories: Array.isArray(item.categories) ? item.categories.map(textOf) : [],
     isDraft: item.isDraft === true,
     isInvitation: isInvitation(item),
+    headers: keptHeaders(item),
   };
 }
 

@@ -37,10 +37,13 @@ export type EnrollmentView = EnrollmentRow & {
   sender_name: string;
   sequence_name: string;
   steps_total: number;
+  email_bounced: number;
 };
 
 const VIEW_SELECT = `SELECT e.*, c.display_name AS contact_name, u.display_name AS sender_name,
     s.name AS sequence_name,
+    EXISTS (SELECT 1 FROM contact_methods m WHERE m.contact_id = e.contact_id AND m.kind = 'email'
+      AND m.value_normalized = e.email AND m.bounced_at IS NOT NULL) AS email_bounced,
     (SELECT count(*) FROM sequence_steps t WHERE t.sequence_id = e.sequence_id) AS steps_total
   FROM sequence_enrollments e JOIN contacts c ON c.id = e.contact_id
   JOIN users u ON u.id = e.enrolled_by JOIN sequences s ON s.id = e.sequence_id`;
