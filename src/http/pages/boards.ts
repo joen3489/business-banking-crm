@@ -43,15 +43,18 @@ function dateDaysBefore(today: string, days: number): string {
   return new Date(Date.parse(today) - days * 86_400_000).toISOString().slice(0, 10);
 }
 
-function moveForm(pipeline: BoardPipeline, deal: BoardDeal, stages: StageInfo[]): SafeHtml {
+/** The board's own URL with its filters, so a move lands back on the same view. */
+function boardUrl(pipeline: BoardPipeline, params: URLSearchParams): string {
+  const query = params.toString();
+  const base = `/boards/${encodeURIComponent(pipeline.key)}`;
+  return query ? `${base}?${query}` : base;
+}
+
+function moveForm(deal: BoardDeal, stages: StageInfo[], returnPath: string): SafeHtml {
   const options: Option[] = stages
     .filter((stage) => stage.kind === 'open')
     .map((stage) => [stage.id, stage.name] as const);
-  const returnTo = html`<input
-    type="hidden"
-    name="returnTo"
-    value="/boards/${encodeURIComponent(pipeline.key)}"
-  />`;
+  const returnTo = html`<input type="hidden" name="returnTo" value="${returnPath}" />`;
   return postForm(
     dealPath(deal.id, '/move'),
     'Move',
@@ -69,12 +72,9 @@ function stageAge(days: number): SafeHtml {
   return days > STALE_DAYS ? pill(text, 'warn') : html`<span>${text}</span>`;
 }
 
-function card(
-  pipeline: BoardPipeline,
-  deal: BoardDeal,
-  stages: StageInfo[],
-  context: { today: string; writable: boolean },
-): SafeHtml {
+type BoardContext = { today: string; writable: boolean; stages: StageInfo[]; returnPath: string };
+
+function card(deal: BoardDeal, context: BoardContext): SafeHtml {
   const days = daysUntil(deal.stage_entered_at.slice(0, 10), context.today);
   const pastClose = deal.expected_close_on !== null && deal.expected_close_on < context.today;
   const amount = deal.amount_cents === null ? 'No amount' : formatCents(deal.amount_cents);
@@ -89,19 +89,14 @@ function card(
       ${deal.expected_close_on ? html`<span>Close ${longDate(deal.expected_close_on)}</span>` : ''}
       ${pastClose ? pill('Past due', 'warn') : ''}
     </div>
-    ${context.writable ? moveForm(pipeline, deal, stages) : ''}
+    ${context.writable ? moveForm(deal, context.stages, context.returnPath) : ''}
   </article>`;
 }
 
-function column(
-  pipeline: BoardPipeline,
-  stage: StageInfo,
-  deals: BoardDeal[],
-  context: { today: string; writable: boolean; stages: StageInfo[] },
-): SafeHtml {
+function column(stage: StageInfo, deals: BoardDeal[], context: BoardContext): SafeHtml {
   const total = deals.reduce((sum, deal) => sum + (deal.amount_cents ?? 0), 0);
   const weightedTotal = deals.reduce((sum, deal) => sum + weighted(deal), 0);
-  const cards = deals.map((deal) => card(pipeline, deal, context.stages, context));
+  const cards = deals.map((deal) => card(deal, context));
   return html`<section class="board-column">
     <h2>${stage.name}</h2>
     <p class="board-totals">
@@ -172,12 +167,12 @@ export function boardPage(
   const today = configuredToday();
   const stages = activeStages(db, pipeline.id);
   const deals = openBoardDeals(db, pipeline.id, filters, actor.id, today);
-  const context = { today, writable: actor.role !== 'analyst', stages };
+  const returnPath = boardUrl(pipeline, params);
+  const context = { today, writable: actor.role !== 'analyst', stages, returnPath };
   const columns = stages
     .filter((stage) => stage.kind === 'open')
     .map((stage) =>
       column(
-        pipeline,
         stage,
         deals.filter((deal) => deal.stage_id === stage.id),
         context,

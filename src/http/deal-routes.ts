@@ -7,9 +7,24 @@ import { dealsCsvRows, dealsPage } from './pages/deals.ts';
 import { dealPath } from './paths.ts';
 import type { Route, RouteContext } from './router.ts';
 
-/** A board to return to after an action: a local path under /boards/, nothing else. */
-function isBoardPath(path: string): boolean {
-  return path.startsWith('/boards/') && !path.includes('//') && !path.includes('\\');
+const BOARD_ROOT = '/boards';
+
+/** A board to return to after an action: a same-origin relative path under /boards, query allowed. */
+export function isBoardPath(path: string): boolean {
+  const underBoards = path === BOARD_ROOT || /^\/boards[/?]/.test(path);
+  const unsafe =
+    path.includes('//') ||
+    path.includes('..') ||
+    [...path].some((char) => char === '\\' || char.charCodeAt(0) < 32);
+  return underBoards && !unsafe;
+}
+
+/** Where a deal action goes next: the board it came from, the board root for a bad path, else the deal. */
+function afterAction(returnTo: string, dealId: string): string {
+  if (returnTo === '') {
+    return dealPath(dealId);
+  }
+  return isBoardPath(returnTo) ? returnTo : BOARD_ROOT;
 }
 
 /** A POST about one deal: run the command, then return to the deal. */
@@ -26,7 +41,7 @@ function dealAction(
     handler: async (context: RouteContext) => {
       await runForm(context, command, spec, { id: context.params.id });
       const returnTo = (await readForm(context)).get('returnTo') ?? '';
-      return redirect(isBoardPath(returnTo) ? returnTo : dealPath(context.params.id ?? ''));
+      return redirect(afterAction(returnTo, context.params.id ?? ''));
     },
   };
 }

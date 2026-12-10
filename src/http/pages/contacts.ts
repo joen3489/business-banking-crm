@@ -11,6 +11,7 @@ import { contactPanels } from './panels.ts';
 import { card, listCard, pageHeader, pill } from './layout-widgets.ts';
 import {
   addDetails,
+  emptyRow,
   panel,
   recordColumns,
   recordHeader,
@@ -227,6 +228,9 @@ function companiesCard(db: DatabaseSync, actor: Actor, contact: ContactRow): Saf
     </tr>`;
   });
   const headers = ['Company', 'Role', 'Since'];
+  if (rows.length === 0) {
+    return emptyRow('Not linked to a company');
+  }
   return card(
     'Companies',
     table(writable ? [...headers, ''] : headers, rows, 'Not linked to a company.'),
@@ -272,7 +276,12 @@ export function contactPage(db: DatabaseSync, actor: Actor, id: string): SafeHtm
       symbol: 'people',
     })}
     ${recordColumns(
-      [contactMethodsCard(db, actor, contact), companiesCard(db, actor, contact), ...panels],
+      [
+        contactMethodsCard(db, actor, contact),
+        ...panels.slice(0, 1),
+        companiesCard(db, actor, contact),
+        ...panels.slice(1),
+      ],
       sideColumn(db, actor, contact),
     )}`,
   );

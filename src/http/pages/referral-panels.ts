@@ -5,7 +5,7 @@ import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath, dealPath, referralSourcePath } from '../paths.ts';
 import { card } from './layout-widgets.ts';
-import { addDetails, longDate } from './record-layout.ts';
+import { addDetails, emptyRow, longDate } from './record-layout.ts';
 import { dateField, postForm, referralSourceOptions, selectField } from './widgets.ts';
 
 type DealReferral = {
@@ -56,6 +56,9 @@ export function dealReferralPanel(db: DatabaseSync, actor: Actor, dealId: string
             deal.version,
           ),
         });
+  if (!deal.referral_source_id) {
+    return emptyRow('No referral source', form);
+  }
   return card('Referral source', html`${current}${form}`);
 }
 
@@ -110,5 +113,8 @@ export function companyReferralPanel(
         ),
       })
     : '';
+  if (!company.first_referral_source_id) {
+    return emptyRow('No referral source yet', form);
+  }
   return card('Referral', html`${current}${form}`);
 }

@@ -5,7 +5,7 @@ import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { contactPath, dealPath } from '../paths.ts';
 import { card, pill } from './layout-widgets.ts';
-import { addDetails } from './record-layout.ts';
+import { addDetails, emptyRow } from './record-layout.ts';
 import { checkboxField, contactOptions, postForm, selectField, vocabOptions } from './widgets.ts';
 
 type PersonRole = {
@@ -129,12 +129,14 @@ export function dealContactsPanel(db: DatabaseSync, actor: Actor, dealId: string
   }
   const writable = actor.role !== 'analyst';
   const people = peopleWithPrimary(db, deal).map((person) => personItem(deal, person, writable));
-  const list = people.length
-    ? html`<ul class="deal-people">
-        ${people}
-      </ul>`
-    : html`<p class="note">Nobody is on this deal yet.</p>`;
-  return card('People on this deal', html`${list}${writable ? addForm(db, deal) : ''}`);
+  const add = writable ? addForm(db, deal) : '';
+  if (people.length === 0) {
+    return emptyRow('Nobody is on this deal yet', add);
+  }
+  const list = html`<ul class="deal-people">
+    ${people}
+  </ul>`;
+  return card('People on this deal', html`${list}${add}`);
 }
 
 type ContactDeal = {
@@ -169,10 +171,13 @@ export function contactDealsPanel(db: DatabaseSync, _actor: Actor, contactId: st
       ${deal.is_primary ? pill('Primary', 'info') : ''}${pills}
     </li>`;
   });
-  const body = items.length
-    ? html`<ul class="deal-people">
-        ${items}
-      </ul>`
-    : html`<p class="note">Not on any deal.</p>`;
-  return card('Deals', body);
+  if (items.length === 0) {
+    return emptyRow('Not on any deal');
+  }
+  return card(
+    'Deals',
+    html`<ul class="deal-people">
+      ${items}
+    </ul>`,
+  );
 }

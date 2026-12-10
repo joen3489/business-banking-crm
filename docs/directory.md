@@ -18,7 +18,7 @@ Duplicates are allowed but never silent: `company.create` refuses with 409 when 
 ## Pages
 
 - `/companies`: name, lifecycle, owner, branch, city. Filters: text, owner (including Mine and Unowned), lifecycle, branch, show archived. `/companies.csv` exports the same filtered rows.
-- `/companies/new`, `/companies/:id`: the record page shows a summary, the people with role, ownership, dates and primary email and phone, then every `companyPanels` entry; the side column has details, owner, edit and archive. A refused duplicate re-renders the form with a "Create anyway" checkbox.
-- `/contacts`, `/contacts/new` (`?companyId=` preselects the company), `/contacts/:id`: emails and phones with add, edit, make primary and remove; companies with roles and an end button; then every `contactPanels` entry; the side column has owner, edit and archive.
+- `/companies/new`, `/companies/:id`: the record page shows a summary, then the timeline (the first `companyPanels` entry), the people with role, ownership, dates and primary email and phone, then the remaining `companyPanels` entries; the side column has details, owner, edit and archive. A section with nothing in it (people, deals, loans, open tasks, referral source, companies) shows as a one-line row from `emptyRow` in `record-layout.ts`, with its add action folded beside the message. A refused duplicate re-renders the form with a "Create anyway" checkbox.
+- `/contacts`, `/contacts/new` (`?companyId=` preselects the company), `/contacts/:id`: emails and phones with add, edit, make primary and remove; then the timeline (the first `contactPanels` entry), companies with roles and an end button, then the remaining `contactPanels` entries; the side column has owner, edit and archive.
 
 Company and contact pages are the only place that draw `companyPanels` and `contactPanels`. Styles are in `src/http/static/directory.css`.

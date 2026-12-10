@@ -24,30 +24,30 @@ import { companyLoansPanel, contactLoansPanel, dealLoansPanel } from './loan-pan
  */
 export type RecordPanel = (db: DatabaseSync, actor: Actor, recordId: string) => SafeHtml | '';
 
-// One entry per line, so slices adding panels in parallel merge cleanly. Timelines, then Changes, go last.
+// One entry per line, so slices adding panels in parallel merge cleanly. Timeline comes first, Changes last.
 export const companyPanels: RecordPanel[] = [
+  timeline.companyTimelinePanel,
   companyMembershipPanel,
   companyDealsPanel,
   companyLoansPanel,
   companyReferralPanel,
   companyTasksPanel,
-  timeline.companyTimelinePanel,
   companyChangesPanel,
 ];
 export const contactPanels: RecordPanel[] = [
+  timeline.contactTimelinePanel,
   contactMembershipPanel,
   contactDealsPanel,
   contactLoansPanel,
   contactTasksPanel,
-  timeline.contactTimelinePanel,
   contactChangesPanel,
 ];
 export const dealPanels: RecordPanel[] = [
+  timeline.dealTimelinePanel,
   dealContactsPanel,
   dealLoansPanel,
-  dealReferralPanel,
   dealTasksPanel,
-  timeline.dealTimelinePanel,
+  dealReferralPanel,
   dealChangesPanel,
 ];
 export const loanPanels: RecordPanel[] = [loanTasksPanel, timeline.loanTimelinePanel];

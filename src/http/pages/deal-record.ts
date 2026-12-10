@@ -104,7 +104,7 @@ export function dealPage(db: DatabaseSync, actor: Actor, id: string): SafeHtml {
   const canWrite = actor.role !== 'analyst';
   const panels = dealPanels.map((panel) => panel(db, actor, id));
   const main = html`${card('Summary', html`${relatedLinks(deal)} ${summaryList(summaryItems(db, deal))}`)}
-  ${canWrite ? card('Stage', stageActions(db, actor, deal)) : ''} ${panels}`;
+  ${canWrite ? stageActions(db, actor, deal) : ''} ${panels}`;
   const ownerBody = html`<p>${deal.owner_name ?? 'Unassigned'}</p>
     ${canWrite ? ownerForm(db, actor, deal) : ''}`;
   const side = html`${canWrite ? card('Details', editForm(db, deal)) : ''}

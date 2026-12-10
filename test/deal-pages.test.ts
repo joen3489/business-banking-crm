@@ -231,19 +231,93 @@ test('the pipelines admin page is for managers and its forms run the stage comma
   }
 });
 
-test('the move form starts on the stage after the current one', async () => {
-  const db = freshDatabase();
-  const pipeline = pipelineId(db);
-  const deal = run(db, BANKER, 'deal.create', {
-    companyId: addCompany(db),
-    pipelineId: pipeline,
-    product: 'term_loan',
-    name: 'Next stage deal',
-    requestedAmountCents: 100_000,
-  });
-  const { stageActions } = await import('../src/http/pages/deal-forms.ts');
-  const { loadDealDetail } = await import('../src/http/pages/deal-data.ts');
-  const form = stageActions(db, BANKER, loadDealDetail(db, deal.id)!).toString();
-  const discovery = stageId(db, pipeline, 'discovery');
-  assert.match(form, new RegExp(`<option value="${discovery}" selected`));
+function dealWithStage(harness: Harness, name: string, stageKey?: string) {
+  const deal = makeDeal(harness.db, name);
+  if (!stageKey) {
+    return deal;
+  }
+  const target = stageId(harness.db, pipelineId(harness.db), stageKey);
+  return run(harness.db, BANKER, 'deal.move', { id: deal.id, stageId: target }, deal.version);
+}
+
+test('the next-stage button posts the next open stage and moves the deal one stage', async () => {
+  const harness = await start();
+  try {
+    const deal = dealWithStage(harness, 'Next one');
+    const banker = client(harness, BANKER);
+    const discovery = stageId(harness.db, pipelineId(harness.db), 'discovery');
+    const page = await (await banker.get(`/deals/${deal.id}`)).text();
+    assert.match(
+      page,
+      new RegExp(`name="stageId" value="${discovery}"[\\s\\S]*?Move to Discovery`),
+    );
+    const moved = await banker.post(`/deals/${deal.id}/move`, {
+      stageId: discovery,
+      expectedVersion: String(deal.version),
+    });
+    assert.equal(moved.status, 303);
+    assert.equal(dealRow(harness.db, deal.id).stage_id, discovery);
+    const after = await (await banker.get(`/deals/${deal.id}`)).text();
+    assert.match(after, /Move to Application/);
+  } finally {
+    harness.server.close();
+  }
+});
+
+test('on the last open stage there is no next button, Win is primary and the select keeps the stage', async () => {
+  const harness = await start();
+  try {
+    const deal = dealWithStage(harness, 'Last one', 'closing');
+    const closing = stageId(harness.db, pipelineId(harness.db), 'closing');
+    const page = await (await client(harness, BANKER).get(`/deals/${deal.id}`)).text();
+    assert.doesNotMatch(page, /Move to /);
+    assert.match(page, /<button type="submit" class="primary">Win<\/button>/);
+    assert.match(page, new RegExp(`<option value="${closing}" selected`));
+    assert.doesNotMatch(page, /<option value="[^"]+" selected[^>]*>Lead</);
+  } finally {
+    harness.server.close();
+  }
+});
+
+test('Win is secondary mid-pipeline; closed deals show the outcome', async () => {
+  const harness = await start();
+  try {
+    const deal = dealWithStage(harness, 'Mid one', 'application');
+    const banker = client(harness, BANKER);
+    const page = await (await banker.get(`/deals/${deal.id}`)).text();
+    assert.match(page, /<button type="submit" >Win<\/button>|<button type="submit">Win<\/button>/);
+    assert.match(page, /Move to Underwriting/);
+    await banker.post(`/deals/${deal.id}/win`, { expectedVersion: String(deal.version) });
+    assert.equal(dealRow(harness.db, deal.id).status, 'won');
+    const closed = await (await banker.get(`/deals/${deal.id}`)).text();
+    assert.match(closed, /deal-outcome">Won/);
+    assert.doesNotMatch(closed, /Move to /);
+  } finally {
+    harness.server.close();
+  }
+});
+
+test('empty people, task and referral panels render as one-line rows', async () => {
+  const harness = await start();
+  try {
+    const deal = dealWithStage(harness, 'Quiet one');
+    const banker = client(harness, BANKER);
+    const page = await (await banker.get(`/deals/${deal.id}`)).text();
+    assert.match(page, /empty-row[^]*Nobody is on this deal yet/);
+    assert.match(page, /empty-row[^]*No open tasks/);
+    assert.match(page, /empty-row[^]*No referral source[^]*Set referral source/);
+    assert.doesNotMatch(page, /<h2>People on this deal/);
+    assert.doesNotMatch(page, /<h2>Referral source/);
+    assert.doesNotMatch(page, /table-empty/);
+    const summary = page.indexOf('<h2>Summary');
+    const timeline = page.indexOf('<h2>Timeline');
+    assert.ok(summary < page.indexOf('deal-actions') && page.indexOf('deal-actions') < timeline);
+    const company = (dealRow(harness.db, deal.id) as { company_id: string }).company_id;
+    const companyPage = await (await banker.get(`/companies/${company}`)).text();
+    assert.match(companyPage, /empty-row[^]*No open tasks/);
+    assert.ok(companyPage.indexOf('<h2>Summary') < companyPage.indexOf('<h2>Timeline'));
+    assert.ok(companyPage.indexOf('<h2>Timeline') < companyPage.indexOf('No people recorded yet'));
+  } finally {
+    harness.server.close();
+  }
 });

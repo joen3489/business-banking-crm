@@ -6,7 +6,7 @@ import type { SafeHtml } from '../html.ts';
 import { dealPath } from '../paths.ts';
 import { statusPill } from './deals.ts';
 import { card } from './layout-widgets.ts';
-import { recordIdentity } from './record-layout.ts';
+import { emptyRow, recordIdentity } from './record-layout.ts';
 import { table } from './widgets.ts';
 
 type CompanyDeal = {
@@ -46,6 +46,9 @@ export function companyDealsPanel(db: DatabaseSync, actor: Actor, companyId: str
             >New deal</a
           >
         </p>`;
+  if (deals.length === 0) {
+    return emptyRow('No deals yet', add);
+  }
   return card(
     'Deals',
     html`${add} ${table(['Deal', 'Stage', 'Amount', 'Status'], rows, 'No deals yet.', [3])}`,

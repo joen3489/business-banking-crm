@@ -16,3 +16,25 @@
 .card-body .muted {
   margin-left: var(--space-2);
 }
+
+/* A section with nothing in it: one line, with its add action beside the message. */
+.empty-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  color: var(--muted);
+}
+
+.empty-row .empty-action {
+  display: contents;
+}
+
+.empty-row details.add {
+  margin: 0;
+}
+
+.empty-row details.add[open] {
+  flex-basis: 100%;
+}

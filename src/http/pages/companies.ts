@@ -12,6 +12,7 @@ import { card, csvButton, listCard, pageHeader, pill } from './layout-widgets.ts
 import {
   addDetails,
   money,
+  emptyRow,
   panel,
   recordColumns,
   recordHeader,
@@ -235,8 +236,12 @@ function peopleCard(db: DatabaseSync, actor: Actor, company: CompanyRow): SafeHt
   const rows = peopleAtCompany(db, company.id).map((person) =>
     personRow(company, person, writable),
   );
+  const add = writable ? addPersonForm(db, company) : '';
+  if (rows.length === 0) {
+    return emptyRow('No people recorded yet', add);
+  }
   const body = table(writable ? [...headers, ''] : headers, rows, 'No people recorded yet.');
-  return card('People', html`${body}${writable ? addPersonForm(db, company) : ''}`);
+  return card('People', html`${body}${add}`);
 }
 
 function summaryCard(company: CompanyRow): SafeHtml {
@@ -294,6 +299,14 @@ export function companyPage(db: DatabaseSync, actor: Actor, id: string): SafeHtm
       badge: badges,
       symbol: 'building',
     })}
-    ${recordColumns([summaryCard(company), peopleCard(db, actor, company), ...panels], sideColumn(db, actor, company))}`,
+    ${recordColumns(
+      [
+        summaryCard(company),
+        ...panels.slice(0, 1),
+        peopleCard(db, actor, company),
+        ...panels.slice(1),
+      ],
+      sideColumn(db, actor, company),
+    )}`,
   );
 }

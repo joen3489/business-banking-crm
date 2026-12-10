@@ -6,6 +6,7 @@ import type { SafeHtml } from '../html.ts';
 import { companyPath, contactPath, dealPath, loanPath } from '../paths.ts';
 import { card } from './layout-widgets.ts';
 import type { RecordPanel } from './panels.ts';
+import { emptyRow } from './record-layout.ts';
 import { openTasksFor } from './task-data.ts';
 import type { TaskTarget } from './task-data.ts';
 import { quickAddForm } from './task-forms.ts';
@@ -24,11 +25,11 @@ function panelFor(target: TaskTarget): RecordPanel {
   return (db: DatabaseSync, actor: Actor, recordId: string): SafeHtml => {
     const today = configuredToday();
     const rows = openTasksFor(db, target, recordId).map((task) => taskRow(task, actor, today));
-    return card(
-      'Open tasks',
-      html`${table(HEADERS, rows, 'No open tasks.')}
-      ${quickAddForm(target, recordId, PATHS[target](recordId))}`,
-    );
+    const add = quickAddForm(target, recordId, PATHS[target](recordId));
+    if (rows.length === 0) {
+      return emptyRow('No open tasks', add);
+    }
+    return card('Open tasks', html`${table(HEADERS, rows, 'No open tasks.')} ${add}`);
   };
 }
 

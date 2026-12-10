@@ -6,9 +6,9 @@ import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { dealPath } from '../paths.ts';
 import { activeStages, pipelineOptions } from './deal-data.ts';
-import type { DealDetail } from './deal-data.ts';
+import type { DealDetail, StageInfo } from './deal-data.ts';
 import { pageHeader, card } from './layout-widgets.ts';
-import { addDetails, breadcrumb } from './record-layout.ts';
+import { addDetails, breadcrumb, longDate } from './record-layout.ts';
 import {
   companyOptions,
   contactOptions,
@@ -53,11 +53,11 @@ function stageChoices(db: DatabaseSync, deal: DealDetail, skipCurrent: boolean):
     .map((stage) => [stage.id, stage.name] as const);
 }
 
-/** The open stage after the deal's current one, which is the usual next move. */
-function nextStageId(db: DatabaseSync, deal: DealDetail): string {
+/** The open stage after the deal's current one, or undefined on the last open stage. */
+function nextStage(db: DatabaseSync, deal: DealDetail): StageInfo | undefined {
   const open = activeStages(db, deal.pipeline_id).filter((stage) => stage.kind === 'open');
   const index = open.findIndex((stage) => stage.id === deal.stage_id);
-  return open[index + 1]?.id ?? '';
+  return open[index + 1];
 }
 
 function action(deal: DealDetail, verb: string): string {
@@ -115,17 +115,12 @@ export function ownerForm(db: DatabaseSync, actor: Actor, deal: DealDetail): Saf
   return html`<p class="note">A manager can reassign this deal.</p>`;
 }
 
-function closeForms(deal: DealDetail): SafeHtml[] {
-  const win = postForm(
-    action(deal, 'win'),
-    'Win',
-    [
-      moneyField('Closed amount', 'closedAmountDollars', deal.amount_cents),
-      dateField('Closed on', 'closedOn', configuredToday()),
-    ],
-    deal.version,
-  );
-  const lose = postForm(
+function hiddenStage(stageId: string): SafeHtml {
+  return html`<input type="hidden" name="stageId" value="${stageId}" />`;
+}
+
+function loseForm(deal: DealDetail): SafeHtml {
+  const body = postForm(
     action(deal, 'lose'),
     'Mark lost',
     [
@@ -135,32 +130,40 @@ function closeForms(deal: DealDetail): SafeHtml[] {
     ],
     deal.version,
   );
-  return [
-    addDetails({ id: 'win', summary: 'Win', formAction: action(deal, 'win'), body: win }),
-    addDetails({ id: 'lose', summary: 'Lose', formAction: action(deal, 'lose'), body: lose }),
-  ];
+  return addDetails({ id: 'lose', summary: 'Lose', formAction: action(deal, 'lose'), body });
 }
 
-/** Move, win and lose on an open deal; reopen on a closed one (managers). */
-export function stageActions(db: DatabaseSync, actor: Actor, deal: DealDetail): SafeHtml {
-  if (deal.status === 'open') {
-    const move = postForm(
-      action(deal, 'move'),
-      'Move',
-      [
-        selectField(
-          'Move to stage',
-          'stageId',
-          stageChoices(db, deal, true),
-          nextStageId(db, deal),
-        ),
-      ],
-      deal.version,
-    );
-    return html`${move} ${closeForms(deal)}`;
-  }
+/** The jump-to-any-stage select, which starts on the deal's own stage. */
+function otherStageForm(db: DatabaseSync, deal: DealDetail): SafeHtml {
+  const body = postForm(
+    action(deal, 'move'),
+    'Move',
+    [selectField('Stage', 'stageId', stageChoices(db, deal, false), deal.stage_id)],
+    deal.version,
+  );
+  const formAction = action(deal, 'move');
+  return addDetails({ id: 'other-stage', summary: 'Other stage', formAction, body });
+}
+
+function openDealActions(db: DatabaseSync, deal: DealDetail): SafeHtml {
+  const next = nextStage(db, deal);
+  const moveNext = next
+    ? postForm(action(deal, 'move'), `Move to ${next.name}`, [hiddenStage(next.id)], deal.version, {
+        variant: 'primary',
+      })
+    : '';
+  const win = postForm(action(deal, 'win'), 'Win', [], deal.version, {
+    variant: next ? 'secondary' : 'primary',
+  });
+  return html`${moveNext}${win}${loseForm(deal)}${otherStageForm(db, deal)}`;
+}
+
+function closedDealActions(db: DatabaseSync, actor: Actor, deal: DealDetail): SafeHtml {
+  const outcome = deal.status === 'won' ? 'Won' : 'Lost';
+  const when = deal.closed_on ? ` on ${longDate(deal.closed_on)}` : '';
+  const headline = html`<span class="deal-outcome">${outcome}${when}</span>`;
   if (!isManager(actor)) {
-    return html`<p class="note">A manager can reopen this deal.</p>`;
+    return html`${headline}<span class="note">A manager can reopen this deal.</span>`;
   }
   const reopen = postForm(
     action(deal, 'reopen'),
@@ -168,5 +171,12 @@ export function stageActions(db: DatabaseSync, actor: Actor, deal: DealDetail): 
     [selectField('Reopen at stage', 'stageId', stageChoices(db, deal, false), '')],
     deal.version,
   );
-  return reopen;
+  return html`${headline}${reopen}`;
+}
+
+/** The action bar under a deal's summary: move, win, lose and jump on an open deal; the outcome and reopen on a closed one. */
+export function stageActions(db: DatabaseSync, actor: Actor, deal: DealDetail): SafeHtml {
+  const body =
+    deal.status === 'open' ? openDealActions(db, deal) : closedDealActions(db, actor, deal);
+  return html`<section class="card deal-actions" aria-label="Stage actions">${body}</section>`;
 }

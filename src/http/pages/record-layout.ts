@@ -107,6 +107,14 @@ export function addDetails(options: AddDetails): SafeHtml {
   </details>`;
 }
 
+/** A one-line row for a section with nothing in it, with its add action folded in beside it. */
+export function emptyRow(message: string, action?: SafeHtml | ''): SafeHtml {
+  return html`<section class="card empty-row">
+    <span class="empty-message">${message}</span>
+    ${action ? html`<div class="empty-action">${action}</div>` : ''}
+  </section>`;
+}
+
 /** A card around a section that brings its own heading. */
 export function panel(body: SafeHtml): SafeHtml {
   return html`<section class="card"><div class="card-body">${body}</div></section>`;

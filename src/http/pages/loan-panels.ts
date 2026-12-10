@@ -8,7 +8,7 @@ import { companyPath, loanPath } from '../paths.ts';
 import { card } from './layout-widgets.ts';
 import { outstanding, statusPill } from './loan-list.ts';
 import type { LoanListRow } from './loan-list.ts';
-import { longDate } from './record-layout.ts';
+import { emptyRow, longDate } from './record-layout.ts';
 import { table } from './widgets.ts';
 
 const WRITE_ROLES = ['admin', 'manager', 'banker'];
@@ -64,6 +64,9 @@ export function companyLoansPanel(db: DatabaseSync, actor: Actor, companyId: str
   const add = WRITE_ROLES.includes(actor.role)
     ? html`<p><a href="/loans/new?companyId=${encodeURIComponent(companyId)}">Add a loan</a></p>`
     : '';
+  if (loans.length === 0) {
+    return emptyRow('No loans', add);
+  }
   return card('Loans', html`${loansTable(loans, false, 'No loans.')}${add}`);
 }
 

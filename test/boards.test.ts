@@ -128,9 +128,54 @@ test('moving a deal from the board returns to the board; other return paths are 
       expectedVersion: '2',
       returnTo: 'https://evil.test/boards/x',
     });
-    assert.equal(back.headers.get('location'), `/deals/${deal.id}`);
+    assert.equal(back.headers.get('location'), '/boards');
     const analyst = await client(harness, ANALYST).get('/boards/commercial');
     assert.doesNotMatch(await analyst.text(), /name="stageId"/);
+  } finally {
+    harness.server.close();
+  }
+});
+
+test('board move forms carry the filtered board URL and the move returns there', async () => {
+  const harness = await start();
+  try {
+    const { db } = harness;
+    const deal = makeDeal(db, 'Alpha');
+    const web = client(harness, BANKER);
+    const url = '/boards/commercial?owner=mine&product=term_loan';
+    const page = await (await web.get(url)).text();
+    assert.match(
+      page,
+      /name="returnTo"\s+value="\/boards\/commercial\?owner=mine&amp;product=term_loan"/,
+    );
+    const moved = await web.post(`/deals/${deal.id}/move`, {
+      stageId: stageId(db, pipelineId(db), 'discovery'),
+      expectedVersion: '1',
+      returnTo: url,
+    });
+    assert.equal(moved.headers.get('location'), url);
+  } finally {
+    harness.server.close();
+  }
+});
+
+test('a returnTo that is not a same-origin board path falls back to the board root', async () => {
+  const harness = await start();
+  try {
+    const { db } = harness;
+    const deal = makeDeal(db, 'Alpha');
+    const web = client(harness, MANAGER);
+    let version = 1;
+    for (const bad of ['//evil.test', 'https://evil.test', '/boards//evil.test', '/deals/x']) {
+      const key = version % 2 === 1 ? 'discovery' : 'lead';
+      const response = await web.post(`/deals/${deal.id}/move`, {
+        stageId: stageId(db, pipelineId(db), key),
+        expectedVersion: String(version),
+        returnTo: bad,
+      });
+      assert.equal(response.headers.get('location'), '/boards', bad);
+      version += 1;
+    }
   } finally {
     harness.server.close();
   }
