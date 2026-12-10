@@ -14,6 +14,7 @@ import { SEED_DEALS } from './seed-data-work.ts';
 
 const DAY_MS = 86_400_000;
 const UPLOAD_HOST = 'https://upload.demo.test/session/';
+const DOWNLOAD_ROOT = 'https://download.demo.test/personal';
 const WEB_ROOT = 'https://onedrive.demo.test/personal';
 export const DEMO_PARENT = 'CRM Deals';
 
@@ -141,7 +142,11 @@ export class DemoDrives {
     };
     return item.folder
       ? { ...base, folder: { childCount: drive.children(item.id).length } }
-      : { ...base, file: {} };
+      : {
+          ...base,
+          file: {},
+          '@microsoft.graph.downloadUrl': `${DOWNLOAD_ROOT}/${item.id}?tempauth=demo`,
+        };
   }
 
   respond = (url: string, init: RequestInit | undefined, now: Date): Response | null => {

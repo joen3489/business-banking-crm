@@ -18,6 +18,7 @@ import { subline } from './record-layout.ts';
 import type { RecordPanel } from './panels.ts';
 import { logForms } from './timeline-forms.ts';
 import { CANCELLED_COLUMN, isUpcomingMeeting, timelineList } from './calendar-timeline.ts';
+import { CRM_SENT_COLUMN, sourceLabel } from './timeline-source.ts';
 
 export type TimelineTarget = Partial<Record<LinkKey, string>>;
 export type TimelineOptions = {
@@ -46,6 +47,7 @@ export type TimelineRow = {
   created_by: string;
   author: string | null;
   cancelled: number;
+  crm_sent: number;
 };
 
 export type LinkedRecord = {
@@ -159,7 +161,7 @@ function fetchRows(
   const limit = (options.limit ?? PAGE_SIZE) + 1;
   return db
     .prepare(
-      `SELECT a.*, u.display_name AS author, ${CANCELLED_COLUMN} FROM (${scope.sql}) s
+      `SELECT a.*, u.display_name AS author, ${CANCELLED_COLUMN}, ${CRM_SENT_COLUMN} FROM (${scope.sql}) s
        JOIN activities a ON a.id = s.activity_id
        LEFT JOIN users u ON u.id = a.created_by
        WHERE a.hidden_at IS ${showHidden ? 'NOT NULL' : 'NULL'} ${after}
@@ -223,8 +225,7 @@ function bodyBlock(body: string | null): SafeHtml | '' {
 }
 
 function metaText(row: TimelineRow): string {
-  const system = row.origin === 'outlook' ? 'Logged from Outlook' : row.created_by;
-  const parts = [whenText(row.occurred_at), row.author ?? system];
+  const parts = [whenText(row.occurred_at), sourceLabel(row) ?? row.author ?? row.created_by];
   if (row.direction) {
     parts.push(words(row.direction));
   }

@@ -22,9 +22,14 @@ export function safeName(raw: string): string {
   return name.slice(0, MAX_NAME).trim();
 }
 
-/** The folder a deal gets: "<Company> - <Deal name>". */
+/**
+ * The folder a deal gets: "<Company> - <Deal name>". A deal name that already starts with the
+ * company name is not given the company a second time.
+ */
 export function dealFolderName(company: string, deal: string): string {
-  return safeName(`${company} - ${deal}`);
+  const repeated = deal.toLowerCase().startsWith(company.toLowerCase());
+  const rest = repeated ? deal.slice(company.length).replace(/^[\s\-–:]+/, '') : deal;
+  return safeName(rest === '' ? company : `${company} - ${rest}`);
 }
 
 /** Each folder of a path under the drive root, created when missing. Returns the last. */

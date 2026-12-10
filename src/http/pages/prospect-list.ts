@@ -18,6 +18,7 @@ import { addDetails, longDate, recordIdentity } from './record-layout.ts';
 import {
   csvResult,
   filterActions,
+  formParts,
   postForm,
   selectField,
   table,
@@ -98,18 +99,29 @@ function dealLink(entry: EntryRow): SafeHtml {
   >`;
 }
 
+function statusForm(list: ProspectListRow, entry: EntryRow): SafeHtml {
+  const action = listPath(list.id, `/entries/${encodeURIComponent(entry.id)}/status`);
+  const parts = formParts(action, [], entry.version);
+  const choices = vocabOptions(PROSPECT_STATUSES, entry.status).map(
+    ([value, text]) =>
+      html`<option value="${value}" ${value === entry.status ? 'selected' : ''}>${text}</option>`,
+  );
+  const selectId = `status-${entry.id}`;
+  return html`<form class="inline-form" method="post" action="${action}">
+    ${parts.hidden}
+    <label class="visually-hidden" for="${selectId}">Status</label>
+    <select id="${selectId}" name="status">
+      ${choices}
+    </select>
+    <button type="submit" class="primary small">Save</button>
+  </form>`;
+}
+
 function statusCell(list: ProspectListRow, entry: EntryRow, writable: boolean): SafeHtml {
   if (!writable) {
     return html`${labelOf(PROSPECT_STATUSES, entry.status)}`;
   }
-  const action = listPath(list.id, `/entries/${encodeURIComponent(entry.id)}/status`);
-  const field = selectField(
-    'Status',
-    'status',
-    vocabOptions(PROSPECT_STATUSES, entry.status),
-    entry.status,
-  );
-  return html`${postForm(action, 'Save', [field], entry.version, { small: true })}${dealLink(entry)}`;
+  return html`<div class="status-line">${statusForm(list, entry)}${dealLink(entry)}</div>`;
 }
 
 function entryRow(
@@ -122,14 +134,14 @@ function entryRow(
   const path = entry.contact_id ? contactPath(entry.contact_id) : companyPath(entry.company_id!);
   const days = daysSinceContact(entry.last_contact, today);
   return html`<tr>
-    <td>${recordIdentity(path, entry.name)}</td>
+    <td class="prospect-name">${recordIdentity(path, entry.name)}</td>
     <td>${typeCell(entry)}</td>
-    <td>${statusCell(list, entry, writable)}</td>
+    <td class="prospect-status">${statusCell(list, entry, writable)}</td>
     <td>${followUpCell(entry, today)}</td>
     <td>${lastCell(entry)}</td>
     <td>${days ?? ''}</td>
-    <td>${entry.note ?? ''}</td>
-    ${writable ? html`<td>${prospectActions(list, entry, canEmail)}</td>` : ''}
+    <td class="prospect-note" title="${entry.note ?? ''}">${entry.note ?? ''}</td>
+    ${writable ? html`<td class="prospect-actions">${prospectActions(list, entry, canEmail)}</td>` : ''}
   </tr>`;
 }
 

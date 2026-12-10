@@ -9,7 +9,7 @@ function entryPath(list: ProspectListRow, entry: EntryRow, verb: string): string
   return `/prospecting/${encodeURIComponent(list.id)}/entries/${encodeURIComponent(entry.id)}/${verb}`;
 }
 
-/** Follow-up date, note and Remove for one entry, folded behind one summary. */
+/** Email, one small Edit (follow-up date and note) and Remove for one entry. */
 export function prospectActions(
   list: ProspectListRow,
   entry: EntryRow,
@@ -31,12 +31,16 @@ export function prospectActions(
   )}`;
   const edit = addDetails({
     id: `edit-${entry.id}`,
-    summary: 'Follow-up and note',
+    summary: 'Edit',
     formAction: followUp,
     body: forms,
   });
   const email = canEmail
     ? html`<a class="button secondary small" href="${entryPath(list, entry, 'email')}">Email</a>`
     : '';
-  return html`${email}${edit}${postForm(entryPath(list, entry, 'remove'), 'Remove', [], entry.version)}`;
+  const remove = postForm(entryPath(list, entry, 'remove'), 'Remove', [], entry.version, {
+    small: true,
+    confirm: true,
+  });
+  return html`<div class="row-actions">${email}${edit}${remove}</div>`;
 }

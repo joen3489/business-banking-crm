@@ -20,11 +20,12 @@ A banker who connected Outlook before the flag was on has a connection without t
 All for admins, managers and bankers; every one is audited.
 
 - `recordFolder.link`: links a folder the banker picked. The route re-reads the folder from OneDrive with the banker's own token, so the stored name and address are Microsoft's.
-- `recordFolder.create`: records a folder the CRM just made. Deals get "`<Company> - <Deal name>`" under the parent path with one subfolder per active `deal_folder_subfolders` value; companies and contacts get a folder named for the record, with no subfolders. An existing folder of that name is reused.
+- `recordFolder.create`: records a folder the CRM just made. Deals get "`<Company> - <Deal name>`" (the company is not repeated when the deal name already starts with it: "Cobalt Ridge Machining - Equipment") under the parent path with one subfolder per active `deal_folder_subfolders` value; companies and contacts get a folder named for the record, with no subfolders. An existing folder of that name is reused.
 - `recordFolder.unlink`: forgets the link; the folder stays in OneDrive.
 
 ## Panel
 
+- Open in OneDrive, Unlink, the folder name once (the last part of the path), the path inside the folder, and a table of items. Each file row has Download and Open in browser. Download is `GET <record>/files/download?item=<id>`: it checks the file sits inside the linked folder, asks Graph for a fresh `@microsoft.graph.downloadUrl` with the viewer's own token, and redirects to it with `Cache-Control: no-store`. The address is never stored or reused.
 - Folder name, Open in OneDrive (new tab, `rel="noopener noreferrer"`), Unlink, the path inside the folder, and a table of items: icon, name (files open in OneDrive, folders open the subfolder view at `?folder=<id>`), size, modified by, modified date.
 - Deals also show a checklist: one line per active subfolder value, Done when that subfolder of the linked folder holds at least one file.
 - Upload: a multipart form into the folder being viewed. Nothing is written to disk.

@@ -195,6 +195,36 @@ async function unlinkRoute(context: RouteContext, object: FolderObject, prefix: 
   return redirect(`${prefix}/${encodeURIComponent(recordId)}`);
 }
 
+/**
+ * Sends the viewer to a fresh Graph download address for one file inside the linked folder. The
+ * address is short-lived, so it is fetched with the viewer's own token on every click and never
+ * stored or cached.
+ */
+async function downloadRoute(context: RouteContext, object: FolderObject) {
+  requireEnabled(context);
+  const recordId = context.params.id ?? '';
+  const link = folderLink(context.db, object, recordId);
+  const itemId = context.url.searchParams.get('item') ?? '';
+  if (!link || !itemId) {
+    throw new AppError(404, 'No such file');
+  }
+  const client = await requireClient(context);
+  const address = await plainly(async () => {
+    const item = await client.getItem(link.drive_id, itemId);
+    const inside =
+      item.parentId === link.item_id ||
+      (item.parentId !== null && (await locate(client, link, item.parentId)) !== null);
+    if (item.isFolder || !inside) {
+      throw new FilesError('no-access', 'No access in OneDrive');
+    }
+    return client.downloadUrl(link.drive_id, itemId);
+  });
+  if (!address) {
+    throw new AppError(404, 'This file cannot be downloaded.');
+  }
+  return { status: 302, headers: { Location: address, 'Cache-Control': 'no-store' } };
+}
+
 type UploadOutcome = string;
 
 /** Reads the form fields that come before the file; the CSRF token must be the first thing checked. */
@@ -319,6 +349,12 @@ export const filesRoutes: Route[] = OBJECTS.flatMap(({ object, prefix }) => {
       pattern: at('unlink'),
       access: 'writer' as const,
       handler: (context: RouteContext) => unlinkRoute(context, object, prefix),
+    },
+    {
+      method: 'GET',
+      pattern: at('download'),
+      access: 'staff' as const,
+      handler: (context: RouteContext) => downloadRoute(context, object),
     },
     {
       method: 'POST',

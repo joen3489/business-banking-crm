@@ -6,6 +6,8 @@ const MAX_PAGES = 25;
 const SELECT =
   'id,name,size,file,folder,lastModifiedDateTime,lastModifiedBy,webUrl,parentReference';
 
+const DOWNLOAD_KEY = '@microsoft.graph.downloadUrl';
+
 export const NO_ACCESS_MESSAGE = 'No access in OneDrive';
 
 export type FilesErrorKind = 'no-access' | 'busy' | 'too-large' | 'bad-name' | 'failed';
@@ -80,6 +82,8 @@ export type FilesClient = {
   listChildren: (driveId: string, itemId: string, firstPageOnly?: boolean) => Promise<DriveItem[]>;
   createFolder: (parent: DriveItem, name: string) => Promise<DriveItem>;
   searchMyDrive: (query: string) => Promise<DriveItem[]>;
+  /** A fresh short-lived download address for one file; null when Graph gives none. */
+  downloadUrl: (driveId: string, itemId: string) => Promise<string | null>;
   /** Sends one request; the upload helpers use it. A pre-authenticated URL takes no token. */
   send: (url: string, init: RequestInit, withToken?: boolean) => Promise<Response>;
 };
@@ -151,6 +155,11 @@ export function filesClient(fetcher: Fetcher, accessToken: string): FilesClient 
     listChildren: (driveId, itemId, firstPageOnly = false) =>
       pagedChildren(core, childrenUrl(driveId, itemId), driveId, firstPageOnly),
     createFolder: (parent, name) => createFolderIn(core, parent, name),
+    downloadUrl: async (driveId, itemId) => {
+      const body = await core.getJson(`${itemUrl(driveId, itemId)}?$select=id,${DOWNLOAD_KEY}`);
+      const address = text(body[DOWNLOAD_KEY]);
+      return address.startsWith('https://') ? address : null;
+    },
     searchMyDrive: async (query) => {
       const quoted = query.replaceAll("'", "''");
       const url = `${GRAPH}/me/drive/root/search(q='${segment(quoted)}')?$select=${SELECT}&$top=50`;

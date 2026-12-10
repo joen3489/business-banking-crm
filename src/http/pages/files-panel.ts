@@ -65,6 +65,25 @@ function crumbLinks(where: Where, crumbs: Crumb[]): SafeHtml {
   return html`<nav class="file-crumbs" aria-label="Folder path">${spaced}</nav>`;
 }
 
+function fileActions(where: Where, item: DriveItem): SafeHtml {
+  const download = filesActionPath(where.object, where.recordId, 'download');
+  const browser = item.webUrl.startsWith('https://')
+    ? html`<a
+        class="button secondary small"
+        href="${item.webUrl}"
+        target="_blank"
+        rel="noopener noreferrer"
+        >Open in browser</a
+      >`
+    : '';
+  return html`<a
+      class="button secondary small"
+      href="${download}?item=${encodeURIComponent(item.id)}"
+      >Download</a
+    >
+    ${browser}`;
+}
+
 function itemRow(where: Where, item: DriveItem): SafeHtml {
   const base = PATHS[where.object](where.recordId);
   const open = item.isFolder
@@ -72,6 +91,7 @@ function itemRow(where: Where, item: DriveItem): SafeHtml {
     : item.webUrl.startsWith('https://')
       ? html`<a href="${item.webUrl}" target="_blank" rel="noopener noreferrer">${item.name}</a>`
       : item.name;
+  const actions = item.isFolder ? '' : fileActions(where, item);
   const when = item.modifiedAt ? longDate(item.modifiedAt.slice(0, 10)) : '';
   return html`<tr>
     <td>
@@ -82,6 +102,7 @@ function itemRow(where: Where, item: DriveItem): SafeHtml {
     <td>${item.isFolder ? '' : formatSize(item.size)}</td>
     <td>${item.modifiedBy}</td>
     <td>${when}</td>
+    <td class="file-actions">${actions}</td>
   </tr>`;
 }
 
@@ -112,7 +133,7 @@ function uploadForm(where: Where, current: DriveItem, root: boolean): SafeHtml {
   </form>`;
 }
 
-function headerRow(where: Where, link: FolderLink, writable: boolean): SafeHtml {
+function headerRow(where: Where, link: FolderLink, writable: boolean, showName = true): SafeHtml {
   const unlink = writable
     ? postForm(
         filesActionPath(where.object, where.recordId, 'unlink'),
@@ -125,7 +146,7 @@ function headerRow(where: Where, link: FolderLink, writable: boolean): SafeHtml 
       )
     : '';
   return html`<div class="file-header">
-    <strong>${link.name}</strong>
+    ${showName ? html`<strong>${link.name}</strong>` : ''}
     <div class="actions">${openLink(link.web_url)} ${unlink}</div>
   </div>`;
 }
@@ -133,13 +154,13 @@ function headerRow(where: Where, link: FolderLink, writable: boolean): SafeHtml 
 function listingBody(where: Where, state: FilesState & { kind: 'listing' }, writable: boolean) {
   const rows = state.items.map((item) => itemRow(where, item));
   const grid = table(
-    ['Name', 'Size', 'Modified by', 'Modified'],
+    ['Name', 'Size', 'Modified by', 'Modified', 'Actions'],
     rows,
     'This folder is empty.',
     [2],
   );
   const root = state.crumbs.length === 1;
-  return html`${headerRow(where, state.link, writable)} ${crumbLinks(where, state.crumbs)}
+  return html`${headerRow(where, state.link, writable, false)} ${crumbLinks(where, state.crumbs)}
   ${state.checklist ? checklistHtml(state.checklist) : ''} ${grid}
   ${writable ? uploadForm(where, state.current, root) : ''}`;
 }

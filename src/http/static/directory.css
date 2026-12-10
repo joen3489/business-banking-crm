@@ -113,3 +113,73 @@
 td.pick {
   width: 2rem;
 }
+
+/* Prospect list rows: one compact line each when collapsed. */
+table:has(.prospect-name) :is(.prospect-status, .prospect-actions) {
+  white-space: nowrap;
+}
+
+.prospect-name {
+  min-width: 9rem;
+}
+
+.prospect-name .record-identity {
+  overflow-wrap: normal;
+  word-break: keep-all;
+}
+
+.prospect-note {
+  max-width: 10rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inline-form,
+.status-line,
+.row-actions {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin: 0;
+}
+
+.inline-form select {
+  min-height: var(--control-h-small);
+  padding-block: 0;
+  font-size: var(--fs-sm);
+}
+
+.row-actions:has(details[open]) {
+  flex-wrap: wrap;
+}
+
+.row-actions details.add {
+  margin: 0;
+}
+
+.row-actions details.add[open] {
+  flex-basis: 100%;
+}
+
+.row-actions details.add > summary {
+  min-height: var(--control-h-small);
+  font-size: var(--fs-sm);
+}
+
+table:has(.prospect-name) td {
+  padding: calc(var(--space-2) - 2px) var(--space-2);
+  vertical-align: middle;
+}
+
+table:has(.prospect-name) th {
+  padding-inline: var(--space-2);
+}
+
+.prospect-status select {
+  width: 7.5rem;
+}
+
+.file-actions {
+  white-space: nowrap;
+}

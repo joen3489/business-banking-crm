@@ -8,7 +8,7 @@ import type { SafeHtml } from '../html.ts';
 import { taskPath } from '../paths.ts';
 import { card, statTiles } from './layout-widgets.ts';
 import { emptyRow } from './record-layout.ts';
-import { postForm, selectField } from './widgets.ts';
+import { formParts } from './widgets.ts';
 import type { Option } from './widgets.ts';
 import { openDealTotals, wonThisMonth } from './today-deals.ts';
 import { OPEN_ORDER, TASK_SELECT } from './task-data.ts';
@@ -61,15 +61,22 @@ function snoozeForm(task: TaskListRow, actor: Actor): SafeHtml | '' {
   if (!mayManageTask(actor, task)) {
     return '';
   }
-  return html`<div class="snooze-form">
-    ${postForm(
-      taskPath(task.id, '/snooze'),
-      'Snooze',
-      [selectField('Snooze until', 'until', SNOOZE_OPTIONS, 'tomorrow')],
-      task.version,
-      { small: true },
-    )}
-  </div>`;
+  const action = taskPath(task.id, '/snooze');
+  const parts = formParts(action, [], task.version);
+  const choices = SNOOZE_OPTIONS.map(
+    ([value, text]) => html`<option value="${value}">${text}</option>`,
+  );
+  const selectId = `snooze-${task.id}`;
+  return html`<form class="snooze-form" method="post" action="${action}">
+    ${parts.hidden}
+    <div class="snooze-group">
+      <label class="visually-hidden" for="${selectId}">Snooze until</label>
+      <select id="${selectId}" name="until">
+        ${choices}
+      </select>
+      <button type="submit" class="small">Snooze</button>
+    </div>
+  </form>`;
 }
 
 function queueRow(task: TaskListRow, actor: Actor, today: string): SafeHtml {

@@ -57,6 +57,14 @@ const RULES = html`<ul class="outlook-rules">
   <li>You can disconnect at any time. That deletes the saved sign-in and stops logging.</li>
 </ul>`;
 
+const ADMIN_NOTE = html`<p class="muted">
+  Files, calendar and sending are turned on by your administrator.
+</p>`;
+
+function rulesCard(filesOn: boolean): SafeHtml {
+  return card('What is logged', html`${RULES}${filesOn ? '' : ADMIN_NOTE}`);
+}
+
 function details(connection: ConnectionView): SafeHtml {
   const status = connection.status;
   const note =
@@ -100,8 +108,9 @@ export function outlookPage(
   db: DatabaseSync,
   actor: Actor,
   available: boolean,
-  notice?: string,
-  calendar = false,
+  notice: string | undefined,
+  calendar: boolean,
+  filesOn: boolean,
 ): SafeHtml {
   const connection = connectionFor(db, actor.id);
   const canConnect = actor.role !== 'analyst';
@@ -117,7 +126,7 @@ export function outlookPage(
     ${connection?.status === 'active' ? syncCard(canConnect && available) : ''}
     ${calendarSection(connection, calendar)}
     ${connection ? skipCard(db, connection.id, new Date().toISOString().slice(0, 10)) : ''}
-    ${exclusionCard(db, actor.id, canConnect)} ${card('What is logged', RULES)}`,
+    ${exclusionCard(db, actor.id, canConnect)} ${rulesCard(filesOn)}`,
   );
 }
 

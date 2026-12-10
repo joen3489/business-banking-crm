@@ -141,9 +141,18 @@
   align-items: center;
 }
 
-.snooze-form form {
+.snooze-form {
+  margin: 0;
+}
+
+.snooze-group {
   display: flex;
   gap: var(--space-1);
   align-items: center;
-  margin: 0;
+}
+
+.snooze-group select {
+  min-height: var(--control-h-small);
+  padding-block: 0;
+  font-size: var(--fs-sm);
 }

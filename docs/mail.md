@@ -74,6 +74,6 @@ Skips are kept as counts in `mail_skip_counts` by connection, day and reason: re
 - `POST /me/outlook/sync`: runs `syncConnection` for the user's own connection and redirects with `?sync=<result>`.
 - `POST /me/outlook/exclusions`, `POST /me/outlook/exclusions/:id/remove`.
 
-Logged email appears on contact, company and deal timelines like any activity, marked "Logged from Outlook".
+Logged email appears on contact, company and deal timelines like any activity, marked "Logged from Outlook". Email the CRM sent itself reads "Sent from the CRM"; meetings from the calendar read "From Outlook calendar". When files are off (`CRM_MS_FILES` unset, not demo) the Outlook connection page adds the line "Files, calendar and sending are turned on by your administrator." under the rules.
 
 Meetings from the banker's calendar are logged the same way: `docs/calendar.md`. Their skip counts appear on the same page under `event_` reasons.

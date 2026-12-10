@@ -13,6 +13,7 @@ import {
   CONSENT_COOKIE_PATH,
   beginConsent,
   calendarEnabled,
+  filesEnabled,
   completeConsent,
   outlookAvailable,
 } from '../mail/consent.ts';
@@ -102,6 +103,7 @@ export const mailRoutes: Route[] = [
           outlookAvailable(context.auth),
           notice,
           calendarEnabled(context.auth),
+          filesEnabled(context.auth),
         ),
       );
     },
