@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { sightOf } from '../../auth/sight.ts';
 import { mayManageTask } from '../../commands/tasks.ts';
 import { addDays } from '../../domain/key-dates.ts';
 import { formatCents } from '../../money.ts';
@@ -11,7 +12,7 @@ import { emptyRow } from './record-layout.ts';
 import { formParts } from './widgets.ts';
 import type { Option } from './widgets.ts';
 import { openDealTotals, wonThisMonth } from './today-deals.ts';
-import { OPEN_ORDER, TASK_SELECT } from './task-data.ts';
+import { OPEN_ORDER, taskSelect } from './task-data.ts';
 import type { TaskListRow } from './task-data.ts';
 import { completeForm, dueCell, relatedLinks } from './task-widgets.ts';
 
@@ -95,7 +96,7 @@ type Queue = { title: string; empty: string; where: string; params: string[] };
 function queueSection(db: DatabaseSync, actor: Actor, today: string, queue: Queue): SafeHtml {
   const tasks = db
     .prepare(
-      `${TASK_SELECT} WHERE t.status = 'open' AND t.owner_id = ? AND ${queue.where} ${OPEN_ORDER}`,
+      `${taskSelect(sightOf(db, actor))} WHERE t.status = 'open' AND t.owner_id = ? AND ${queue.where} ${OPEN_ORDER}`,
     )
     .all(actor.id, ...queue.params) as TaskListRow[];
   if (tasks.length === 0) {

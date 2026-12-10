@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import type { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import { loadSight } from '../src/auth/sight.ts';
 import { navCounts } from '../src/http/nav.ts';
 import { groupByDue, listTasks, taskFilters } from '../src/http/pages/task-data.ts';
 import type { TaskListRow } from '../src/http/pages/task-data.ts';
@@ -285,7 +286,7 @@ test('list tabs: mine, team, created by me and done in the last 30 days', () => 
     recent.id,
   );
   const titles = (query: string, actor = BANKER) =>
-    listTasks(db, taskFilters(new URLSearchParams(query)), actor.id, TODAY)
+    listTasks(db, taskFilters(new URLSearchParams(query)), loadSight(db, actor), TODAY)
       .map((task) => task.title)
       .sort();
   assert.deepEqual(titles(''), ['Mine']);

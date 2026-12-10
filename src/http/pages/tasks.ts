@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { sightOf } from '../../auth/sight.ts';
 import { TASK_TYPES } from '../../domain/vocab.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
@@ -62,7 +63,7 @@ export function tasksPage(
   today: string,
 ): SafeHtml {
   const filters = taskFilters(params);
-  const slice = pageOf(listTasks(db, filters, actor.id, today), params);
+  const slice = pageOf(listTasks(db, filters, sightOf(db, actor), today), params);
   const tasks = slice.rows;
   const body =
     filters.tab === 'done' || tasks.length === 0
@@ -88,7 +89,7 @@ export function tasksCsvRows(
   params: URLSearchParams,
   today: string,
 ): Array<Array<string | number | null>> {
-  const tasks = listTasks(db, taskFilters(params), actor.id, today);
+  const tasks = listTasks(db, taskFilters(params), sightOf(db, actor), today);
   const header = [
     'Task',
     'Type',

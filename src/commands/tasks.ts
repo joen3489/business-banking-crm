@@ -1,6 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import type { Actor } from '../auth/actor.ts';
+import type { Actor, Role } from '../auth/actor.ts';
+import { SIGHT_CHECKED, canSee } from '../auth/scope.ts';
+import { loadSight, unitVisible } from '../auth/sight.ts';
+import type { Sight } from '../auth/sight.ts';
 import { configuredDateOf } from '../dates.ts';
 import { followUpDue } from '../domain/follow-up.ts';
 import { TASK_TYPES, vocabField } from '../domain/vocab.ts';
@@ -29,6 +32,7 @@ export const TASK_PRIORITIES = ['low', 'normal', 'high'] as const;
 const LOGGABLE_TYPES = ['call', 'email', 'follow_up'];
 
 export type TaskRow = Row & {
+  unit_id: string;
   title: string;
   type: string;
   status: string;
@@ -63,6 +67,26 @@ function requireManageable(db: DatabaseSync, actor: Actor, id: string): TaskRow 
     throw new AppError(403, 'Only the owner, the creator or a manager can change this task');
   }
   return task;
+}
+
+/** Whether this user could open work stamped with `unitId`: the rule, evaluated for them. */
+export function userSeesUnit(db: DatabaseSync, userId: string, unitId: string): boolean {
+  const user = db.prepare('SELECT role FROM users WHERE id = ?').get(userId) as
+    { role: Role } | undefined;
+  return (
+    user !== undefined &&
+    unitVisible(loadSight(db, { id: userId, name: '', role: user.role }), unitId)
+  );
+}
+
+/** A task must stay visible to whoever owns it and to whoever hands it over. */
+function requireOwnerSees(db: DatabaseSync, sight: Sight, ownerId: string, unitId: string): void {
+  if (!userSeesUnit(db, ownerId, unitId)) {
+    throw new AppError(400, 'That user cannot see the work this task belongs to');
+  }
+  if (!unitVisible(sight, unitId)) {
+    throw new AppError(400, 'You cannot hand a task to a team whose work you cannot see');
+  }
 }
 
 function requireOpen(task: TaskRow): void {
@@ -129,7 +153,7 @@ const create = defineCommand({
     loanId: optionalId,
   }),
   roles: ALL_STAFF,
-  handler: ({ db, actor, input, now }) => {
+  handler: ({ db, actor, input, now, sight }) => {
     const ownerId = input.ownerId ?? actor.id;
     requireActiveUser(db, ownerId);
     const links = resolveLinks(db, input);
@@ -146,6 +170,12 @@ const create = defineCommand({
       loan_id: links.loanId,
       created_by: actor.id,
     });
+    const placed = db
+      .prepare(`SELECT ${SIGHT_CHECKED} unit_id FROM tasks WHERE id = ?`)
+      .get(id) as {
+      unit_id: string;
+    };
+    requireOwnerSees(db, sight, ownerId, placed.unit_id);
     return outcome('task', id, null, requireTask(db, id));
   },
 });
@@ -188,8 +218,19 @@ function checkLoggable(actor: Actor, task: TaskRow): void {
   }
 }
 
+/** The id when the viewer can see that deal or loan; a task's note never links work they cannot open. */
+function seenId(db: DatabaseSync, sight: Sight, table: string, id: string | null): string | null {
+  return id && canSee(db, sight, table, id) ? id : null;
+}
+
 /** A note on the task's records carrying its title and notes; returns its audit entries. */
-function logCompletion(db: DatabaseSync, actor: Actor, now: string, task: TaskRow): AuditEntry[] {
+function logCompletion(
+  db: DatabaseSync,
+  actor: Actor,
+  now: string,
+  sight: Sight,
+  task: TaskRow,
+): AuditEntry[] {
   const id = insertActivity(db, actor, now, {
     kind: 'note',
     subject: task.title,
@@ -198,8 +239,8 @@ function logCompletion(db: DatabaseSync, actor: Actor, now: string, task: TaskRo
     targets: {
       companyId: task.company_id,
       contactId: task.contact_id,
-      dealId: task.deal_id,
-      loanId: task.loan_id,
+      dealId: seenId(db, sight, 'deals', task.deal_id),
+      loanId: seenId(db, sight, 'loans', task.loan_id),
     },
   });
   const after = requireRow<Row>(db, 'activities', id, 'Activity');
@@ -216,7 +257,7 @@ const complete = defineCommand({
   }),
   roles: ALL_STAFF,
   currentVersion: versionOf('tasks'),
-  handler: ({ db, actor, input, now }) => {
+  handler: ({ db, actor, input, now, sight }) => {
     const before = requireManageable(db, actor, input.id);
     requireOpen(before);
     if (input.logActivity) {
@@ -224,7 +265,9 @@ const complete = defineCommand({
     }
     updateRow(db, 'tasks', input.id, now, { status: 'done', completed_at: now });
     const done = reload(db, 'tasks', 'task', input.id, before);
-    return input.logActivity ? { ...done, related: logCompletion(db, actor, now, before) } : done;
+    return input.logActivity
+      ? { ...done, related: logCompletion(db, actor, now, sight, before) }
+      : done;
   },
 });
 
@@ -272,13 +315,14 @@ const reassign = defineCommand({
   schema: z.strictObject({ id: idField, ownerId: idField }),
   roles: ALL_STAFF,
   currentVersion: versionOf('tasks'),
-  handler: ({ db, actor, input, now }) => {
+  handler: ({ db, actor, input, now, sight }) => {
     const before = requireTask(db, input.id);
     if (!mayReassignTask(actor, before)) {
       throw new AppError(403, 'Only the owner or a manager can reassign this task');
     }
     requireOpen(before);
     requireActiveUser(db, input.ownerId);
+    requireOwnerSees(db, sight, input.ownerId, before.unit_id);
     if (before.owner_id === input.ownerId) {
       throw new AppError(409, 'That user already owns this task');
     }

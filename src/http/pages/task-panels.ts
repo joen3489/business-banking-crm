@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { sightOf } from '../../auth/sight.ts';
 import { configuredToday } from '../../dates.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
@@ -24,7 +25,9 @@ const HEADERS = ['', 'Task', 'Due', 'Priority', 'Owner', 'Related to'];
 function panelFor(target: TaskTarget): RecordPanel {
   return (db: DatabaseSync, actor: Actor, recordId: string): SafeHtml => {
     const today = configuredToday();
-    const rows = openTasksFor(db, target, recordId).map((task) => taskRow(task, actor, today));
+    const rows = openTasksFor(db, sightOf(db, actor), target, recordId).map((task) =>
+      taskRow(task, actor, today),
+    );
     const add = quickAddForm(target, recordId, PATHS[target](recordId));
     if (rows.length === 0) {
       return emptyRow('No open tasks', add);

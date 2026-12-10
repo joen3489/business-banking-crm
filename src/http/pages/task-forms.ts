@@ -1,5 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { visibleSql } from '../../auth/scope.ts';
+import { sightOf } from '../../auth/sight.ts';
+import type { Sight } from '../../auth/sight.ts';
 import { TASK_TYPES } from '../../domain/vocab.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
@@ -49,31 +52,34 @@ function rows(db: DatabaseSync, sql: string): Option[] {
   return found.map((row) => [row.id, row.label] as const);
 }
 
-function dealOptions(db: DatabaseSync): Option[] {
+function dealOptions(db: DatabaseSync, sight: Sight): Option[] {
   return rows(
     db,
     `SELECT d.id, d.name || ' (' || c.legal_name || ')' AS label FROM deals d
-     JOIN companies c ON c.id = d.company_id ORDER BY d.status <> 'open', d.name COLLATE NOCASE, d.id`,
+     JOIN companies c ON c.id = d.company_id WHERE ${visibleSql(sight, 'deals', 'd')}
+     ORDER BY d.status <> 'open', d.name COLLATE NOCASE, d.id`,
   );
 }
 
-function loanOptions(db: DatabaseSync): Option[] {
+function loanOptions(db: DatabaseSync, sight: Sight): Option[] {
   return rows(
     db,
     `SELECT l.id, COALESCE(l.loan_number, 'Loan ' || substr(l.id, 1, 8)) || coalesce(' (' || c.legal_name || ')', '') AS label
-     FROM loans l LEFT JOIN companies c ON c.id = l.borrower_company_id ORDER BY label`,
+     FROM loans l LEFT JOIN companies c ON c.id = l.borrower_company_id
+     WHERE ${visibleSql(sight, 'loans', 'l')} ORDER BY label`,
   );
 }
 
 function newTaskFields(db: DatabaseSync, actor: Actor, params: URLSearchParams): SafeHtml[] {
   const link = (name: string) => params.get(name) ?? '';
+  const sight = sightOf(db, actor);
   return [
     ...detailFields(),
     selectField('Owner', 'ownerId', userOptions(db), actor.id),
     selectField('Company', 'companyId', companyOptions(db), link('companyId'), 'None'),
     selectField('Contact', 'contactId', contactOptions(db), link('contactId'), 'None'),
-    selectField('Deal', 'dealId', dealOptions(db), link('dealId'), 'None'),
-    selectField('Loan', 'loanId', loanOptions(db), link('loanId'), 'None'),
+    selectField('Deal', 'dealId', dealOptions(db, sight), link('dealId'), 'None'),
+    selectField('Loan', 'loanId', loanOptions(db, sight), link('loanId'), 'None'),
   ];
 }
 

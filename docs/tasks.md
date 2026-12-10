@@ -21,7 +21,7 @@ Every staff role may call every task command; the handler decides on the task.
 - `GET /tasks/new`: the create form; `?companyId=&contactId=&dealId=&loanId=` preselect links.
 - `GET /tasks/:id`: details, links, and edit, complete (with a log-as-note checkbox where allowed), cancel, reassign and reopen for those who may.
 - `POST /tasks` and `POST /tasks/:id/{update,complete,cancel,reopen,reassign}`. Done returns to the page it was clicked on.
-- Every role may read every task.
+- Every role may read every task its team can see (see Teams below).
 
 ## Panels
 
@@ -32,3 +32,9 @@ An "Open tasks" panel with a quick-add form sits before the timeline on company,
 Sections in `todaySections`, in order: stat tiles for the signed-in user; Overdue (the user's open tasks due before today, oldest first); Due today; Deals needing attention (the user's open deals expected to close in the past or within 14 days, with no linked activity for 21 days or none since creation, or in stage over 30 days; at most 10, each with its reasons); Upcoming this week (due in the next 7 days); Key dates (the next 30 days, linking to `/key-dates?owner=mine`); and for managers, Team pipeline. Section headers show counts; a section with nothing in it is one line (`emptyRow`). Each task row has Done, a Snooze control (a select and a small button on one line, with a visually hidden "Snooze until" label; tomorrow, next week) and links to its records; both return to Today. Only the signed-in user's own tasks appear.
 
 The sidebar Tasks badge counts the user's open tasks due before today (`navCounts`).
+
+## Teams
+
+A task is stamped with a unit by trigger: its deal's, else its loan's, else its owner's, else its creator's. Every task read goes through `visibleSql` (`taskSelect(sight)` in `task-data.ts` puts the check on the owner join, so every caller of the select gets it): the lists, the CSV, the record-page panels and Today show only tasks the viewer's sight covers. A task in another team answers 404 on `/tasks/:id`, like a missing one. A visible task whose linked deal or loan is hidden shows no link to it. The new-task form offers only the deals and loans the viewer can see.
+
+A task must stay visible to its owner. `task.create` and `task.reassign` refuse (400) an owner whose sight does not cover the task's unit, and a hand-over to a team the actor cannot see; the Reassign form lists only people who can see the task. Completing a task with "log as a note" skips links to a deal or loan the actor cannot see.

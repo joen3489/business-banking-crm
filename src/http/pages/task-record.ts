@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
-import { mayManageTask, mayReassignTask } from '../../commands/tasks.ts';
+import { sightOf } from '../../auth/sight.ts';
+import { mayManageTask, mayReassignTask, userSeesUnit } from '../../commands/tasks.ts';
 import { AppError } from '../../errors.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
@@ -59,6 +60,11 @@ function editSection(task: TaskListRow): SafeHtml {
   });
 }
 
+/** Only people who can see the task's team are offered: a hand-over to anyone else is refused. */
+function ownerChoices(db: DatabaseSync, task: TaskListRow) {
+  return userOptions(db).filter(([id]) => userSeesUnit(db, id, task.unit_id));
+}
+
 function reassignSection(db: DatabaseSync, task: TaskListRow): SafeHtml {
   const action = taskPath(task.id, '/reassign');
   return addDetails({
@@ -68,7 +74,7 @@ function reassignSection(db: DatabaseSync, task: TaskListRow): SafeHtml {
     body: postForm(
       action,
       'Reassign',
-      [selectField('New owner', 'ownerId', userOptions(db), task.owner_id)],
+      [selectField('New owner', 'ownerId', ownerChoices(db, task), task.owner_id)],
       task.version,
     ),
   });
@@ -87,7 +93,7 @@ function actionsCard(db: DatabaseSync, task: TaskListRow, actor: Actor): SafeHtm
 
 /** One task: its details, links, and the actions its owner, creator or a manager may take. */
 export function taskPage(db: DatabaseSync, actor: Actor, id: string): SafeHtml {
-  const task = loadTask(db, id);
+  const task = loadTask(db, sightOf(db, actor), id);
   if (!task) {
     throw new AppError(404, 'Task not found');
   }

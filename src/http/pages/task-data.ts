@@ -1,11 +1,14 @@
-import { activeChoices } from '../../domain/choices.ts';
 import type { DatabaseSync } from 'node:sqlite';
+import { visibleSql } from '../../auth/scope.ts';
+import type { Sight } from '../../auth/sight.ts';
+import { activeChoices } from '../../domain/choices.ts';
 import { ownerFilter } from './filters.ts';
 import { TASK_TYPES } from '../../domain/vocab.ts';
 import { addDays } from '../../domain/key-dates.ts';
 
 export type TaskListRow = {
   id: string;
+  unit_id: string;
   version: number;
   title: string;
   type: string;
@@ -28,19 +31,25 @@ export type TaskListRow = {
   loan_number: string | null;
 };
 
-/** A task with its owner, creator and the names of the records it links to. */
-export const TASK_SELECT = `SELECT t.id, t.version, t.title, t.type, t.priority, t.status,
+/**
+ * A task with its owner, creator and the names of the records it links to. Hidden tasks drop out
+ * (the sight check rides on the owner join so every caller's WHERE clause stays its own), and a
+ * linked deal or loan the viewer cannot see comes back as no link at all.
+ */
+export function taskSelect(sight: Sight): string {
+  return `SELECT t.id, t.unit_id, t.version, t.title, t.type, t.priority, t.status,
     t.owner_id, u.display_name AS owner_name, t.created_by, cr.display_name AS creator_name,
     t.due_on, t.completed_at, t.notes, t.company_id, c.legal_name AS company_name,
-    t.contact_id, k.display_name AS contact_name, t.deal_id, d.name AS deal_name,
-    t.loan_id, l.loan_number
+    t.contact_id, k.display_name AS contact_name, d.id AS deal_id, d.name AS deal_name,
+    l.id AS loan_id, l.loan_number
   FROM tasks t
-  JOIN users u ON u.id = t.owner_id
+  JOIN users u ON u.id = t.owner_id AND ${visibleSql(sight, 'tasks', 't')}
   LEFT JOIN users cr ON cr.id = t.created_by
   LEFT JOIN companies c ON c.id = t.company_id
   LEFT JOIN contacts k ON k.id = t.contact_id
-  LEFT JOIN deals d ON d.id = t.deal_id
-  LEFT JOIN loans l ON l.id = t.loan_id`;
+  LEFT JOIN deals d ON d.id = t.deal_id AND ${visibleSql(sight, 'deals', 'd')}
+  LEFT JOIN loans l ON l.id = t.loan_id AND ${visibleSql(sight, 'loans', 'l')}`;
+}
 
 /** Soonest due first, undated last, then the most urgent. */
 export const OPEN_ORDER = `ORDER BY t.due_on IS NULL, t.due_on,
@@ -81,9 +90,10 @@ const TAB_CONDITIONS: Record<TaskTab, string> = {
 export function listTasks(
   db: DatabaseSync,
   filters: TaskFilters,
-  actorId: string,
+  sight: Sight,
   today: string,
 ): TaskListRow[] {
+  const actorId = sight.userId;
   const where = [TAB_CONDITIONS[filters.tab]];
   const params: string[] = [];
   if (filters.tab === 'mine' || filters.tab === 'created') {
@@ -107,7 +117,7 @@ export function listTasks(
   }
   const order = filters.tab === 'done' ? 'ORDER BY t.completed_at DESC, t.id' : OPEN_ORDER;
   return db
-    .prepare(`${TASK_SELECT} WHERE ${where.join(' AND ')} ${order}`)
+    .prepare(`${taskSelect(sight)} WHERE ${where.join(' AND ')} ${order}`)
     .all(...params) as TaskListRow[];
 }
 
@@ -133,21 +143,27 @@ export function groupByDue(tasks: TaskListRow[], today: string): DueGroup[] {
 
 export type TaskTarget = 'companyId' | 'contactId' | 'dealId' | 'loanId';
 
-const TARGET_CLAUSES: Record<TaskTarget, string> = {
-  companyId: '(t.company_id = ? OR t.deal_id IN (SELECT id FROM deals WHERE company_id = ?))',
-  contactId: 't.contact_id = ?',
-  dealId: 't.deal_id = ?',
-  loanId: 't.loan_id = ?',
-};
-
-/** A record's open tasks; a company's also include the tasks of its deals. */
-export function openTasksFor(db: DatabaseSync, target: TaskTarget, id: string): TaskListRow[] {
+/** A record's open tasks; a company's also include the tasks of the deals the viewer can see. */
+export function openTasksFor(
+  db: DatabaseSync,
+  sight: Sight,
+  target: TaskTarget,
+  id: string,
+): TaskListRow[] {
+  const clauses: Record<TaskTarget, string> = {
+    companyId: `(t.company_id = ? OR t.deal_id IN (SELECT sd.id FROM deals sd
+      WHERE sd.company_id = ? AND ${visibleSql(sight, 'deals', 'sd')}))`,
+    contactId: 't.contact_id = ?',
+    dealId: 't.deal_id = ?',
+    loanId: 't.loan_id = ?',
+  };
   const params = target === 'companyId' ? [id, id] : [id];
   return db
-    .prepare(`${TASK_SELECT} WHERE t.status = 'open' AND ${TARGET_CLAUSES[target]} ${OPEN_ORDER}`)
+    .prepare(`${taskSelect(sight)} WHERE t.status = 'open' AND ${clauses[target]} ${OPEN_ORDER}`)
     .all(...params) as TaskListRow[];
 }
 
-export function loadTask(db: DatabaseSync, id: string): TaskListRow | undefined {
-  return db.prepare(`${TASK_SELECT} WHERE t.id = ?`).get(id) as TaskListRow | undefined;
+/** One task, or undefined when it does not exist or sits in a team the viewer cannot see. */
+export function loadTask(db: DatabaseSync, sight: Sight, id: string): TaskListRow | undefined {
+  return db.prepare(`${taskSelect(sight)} WHERE t.id = ?`).get(id) as TaskListRow | undefined;
 }
