@@ -197,7 +197,8 @@ export function dealsPage(db: DatabaseSync, actor: Actor, params: URLSearchParam
     : undefined;
   return layout(
     'Deals',
-    html`${pageHeader('Deals', undefined, [csvButton(`/deals.csv${csvQuery(params)}`), html`${actions ?? ''}`])}
+    html`${params.get('handedOff') ? html`<p class="notice" role="status">The deal was handed over. It now belongs to a team you cannot see.</p>` : ''}
+    ${pageHeader('Deals', undefined, [csvButton(`/deals.csv${csvQuery(params)}`), html`${actions ?? ''}`])}
     ${listCard(
       html`${table(headers, deals.length ? [...rows, totals] : [], 'No deals match.', [4, 8])}${pager(slice, params)}`,
       filterForm(db, filters, params),

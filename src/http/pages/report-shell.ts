@@ -9,16 +9,10 @@ import { snapshotWeeks } from '../../reports/forecast-compare.ts';
 import { configuredToday } from '../../dates.ts';
 import { forecastBuckets } from '../../domain/forecast.ts';
 import type { Sight } from '../../auth/sight.ts';
+import { seenUserOptions } from './user-pickers.ts';
 import { pipelineOptions } from './deal-data.ts';
 import { card, csvButton, listCard, pageHeader } from './layout-widgets.ts';
-import {
-  dateField,
-  filterActions,
-  selectField,
-  table,
-  userOptions,
-  vocabOptions,
-} from './widgets.ts';
+import { dateField, filterActions, selectField, table, vocabOptions } from './widgets.ts';
 import type { Option } from './widgets.ts';
 
 const CLOSE_OPTIONS: Option[] = [
@@ -60,11 +54,17 @@ function controlField(
     case 'pipeline':
       return [selectField('Pipeline', 'pipeline', pipelineOptions(db), value('pipeline'), 'All')];
     case 'owner': {
-      const owners: Option[] = [['mine', 'Mine'], ['unassigned', 'Unassigned'], ...userOptions(db)];
+      const owners: Option[] = [
+        ['mine', 'Mine'],
+        ['unassigned', 'Unassigned'],
+        ...seenUserOptions(db, sight),
+      ];
       return [selectField('Owner', 'owner', owners, value('owner'), 'Anyone')];
     }
     case 'banker':
-      return [selectField('Banker', 'banker', userOptions(db), value('banker'), 'Everyone')];
+      return [
+        selectField('Banker', 'banker', seenUserOptions(db, sight), value('banker'), 'Everyone'),
+      ];
     case 'team':
       return [selectField('Team', 'team', teamOptions(db, sight), value('team'), 'All teams')];
     case 'branch':

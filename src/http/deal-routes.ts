@@ -1,4 +1,4 @@
-import { requireVisible } from '../auth/scope.ts';
+import { canSee, requireVisible } from '../auth/scope.ts';
 import { sightOf } from '../auth/sight.ts';
 import { listParams } from './list-defaults.ts';
 import { page, readForm, redirect, runForm } from './forms.ts';
@@ -6,6 +6,9 @@ import type { FieldSpec } from './forms.ts';
 import { customCreateInput } from './custom-form.ts';
 import { emailExtras } from './email-routes.ts';
 import { filesExtras } from './files-routes.ts';
+import { AppError } from '../errors.ts';
+import { LEAVES_SIGHT_CODE } from '../commands/deal-owner.ts';
+import { confirmHandOffPage } from './pages/confirm-hand-off.ts';
 import { csvResult } from './pages/widgets.ts';
 import { dealClosePage } from './pages/deal-close.ts';
 import type { CloseOutcome } from './pages/deal-close.ts';
@@ -69,6 +72,34 @@ function closeConfirmation(outcome: CloseOutcome): Route {
     },
   };
 }
+
+const OWNER_FIELDS: FieldSpec = { ownerId: 'text', confirmLeavesSight: 'flag' };
+
+/** Reassigning out of the actor's sight asks again first, and never lands on a deal that is now hidden. */
+const ownerRoute: Route = {
+  method: 'POST',
+  pattern: '/deals/:id/owner',
+  access: 'writer',
+  handler: async (context: RouteContext) => {
+    const id = context.params.id ?? '';
+    try {
+      await runForm(context, 'deal.setOwner', OWNER_FIELDS, { id });
+    } catch (error) {
+      if (error instanceof AppError && error.code === LEAVES_SIGHT_CODE) {
+        const posted = await readForm(context);
+        return page(
+          confirmHandOffPage(`/deals/${encodeURIComponent(id)}/owner`, posted, dealPath(id)),
+        );
+      }
+      throw error;
+    }
+    if (!canSee(context.db, sightOf(context.db, context.actor), 'deals', id)) {
+      return redirect('/deals?handedOff=1');
+    }
+    const returnTo = (await readForm(context)).get('returnTo') ?? '';
+    return redirect(afterAction(returnTo, id));
+  },
+};
 
 const CREATE_FIELDS: FieldSpec = {
   companyId: 'text',
@@ -144,7 +175,7 @@ export const dealRoutes: Route[] = [
     },
   },
   dealAction('deal.update', 'update', UPDATE_FIELDS),
-  dealAction('deal.setOwner', 'owner', { ownerId: 'text' }),
+  ownerRoute,
   dealAction('deal.move', 'move', { stageId: 'text' }),
   closeConfirmation('win'),
   closeConfirmation('lose'),

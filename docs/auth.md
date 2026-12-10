@@ -33,10 +33,14 @@ The `oid` claim identifies the user. `user.signIn` runs through the command gate
 
 Commands (admins only): `user.setBranch`, `user.setUnit` (home team; see `docs/teams.md`), `user.disable` (also deletes the user's sessions, pauses the user's Outlook connection with the reason "User disabled" and deletes its tokens and delta links, with its own audit entry; an admin cannot disable themselves) and `user.enable`.
 
+`user.handover { fromId, toId, include, deactivate }` (managers and admins): reassigns what a leaving person holds in one transaction, each change audited. `include` picks from open deals, open tasks, loans (officer), companies (owner), referral sources (owner), prospect lists, personal sequences and active or paused enrollments. The leaving person must be in a team the actor manages and the receiver in a team the actor sees (else 404/403); the receiver must be active and not an analyst. A deal moves like `deal.setOwner` (its team follows, and its open tasks held by the old owner go with it); other tasks move only when the receiver can see them. `deactivate` is admin only and disables the user as `user.disable` does.
+
 ## Pages
 
 - `/admin/users` (managers and admins see it; admins change it): email, name, role, branch, team, status, last sign-in. Roles are read-only here and managed in Entra.
 - `/admin/branches` (managers and admins see it; admins add, rename, archive and restore), using `branch.create`, `branch.rename`, `branch.archive` and `branch.restore` (versioned, admins). An archived branch leaves the branch pickers and `user.setBranch` refuses it; users that already hold it keep it. Archived branches list last, tagged Archived.
+- `/admin/users/:id/handover` (managers for people in their line, admins for anyone): pick the receiving person, preview counts and lists, tick what to move, optionally deactivate (admins). The users page lists only people in teams the viewer sees.
+- `/teams` (managers): the viewer's own line of teams, read only.
 - `/admin/teams` (admins only): the team tree, walls and links; see `docs/teams.md`.
 
 ## Entra app registration

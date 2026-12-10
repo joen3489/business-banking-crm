@@ -48,6 +48,9 @@ Journeys:
 **Tips.**
 
 - Bankers can only take a deal that has no owner. Only managers reassign.
+- A deal's open tasks follow its new owner; finished tasks stay.
+- If the new owner is in a team you cannot see, you are asked to confirm first: you will no longer see the deal, and only an admin or a manager above that team can move it back.
+- When a banker leaves, open **Settings**, **Users**, click **Hand over work** on their row, choose who receives it, check the preview and click **Hand over**. Deals, open tasks, loans, companies, referral sources, prospect lists, personal sequences and enrollments move together. **Settings**, **Teams** shows your own line of teams, read only.
 - Key dates follow the loan officer; anniversaries follow the member's owner.
 
 ## 3. Reports

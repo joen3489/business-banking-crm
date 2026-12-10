@@ -26,7 +26,8 @@ Journeys:
 1. To give someone access, ask IT to add them to the right Entra group.
 2. They sign in with Microsoft. Their account appears in **Settings**, **Users** at their first sign-in, with their role, status and last sign-in.
 3. To set a branch for a banker (used in reports), choose it in the row and click **Set branch**. Add branches under **Settings**, **Branches** with **Add branch**.
-4. To stop someone using the CRM, click **Disable** on their row. They are signed out, and their Outlook connection is paused and its sign-in deleted. You cannot disable yourself. Click **Enable** to restore them. Also remove them from the Entra group.
+4. When someone leaves, click **Hand over work** on their row first: pick the receiving person, review the preview, tick **Deactivate this user in the same step** if wanted, and click **Hand over**. Then they are disabled as below.
+5. To stop someone using the CRM, click **Disable** on their row. They are signed out, and their Outlook connection is paused and its sign-in deleted. You cannot disable yourself. Click **Enable** to restore them. Also remove them from the Entra group.
 
 **The first admin.** There is no setup screen and no default password. The first person to sign in who is assigned `CRM.Admin` becomes an admin. IT sets this up as part of [self-hosting](../self-hosting.md).
 

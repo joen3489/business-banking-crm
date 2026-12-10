@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
-import { sightOf, unitVisible } from '../../auth/sight.ts';
+import { sightOf } from '../../auth/sight.ts';
 import { FORECAST_CATEGORIES, FORECAST_LABELS } from '../../domain/forecast.ts';
 import { PRODUCTS } from '../../domain/vocab.ts';
 import { html, layout } from '../html.ts';
@@ -12,6 +12,7 @@ import { newRecordInputs } from './custom-details.ts';
 import { nextStepInputs, termInputs } from './deal-terms.ts';
 import { pageHeader, card } from './layout-widgets.ts';
 import { relationshipFlag } from './prospect-flag.ts';
+import { seenUserOptionsFor } from './user-pickers.ts';
 import { addDetails, breadcrumb, longDate } from './record-layout.ts';
 import {
   companyOptions,
@@ -22,7 +23,6 @@ import {
   referralSourceOptions,
   selectField,
   textField,
-  userOptions,
   vocabOptions,
 } from './widgets.ts';
 import type { Option } from './widgets.ts';
@@ -34,19 +34,6 @@ export const isManager = (actor: Actor): boolean =>
 function managesDeal(db: DatabaseSync, actor: Actor, deal: DealDetail): boolean {
   const { manages } = sightOf(db, actor);
   return isManager(actor) && (manages === 'all' || manages.includes(deal.unit_id));
-}
-
-/** People a new deal may be given to: its owner's team becomes its team, so only teams the actor sees. */
-function ownerChoices(db: DatabaseSync, actor: Actor): Option[] {
-  const sight = sightOf(db, actor);
-  const units = db.prepare('SELECT id, unit_id FROM users').all() as {
-    id: string;
-    unit_id: string;
-  }[];
-  const allowed = new Set(
-    units.filter((user) => unitVisible(sight, user.unit_id)).map((user) => user.id),
-  );
-  return userOptions(db).filter(([id]) => allowed.has(id));
 }
 
 function groupLabel(text: string): SafeHtml {
@@ -62,7 +49,7 @@ export function newDealPage(db: DatabaseSync, actor: Actor, companyId: string): 
     selectField('Product', 'product', vocabOptions(PRODUCTS), 'term_loan'),
     moneyField('Requested amount', 'requestedAmountDollars', null),
     dateField('Expected close', 'expectedCloseOn'),
-    selectField('Owner', 'ownerId', ownerChoices(db, actor), actor.id, 'Unassigned'),
+    selectField('Owner', 'ownerId', seenUserOptionsFor(db, actor), actor.id, 'Unassigned'),
     selectField('Primary contact', 'primaryContactId', contactOptions(db), '', 'None'),
     selectField('Referral source', 'referralSourceId', referralSourceOptions(db), '', 'None'),
     dateField('Referred on', 'referredOn'),
@@ -144,7 +131,15 @@ export function ownerForm(db: DatabaseSync, actor: Actor, deal: DealDetail): Saf
     return postForm(
       action(deal, 'owner'),
       'Set owner',
-      [selectField('Owner', 'ownerId', userOptions(db), deal.owner_id ?? '', 'Unassigned')],
+      [
+        selectField(
+          'Owner',
+          'ownerId',
+          seenUserOptionsFor(db, actor),
+          deal.owner_id ?? '',
+          'Unassigned',
+        ),
+      ],
       deal.version,
     );
   }

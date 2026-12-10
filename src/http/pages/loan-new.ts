@@ -8,6 +8,7 @@ import type { SafeHtml } from '../html.ts';
 import { companyPath, dealPath } from '../paths.ts';
 import { newRecordInputs } from './custom-details.ts';
 import { termItems } from './deal-terms.ts';
+import { seenUserOptionsFor } from './user-pickers.ts';
 import { loanFormFields, termFields } from './loan-forms.ts';
 import { card, pageHeader } from './layout-widgets.ts';
 import { breadcrumb, money, summaryList } from './record-layout.ts';
@@ -53,7 +54,12 @@ function bookForm(db: DatabaseSync, actor: Actor, deal: DealRow): SafeHtml {
     ),
   ]);
   const form = postForm(`/loans/book/${encodeURIComponent(deal.id)}`, 'Book loan', [
-    ...termFields(db, { rate_bps: deal.rate_bps, collateral: deal.collateral }, actor.id),
+    ...termFields(
+      db,
+      { rate_bps: deal.rate_bps, collateral: deal.collateral },
+      actor.id,
+      seenUserOptionsFor(db, actor),
+    ),
     ...newRecordInputs(db, 'loan'),
   ]);
   const links = html`<p>
@@ -75,7 +81,13 @@ export function loanNewPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtml 
     : '';
   const companyId = deal?.company_id ?? url.searchParams.get('companyId') ?? '';
   const fields = [
-    ...loanFormFields(db, { borrower_company_id: companyId }, actor.id, true),
+    ...loanFormFields(
+      db,
+      { borrower_company_id: companyId },
+      actor.id,
+      true,
+      seenUserOptionsFor(db, actor),
+    ),
     ...newRecordInputs(db, 'loan'),
   ];
   return layout(

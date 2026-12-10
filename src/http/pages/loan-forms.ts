@@ -80,7 +80,12 @@ const OPEN_STATUSES: Option[] = [
 ];
 
 /** Fields for the terms every loan form shares, in display order. */
-export function termFields(db: DatabaseSync, values: LoanFormValues, defaultOfficer: string) {
+export function termFields(
+  db: DatabaseSync,
+  values: LoanFormValues,
+  defaultOfficer: string,
+  officers: Option[] = userOptions(db),
+) {
   return [
     textField('Loan number', 'loanNumber', values.loan_number, { max: 40 }),
     selectField('Status', 'status', OPEN_STATUSES, values.status ?? 'booked'),
@@ -101,7 +106,7 @@ export function termFields(db: DatabaseSync, values: LoanFormValues, defaultOffi
     selectField(
       'Officer',
       'officerId',
-      userOptions(db),
+      officers,
       values.officer_id ?? defaultOfficer,
       'Unassigned',
     ),
@@ -116,6 +121,7 @@ export function loanFormFields(
   values: LoanFormValues,
   defaultOfficer: string,
   withBorrower: boolean,
+  officers: Option[] = userOptions(db),
 ): SafeHtml[] {
   const borrower = withBorrower
     ? [
@@ -142,6 +148,6 @@ export function loanFormFields(
       values.original_amount_cents ?? null,
       true,
     ),
-    ...termFields(db, values, defaultOfficer),
+    ...termFields(db, values, defaultOfficer, officers),
   ];
 }

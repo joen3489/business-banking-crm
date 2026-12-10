@@ -8,6 +8,7 @@ import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath, dealPath, loanPath } from '../paths.ts';
 import { loanFormFields } from './loan-forms.ts';
+import { seenUserOptionsFor } from './user-pickers.ts';
 import type { LoanFormValues } from './loan-forms.ts';
 import { statusPill, unlinkedPill } from './loan-list.ts';
 import { card } from './layout-widgets.ts';
@@ -148,7 +149,7 @@ function linkBorrowerCard(db: DatabaseSync, loan: LoanRecord): SafeHtml {
   });
 }
 
-function sidePanel(db: DatabaseSync, loan: LoanRecord, writable: boolean): SafeHtml {
+function sidePanel(db: DatabaseSync, actor: Actor, loan: LoanRecord, writable: boolean): SafeHtml {
   const action = loanPath(loan.id, '/edit');
   const edit =
     writable && loan.closed_on === null
@@ -156,7 +157,12 @@ function sidePanel(db: DatabaseSync, loan: LoanRecord, writable: boolean): SafeH
           id: 'edit',
           summary: 'Edit loan',
           formAction: action,
-          body: postForm(action, 'Save loan', loanFormFields(db, loan, '', false), loan.version),
+          body: postForm(
+            action,
+            'Save loan',
+            loanFormFields(db, loan, '', false, seenUserOptionsFor(db, actor)),
+            loan.version,
+          ),
         })
       : '';
   const link = writable && loan.borrower_company_id === null ? linkBorrowerCard(db, loan) : '';
@@ -203,7 +209,7 @@ export function loanRecordPage(
     })}
     ${recordColumns(
       html`${main}`,
-      html`${sidePanel(db, loan, writable)}${customDetailsCard(db, actor, 'loan', loan.id)}`,
+      html`${sidePanel(db, actor, loan, writable)}${customDetailsCard(db, actor, 'loan', loan.id)}`,
     )}`,
   );
 }

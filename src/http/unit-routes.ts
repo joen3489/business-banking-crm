@@ -1,5 +1,6 @@
 import { page, redirect, runForm } from './forms.ts';
 import type { FieldSpec } from './forms.ts';
+import { teamTreePage } from './pages/team-tree.ts';
 import { unitsPage } from './pages/units.ts';
 import type { Route, RouteContext } from './router.ts';
 
@@ -15,6 +16,12 @@ function post(pattern: string, command: string, spec: FieldSpec, withId = true):
 }
 
 export const unitRoutes: Route[] = [
+  {
+    method: 'GET',
+    pattern: '/teams',
+    access: 'manager',
+    handler: (context) => page(teamTreePage(context.db, context.actor)),
+  },
   {
     method: 'GET',
     pattern: '/admin/teams',

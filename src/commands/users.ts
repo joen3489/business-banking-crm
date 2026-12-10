@@ -194,6 +194,13 @@ function pauseMailFor(db: DatabaseSync, userId: string, now: string): AuditEntry
   return [{ recordType, recordId, before: was, after }];
 }
 
+/** Disables the account, ends its sessions and pauses its mailbox; returns the mailbox audit rows. */
+export function disableUser(db: DatabaseSync, userId: string, now: string): AuditEntry[] {
+  updateRow(db, 'users', userId, now, { status: 'disabled' });
+  db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId);
+  return pauseMailFor(db, userId, now);
+}
+
 export const userDisable = defineCommand({
   schema: statusSchema,
   roles: ADMIN_ONLY,
@@ -203,9 +210,7 @@ export const userDisable = defineCommand({
       throw new AppError(409, 'You cannot disable your own account');
     }
     const before = requireRow<Row>(db, 'users', input.id, 'User');
-    updateRow(db, 'users', input.id, now, { status: 'disabled' });
-    db.prepare('DELETE FROM sessions WHERE user_id = ?').run(input.id);
-    const related = pauseMailFor(db, input.id, now);
+    const related = disableUser(db, input.id, now);
     return { ...reload(db, 'users', 'user', input.id, before), related };
   },
 });

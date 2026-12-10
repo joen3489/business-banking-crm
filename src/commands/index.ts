@@ -20,6 +20,7 @@ import { customFieldCommands } from './custom-fields.ts';
 import { customValueCommands } from './custom-values.ts';
 import { recordFolderCommands } from './record-folders.ts';
 import { userCommands } from './users.ts';
+import { userHandoverCommands } from './user-handover.ts';
 import { unitCommands } from './units.ts';
 import { emailLogCommands } from './email-log.ts';
 import { emailTemplateCommands } from './email-templates.ts';
@@ -55,6 +56,7 @@ export const commandRegistry: CommandRegistry = {
   ...reportCommands,
   ...importCommands,
   ...userCommands,
+  ...userHandoverCommands,
   ...unitCommands,
   ...customFieldCommands,
   ...customValueCommands,

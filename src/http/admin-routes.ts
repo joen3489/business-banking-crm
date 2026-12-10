@@ -1,10 +1,11 @@
 import { customFieldRoutes } from './custom-field-routes.ts';
 import { runCommand } from '../commands/index.ts';
-import { page, readForm, redirect, runForm } from './forms.ts';
+import { page, parseExpectedVersion, readForm, redirect, runForm } from './forms.ts';
 import { companyPath, contactPath, dealPath } from './paths.ts';
 import { activityPath } from './pages/timeline.ts';
 import type { FieldSpec } from './forms.ts';
 import { choiceListsPage } from './pages/choices.ts';
+import { handoverPage } from './pages/handover.ts';
 import { branchesPage, usersPage } from './pages/users.ts';
 import type { Route, RouteContext } from './router.ts';
 
@@ -59,8 +60,40 @@ async function redactField(context: RouteContext) {
   return redirect(REDACT_BACK[type]?.(id) ?? '/');
 }
 
+async function handoverAction(context: RouteContext) {
+  const form = await readForm(context);
+  const fromId = context.params.id ?? '';
+  await runCommand(context.db, context.actor, {
+    command: 'user.handover',
+    idempotencyKey: form.get('idempotencyKey') ?? '',
+    input: {
+      fromId,
+      toId: form.get('toId') ?? '',
+      include: form.getAll('include'),
+      deactivate: form.has('deactivate'),
+    },
+    expectedVersion: parseExpectedVersion(form.get('expectedVersion')),
+  });
+  return redirect(`/admin/users/${encodeURIComponent(fromId)}/handover?done=1`);
+}
+
 export const adminRoutes: Route[] = [
   { method: 'POST', pattern: '/admin/redact/:type/:id', access: 'admin', handler: redactField },
+  {
+    method: 'GET',
+    pattern: '/admin/users/:id/handover',
+    access: 'manager',
+    handler: (context) =>
+      page(
+        handoverPage(context.db, context.actor, context.params.id ?? '', context.url.searchParams),
+      ),
+  },
+  {
+    method: 'POST',
+    pattern: '/admin/users/:id/handover',
+    access: 'manager',
+    handler: handoverAction,
+  },
   ...customFieldRoutes,
   {
     method: 'GET',

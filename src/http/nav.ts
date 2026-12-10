@@ -23,7 +23,14 @@ export function navCounts(db: DatabaseSync, actor: Actor, today: string): NavCou
   return { overdueTasks: row.n };
 }
 
-type NavLink = { href: string; label: string; icon: string; badge?: keyof NavCounts };
+type NavLink = {
+  href: string;
+  label: string;
+  icon: string;
+  badge?: keyof NavCounts;
+  /** Shown to this role only; the page answers everyone else "No access". */
+  only?: 'admin' | 'manager';
+};
 type NavGroup = { label: string; links: NavLink[]; managersOnly?: boolean; folded?: boolean };
 
 const link = (href: string, label: string, iconName: string, badge?: keyof NavCounts) => ({
@@ -31,6 +38,11 @@ const link = (href: string, label: string, iconName: string, badge?: keyof NavCo
   label,
   icon: iconName,
   badge,
+});
+
+const adminLink = (href: string, label: string, iconName: string): NavLink => ({
+  ...link(href, label, iconName),
+  only: 'admin',
 });
 
 /** Grouped by what a banker is doing. Settings start folded. */
@@ -81,17 +93,18 @@ const GROUPS: NavGroup[] = [
     links: [
       link('/admin/users', 'Users', 'sliders'),
       link('/admin/branches', 'Branches', 'sliders'),
-      link('/admin/teams', 'Teams', 'sliders'),
+      adminLink('/admin/teams', 'Teams', 'sliders'),
+      { ...link('/teams', 'Teams', 'sliders'), only: 'manager' },
       link('/admin/pipelines', 'Pipelines', 'sliders'),
-      link('/admin/choices', 'Choice lists', 'sliders'),
-      link('/admin/custom-fields', 'Custom fields', 'sliders'),
+      adminLink('/admin/choices', 'Choice lists', 'sliders'),
+      adminLink('/admin/custom-fields', 'Custom fields', 'sliders'),
       link('/admin/email-templates', 'Email templates', 'sliders'),
       link('/admin/sequences', 'Sequences', 'sliders'),
-      link('/admin/holidays', 'Holidays', 'calendar'),
-      link('/admin/library', 'Team library', 'sliders'),
-      link('/admin/imports', 'Imports', 'archive'),
-      link('/admin/audit', 'Audit report', 'list'),
-      link('/admin/access', 'Access', 'sliders'),
+      adminLink('/admin/holidays', 'Holidays', 'calendar'),
+      adminLink('/admin/library', 'Team library', 'sliders'),
+      adminLink('/admin/imports', 'Imports', 'archive'),
+      adminLink('/admin/audit', 'Audit report', 'list'),
+      adminLink('/admin/access', 'Access', 'sliders'),
     ],
   },
 ];
@@ -134,7 +147,13 @@ export const BRAND = html`<div class="brand">
 </div>`;
 
 export function sidebar(session: CurrentSession, path: string, counts: NavCounts | null) {
-  const groups = GROUPS.filter((group) => !group.managersOnly || isManager(session));
+  const role = session.actor.role;
+  const groups = GROUPS.filter((group) => !group.managersOnly || isManager(session)).map(
+    (group) => ({
+      ...group,
+      links: group.links.filter((item) => !item.only || item.only === role),
+    }),
+  );
   // On a phone the nav folds behind Menu; the checkbox toggles it without script.
   return html`<aside class="sidebar">
     <input type="checkbox" id="nav-toggle" class="nav-toggle" />

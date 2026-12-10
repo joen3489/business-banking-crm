@@ -34,6 +34,7 @@ import {
   vocabOptions,
 } from './widgets.ts';
 import type { Option } from './widgets.ts';
+import { seenUserOptionsFor } from './user-pickers.ts';
 
 function kindOptions(source: Partial<SourceRow>): Option[] {
   return source.system_key
@@ -49,7 +50,7 @@ function sourceFields(db: DatabaseSync, source: Partial<SourceRow>, actor: Actor
     selectField('Contact', 'contactId', contactOptions(db), source.contact_id ?? '', 'None'),
     selectField('Company', 'companyId', companyOptions(db), source.company_id ?? '', 'None'),
     selectField('User', 'userId', userOptions(db), source.user_id ?? '', 'None'),
-    selectField('Owner', 'ownerId', userOptions(db), owner, 'Unassigned'),
+    selectField('Owner', 'ownerId', seenUserOptionsFor(db, actor), owner, 'Unassigned'),
     textAreaField('Notes', 'notes', source.notes ?? '', 2000),
   ];
 }

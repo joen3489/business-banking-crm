@@ -42,6 +42,15 @@ function seen(context: ReportContext, sight: Sight, table: string): string {
   return `${visibleSql(sight, table, table)}${team ? ` AND ${team}` : ''}`;
 }
 
+/** Only bankers whose home team the viewer can see; a walled team's people are not listed. */
+function usersInSight(sight: Sight): string {
+  if (sight.all) {
+    return '';
+  }
+  const units = sight.unitIds.map((id) => `'${id}'`).join(', ');
+  return `AND u.unit_id IN (${units || "''"})`;
+}
+
 /** Counts per banker and measure over the half-open range ?1 <= value < ?2, in one pass. */
 function countsSql(context: ReportContext, sight: Sight): string {
   const [activities, tasks, deals] = ['activities', 'tasks', 'deals'].map((table) =>
@@ -75,7 +84,7 @@ function countsSql(context: ReportContext, sight: Sight): string {
   SELECT u.id, u.display_name,
     ${MEASURE_COLUMNS}
   FROM users u LEFT JOIN counts c ON c.user_id = u.id
-  WHERE u.status <> 'disabled' AND u.role <> 'analyst'`;
+  WHERE u.status <> 'disabled' AND u.role <> 'analyst' ${usersInSight(sight)}`;
 }
 
 /** A banker's rows: themselves and everyone who shares their branch; a banker with no branch sees only themselves. */

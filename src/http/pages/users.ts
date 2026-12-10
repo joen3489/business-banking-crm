@@ -1,5 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { sightOf, unitVisible } from '../../auth/sight.ts';
+import type { Sight } from '../../auth/sight.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { card, listCard, pageHeader, pill, words } from './layout-widgets.ts';
@@ -70,7 +72,16 @@ function actionsCell(user: UserRow, pickers: Pickers): SafeHtml {
   return html`<div class="actions">${setBranch} ${setTeam} ${statusForm}</div>`;
 }
 
-function userRow(user: UserRow, pickers: Pickers | null): SafeHtml {
+function handoverCell(user: UserRow, sight: Sight): SafeHtml {
+  const manages = sight.manages === 'all' || sight.manages.includes(user.unit_id);
+  return manages
+    ? html`<td>
+        <a href="/admin/users/${encodeURIComponent(user.id)}/handover">Hand over work</a>
+      </td>`
+    : html`<td></td>`;
+}
+
+function userRow(user: UserRow, pickers: Pickers | null, sight: Sight): SafeHtml {
   const signedIn = user.last_sign_in_at
     ? user.last_sign_in_at.slice(0, 16).replace('T', ' ')
     : 'Never';
@@ -82,7 +93,7 @@ function userRow(user: UserRow, pickers: Pickers | null): SafeHtml {
     <td>${user.unit_name}</td>
     <td>${pill(words(user.status), user.status === 'active' ? 'good' : 'warn')}</td>
     <td>${signedIn}</td>
-    ${pickers ? html`<td>${actionsCell(user, pickers)}</td>` : ''}
+    ${handoverCell(user, sight)} ${pickers ? html`<td>${actionsCell(user, pickers)}</td>` : ''}
   </tr>`;
 }
 
@@ -90,8 +101,10 @@ function userRow(user: UserRow, pickers: Pickers | null): SafeHtml {
 export function usersPage(db: DatabaseSync, actor: Actor): SafeHtml {
   const isAdmin = actor.role === 'admin';
   const pickers = isAdmin ? { branches: branchOptions(db), teams: teamOptions(db) } : null;
-  const headers = ['Email', 'Name', 'Role', 'Branch', 'Team', 'Status', 'Last sign-in'];
-  const rows = listUsers(db).map((user) => userRow(user, pickers));
+  const headers = ['Email', 'Name', 'Role', 'Branch', 'Team', 'Status', 'Last sign-in', 'Handover'];
+  const sight = sightOf(db, actor);
+  const seen = listUsers(db).filter((user) => unitVisible(sight, user.unit_id));
+  const rows = seen.map((user) => userRow(user, pickers, sight));
   return layout(
     'Users',
     html`${pageHeader(

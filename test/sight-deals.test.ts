@@ -197,7 +197,7 @@ test('a hand-off moves the deal with its tasks and notes and hides it from the g
     dealId: deals.north,
     occurredAt: '2026-12-01T15:00:00Z',
   });
-  const handOff = { id: deals.north, ownerId: actors.eastBanker.id };
+  const handOff = { id: deals.north, ownerId: actors.eastBanker.id, confirmLeavesSight: true };
   run(db, actors.northManager, 'deal.setOwner', handOff, 1);
   const unitOf = (sql: string, id: string) =>
     (db.prepare(sql).get(id) as { unit_id: string }).unit_id;

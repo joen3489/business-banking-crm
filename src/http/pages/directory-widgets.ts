@@ -7,6 +7,7 @@ import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { pill } from './layout-widgets.ts';
 import type { Tone } from './layout-widgets.ts';
+import { seenUserOptionsFor } from './user-pickers.ts';
 import { submittedForm } from '../form-state.ts';
 import { CREATE_ANYWAY } from '../../commands/directory.ts';
 import {
@@ -89,7 +90,7 @@ export function ownerForm(
     const field = selectField(
       'Owner',
       'ownerId',
-      userOptions(db),
+      seenUserOptionsFor(db, actor),
       record.owner_id ?? '',
       'Unowned',
     );

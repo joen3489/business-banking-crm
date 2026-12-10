@@ -288,6 +288,8 @@ export const UNSCOPED_COMMANDS: Record<string, string> = {
   'user.setBranch': 'user directory, admin only',
   'user.setUnit': 'admin only; moves people and optionally their work between teams',
   'user.disable': 'user directory, admin only',
+  'user.handover':
+    'managers and admins; refuses people and work outside the actor sight itself (test/user-handover.test.ts)',
   'user.enable': 'user directory, admin only',
   'user.setTheme': 'own preference',
   'user.setListOwner': 'own preference',

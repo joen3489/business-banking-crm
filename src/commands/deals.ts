@@ -1,11 +1,12 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import { SIGHT_CHECKED, requireManages, unitOfUser } from '../auth/scope.ts';
+import { requireManages } from '../auth/scope.ts';
 import { AppError } from '../errors.ts';
 import { FORECAST_CATEGORIES } from '../domain/forecast.ts';
 import { PRODUCTS, labelOf, vocabField } from '../domain/vocab.ts';
 import { dealTermFields, termColumns } from './deal-terms.ts';
 import { dealCloseCommands } from './deal-close.ts';
+import { reassignDeal, requireConfirmedHandOff } from './deal-owner.ts';
 import { firstStageOf, openStageOf, recordDealEvent, requireOpenDeal } from './deal-support.ts';
 import type { DealRow } from './deal-support.ts';
 import { adoptFirstReferral } from './referrals.ts';
@@ -181,22 +182,12 @@ const update = defineCommand({
   },
 });
 
-/**
- * A deal follows its new owner's team (its tasks, notes and folder follow by trigger); unassigning
- * keeps the team it is in. Written last, because afterwards the actor may no longer see the deal,
- * and the move is derived data: no version bump of its own.
- */
-function followOwner(db: DatabaseSync, deal: DealRow, ownerId: string | null): DealRow {
-  const unitId = ownerId ? unitOfUser(db, ownerId) : deal.unit_id;
-  if (unitId === deal.unit_id) {
-    return deal;
-  }
-  db.prepare(`UPDATE ${SIGHT_CHECKED} deals SET unit_id = ? WHERE id = ?`).run(unitId, deal.id);
-  return { ...deal, unit_id: unitId };
-}
-
 const setOwner = defineCommand({
-  schema: z.strictObject({ id: idField, ownerId: optionalId }),
+  schema: z.strictObject({
+    id: idField,
+    ownerId: optionalId,
+    confirmLeavesSight: z.boolean().default(false),
+  }),
   roles: WRITERS,
   currentVersion: versionOf('deals'),
   // Handing a deal to a team the actor cannot see is what a hand-off means.
@@ -214,17 +205,9 @@ const setOwner = defineCommand({
       throw new AppError(409, 'The deal already has that owner');
     }
     requireLinks(db, { ownerId: input.ownerId });
-    updateRow(db, 'deals', input.id, now, { owner_id: input.ownerId });
-    recordDealEvent(db, {
-      dealId: input.id,
-      kind: 'owner',
-      fromStageId: null,
-      toStageId: null,
-      actorId: actor.id,
-      at: now,
-    });
-    const changed = reload(db, 'deals', 'deal', input.id, before);
-    return { ...changed, after: followOwner(db, changed.after as DealRow, input.ownerId) };
+    requireConfirmedHandOff(db, sight, input.ownerId, input.confirmLeavesSight);
+    const change = { dealId: input.id, ownerId: input.ownerId, actorId: actor.id, now };
+    return reassignDeal(db, sight, before, change);
   },
 });
 
