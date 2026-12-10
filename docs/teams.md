@@ -1,0 +1,151 @@
+# Teams and visibility
+
+A tree of **units** (root, then teams under it) decides whose work a person sees. Every user has one **home unit**; roles still come from Entra. Every row of *work* carries a `unit_id`. The shared directory (companies, contacts, memberships, referral sources, vendors, pipelines, choice lists, custom fields, templates, branches) carries none and is one directory for everyone.
+
+Today there is one unit, "All teams" (`ROOT_UNIT_ID`, `00000000-0000-4000-8000-000000000001`), holding every user and every row, with no walls. Everyone sees everything, `visibleSql` is `1 = 1`, and query plans are unchanged.
+
+## The rule
+
+A user with home unit V and a role sees a work row stamped R when the first matching line says so.
+
+1. Admins, and system or import actors: yes.
+2. A `block` link applies to (V, R): no.
+3. The user is a manager and V is R or an ancestor of R: yes (managers see down their own line, through walls).
+4. V and R are in the same compartment: yes. A compartment is the nearest unit at or above a unit that is **segregated**, or the root.
+5. A `share` link applies to (V, R): yes.
+6. Otherwise no.
+
+A link between units A and B applies to their subtrees, but never reaches through another wall: it applies to (V, R) when A covers V, B covers R, V is in A's compartment and R in B's (or the same with A and B swapped). Segregation is two-way: a walled team stops seeing the commons and the commons stops seeing it. Analysts follow the same rule as bankers; the role still decides what they may change. Units are never deleted; archived units still take part in the tree, so their records stay visible by the same rule.
+
+Sight is an extra AND on top of existing per-user rules (a banker's own prospect lists and enrollments, saved reports, and mailbox privacy: only the mailbox owner and admins open a stored message or see a connection). One exception widens it: a logged email is visible to a user whose own mailbox holds it, whatever unit it sits in.
+
+## Tables
+
+`units` (tree; `segregated`; `archived_at`; versioned), `unit_links` (`share` or `block` between two units, `unit_a_id < unit_b_id`, one per pair), `users.unit_id`.
+
+**Stamped** tables carry `unit_id`: `deals`, `loans`, `activities`, `tasks`, `prospect_lists`, `sequences`, `sequence_enrollments`, `record_folders`. **Derived** tables take their parent's unit through a column: `deal_contacts`, `deal_events`, `deal_vendors` (deal); `loan_guarantors` (loan); `activity_links`, `calendar_events` (activity); `prospect_entries` (list); `sequence_steps` (sequence); `sequence_sends` (enrollment); `folder_shares`, `folder_copies` (record folder); `custom_values` (deal or loan, by `object`). A derived row with no parent (a calendar event with no activity) is visible only to viewers who see every unit.
+
+Stamping is done by triggers, so no handler can forget it. The first match wins:
+
+| Table | Unit |
+| --- | --- |
+| `deals` | owner's home unit, else creator's, else root |
+| `loans` | originating deal's, else officer's, else creator's, else root |
+| `tasks` | linked deal's, else linked loan's, else owner's, else creator's, else root |
+| `activities` | creator's; then the first deal or loan link moves it to that deal's or loan's unit |
+| `prospect_lists` | owner's |
+| `sequences` | owner's, else creator's |
+| `sequence_enrollments` | linked deal's, else the enrolling user's |
+| `record_folders` | the deal's when the folder is a deal's, else the linking user's |
+| `users` | root |
+
+When a deal's `unit_id` changes, its tasks, deal-linked activities, enrollments and deal folder follow in the same statement (loans move their tasks and linked activities). Clearing a `unit_id` is refused. These moves are derived data: no version bump and no audit row of their own.
+
+## The helper API
+
+Two modules; every later slice uses only these.
+
+### `src/auth/sight.ts`: who sees what
+
+```ts
+type Sight = {
+  userId: string;
+  homeUnitId: string;
+  all: boolean;                       // every unit is visible
+  unitIds: readonly string[];         // visible units (empty for system sight)
+  manages: readonly string[] | 'all'; // where manager-only actions on work are allowed
+};
+sightOf(db, actor): Sight       // actor.sight, attached once per request, else loaded now
+loadSight(db, actor): Sight     // three small queries; system and import actors get SYSTEM_SIGHT
+unitVisible(sight, unitId)      // the way to ask about one unit (reads `all` first)
+computeSight(units, links, user) // the pure rule, tested as a table
+```
+
+`src/auth/sessions.ts` attaches `actor.sight` when it builds the session actor, so it is computed once per request and a move or a new wall applies on the next request. Test actors carry none and are loaded on each use.
+
+### `src/auth/scope.ts`: where it applies
+
+```ts
+visibleSql(sight, table, alias): string
+requireVisible<T>(db, sight, table, id, label): T   // the row, or AppError(404, `${label} not found`)
+canSee(db, sight, table, id): boolean
+requireManages(sight, unitId): void                  // 403 outside a manager's own line
+SIGHT_CHECKED                                        // marker for SQL keyed by an already-checked parent id
+unitOfUser(db, userId): string
+```
+
+**Pages read through `visibleSql`.** It returns a parameter-free fragment starting with a `/*sight:<table>*/` comment, so it can go in a WHERE, a JOIN condition, a SELECT-list subquery or a builder `from` string without disturbing `?` order. `alias` is the name the query gives the table; pass the table name when it has none. It refuses a table that is not scoped, an alias that is not a plain name and a unit id that is not a UUID.
+
+```ts
+const sight = sightOf(db, actor);
+
+// A list: add the fragment to the WHERE clause.
+db.prepare(
+  `SELECT d.id, d.name FROM deals d
+   WHERE d.status = 'open' AND ${visibleSql(sight, 'deals', 'd')}
+   ORDER BY d.name`,
+).all();
+
+// A join: hidden parents drop out of the joined columns instead of leaking their names.
+db.prepare(
+  `SELECT t.id, t.title, d.name AS deal_name
+   FROM tasks t
+   LEFT JOIN deals d ON d.id = t.deal_id AND ${visibleSql(sight, 'deals', 'd')}
+   WHERE ${visibleSql(sight, 'tasks', 't')}`,
+).all();
+
+// A count or total is a read too: counts of hidden work must not appear.
+db.prepare(`SELECT count(*) AS n FROM loans l WHERE ${visibleSql(sight, 'loans', 'l')}`).get();
+
+// A derived table takes the same call; the fragment checks the parent for you.
+db.prepare(`SELECT e.* FROM deal_events e WHERE ${visibleSql(sight, 'deal_events', 'e')}`).all();
+```
+
+**A record page calls `requireVisible` first**, and so answers 404 for a hidden record exactly as for a missing one (never 403, which would reveal it exists):
+
+```ts
+const deal = requireVisible<DealRow>(db, sightOf(db, actor), 'deals', params.id, 'Deal');
+```
+
+Then read what hangs from that deal by its id. That SQL is already protected by the check above, so mark it so the SQL auditor knows it was deliberate:
+
+```ts
+db.prepare(`SELECT ${SIGHT_CHECKED} * FROM deal_events WHERE deal_id = ?`).all(deal.id);
+```
+
+`requireVisible` and `canSee` look rows up by `id`; for `deal_contacts` and `custom_values`, which have none, check the parent. `requireManages(sight, row.unit_id)` guards manager-only actions on work (reassigning an owner); outside their line a manager acts as a banker. Admins and system actors always pass.
+
+Shared pages (company, contact, referral source, vendor) render their own fields for everyone and filter the work rows they list with `visibleSql`.
+
+### Commands: nothing to add
+
+The gateway (`runNested` in `src/commands/gateway.ts`) enforces sight for every command, so write handlers need no unit code:
+
+1. It loads the sight from the **database** (never from the actor), passes it to the handler as `context.sight`, and sets it as the ambient sight for the duration of the command (restored afterwards, also on failure).
+2. `findRow`, and so `requireRow`, `versionOf` and `reload` in `src/commands/shared.ts`, return `undefined` for a scoped row the actor cannot see. A hidden record is "not found": `checkVersion` answers 404 before any handler runs, and an existing `requireRow(db, 'deals', id, 'Deal')` is a 404 for another team with no change at the call site. Code running outside a command (the demo seed, runners calling helpers directly) has no ambient sight and sees every row.
+3. After the handler, the backstop `assertOutcomeVisible` checks the outcome and each `related` entry: a scoped record the actor could not see before the command (or cannot see afterwards) raises 404 and the transaction rolls back. A command that deliberately hands work to a team the actor cannot see (a deal owner change, `user.setUnit`) declares `handsOff: true` on its definition; its `before` rows must still be visible.
+
+```ts
+// A handler: nothing about teams appears in it.
+handler: ({ db, input, now }) => {
+  const before = requireRow<DealRow>(db, 'deals', input.id, 'Deal'); // 404 for another team
+  updateRow(db, 'deals', before.id, now, { name: input.name });
+  return reload(db, 'deals', 'deal', before.id, before);
+},
+```
+
+A raw `SELECT ... FROM deals WHERE id = ?` inside a command bypasses step 2; replace it with `requireRow`. Step 3 still rolls back an outcome that names a hidden row.
+
+`RECORD_TYPES` (in `scope.ts`) maps every record type a command audits to its scoped table, or `null` for the shared directory and settings. A command that audits a new type adds a line; `test/scope.test.ts` scans the command modules and fails when one is missing.
+
+## System code
+
+Mail sync, calendar sync, the sequence runner, vendor review runner, concept intake and imports run as `system:` or `import:` actors and get `SYSTEM_SIGHT`: they see and write every unit. Stamping still places what they create: the owner's unit, else the creator's, else the root.
+
+## Tests and the harness
+
+- `test/sight.test.ts`: the rule as a table (open tree, wall, nested wall, manager line, share, block, block beats share, a link not reaching through a wall, archived units).
+- `test/scope.test.ts`: `visibleSql` output and refusals, derived tables, the own-mailbox exception, `requireVisible`, `requireManages`, the record-type scan, the demo seed leaves no row without a unit.
+- `test/gateway-sight.test.ts`: a North banker's `deal.update` on an East deal is 404 with no audit row, no receipt and no change; the backstop; `handsOff`.
+- `test/schema.test.ts`: the root unit and the stamping and move triggers.
+- `test/sight-harness.ts`: `buildTeams()` (open teams North and South, walled team East, each with an owner and one deal on the same company, built with direct SQL), `addUnit`, `addLink`, `addMember`, `crawl(db, actor, paths)` (GET pages over HTTP as a signed-in actor) and `unguardedSql(db, action)` (every statement that touches a scoped table without a `/*sight:` marker). A module test crawls a viewer's pages, changes work in another team, crawls again, and asserts the bytes are equal.

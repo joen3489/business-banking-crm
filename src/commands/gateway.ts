@@ -4,6 +4,9 @@ import { z } from 'zod';
 import type { ZodType } from 'zod';
 import type { Actor, Role } from '../auth/actor.ts';
 import { ANONYMOUS_ACTOR } from '../auth/actor.ts';
+import { assertOutcomeVisible, withAmbientSight } from '../auth/scope.ts';
+import { loadSight } from '../auth/sight.ts';
+import type { Sight } from '../auth/sight.ts';
 import { clearChoiceCache, collectArchivedUses, useChoiceDatabase } from '../domain/choices.ts';
 import { AppError } from '../errors.ts';
 import { requireArchivedChoicesAlreadyHeld } from './archived-choices.ts';
@@ -48,6 +51,8 @@ export type HandlerContext<Input> = {
   actor: Actor;
   input: Input;
   now: string;
+  /** What the actor may see, loaded from the database when the command began (never from the actor). */
+  sight: Sight;
   /** Present when the gateway runs the handler; `proposal.approve` needs it to run the inner command. */
   registry?: CommandRegistry;
 };
@@ -59,6 +64,11 @@ export type CommandDefinition<Input = never> = {
   currentVersion?: (db: DatabaseSync, input: Input) => number | undefined;
   /** With `currentVersion`: a command that also creates the row, so a missing row needs no version. */
   createsWhenMissing?: boolean;
+  /**
+   * The command deliberately moves work out of the actor's sight (a hand-off to another team), so its
+   * `after` rows need not be visible to the actor. Its `before` rows still must be.
+   */
+  handsOff?: boolean;
   handler: (context: HandlerContext<Input>) => HandlerOutcome;
 };
 
@@ -264,12 +274,16 @@ export function runNested(
   const definition = lookupCommand(registry, command);
   requireRole(definition, actor, command);
   useChoiceDatabase(db);
-  const { result: input, uses } = collectArchivedUses(() => validateInput(definition, rawInput));
-  checkSourceRecord(db, actor, input);
-  checkVersion(db, definition, input, expectedVersion);
-  const outcome = definition.handler({ db, actor, input, now, registry });
-  requireArchivedChoicesAlreadyHeld(uses, outcome);
-  return outcome;
+  const sight = loadSight(db, actor);
+  return withAmbientSight(sight, () => {
+    const { result: input, uses } = collectArchivedUses(() => validateInput(definition, rawInput));
+    checkSourceRecord(db, actor, input);
+    checkVersion(db, definition, input, expectedVersion);
+    const outcome = definition.handler({ db, actor, input, now, sight, registry });
+    requireArchivedChoicesAlreadyHeld(uses, outcome);
+    assertOutcomeVisible(db, sight, outcome, definition.handsOff === true);
+    return outcome;
+  });
 }
 
 function writeAudit(

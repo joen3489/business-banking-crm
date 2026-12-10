@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { ambientSight, isScoped, visibleSql } from '../auth/scope.ts';
 import { AppError } from '../errors.ts';
 import type { HandlerOutcome } from './gateway.ts';
 
@@ -53,7 +54,19 @@ export function optionalText(max = 200) {
     .transform((value) => value || null);
 }
 
+/**
+ * One row by id. Inside a command, on a table of work (see `SCOPED`), a row the actor cannot see is
+ * `undefined`, so every `requireRow` on it is a 404 and `versionOf` finds nothing. Code that runs
+ * outside a command (the demo seed, runners calling helpers directly) has no ambient sight: it is
+ * system code and sees every row. Pages must not use this; they use `requireVisible`.
+ */
 export function findRow<T>(db: DatabaseSync, table: string, id: string): T | undefined {
+  const sight = ambientSight();
+  if (sight && isScoped(table)) {
+    const sql = `SELECT sight_row.* FROM ${table} sight_row
+      WHERE sight_row.id = ? AND ${visibleSql(sight, table, 'sight_row')}`;
+    return db.prepare(sql).get(id) as T | undefined;
+  }
   return db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(id) as T | undefined;
 }
 

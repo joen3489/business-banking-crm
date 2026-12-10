@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type { ConceptConfig } from '../intake/concept-signature.ts';
 import type { Fetcher, KeyCache } from './jwks.ts';
+import type { Sight } from './sight.ts';
 
 /** Every signed-in user is credit union staff; the role decides what they may change. */
 export type Role = 'admin' | 'manager' | 'banker' | 'analyst';
@@ -18,6 +19,8 @@ export type Actor = {
   role: Role | 'anonymous';
   /** How the request arrived when not through the app itself, e.g. `system:mail-sync`; kept in the audit log. */
   via?: string;
+  /** What this person may see of the work; attached once per request by the session, else loaded on use (`sightOf`). */
+  sight?: Sight;
 };
 
 export type AuthMode = 'local' | 'entra' | 'demo';

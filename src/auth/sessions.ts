@@ -1,6 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor, Role } from './actor.ts';
+import { loadSight } from './sight.ts';
 
 export const SESSION_COOKIE = 'crm_session';
 export const SESSION_HOURS = 10;
@@ -87,8 +88,10 @@ export function findSession(db: DatabaseSync, token: string | undefined): Curren
   if (row.last_seen_at <= touchCutoff) {
     db.prepare('UPDATE sessions SET last_seen_at = ? WHERE token_hash = ?').run(now, tokenHash);
   }
+  const actor: Actor = { id: row.user_id, name: row.display_name, role: row.role };
+  actor.sight = loadSight(db, actor);
   return {
-    actor: { id: row.user_id, name: row.display_name, role: row.role },
+    actor,
     csrfToken: row.csrf_token,
     tokenHash,
   };
