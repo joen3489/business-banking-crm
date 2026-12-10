@@ -1,10 +1,11 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
-import { SYSTEM_SIGHT } from '../../auth/sight.ts';
+import { visibleSql } from '../../auth/scope.ts';
+import { SYSTEM_SIGHT, sightOf } from '../../auth/sight.ts';
 import type { Sight } from '../../auth/sight.ts';
+import { mayChangeList, mayViewList } from '../../commands/prospect-lists.ts';
 import { addDays } from '../../domain/key-dates.ts';
 import { contactCutoff, contactDaysFrom, lastContactSql } from '../../domain/last-contact.ts';
-import { isManager } from './directory-widgets.ts';
 
 export type ProspectListSummary = {
   id: string;
@@ -12,47 +13,60 @@ export type ProspectListSummary = {
   description: string | null;
   owner_user_id: string;
   owner_name: string;
+  unit_id: string;
   archived_at: string | null;
   version: number;
   total: number;
 };
 
-/** A banker sees their own lists; managers, admins and analysts see every list. */
-export function mayViewLists(actor: Actor): boolean {
-  return actor.role !== 'banker';
-}
-
-/** Active lists, or with `archived` only the archived ones. */
+/** Active lists, or with `archived` only the archived ones, that the actor may see and open. */
 export function listsFor(db: DatabaseSync, actor: Actor, archived: boolean): ProspectListSummary[] {
+  const sight = sightOf(db, actor);
   const rows = db
     .prepare(
-      `SELECT l.id, l.name, l.description, l.owner_user_id, u.display_name AS owner_name,
+      `SELECT l.id, l.name, l.description, l.owner_user_id, l.unit_id, u.display_name AS owner_name,
          l.archived_at, l.version,
          (SELECT count(*) FROM prospect_entries e WHERE e.list_id = l.id) AS total
        FROM prospect_lists l JOIN users u ON u.id = l.owner_user_id
-       WHERE (l.archived_at IS NOT NULL) = ? ORDER BY l.name COLLATE NOCASE, l.id`,
-    )
-    .all(archived ? 1 : 0) as ProspectListSummary[];
-  return rows.filter((row) => mayViewLists(actor) || row.owner_user_id === actor.id);
-}
-
-/** Active lists the actor can add to: their own, or every list for a manager. */
-export function addableLists(db: DatabaseSync, actor: Actor): [string, string][] {
-  const rows = db
-    .prepare(
-      `SELECT l.id, l.name, l.owner_user_id, u.display_name AS owner_name FROM prospect_lists l
-       JOIN users u ON u.id = l.owner_user_id WHERE l.archived_at IS NULL
+       WHERE (l.archived_at IS NOT NULL) = ? AND ${visibleSql(sight, 'prospect_lists', 'l')}
        ORDER BY l.name COLLATE NOCASE, l.id`,
     )
-    .all() as { id: string; name: string; owner_user_id: string; owner_name: string }[];
-  return rows
-    .filter((row) => isManager(actor) || row.owner_user_id === actor.id)
-    .map((row) => [row.id, isManager(actor) ? `${row.name} (${row.owner_name})` : row.name]);
+    .all(archived ? 1 : 0) as (ProspectListSummary & { unit_id: string })[];
+  return rows.filter((row) => mayViewList(sight, actor, row));
 }
 
-export function statusCounts(db: DatabaseSync): Map<string, Map<string, number>> {
+/** Active lists the actor can add to: their own, or every list a manager manages. */
+export function addableLists(db: DatabaseSync, actor: Actor): [string, string][] {
+  const sight = sightOf(db, actor);
   const rows = db
-    .prepare('SELECT list_id, status, count(*) AS n FROM prospect_entries GROUP BY list_id, status')
+    .prepare(
+      `SELECT l.id, l.name, l.owner_user_id, l.unit_id, u.display_name AS owner_name
+       FROM prospect_lists l JOIN users u ON u.id = l.owner_user_id
+       WHERE l.archived_at IS NULL AND ${visibleSql(sight, 'prospect_lists', 'l')}
+       ORDER BY l.name COLLATE NOCASE, l.id`,
+    )
+    .all() as {
+    id: string;
+    name: string;
+    owner_user_id: string;
+    unit_id: string;
+    owner_name: string;
+  }[];
+  return rows
+    .filter((row) => mayChangeList(sight, actor, row))
+    .map((row) => [
+      row.id,
+      row.owner_user_id === actor.id ? row.name : `${row.name} (${row.owner_name})`,
+    ]);
+}
+
+/** Entry counts by list and status, for the lists `sight` can see. */
+export function statusCounts(db: DatabaseSync, sight: Sight): Map<string, Map<string, number>> {
+  const rows = db
+    .prepare(
+      `SELECT e.list_id, e.status, count(*) AS n FROM prospect_entries e
+       WHERE ${visibleSql(sight, 'prospect_entries', 'e')} GROUP BY e.list_id, e.status`,
+    )
     .all() as { list_id: string; status: string; n: number }[];
   const byList = new Map<string, Map<string, number>>();
   for (const row of rows) {
@@ -201,13 +215,15 @@ export function listsOfRecord(
   column: 'contact_id' | 'company_id',
   id: string,
 ): MembershipRow[] {
+  const sight = sightOf(db, actor);
   const rows = db
     .prepare(
-      `SELECT e.id AS entry_id, e.list_id, l.name AS list_name, l.owner_user_id, e.status,
-         e.next_follow_up
+      `SELECT e.id AS entry_id, e.list_id, l.name AS list_name, l.owner_user_id, l.unit_id,
+         e.status, e.next_follow_up
        FROM prospect_entries e JOIN prospect_lists l ON l.id = e.list_id
-       WHERE e.${column} = ? AND l.archived_at IS NULL ORDER BY l.name COLLATE NOCASE`,
+       WHERE e.${column} = ? AND l.archived_at IS NULL AND ${visibleSql(sight, 'prospect_lists', 'l')}
+       ORDER BY l.name COLLATE NOCASE`,
     )
-    .all(id) as (MembershipRow & { owner_user_id: string })[];
-  return rows.filter((row) => mayViewLists(actor) || row.owner_user_id === actor.id);
+    .all(id) as (MembershipRow & { owner_user_id: string; unit_id: string })[];
+  return rows.filter((row) => mayViewList(sight, actor, row));
 }

@@ -1,6 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
-import { mayChangeList, requireProspectList } from '../../commands/prospect-lists.ts';
+import { requireVisible } from '../../auth/scope.ts';
+import { sightOf } from '../../auth/sight.ts';
+import { mayChangeList, mayViewList } from '../../commands/prospect-lists.ts';
 import type { ProspectListRow } from '../../commands/prospect-lists.ts';
 import { configuredDateOf, configuredToday } from '../../dates.ts';
 import { CONTACT_DAY_CHOICES, daysSinceContact } from '../../domain/last-contact.ts';
@@ -10,7 +12,7 @@ import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath, contactPath } from '../paths.ts';
 import { card, csvButton, listCard, pageHeader, pill } from './layout-widgets.ts';
-import { entryFilters, listEntries, mayViewLists } from './prospect-data.ts';
+import { entryFilters, listEntries } from './prospect-data.ts';
 import type { EntryFilters, EntryRow } from './prospect-data.ts';
 import { prospectActions } from './prospect-actions.ts';
 import { entryEnrollForm, entryPickBox } from './sequence-enroll.ts';
@@ -48,10 +50,11 @@ export function listPath(id: string, suffix = ''): string {
   return `/prospecting/${encodeURIComponent(id)}${suffix}`;
 }
 
-/** The list a request names, refused to a banker who does not own it. */
+/** The list a request names: 404 when its team is hidden, 403 to someone who may not open it. */
 export function viewableList(db: DatabaseSync, actor: Actor, id: string): ProspectListRow {
-  const list = requireProspectList(db, id);
-  if (!mayViewLists(actor) && list.owner_user_id !== actor.id) {
+  const sight = sightOf(db, actor);
+  const list = requireVisible<ProspectListRow>(db, sight, 'prospect_lists', id, 'Prospect list');
+  if (!mayViewList(sight, actor, list)) {
     throw new AppError(403, 'This list belongs to another banker');
   }
   return list;
@@ -197,8 +200,9 @@ export function prospectListPage(
   const list = viewableList(db, actor, id);
   const today = configuredToday();
   const filters = entryFilters(url.searchParams);
-  const writable = mayChangeList(actor, list) && !list.archived_at;
-  const all = listEntries(db, list.id, filters, today);
+  const sight = sightOf(db, actor);
+  const writable = mayChangeList(sight, actor, list) && !list.archived_at;
+  const all = listEntries(db, list.id, filters, today, sight);
   const slice = pageOf(all, url.searchParams);
   const enroll =
     canEmail && writable ? entryEnrollForm(db, actor, list.id, url.searchParams, all.length) : '';
@@ -218,13 +222,13 @@ export function prospectListPage(
       html`${enroll}${table(headers, rows, 'No entries match.')}${pager(slice, url.searchParams)}`,
       filterForm(filters),
     )}
-    ${manageCards(actor, list)}`,
+    ${manageCards(mayChangeList(sight, actor, list), list)}`,
   );
 }
 
 /** Rename and Archive for an active list; Restore for an archived one. Only for who may change it. */
-function manageCards(actor: Actor, list: ProspectListRow): SafeHtml | '' {
-  if (!mayChangeList(actor, list)) {
+function manageCards(allowed: boolean, list: ProspectListRow): SafeHtml | '' {
+  if (!allowed) {
     return '';
   }
   return list.archived_at ? restoreCard(list) : manageCard(list);
@@ -233,7 +237,9 @@ function manageCards(actor: Actor, list: ProspectListRow): SafeHtml | '' {
 export function prospectListCsv(db: DatabaseSync, actor: Actor, id: string, url: URL) {
   const list = viewableList(db, actor, id);
   const today = configuredToday();
-  const rows = listEntries(db, list.id, entryFilters(url.searchParams), today).map((entry) => [
+  const sight = sightOf(db, actor);
+  const filters = entryFilters(url.searchParams);
+  const rows = listEntries(db, list.id, filters, today, sight).map((entry) => [
     entry.name,
     entry.contact_id ? 'Contact' : 'Company',
     labelOf(PROSPECT_STATUSES, entry.status),

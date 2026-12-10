@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../auth/actor.ts';
+import { visibleSql } from '../auth/scope.ts';
+import { sightOf } from '../auth/sight.ts';
 import { runCommandWithin } from '../commands/index.ts';
 import { isEmail, normalizeEmail, normalizeName } from '../domain/normalize.ts';
 import { AppError } from '../errors.ts';
@@ -224,7 +226,9 @@ function findOwner(db: DatabaseSync, email: string): string {
 function listFor(job: Job, name: string): boolean {
   const lists = job.db
     .prepare(
-      'SELECT id, archived_at FROM prospect_lists WHERE owner_user_id = ? AND name = ? COLLATE NOCASE',
+      `SELECT l.id, l.archived_at FROM prospect_lists l
+       WHERE l.owner_user_id = ? AND l.name = ? COLLATE NOCASE
+         AND ${visibleSql(sightOf(job.db, job.actor), 'prospect_lists', 'l')}`,
     )
     .all(job.ownerId, name) as { id: string; archived_at: string | null }[];
   const active = lists.find((list) => !list.archived_at);

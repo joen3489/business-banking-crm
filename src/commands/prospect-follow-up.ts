@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../auth/actor.ts';
 import { AppError } from '../errors.ts';
 import { runNested } from './gateway.ts';
+import { findRow } from './shared.ts';
 import type { AuditEntry, CommandRegistry } from './gateway.ts';
 import type { ProspectListRow } from './prospect-lists.ts';
 import type { TaskRow } from './tasks.ts';
@@ -41,8 +42,7 @@ function openTask(db: DatabaseSync, entry: EntryRow): TaskRow | undefined {
   if (!entry.follow_up_task_id) {
     return undefined;
   }
-  const task = db.prepare('SELECT * FROM tasks WHERE id = ?').get(entry.follow_up_task_id) as
-    TaskRow | undefined;
+  const task = findRow<TaskRow>(db, 'tasks', entry.follow_up_task_id);
   return task?.status === 'open' ? task : undefined;
 }
 

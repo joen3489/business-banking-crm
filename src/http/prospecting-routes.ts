@@ -1,3 +1,5 @@
+import { visibleSql } from '../auth/scope.ts';
+import { sightOf } from '../auth/sight.ts';
 import { sendEnabled } from '../mail/consent.ts';
 import { runCommand } from '../commands/index.ts';
 import { AppError } from '../errors.ts';
@@ -33,8 +35,12 @@ function entryAction(verb: string, command: string, spec: FieldSpec): Route {
     access: 'writer',
     handler: async (context) => {
       const listId = context.params.id ?? '';
+      const sight = sightOf(context.db, context.actor);
       const found = context.db
-        .prepare('SELECT 1 FROM prospect_entries WHERE id = ? AND list_id = ?')
+        .prepare(
+          `SELECT 1 FROM prospect_entries e
+           WHERE e.id = ? AND e.list_id = ? AND ${visibleSql(sight, 'prospect_entries', 'e')}`,
+        )
         .get(context.params.entry ?? '', listId);
       if (!found) {
         throw new AppError(404, 'Not found');

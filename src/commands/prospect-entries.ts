@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
+import { SIGHT_CHECKED } from '../auth/scope.ts';
 import { AppError } from '../errors.ts';
 import { COMPANY_ROLES, PROSPECT_STATUSES, vocabField } from '../domain/vocab.ts';
 import { nullable } from './directory-shared.ts';
@@ -35,7 +36,7 @@ function requireEntry(db: DatabaseSync, id: string): EntryRow {
 /** The entry and its list, after checking the actor may change that list. */
 function changeable(context: HandlerContext<{ id: string }>) {
   const entry = requireEntry(context.db, context.input.id);
-  const list = requireChangeableList(context.db, context.actor, entry.list_id);
+  const list = requireChangeableList(context.db, context.actor, context.sight, entry.list_id);
   return { entry, list };
 }
 
@@ -49,7 +50,9 @@ function requireActive(db: DatabaseSync, table: string, id: string, label: strin
 function isOnList(db: DatabaseSync, listId: string, column: string, id: string): boolean {
   return Boolean(
     db
-      .prepare(`SELECT 1 FROM prospect_entries WHERE list_id = ? AND ${column} = ?`)
+      .prepare(
+        `SELECT ${SIGHT_CHECKED} 1 FROM prospect_entries WHERE list_id = ? AND ${column} = ?`,
+      )
       .get(listId, id),
   );
 }
@@ -59,8 +62,8 @@ type Target = { column: 'contact_id' | 'company_id'; id: string };
 const add = defineCommand({
   schema: z.strictObject({ listId: idField, contactIds: idList, companyIds: idList }),
   roles: WRITERS,
-  handler: ({ db, actor, input, now }) => {
-    const list = requireChangeableList(db, actor, input.listId);
+  handler: ({ db, actor, sight, input, now }) => {
+    const list = requireChangeableList(db, actor, sight, input.listId);
     const wanted: Target[] = [
       ...input.contactIds.map((id) => ({ column: 'contact_id' as const, id })),
       ...input.companyIds.map((id) => ({ column: 'company_id' as const, id })),
@@ -155,7 +158,8 @@ const remove = defineCommand({
     const { db } = context;
     const { entry, list } = changeable(context);
     const synced = syncFollowUpTask(context, list, entry, null);
-    db.prepare('DELETE FROM prospect_entries WHERE id = ?').run(entry.id);
+    // The entry was read through `requireEntry`, so its list is visible.
+    db.prepare(`DELETE ${SIGHT_CHECKED} FROM prospect_entries WHERE id = ?`).run(entry.id);
     const done = outcome('prospect_entry', entry.id, entry, null);
     return { ...done, related: synced.entries };
   },

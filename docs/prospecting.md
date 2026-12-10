@@ -8,11 +8,15 @@ A banker keeps named lists of contacts and companies they are trying to reach, w
 - `prospect_entries`: a list, exactly one contact or one company, `status`, `next_follow_up` (ISO date), `follow_up_task_id`, note, `added_by`, version. A contact or company appears once per list.
 - Statuses are the `prospect_status` choice list (Settings, Choice lists): New, Researching, Contacted, Responded, Meeting set, Not now, Converted. Not now and Converted cannot be archived. An archived status cannot be set on an entry, but an entry that already holds it keeps it.
 
+## Teams
+
+A list is stamped with its owner's team (`unit_id`) and its entries take the list's team, so a list and its entries are visible only to people who can see that team (see [teams](teams.md)). A list in a hidden team is a 404 everywhere: the index, the list page and CSV, the entry actions, the Prospecting panel on a contact or company, Today, and the "add to list" choices. Last-contacted dates count only calls, meetings and email the viewer can see. Within sight, a banker opens their own lists; an analyst opens every visible list (read only); a manager opens, changes and makes lists for people in their own line, and outside it acts as a banker. Companies and contacts stay one shared directory, so the same contact can sit on lists of several teams without either seeing the other's entries.
+
 ## Commands
 
-All are for admins, managers and bankers; analysts read only. A list and its entries can be changed by the list's owner or a manager. Changes are audited and versioned.
+All are for admins, managers and bankers; analysts read only. A list and its entries can be changed by the list's owner or a manager whose line holds the list's team (admins: any). Changes are audited and versioned.
 
-- `prospectList.create` (name, description, owner): the owner is the actor; only a manager can name someone else.
+- `prospectList.create` (name, description, owner): the owner is the actor; only a manager can name someone in their own line (403 otherwise).
 - `prospectList.rename` (name, description), `prospectList.archive`, `prospectList.restore`. An archived list takes no new entries and cannot be changed until it is restored; restoring is for the owner and managers, and refuses a list that is not archived (409).
 - `prospectEntry.add` (list, contact ids, company ids): adds many at once. Records already on the list are skipped; adding only records already on the list is refused (409). Archived contacts and companies are refused.
 - `prospectEntry.addContact` (entry, first and last name, email, phone, role): for a company-only entry, runs `contact.create` at that company (same duplicate-email refusal and "Create anyway") and moves the entry onto the new contact in the same transaction. An entry that already has a contact is refused (409).
@@ -21,7 +25,7 @@ All are for admins, managers and bankers; analysts read only. A list and its ent
 
 ## Pages
 
-- `/prospecting` (Sales, Prospecting): lists with owner, entry count and counts by status. A banker sees their own lists; managers, admins and analysts see all. "New list" form for writers.
+- `/prospecting` (Sales, Prospecting): lists with owner, entry count and counts by status. A banker sees their own lists; managers see those of their line; admins and analysts see every list in their sight. "New list" form for writers.
 - `/prospecting/:id`: entries with name, type (contact with roles at company, or company with its type), status select and Save on one line, next follow-up (with an Overdue mark), last contacted, days since, note, and Email, a small "Edit" fold holding the follow-up and note forms, and a small Remove with the confirm step; collapsed rows are about 56px tall and names never break mid-word. A converted company entry shows "Create a deal", which opens the new deal form for that company; no deal is made automatically. Another banker's list is refused (403).
 - `/prospecting?archived=1` lists the archived lists only, each with a Restore button for its owner, managers and admins; an archived list's own page has a Restore card.
 - A company-only entry shows "No contact yet" under its name and an "Add contact" fold in its row actions.

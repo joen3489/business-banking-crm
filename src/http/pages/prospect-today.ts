@@ -1,5 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { visibleSql } from '../../auth/scope.ts';
+import { sightOf } from '../../auth/sight.ts';
+import type { Sight } from '../../auth/sight.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { entryFilters, listEntries } from './prospect-data.ts';
@@ -15,22 +18,29 @@ const MEASURES: Measure[] = [
 
 type ListCount = { listId: string; count: number };
 
-function activeListIds(db: DatabaseSync, actor: Actor): string[] {
+function activeListIds(db: DatabaseSync, actor: Actor, sight: Sight): string[] {
   const rows = db
     .prepare(
-      `SELECT id FROM prospect_lists WHERE owner_user_id = ? AND archived_at IS NULL
-       ORDER BY name COLLATE NOCASE, id`,
+      `SELECT l.id FROM prospect_lists l
+       WHERE l.owner_user_id = ? AND l.archived_at IS NULL AND ${visibleSql(sight, 'prospect_lists', 'l')}
+       ORDER BY l.name COLLATE NOCASE, l.id`,
     )
     .all(actor.id) as { id: string }[];
   return rows.map((row) => row.id);
 }
 
 /** Entries matching the measure on each of the banker's lists; the same filters the link opens. */
-function countsFor(db: DatabaseSync, listIds: string[], query: string, today: string): ListCount[] {
+function countsFor(
+  db: DatabaseSync,
+  listIds: string[],
+  query: string,
+  today: string,
+  sight: Sight,
+): ListCount[] {
   const filters = entryFilters(new URLSearchParams(query));
   return listIds.map((listId) => ({
     listId,
-    count: listEntries(db, listId, filters, today).length,
+    count: listEntries(db, listId, filters, today, sight).length,
   }));
 }
 
@@ -49,12 +59,13 @@ function measureText(measure: Measure, counts: ListCount[]): SafeHtml {
 
 /** One quiet line on Today: the banker's prospect entries to contact, contacted and converted. */
 export const prospectingTodaySection: TodaySection = (db, actor, today) => {
-  const listIds = activeListIds(db, actor);
+  const sight = sightOf(db, actor);
+  const listIds = activeListIds(db, actor, sight);
   if (listIds.length === 0) {
     return '';
   }
   const parts = MEASURES.map((measure) =>
-    measureText(measure, countsFor(db, listIds, measure.query, today)),
+    measureText(measure, countsFor(db, listIds, measure.query, today, sight)),
   );
   return html`<p class="sub prospecting-today">
     Prospecting: ${parts[0]} &middot; ${parts[1]} &middot; ${parts[2]}
