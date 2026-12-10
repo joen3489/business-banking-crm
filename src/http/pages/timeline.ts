@@ -3,6 +3,7 @@ import type { Actor } from '../../auth/actor.ts';
 import { LINK_KINDS } from '../../commands/activities.ts';
 import type { LinkKey } from '../../commands/activities.ts';
 import { MANAGERS, WRITERS } from '../../commands/shared.ts';
+import { localTimeText } from '../../domain/time-zone.ts';
 import { currentPagePath } from '../form-state.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
@@ -75,9 +76,9 @@ export function activityPath(id: string, suffix = ''): string {
   return `/activities/${encodeURIComponent(id)}${suffix}`;
 }
 
-/** "2026-12-09 14:30" from a stored timestamp (UTC). */
+/** "2026-12-09 14:30" from a stored timestamp (UTC), shown in the CRM's time zone. */
 export function whenText(stamp: string): string {
-  return stamp.slice(0, 16).replace('T', ' ');
+  return localTimeText(stamp);
 }
 
 function scopeOf(target: TimelineTarget): { key: LinkKey; id: string } {

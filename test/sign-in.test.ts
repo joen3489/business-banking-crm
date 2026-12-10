@@ -225,7 +225,7 @@ test('signing out deletes the session, clears the cookie and needs the CSRF toke
     assert.equal(count(harness.db, 'sessions'), 1);
     const out = await post(`_csrf=${row.csrf_token}`);
     assert.equal(out.status, 303);
-    assert.equal(out.headers.get('location'), '/sign-in');
+    assert.equal(out.headers.get('location'), '/sign-in?signedOut=1');
     assert.match(out.headers.get('set-cookie') ?? '', /Max-Age=0/);
     assert.equal(count(harness.db, 'sessions'), 0);
     assert.equal((await get(harness, '/', cookie)).status, 303);

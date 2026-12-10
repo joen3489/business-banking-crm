@@ -10,6 +10,7 @@ import {
 } from './pages/companies.ts';
 import {
   contactPage,
+  contactsCsv,
   contactsPage,
   CONTACT_SPEC,
   NEW_CONTACT_SPEC,
@@ -89,6 +90,7 @@ const PERSON_ADD: FieldSpec = {
 export const directoryRoutes: Route[] = [
   get('/companies', (c) => page(companiesPage(c.db, c.actor, c.url))),
   get('/companies.csv', (c) => companiesCsv(c.db, c.actor, c.url)),
+  get('/contacts.csv', (c) => contactsCsv(c.db, c.actor, c.url)),
   get('/companies/new', (c) => page(newCompanyPage(c.db)), 'writer'),
   get('/companies/:id', (c) => page(companyPage(c.db, c.actor, c.params.id ?? ''))),
   post(

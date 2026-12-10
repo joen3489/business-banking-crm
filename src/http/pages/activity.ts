@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { MANAGERS, WRITERS } from '../../commands/shared.ts';
+import { utcToLocalInput } from '../../domain/time-zone.ts';
 import { labelOf, CALL_OUTCOMES } from '../../domain/vocab.ts';
 import { AppError } from '../../errors.ts';
 import { html, layout } from '../html.ts';
@@ -93,7 +94,7 @@ function editForm(row: ActivityRow): SafeHtml {
   const action = activityPath(row.id, '/update');
   const values = {
     ...row,
-    occurredAt: row.occurred_at.slice(0, 16),
+    occurredAt: utcToLocalInput(row.occurred_at),
     callOutcome: row.call_outcome,
   };
   const fields = activityFields(row.kind, {

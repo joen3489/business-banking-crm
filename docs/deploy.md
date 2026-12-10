@@ -17,6 +17,7 @@ The pilot runs as its own Railway service (root directory `crm`, separate from t
 | `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET` | yes | From the credit union's Entra app registration (see `docs/auth.md`). |
 | `CRM_MAIL_KEY` | yes | Base64 of 32 random bytes (`openssl rand -base64 32`); seals Outlook refresh tokens. The service refuses to start without it (see `docs/mail.md`). |
 | `CRM_STAFF_EMAIL_DOMAINS` | yes | Comma-separated credit union email domains; mail only among these is internal and never logged. The service refuses to start in Entra mode without it. |
+| `CRM_TIME_ZONE` | no | IANA time zone for form times, timelines and "today"; default `America/New_York`. An unknown name stops the service at startup. |
 | `CRM_ALLOW_DEMO` | no | `1` lets `CRM_AUTH_MODE=demo` run when `NODE_ENV=production`, for a demo VM only; refused whenever `ENTRA_CLIENT_SECRET` is set (see `docs/demo.md`). |
 | `CRM_MAIL_SYNC` | no | `1` starts the five-minute Outlook sync. |
 | `CRM_CONCEPT_SECRET` | for intake | At least 32 bytes; shared with the concept app as its `CRM_INTAKE_SECRET`. Without it `/api/intake/concept` answers 503. |

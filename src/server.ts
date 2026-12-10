@@ -2,12 +2,14 @@ import { isLocalOrigin, loadEntraConfig, resolveAuthMode } from './auth/actor.ts
 import { demoRuntime, demoSyncDeps } from './demo/runtime.ts';
 import { openDatabase, scheduleOptimize } from './db/connection.ts';
 import { migrate } from './db/migrate.ts';
+import { assertTimeZone, configuredTimeZone } from './domain/time-zone.ts';
 import { createApp } from './http/app.ts';
 import { loadConceptConfig } from './intake/concept-signature.ts';
 import { loadMailKey } from './mail/seal.ts';
 import { loadStaffDomains } from './mail/staff-domains.ts';
 import { startDailyPrune, startMailSync } from './mail/sync-runner.ts';
 
+assertTimeZone(configuredTimeZone());
 const mode = resolveAuthMode(process.env);
 if (mode === 'local') {
   console.warn(

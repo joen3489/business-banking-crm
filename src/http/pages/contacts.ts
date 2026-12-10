@@ -10,7 +10,7 @@ import { companyPath, contactPath } from '../paths.ts';
 import { customDetailsCard } from './custom-details.ts';
 import { contactPanels } from './panels.ts';
 import { pageOf, pager } from './paging.ts';
-import { card, listCard, pageHeader, pill } from './layout-widgets.ts';
+import { card, csvButton, listCard, pageHeader, pill } from './layout-widgets.ts';
 import {
   addDetails,
   emptyRow,
@@ -22,6 +22,7 @@ import {
 } from './record-layout.ts';
 import {
   companyOptions,
+  csvResult,
   postForm,
   selectField,
   table,
@@ -41,6 +42,7 @@ import {
   canWrite,
   createAnywayField,
   filterForm,
+  filterQuery,
   lifecyclePill,
   ownerForm,
 } from './directory-widgets.ts';
@@ -106,12 +108,26 @@ export function contactsPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtml
     : html``;
   return layout(
     'Contacts',
-    html`${pageHeader('Contacts', undefined, add)}
+    html`${pageHeader('Contacts', undefined, [csvButton(`/contacts.csv?${filterQuery(filters)}`), add])}
     ${listCard(
       html`${table(['Contact', 'Company', 'Email', 'Phone', 'Owner'], rows, 'No contacts match.')}${pager(slice, url.searchParams)}`,
       filterForm(db, filters, []),
     )}`,
   );
+}
+
+export function contactsCsv(db: DatabaseSync, actor: Actor, url: URL) {
+  const rows = listContacts(db, actor, readFilters(url)).map((contact) => [
+    contact.display_name,
+    contact.title,
+    contact.companies,
+    contact.email,
+    contact.phone,
+    contact.owner_name,
+    contact.archived_at ? 'archived' : '',
+  ]);
+  const header = ['Name', 'Title', 'Companies', 'Email', 'Phone', 'Owner', 'Archived'];
+  return csvResult('contacts.csv', [header, ...rows]);
 }
 
 export function newContactPage(db: DatabaseSync, url: URL): SafeHtml {

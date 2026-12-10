@@ -1,4 +1,10 @@
-import { beginLogin, completeLogin, microsoftLogoutUrl, safeReturnTo } from '../auth/entra.ts';
+import {
+  beginLogin,
+  completeLogin,
+  microsoftLogoutUrl,
+  retryAfterSilent,
+  safeReturnTo,
+} from '../auth/entra.ts';
 import {
   LOGIN_COOKIE,
   LOGIN_COOKIE_SECONDS,
@@ -48,13 +54,22 @@ function signInRoute(context: RouteContext): RouteResult {
     return redirect('/');
   }
   const returnTo = safeReturnTo(context.url.searchParams.get('returnTo'));
-  return page(signInPage(returnTo, microsoftLogoutUrl(context.auth.entra)));
+  const signedOut = context.url.searchParams.get('signedOut') === '1';
+  return page(signInPage(returnTo, microsoftLogoutUrl(context.auth.entra), signedOut));
 }
 
 function startRoute(context: RouteContext): RouteResult {
   const entra = requireEntra(context);
   const returnTo = safeReturnTo(context.url.searchParams.get('returnTo'));
-  const { url, browserToken } = beginLogin(context.db, entra, returnTo);
+  const silent = context.url.searchParams.get('silent') === '1';
+  return redirectToMicrosoft(context, beginLogin(context.db, entra, returnTo, silent));
+}
+
+function redirectToMicrosoft(
+  context: RouteContext,
+  begun: { url: string; browserToken: string },
+): RouteResult {
+  const { url, browserToken } = begun;
   const result = redirect(url);
   const cookie = loginCookie(context, browserToken, LOGIN_COOKIE_SECONDS);
   return { ...result, headers: { ...result.headers, 'Set-Cookie': cookie } };
@@ -64,10 +79,27 @@ function withCookies(result: RouteResult, cookies: string[]): RouteResult {
   return { ...result, headers: { ...result.headers, 'Set-Cookie': cookies } };
 }
 
+/** A silent sign-in that needs the person is started again once, with the Microsoft prompt. */
+function silentRetry(context: RouteContext): RouteResult | null {
+  const query = context.url.searchParams;
+  const state = query.get('state');
+  if (!state || !query.has('error') || !context.auth.entra) {
+    return null;
+  }
+  const browserToken = readCookie(context.req.headers.cookie, LOGIN_COOKIE);
+  const failure = { state, error: query.get('error') ?? '', browserToken };
+  const begun = retryAfterSilent(context.db, context.auth.entra, failure);
+  return begun ? redirectToMicrosoft(context, begun) : null;
+}
+
 async function callbackRoute(context: RouteContext): Promise<RouteResult> {
   const query = context.url.searchParams;
   const state = query.get('state');
   const code = query.get('code');
+  const retry = silentRetry(context);
+  if (retry) {
+    return retry;
+  }
   if (query.has('error') || !state || !code) {
     throw new AppError(400, 'Microsoft sign-in was not completed. Please try again.');
   }
@@ -95,7 +127,12 @@ function signOutRoute(context: RouteContext): RouteResult {
   if (context.session?.tokenHash) {
     deleteSession(context.db, context.session.tokenHash);
   }
-  const target = context.auth.mode === 'local' ? '/' : '/sign-in';
+  const target =
+    context.auth.mode === 'entra'
+      ? '/sign-in?signedOut=1'
+      : context.auth.mode === 'local'
+        ? '/'
+        : '/sign-in';
   const result = redirect(target);
   return withCookies(result, [sessionCookie(context, '', 0)]);
 }

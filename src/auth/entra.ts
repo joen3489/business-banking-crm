@@ -116,17 +116,50 @@ export function beginAuthorize(
  * Records a sign-in in flight. Expired logins are deleted first; more than 1,000 open ones is a 429,
  * so anonymous starts cannot fill the table.
  */
-export function beginLogin(db: DatabaseSync, entra: EntraConfig, returnTo: string): BegunLogin {
+export function beginLogin(
+  db: DatabaseSync,
+  entra: EntraConfig,
+  returnTo: string,
+  silent = false,
+): BegunLogin {
   db.prepare('DELETE FROM oidc_logins WHERE expires_at <= ?').run(new Date().toISOString());
   const open = db.prepare('SELECT count(*) AS n FROM oidc_logins').get() as { n: number };
   if (open.n > MAX_OPEN_LOGINS) {
     throw new AppError(429, 'Too many sign-ins are in progress. Please try again shortly.');
   }
+  const path = safeReturnTo(returnTo);
   return beginAuthorize(db, entra, {
-    returnTo: safeReturnTo(returnTo),
+    returnTo: silent ? `${SILENT_RETURN_PREFIX}${path}` : path,
     scope: SCOPES,
     redirectPath: '/auth/callback',
+    extra: silent ? { prompt: 'none' } : undefined,
   });
+}
+
+/** Microsoft answers a prompt=none request with one of these when the person must see a page. */
+const INTERACTION_ERRORS = ['login_required', 'interaction_required', 'consent_required'];
+
+/**
+ * After a silent attempt (`prompt=none`) came back needing the person, starts one interactive login
+ * for the same path. A login that was not silent is never retried, so the redirects cannot loop.
+ * Returns null when the error is some other failure or the login is not a known silent one.
+ */
+export function retryAfterSilent(
+  db: DatabaseSync,
+  entra: EntraConfig,
+  failure: { state: string; error: string; browserToken: string | undefined },
+): BegunLogin | null {
+  if (!INTERACTION_ERRORS.includes(failure.error)) {
+    return null;
+  }
+  try {
+    const login = consumeLogin(db, failure.state, 'sign-in', failure.browserToken);
+    return login.return_to.startsWith(SILENT_RETURN_PREFIX)
+      ? beginLogin(db, entra, login.return_to.slice(SILENT_RETURN_PREFIX.length))
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 export type StoredLogin = {
@@ -139,6 +172,9 @@ export type StoredLogin = {
 
 /** An Outlook consent login stores `outlook:<user id>`; a sign-in stores a local path. */
 export const OUTLOOK_RETURN_PREFIX = 'outlook:';
+
+/** A silent (`prompt=none`) sign-in stores `silent:<path>`. */
+export const SILENT_RETURN_PREFIX = 'silent:';
 
 /**
  * Uses up a login: the row is deleted whether or not it has expired, so a state works once. A state
@@ -249,5 +285,8 @@ export async function completeLogin(
   if (role === null) {
     throw new AppError(403, NO_ACCESS_MESSAGE, 'no_access');
   }
-  return { userId: recordSignIn(db, claims, role), returnTo: login.return_to };
+  const returnTo = login.return_to.startsWith(SILENT_RETURN_PREFIX)
+    ? login.return_to.slice(SILENT_RETURN_PREFIX.length)
+    : login.return_to;
+  return { userId: recordSignIn(db, claims, role), returnTo };
 }

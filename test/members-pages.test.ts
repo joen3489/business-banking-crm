@@ -71,7 +71,7 @@ function seed() {
 test('the membership panel opens, closes and reopens through the company page', async () => {
   const { db, acme } = seed();
   await withClient(db, BANKER, async (get, post) => {
-    assert.match((await get(`/companies/${acme}`)).text, /No open membership/);
+    assert.match((await get(`/companies/${acme}`)).text, /No membership recorded/);
     const opened = await post(`/companies/${acme}/membership`, {
       memberNumber: '000451',
       openedOn: '2026-02-03',

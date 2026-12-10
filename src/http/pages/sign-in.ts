@@ -3,12 +3,13 @@ import type { SafeHtml } from '../html.ts';
 import { panel } from './record-layout.ts';
 
 /** The public sign-in page. `logoutUrl` is Microsoft's sign-out address, shown after signing out. */
-export function signInPage(returnTo: string, logoutUrl: string): SafeHtml {
+export function signInPage(returnTo: string, logoutUrl: string, signedOut = false): SafeHtml {
   const start = `/auth/start?returnTo=${encodeURIComponent(returnTo)}`;
   return layout(
     'Sign in',
     panel(
       html`<h1>Business CRM</h1>
+        ${signedOut ? html`<p class="muted">You are signed out.</p>` : ''}
         <p>Sign in with your credit union Microsoft account.</p>
         <p><a class="button" href="${start}">Sign in with Microsoft</a></p>
         <p><a href="${logoutUrl}">Also sign out of Microsoft on this device</a></p>`,

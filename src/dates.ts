@@ -1,4 +1,6 @@
-export const DEFAULT_TIMEZONE = 'America/New_York';
+import { DEFAULT_TIME_ZONE, configuredTimeZone } from './domain/time-zone.ts';
+
+export const DEFAULT_TIMEZONE = DEFAULT_TIME_ZONE;
 
 /** The calendar date (YYYY-MM-DD) at `instant` in the given IANA time zone. */
 export function todayIn(timeZone: string, instant: Date = new Date()): string {
@@ -12,9 +14,9 @@ export function todayIn(timeZone: string, instant: Date = new Date()): string {
   return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
-/** Today in the zone named by CRM_TIMEZONE, defaulting to America/New_York. */
+/** Today in the zone named by CRM_TIME_ZONE, defaulting to America/New_York. */
 export function configuredToday(): string {
-  return todayIn(process.env.CRM_TIMEZONE || DEFAULT_TIMEZONE);
+  return todayIn(configuredTimeZone());
 }
 
 /** A date some months later, on the same day or the month's last day when it is shorter. */
@@ -30,7 +32,5 @@ export function addMonths(iso: string, months: number): string {
 
 /** The local calendar date of a stored timestamp; a plain date is returned as it is. */
 export function configuredDateOf(stamp: string): string {
-  return stamp.length === 10
-    ? stamp
-    : todayIn(process.env.CRM_TIMEZONE || DEFAULT_TIMEZONE, new Date(stamp));
+  return stamp.length === 10 ? stamp : todayIn(configuredTimeZone(), new Date(stamp));
 }

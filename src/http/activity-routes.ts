@@ -6,7 +6,7 @@ import { activityPath, linkedRecords } from './pages/timeline.ts';
 import type { Route, RouteContext } from './router.ts';
 
 const EDIT_SPEC: FieldSpec = {
-  occurredAt: 'text',
+  occurredAt: 'localTime',
   subject: 'text',
   body: 'text',
   direction: 'text',

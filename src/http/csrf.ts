@@ -45,6 +45,7 @@ export function sessionControls(
   session: CurrentSession | null,
   path: string,
   counts: NavCounts | null = null,
+  searchText = '',
 ): string {
   if (!session) {
     return openShell('plain', '', '');
@@ -52,7 +53,7 @@ export function sessionControls(
   return openShell(
     'staff',
     sidebar(session, path, counts),
-    staffBar(session, signOutForm(session)),
+    staffBar(session, signOutForm(session), searchText),
   );
 }
 
@@ -62,11 +63,12 @@ export function fillPage(
   session: CurrentSession | null,
   path = '/',
   counts: () => NavCounts | null = () => null,
+  searchText = '',
 ): RouteResult {
   if (result.body === undefined || !result.type?.startsWith('text/html')) {
     return result;
   }
-  const controls = sessionControls(session, path, session ? counts() : null);
+  const controls = sessionControls(session, path, session ? counts() : null, searchText);
   const token = session?.csrfToken ?? '';
   const body = result.body
     .replaceAll(CSRF_PLACEHOLDER, () => token)

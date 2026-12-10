@@ -139,17 +139,27 @@ function runRoute(route: Route, context: RouteContext): Promise<RouteResult> {
 }
 
 /** What a signed-out request gets for anything but a public route, so unknown paths are not discoverable. */
-function signInRequired(url: URL): RouteResult {
+function signInRequired(url: URL, auth: AuthRuntime, method: string): RouteResult {
   if (isApiPath(url.pathname)) {
     throw new AppError(401, 'Sign in required');
+  }
+  if (auth.mode === 'entra' && method === 'GET') {
+    // Straight to Microsoft, silently first; the callback retries once with a visible prompt.
+    const returnTo = encodeURIComponent(`${url.pathname}${url.search}`);
+    return redirect(`/auth/start?silent=1&returnTo=${returnTo}`);
   }
   return redirect('/sign-in');
 }
 
 /** Runs before any handler: sign-in redirect, 401 for the API, or 403 for the wrong role. */
-function accessDenial(route: Route, session: CurrentSession | null, url: URL): RouteResult | null {
+function accessDenial(
+  route: Route,
+  session: CurrentSession | null,
+  request: { url: URL; auth: AuthRuntime; method: string },
+): RouteResult | null {
+  const { url } = request;
   if (!session) {
-    return route.access === 'public' ? null : signInRequired(url);
+    return route.access === 'public' ? null : signInRequired(url, request.auth, request.method);
   }
   if (roleMayAccess(route.access, session.actor.role)) {
     return null;
@@ -200,10 +210,10 @@ async function handle(
     if (session) {
       throw error;
     }
-    return signInRequired(url);
+    return signInRequired(url, auth, method);
   }
   trace.route = match.route.pattern;
-  const denial = accessDenial(match.route, session, url);
+  const denial = accessDenial(match.route, session, { url, auth, method });
   if (denial) {
     return denial;
   }
@@ -218,6 +228,11 @@ async function handle(
   const params = match.params;
   const context = { db, actor, auth, session, params, url, readBody, req, verifyCsrf };
   return runRoute(match.route, context);
+}
+
+/** The topbar search box shows the query on the results page. */
+function searchTextOf(path: string, query: string): string {
+  return path === '/search' ? (new URLSearchParams(query).get('q') ?? '') : '';
 }
 
 async function dispatch(
@@ -247,7 +262,8 @@ async function dispatch(
       return null;
     }
   };
-  return fillPage(result, session, req.url?.split('?')[0] ?? '/', counts);
+  const [path = '/', query = ''] = (req.url ?? '/').split('?');
+  return fillPage(result, session, path, counts, searchTextOf(path, query));
 }
 
 async function send(

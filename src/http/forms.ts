@@ -1,4 +1,5 @@
 import { runCommand } from '../commands/index.ts';
+import { localInputToUtc } from '../domain/time-zone.ts';
 import { parseDollars, parsePercent } from '../money.ts';
 import { htmlResult } from './router.ts';
 import type { RouteContext, RouteResult } from './router.ts';
@@ -6,7 +7,7 @@ import type { SafeHtml } from './html.ts';
 import { resolvePickers } from './pages/picker.ts';
 
 /** How a form field becomes a command input value. `dollars` reads the `<name>Dollars` field and `percent` the `<name>Percent` field. */
-export type FieldKind = 'text' | 'int' | 'dollars' | 'percent' | 'flag';
+export type FieldKind = 'text' | 'int' | 'dollars' | 'percent' | 'flag' | 'localTime';
 export type FieldSpec = Record<string, FieldKind>;
 
 export function page(body: SafeHtml): RouteResult {
@@ -52,6 +53,9 @@ function fieldValue(form: URLSearchParams, name: string, kind: FieldKind): unkno
   }
   if (kind === 'dollars') {
     return parseDollars(raw);
+  }
+  if (kind === 'localTime') {
+    return localInputToUtc(raw);
   }
   return kind === 'percent' ? parsePercent(raw) : raw;
 }

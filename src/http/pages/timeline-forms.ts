@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import type { LinkKey } from '../../commands/activities.ts';
+import { utcToLocalInput } from '../../domain/time-zone.ts';
 import { CALL_OUTCOMES } from '../../domain/vocab.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
@@ -69,7 +70,7 @@ function logForm(kind: LogKind, context: LogContext): SafeHtml {
   const action = `/activities/log/${kind}`;
   const target = html`<input type="hidden" name="${key}" value="${recordId}" />`;
   const defaults = {
-    occurredAt: new Date().toISOString().slice(0, 16),
+    occurredAt: utcToLocalInput(new Date().toISOString()),
     callOutcome: commonOutcome(db, actor),
     direction: 'outbound',
   };

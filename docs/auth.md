@@ -8,13 +8,14 @@ Staff sign in with Microsoft Entra ID (OpenID Connect, authorization code flow w
 
 ## Flow
 
-1. `GET /sign-in` shows the "Sign in with Microsoft" button (in local mode it redirects to `/`).
+0. In entra mode an unauthenticated page request (GET, not under `/api/`) redirects to `/auth/start?silent=1&returnTo=<path and query>`, so a person already signed in to Microsoft 365 reaches the page without clicking. The silent start adds `prompt=none` and stores the login with a `silent:` return path. If the callback carries `error=login_required`, `interaction_required` or `consent_required`, the stored login is used up and one new login starts without `prompt=none`; a login that was not silent is never retried, so there is no loop, and any other error is the usual 400. `/api/` paths still answer 401, and other methods go to `/sign-in`.
+1. `GET /sign-in` shows the "Sign in with Microsoft" button (its start link is not silent; in local mode it redirects to `/`). It is public and never redirects on its own, so it also shows refusals.
 2. `GET /auth/start?returnTo=/path` first deletes expired `oidc_logins` rows and answers 429 when more than 1,000 unexpired rows exist. It then stores a login in `oidc_logins` (hash of a random `state`, `nonce`, PKCE `code_verifier`, the return path, a 10 minute expiry, and `browser_hash`) and sets the cookie `crm_login=<32 random bytes, hex>` (`HttpOnly`, `SameSite=Lax`, `Path=/auth`, `Max-Age=600`); `browser_hash` is its SHA-256. It redirects to `https://login.microsoftonline.com/{tenant}/oauth2/v2.0/authorize` with scopes `openid profile` and `code_challenge_method=S256`. `returnTo` must be a local path; anything else becomes `/`.
 3. `GET /auth/callback` deletes the login row for the `state` (so a state works once) and requires the `crm_login` cookie's hash to equal `browser_hash` (constant-time compare); an unknown or expired state, or a missing or different cookie (a callback started in another browser), is 400 with one message. It clears `crm_login`, posts the code, client secret and `code_verifier` to the token endpoint, and checks the `id_token`.
 4. A session is created with a new random token on every sign-in, and any session the request's existing `crm_session` cookie refers to is deleted. The cookie `crm_session` is `HttpOnly`, `SameSite=Lax`, `Path=/`, `Max-Age` of `SESSION_HOURS`, and `Secure` when the public origin is https. The browser is sent to `returnTo` with 303.
 
 A session lasts at most 10 hours and ends after 30 minutes without a request; `last_seen_at` is updated at most once a minute.
-5. `POST /sign-out` (CSRF token required) deletes the session, clears the cookie and redirects to `/sign-in`, which links to Microsoft's sign-out for the device.
+5. `POST /sign-out` (CSRF token required) deletes the session, clears the cookie and redirects to `/sign-in?signedOut=1`, which says "You are signed out" and links to Microsoft's sign-out for the device. Nothing redirects from that page, so signing out does not sign the person straight back in.
 
 ## id_token checks
 
@@ -42,6 +43,7 @@ Commands (admins only): `user.setBranch`, `user.disable` (also deletes the user'
 1. In the Entra admin center, App registrations, New registration: single tenant ("Accounts in this organizational directory only").
 2. Authentication: add Web platform redirect URIs `https://<your host>/auth/callback` and `https://<your host>/me/outlook/callback`. No implicit grant. API permissions: delegated `User.Read` and `Mail.Read` (see `docs/mail.md`).
 3. Certificates and secrets: create a client secret and set it as `ENTRA_CLIENT_SECRET`. The Directory (tenant) ID and Application (client) ID are `ENTRA_TENANT_ID` and `ENTRA_CLIENT_ID`.
+4. Home page URL (Branding & properties): set it to the CRM origin (`CRM_PUBLIC_ORIGIN`). The CRM then appears in the Microsoft 365 app launcher, and opening it from there lands on Today without a click.
 4. App roles: create four roles for Users/Groups with values `CRM.Admin`, `CRM.Manager`, `CRM.Banker` and `CRM.Analyst`.
-5. Enterprise applications, the app, Users and groups: assign users or groups to a role. Under Properties set "Assignment required" to Yes, so unassigned accounts cannot sign in at all.
+5. Enterprise applications, the app, Users and groups: assign users or groups to a role. Assigning an Entra group to an app role makes group membership drive CRM roles: adding or removing a person in the group changes their role at their next sign-in, with no CRM change. Under Properties set "Assignment required" to Yes, so unassigned accounts cannot sign in at all.
 6. Conditional Access: require multi-factor authentication for this application.

@@ -5,7 +5,7 @@ import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath, contactPath } from '../paths.ts';
 import { card, pill } from './layout-widgets.ts';
-import { addDetails, longDate } from './record-layout.ts';
+import { addDetails, emptyRow, longDate } from './record-layout.ts';
 import { dateField, postForm, selectField, table, textField } from './widgets.ts';
 import { branchOptions } from './companies.ts';
 import { canWrite, isManager } from './directory-widgets.ts';
@@ -98,6 +98,10 @@ function panelFor(
   holderId: string,
 ): SafeHtml {
   const rows = historyOf(db, kind.column, holderId);
+  if (rows.length === 0) {
+    const open = canWrite(actor) ? openForm(db, kind.action) : '';
+    return emptyRow('No membership recorded', open);
+  }
   const current = rows.find((row) => row.closed_on === null);
   const headline = current
     ? html`<p>
