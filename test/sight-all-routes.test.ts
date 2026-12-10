@@ -140,6 +140,26 @@ function nonInterferencePaths(world: World): string[] {
   return [...own, ...extraPaths(world)];
 }
 
+/** Where each changed page first differs, so a failure names what leaked. */
+function firstDifferences(
+  before: Record<string, Reply>,
+  after: Record<string, Reply>,
+  paths: string[],
+): string {
+  return paths
+    .map((path) => {
+      const was = JSON.stringify(before[path]);
+      const now = JSON.stringify(after[path]);
+      let index = 0;
+      while (index < was.length && was[index] === now[index]) {
+        index += 1;
+      }
+      const start = Math.max(0, index - 120);
+      return `${path}\n  before: ${was.slice(start, index + 120)}\n  after:  ${now.slice(start, index + 120)}`;
+    })
+    .join('\n');
+}
+
 async function crawlAll(world: World, client: Client, viewer: Actor) {
   const pages: Record<string, Reply> = {};
   for (const path of nonInterferencePaths(world)) {
@@ -163,7 +183,11 @@ test('no North page changes by a byte when East works, and a South change does s
       const changed = Object.keys(after).filter(
         (path) => JSON.stringify(after[path]) !== JSON.stringify(before.get(viewer.id)![path]),
       );
-      assert.deepEqual(changed, [], viewer.id);
+      assert.deepEqual(
+        changed,
+        [],
+        `${viewer.id}\n${firstDifferences(before.get(viewer.id)!, after, changed)}`,
+      );
     }
     const manager = world.actors.northManager;
     teamWorks(world, world.actors.southBanker, 'South');
