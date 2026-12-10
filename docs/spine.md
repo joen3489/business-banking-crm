@@ -220,15 +220,14 @@ Collected from the slices' `NEEDS BRIEF` lines, roughly in priority order:
 
 Wave 3 landed (December 10, 2026): Team Library, share links, file timeline entries and folder hand-off; sequence holidays, bounces and out-of-office replies; custom fields on new-record forms, list filters and columns, and the missing-fields report; vendors; prospecting restore, company-only entries and Today counts; header search and mail staff controls; record gaps (first referral source, Activities list, contact role edits, stage unarchive, branch archive); report builder polish and branch-wide activity report; dark mode, `/healthz` and its monitor, the Litestream Azure sidecar; import of changed rows, lost reasons, products, owners and all deal contacts.
 
-Phase 2 follow-ups, from wave 3's NEEDS BRIEF lines:
+Wave 4 landed (December 10, 2026): the team library behind `CRM_MS_LIBRARY` (Sites.Selected) with a site picker, folder sharing with a new owner, and share links for company and contact folders; loans that can wait for a borrower and custom loan fields on booking; custom fields on referral sources and custom CSV columns; vendor contact picker, review tasks, scorecards and CSV; report vocabularies, a "Me" filter, user lookup past 200 users and membership pages; import of changed owners, stages, contact methods and links, association labels, referral sources and prospect lists; a manual bounce clear, unlink cascade and theme per account; the fixes from the wave 3 review (bounce and out-of-office matching, lost-reason text, re-linking, trusted Microsoft addresses); and eight end-to-end browser journeys (`npm run e2e`).
 
-- Microsoft: the shared library needs `Sites.Selected` (preferred) or `Files.ReadWrite.All`, behind its own flag; confirm Graph delta returns `internetMessageHeaders` in a live tenant; a library site picker; share company and contact folders; share the old owner's folder with the new owner at reassignment; timeline entries for file changes made outside the CRM; read-only library access for analysts.
-- Mail privacy: decide whether timeline excerpts of logged email follow the private-mailbox rule; unlinking a contact also offers to unlink the company and deal; email unlink on loans (loans have no owner).
-- Loans: make `borrower_company_id` nullable so unmatched loans can be linked later; custom loan fields on the booking form.
-- Custom fields on referral sources (needs a table rebuild); custom columns in deals and loans CSV.
-- Sequences: clear a bounce flag by hand.
-- Prospecting: CSV import into a prospect list.
-- Vendors: contact picker limited to the vendor's people; scorecards; review-due reminders; CSV; do-not-use warning in import.
-- Reports: vocabularies for text-typed builder fields; a "Mine" option; a user search picker past 200 users; a membership record page.
-- Import: re-import of owners, stages, won/lost, links and contact methods; association labels to roles; a referral-source column.
-- Ops: test the Azure sidecar and the Windows checklist on real hosts; theme choice per account rather than per browser.
+Phase 2 follow-ups, from wave 4's NEEDS BRIEF lines:
+
+- Microsoft: confirm in a live tenant that Graph delta returns `internetMessageHeaders`, and that site search works under Sites.Selected; a delegated or application path for a manager to share a folder only the old owner can open; revoke a folder share; timeline entries for file changes made outside the CRM; read-only library access for analysts.
+- Mail privacy: decide whether timeline excerpts of logged email follow the private-mailbox rule (today all staff see excerpts; the full stored message is limited to the mailbox owner and admins).
+- Loans: decide whether the plain new-loan form must require a borrower (today it may be left blank and linked later).
+- Vendors: a vendor column in deal import, with a do-not-use warning.
+- Reports: the filter picker appears only after Preview (no client JS); the membership page's "older" timeline link returns to the holder.
+- Import: a row that changes A to B and back to A fails on the source-record hash; friendlier labels for stage and referral differences on the batch page; a prospect row's contact matched by name is not linked to the row's company.
+- Ops: test the Azure sidecar and the Windows checklist on real hosts; run `npm run e2e` in CI (needs Playwright installed there).
