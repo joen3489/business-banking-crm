@@ -20,17 +20,26 @@ An engagement holds the vendor, category, optional contact, order date, optional
 
 - Ordered, then **Mark received** with a received date not before the order date (`dealVendor.receive`, which may also set the final fee).
 - Ordered, then **Cancel order** (`dealVendor.cancel`).
-- `dealVendor.update` changes the contact, order date and fee of an engagement that is not cancelled.
+- `dealVendor.update` changes the category, contact, order date and fee of an engagement that is not cancelled. The category can only move to one the vendor works in (400 otherwise).
+
+The contact must currently work at the vendor's company (an open company-contact role), or the command refuses with 400. Instead of choosing one, `newContactName` creates a contact at the vendor (role Other) and uses it; giving both is refused. The form lists vendor contacts as "Name (Vendor)" and has a field for a new contact. Each line has an **Edit** form until it is cancelled.
 
 Any banker, manager or admin can work vendors on any deal, the same as other deal edits. Analysts read only.
 
 ## Lists and company page
 
-- **Vendors** (`/vendors`) lists vendors with categories, status, review date, engagements, received count and average turnaround. Filters: category, status, and review due (review date today or earlier).
+- **Vendors** (`/vendors`) lists vendors with categories, status, review date and the scorecard below. Filters: category, status, and review due (review date today or earlier).
 - **Vendor orders** (`/vendors/orders`) lists engagements across deals, unreceived first. Filters: overdue only, and my deals only.
-- The company page Vendor section shows status, categories, review date, notes, the deals the vendor worked on, the count received and the average turnaround in days.
+- The company page Vendor section shows status, categories, review date, notes, the scorecard and the deals the vendor worked on.
+- **Download CSV** on both lists (`/vendors.csv`, `/vendors/orders.csv`) exports every row the current filters match, not just the page. Orders export the fee in cents.
 
-Turnaround is the average of received date minus order date over received engagements, computed in SQL.
+## Scorecard
+
+Over engagements ordered in the last 12 months, computed in SQL: engagement count; received on time (received within 21 days of the order, as a percent of received); average and median turnaround in days (received minus ordered); average fee over engagements not cancelled that have a fee; cancelled count. Anything with no data shows a dash.
+
+## Review reminders
+
+The daily housekeeping run (at start and every 24 hours) opens a task "Review vendor <name>" (type Annual review, due on the review date, linked to the company) when a vendor's review date is within 14 days or past. The key `vendor_review:<vendor id>:<review date>` keeps it to one task per vendor per date. The owner is the manager or admin who added the vendor when still active, otherwise the first active manager. Vendors marked do not use get none. When a manager moves or clears the review date (or sets do not use), the open task for the old date is cancelled in the same command; the run also cancels any left over. The run is the command `vendor.reviewSweep`, which only the system actor may use.
 
 ## Today
 

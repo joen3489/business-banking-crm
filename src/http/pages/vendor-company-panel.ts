@@ -12,9 +12,10 @@ import { card, pill } from './layout-widgets.ts';
 import { addDetails, emptyRow, longDate } from './record-layout.ts';
 import { dateField, postForm, selectField, table, textAreaField, vocabOptions } from './widgets.ts';
 import type { Option } from './widgets.ts';
-import { engagementsOfVendor, turnaroundOf } from './vendor-data.ts';
+import { engagementsOfVendor } from './vendor-data.ts';
+import { daysText, feeText, onTimeText, scorecardOf } from './vendor-scorecard.ts';
 import type { Engagement } from './vendor-data.ts';
-import { averageDays, categoryNames, vendorStatusPill } from './vendor-widgets.ts';
+import { categoryNames, vendorStatusPill } from './vendor-widgets.ts';
 
 type VendorRecord = {
   id: string;
@@ -123,10 +124,13 @@ export function companyVendorPanel(
     return canMark ? emptyRow('Not a vendor', markForm(companyId)) : '';
   }
   const held = categoriesOf(db, vendor.id);
-  const turnaround = turnaroundOf(db, vendor.id);
-  const stats = html`<p>
-    ${turnaround.received} received · average turnaround ${averageDays(turnaround.averageDays)}
-  </p>`;
+  const score = scorecardOf(db, configuredToday(), vendor.id);
+  const stats = html`<p class="sub">Last 12 months</p>
+    <p>
+      ${score.engagements} engagements · received on time ${onTimeText(score)} · average turnaround
+      ${daysText(score.averageDays)} · median ${daysText(score.medianDays)} · average fee
+      ${feeText(score.averageFeeCents)} · ${score.cancelled} cancelled
+    </p>`;
   const rows = engagementsOfVendor(db, vendor.id).map(engagementRow);
   const worked = table(
     ['Deal', 'Category', 'Ordered', 'Received', 'Fee'],

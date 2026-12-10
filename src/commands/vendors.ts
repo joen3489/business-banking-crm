@@ -6,6 +6,7 @@ import { VENDOR_STATUSES } from '../domain/vendors.ts';
 import { AppError } from '../errors.ts';
 import { dealVendorCommands } from './deal-vendors.ts';
 import { defineCommand } from './gateway.ts';
+import { closeStaleReviewTasks, vendorReviewCommands } from './vendor-reviews.ts';
 import type { CommandRegistry, HandlerOutcome } from './gateway.ts';
 import {
   MANAGERS,
@@ -151,7 +152,8 @@ const setStatus = defineCommand({
     const vendor = vendorOfCompany(db, input.companyId);
     const before = snapshot(db, vendor.id);
     updateRow(db, 'vendors', vendor.id, now, { status: input.status, review_on: input.reviewOn });
-    return outcomeOf(vendor.id, before, snapshot(db, vendor.id));
+    const closed = closeStaleReviewTasks(db, vendor.id, now);
+    return { ...outcomeOf(vendor.id, before, snapshot(db, vendor.id)), related: closed };
   },
 });
 
@@ -160,4 +162,5 @@ export const vendorCommands: CommandRegistry = {
   'vendor.update': update,
   'vendor.setStatus': setStatus,
   ...dealVendorCommands,
+  ...vendorReviewCommands,
 };

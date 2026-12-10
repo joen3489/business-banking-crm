@@ -123,8 +123,9 @@ test('engaging a vendor: on watch is allowed, do not use is refused', () => {
 test('another banker follows the existing deal rules and may work any deal', () => {
   const db = freshDatabase();
   const dealId = makeDeal(db, BANKER);
-  const { vendorId } = makeVendor(db);
+  const { vendorId, companyId } = makeVendor(db);
   const contactId = addContact(db);
+  run(db, MANAGER, 'companyContact.add', { companyId, contactId, role: 'other' });
   const added = run(db, OTHER_BANKER, 'dealVendor.add', {
     dealId,
     vendorId,

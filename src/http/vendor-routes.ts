@@ -4,7 +4,9 @@ import { AppError } from '../errors.ts';
 import { page, parseExpectedVersion, readForm, redirect, runForm } from './forms.ts';
 import type { FieldSpec } from './forms.ts';
 import { companyPath, dealPath } from './paths.ts';
+import { ordersCsvRows, vendorsCsvRows } from './pages/vendor-csv.ts';
 import { ordersPage, vendorsPage } from './pages/vendor-list.ts';
+import { csvResult } from './pages/widgets.ts';
 import type { Route, RouteContext } from './router.ts';
 
 const MARK_SPEC: FieldSpec = { status: 'text', reviewOn: 'text', notes: 'text' };
@@ -75,7 +77,7 @@ async function addEngagement(context: RouteContext) {
   await runForm(
     context,
     'dealVendor.add',
-    { contactId: 'text', orderedOn: 'text', feeCents: 'dollars' },
+    { contactId: 'text', newContactName: 'text', orderedOn: 'text', feeCents: 'dollars' },
     { dealId, vendorId, category, orderedOn: form.get('orderedOn') || configuredToday() },
   );
   return redirect(dealPath(dealId));
@@ -89,6 +91,21 @@ export const vendorRoutes: Route[] = [
   },
   {
     method: 'GET',
+    pattern: '/vendors.csv',
+    handler: (context) =>
+      csvResult('vendors.csv', vendorsCsvRows(context.db, context.url, configuredToday())),
+  },
+  {
+    method: 'GET',
+    pattern: '/vendors/orders.csv',
+    handler: (context) =>
+      csvResult(
+        'vendor-orders.csv',
+        ordersCsvRows(context.db, context.actor, context.url, configuredToday()),
+      ),
+  },
+  {
+    method: 'GET',
     pattern: '/vendors/orders',
     handler: (context) =>
       page(ordersPage(context.db, context.actor, context.url, configuredToday())),
@@ -98,7 +115,9 @@ export const vendorRoutes: Route[] = [
   companyVendorAction('status', 'vendor.setStatus', { status: 'text', reviewOn: 'text' }, false),
   { method: 'POST', pattern: '/deals/:id/vendors', access: 'writer', handler: addEngagement },
   engagementAction('update', 'dealVendor.update', {
+    category: 'text',
     contactId: 'text',
+    newContactName: 'text',
     orderedOn: 'text',
     feeCents: 'dollars',
   }),

@@ -148,6 +148,8 @@ Journeys:
 1. Open the company's page, find **Vendor** and click **Mark as a vendor**. Choose its categories, status, a review date and notes.
 2. To change a vendor's standing, click **Change status or review date** and choose Approved, On watch or Do not use.
 3. Open **Vendors**, tick **Review due** and click **Filter** to list the vendors whose review date has passed.
+4. Fourteen days before a vendor's review date (and every day after it passes), the CRM opens one task, "Review vendor <name>", for you or the manager who added the vendor. Moving the review date forward closes it. Do not use vendors get none.
+5. The Vendors list and each vendor's page show a 12-month scorecard: engagements, share received within 21 days, average and median turnaround, average fee and cancelled orders. A dash means no data. **Download CSV** on Vendors and Vendor orders exports what the filters show.
 
 **Tips.**
 

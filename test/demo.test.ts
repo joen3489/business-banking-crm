@@ -190,7 +190,7 @@ test('the seed runs on a fresh database and fills every commercial stage', () =>
   migrate(db);
   seedDemo(db, '2026-12-10');
   assert.equal(count(db, 'companies'), 33);
-  assert.equal(count(db, 'contacts'), 56);
+  assert.equal(count(db, 'contacts'), 58);
   assert.equal(count(db, 'prospect_lists'), 4);
   assert.equal(count(db, 'prospect_entries'), 13);
   assert.equal(count(db, 'deals'), 30);

@@ -8,9 +8,6 @@ export type VendorListRow = {
   status: string;
   review_on: string | null;
   categories: string | null;
-  engagements: number;
-  received: number;
-  average_days: number | null;
   overdue: number;
 };
 
@@ -26,11 +23,6 @@ export function listVendors(
       `SELECT v.id, v.company_id, c.legal_name AS company_name, v.status, v.review_on,
               (SELECT group_concat(category) FROM vendor_categories WHERE vendor_id = v.id)
                 AS categories,
-              (SELECT count(*) FROM deal_vendors WHERE vendor_id = v.id) AS engagements,
-              (SELECT count(*) FROM deal_vendors
-               WHERE vendor_id = v.id AND status = 'received') AS received,
-              (SELECT AVG(julianday(received_on) - julianday(ordered_on)) FROM deal_vendors
-               WHERE vendor_id = v.id AND status = 'received') AS average_days,
               (SELECT count(*) FROM deal_vendors
                WHERE vendor_id = v.id AND status = 'ordered' AND ordered_on < ?1) AS overdue
        FROM vendors v JOIN companies c ON c.id = v.company_id

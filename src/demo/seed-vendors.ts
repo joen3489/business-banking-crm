@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../auth/actor.ts';
 import { runCommand } from '../commands/index.ts';
+import { sweepVendorReviews } from '../vendors/review-runner.ts';
 
 type SeedVendor = {
   name: string;
@@ -12,6 +13,8 @@ type SeedVendor = {
   /** Days from today to the review date; negative is overdue for review. */
   reviewInDays: number;
   notes: string;
+  /** A person who works there, so the deal's contact picker has someone to offer. */
+  contact?: { firstName: string; lastName: string; title: string };
 };
 
 const VENDORS: readonly SeedVendor[] = [
@@ -22,6 +25,7 @@ const VENDORS: readonly SeedVendor[] = [
     status: 'approved',
     reviewInDays: 200,
     notes: 'Certified commercial appraisers; usually 10 to 15 business days.',
+    contact: { firstName: 'Dana', lastName: 'Whitfield', title: 'Senior appraiser' },
   },
   {
     name: 'Greenfield Environmental Services',
@@ -30,6 +34,7 @@ const VENDORS: readonly SeedVendor[] = [
     status: 'approved',
     reviewInDays: 120,
     notes: 'Phase I and II site assessments.',
+    contact: { firstName: 'Marcus', lastName: 'Oyelaran', title: 'Project manager' },
   },
   {
     name: 'Lakeside Title and Escrow',
@@ -136,6 +141,13 @@ export function seedVendors(
       reviewOn: addDays(today, vendor.reviewInDays),
       notes: vendor.notes,
     };
+    if (vendor.contact) {
+      exec({ db, actor: manager }, 'contact.create', {
+        ...vendor.contact,
+        companyId: company.id,
+        role: 'other',
+      });
+    }
     return exec({ db, actor: manager }, 'vendor.create', input);
   });
   for (const entry of ENGAGEMENTS) {
@@ -154,4 +166,6 @@ export function seedVendors(
       exec(run, 'dealVendor.receive', { id: created.id, receivedOn }, 1);
     }
   }
+  // Summit CPA's review date has passed: its "Review vendor" task opens for the managers.
+  sweepVendorReviews(db, today);
 }

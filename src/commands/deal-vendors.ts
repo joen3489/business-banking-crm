@@ -4,6 +4,7 @@ import { configuredToday } from '../dates.ts';
 import { VENDOR_CATEGORIES, vocabField } from '../domain/vocab.ts';
 import { AppError } from '../errors.ts';
 import { defineCommand } from './gateway.ts';
+import { resolveVendorContact } from './vendor-contacts.ts';
 import type { CommandRegistry } from './gateway.ts';
 import {
   WRITERS,
@@ -13,6 +14,7 @@ import {
   nonNegativeCents,
   optionalDate,
   optionalId,
+  optionalText,
   reload,
   requireRow,
   updateRow,
@@ -43,15 +45,7 @@ function requireOpen(row: EngagementRow): void {
   }
 }
 
-function requireActiveContact(db: DatabaseSync, contactId: string | null): void {
-  if (contactId === null) {
-    return;
-  }
-  const contact = requireRow<{ archived_at: string | null }>(db, 'contacts', contactId, 'Contact');
-  if (contact.archived_at) {
-    throw new AppError(409, 'This contact is archived');
-  }
-}
+const newContactName = optionalText(120);
 
 /** A vendor that may be engaged: not "do not use", and working in the category. */
 function requireEngageable(db: DatabaseSync, vendorId: string, category: string): void {
@@ -67,11 +61,25 @@ function requireEngageable(db: DatabaseSync, vendorId: string, category: string)
   if (vendor.status === 'do_not_use') {
     throw new AppError(409, `${vendor.legal_name} is marked do not use and cannot be engaged`);
   }
+  requireWorks(db, vendorId, category, vendor.legal_name);
+}
+
+/** The vendor must work in the category (an engagement's category can only move within these). */
+function requireWorks(db: DatabaseSync, vendorId: string, category: string, name?: string): void {
   const works = db
     .prepare('SELECT 1 FROM vendor_categories WHERE vendor_id = ? AND category = ?')
     .get(vendorId, category);
   if (!works) {
-    throw new AppError(400, `${vendor.legal_name} does not work in that category`);
+    const label =
+      name ??
+      (
+        db
+          .prepare(
+            'SELECT c.legal_name FROM vendors v JOIN companies c ON c.id = v.company_id WHERE v.id = ?',
+          )
+          .get(vendorId) as { legal_name: string }
+      ).legal_name;
+    throw new AppError(400, `${label} does not work in that category`);
   }
 }
 
@@ -81,6 +89,7 @@ const add = defineCommand({
     vendorId: idField,
     category: vocabField(VENDOR_CATEGORIES),
     contactId: optionalId,
+    newContactName,
     orderedOn: optionalDate,
     feeCents: optionalFee,
   }),
@@ -88,42 +97,55 @@ const add = defineCommand({
   handler: ({ db, actor, input, now }) => {
     requireRow(db, 'deals', input.dealId, 'Deal');
     requireEngageable(db, input.vendorId, input.category);
-    requireActiveContact(db, input.contactId);
+    const contact = resolveVendorContact(db, actor, now, input.vendorId, input);
     const id = insertRow(db, 'deal_vendors', now, {
       deal_id: input.dealId,
       vendor_id: input.vendorId,
       category: input.category,
-      contact_id: input.contactId,
+      contact_id: contact.contactId,
       ordered_on: input.orderedOn ?? configuredToday(),
       fee_cents: input.feeCents,
       status: 'ordered',
       created_by: actor.id,
     });
-    return reload(db, 'deal_vendors', 'deal_vendor', id, null);
+    return { ...reload(db, 'deal_vendors', 'deal_vendor', id, null), related: contact.related };
   },
 });
 
 const update = defineCommand({
   schema: z.strictObject({
     id: idField,
+    category: vocabField(VENDOR_CATEGORIES).optional(),
     contactId: optionalId,
+    newContactName,
     orderedOn: isoDate,
     feeCents: optionalFee,
   }),
   roles: WRITERS,
   currentVersion: versionOf('deal_vendors'),
-  handler: ({ db, input, now }) => {
+  handler: ({ db, actor, input, now }) => {
     const before = requireEngagement(db, input.id);
     if (before.status === 'cancelled') {
       throw new AppError(409, 'A cancelled engagement cannot be changed');
     }
-    requireActiveContact(db, input.contactId);
+    const category = input.category ?? before.category;
+    if (category !== before.category) {
+      requireWorks(db, before.vendor_id, category);
+    }
+    const keep = input.contactId !== null && input.contactId === before.contact_id;
+    const contact = keep
+      ? { contactId: input.contactId, related: [] }
+      : resolveVendorContact(db, actor, now, before.vendor_id, input);
     updateRow(db, 'deal_vendors', input.id, now, {
-      contact_id: input.contactId,
+      category,
+      contact_id: contact.contactId,
       ordered_on: input.orderedOn,
       fee_cents: input.feeCents,
     });
-    return reload(db, 'deal_vendors', 'deal_vendor', input.id, before);
+    return {
+      ...reload(db, 'deal_vendors', 'deal_vendor', input.id, before),
+      related: contact.related,
+    };
   },
 });
 

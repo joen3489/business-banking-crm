@@ -132,7 +132,7 @@ test('the company page shows the vendor section; analysts cannot change it', asy
     });
     run(harness.db, BANKER, 'dealVendor.receive', { id: order.id, receivedOn: '2026-12-06' }, 1);
     const page = await (await client(harness, ANALYST).get(`/companies/${companyId}`)).text();
-    assert.match(page, /1 received/);
+    assert.match(page, /received on time 100%/);
     assert.match(page, /5\.0 days/);
     assert.doesNotMatch(page, /Edit categories and notes/);
     const banker = await (await client(harness, BANKER).get(`/companies/${companyId}`)).text();

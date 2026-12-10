@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { sweepVendorReviews } from '../vendors/review-runner.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { MAIL_ACTOR } from '../commands/mail.ts';
 import { runCommand } from '../commands/index.ts';
@@ -352,6 +353,7 @@ export function startDailyPrune(db: DatabaseSync): () => void {
         idempotencyKey: randomUUID(),
         input: {},
       });
+      sweepVendorReviews(db);
     } catch (error) {
       console.error('Housekeeping failed', error);
     }
