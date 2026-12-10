@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { likePattern, ownerFilter } from './filters.ts';
 import type { Actor } from '../../auth/actor.ts';
 import { normalizeName } from '../../domain/normalize.ts';
 
@@ -48,19 +49,11 @@ export function readFilters(url: URL): ListFilters {
 
 type Where = { clauses: string[]; params: string[] };
 
-function likePattern(text: string): string {
-  return `%${text.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
-}
-
 function ownerClause(where: Where, owner: string, actor: Actor): void {
-  if (owner === 'mine') {
-    where.clauses.push('t.owner_id = ?');
-    where.params.push(actor.id);
-  } else if (owner === 'none') {
-    where.clauses.push('t.owner_id IS NULL');
-  } else if (owner) {
-    where.clauses.push('t.owner_id = ?');
-    where.params.push(owner);
+  const clause = ownerFilter('t.owner_id', owner, actor.id);
+  if (clause) {
+    where.clauses.push(clause.sql);
+    where.params.push(...clause.params);
   }
 }
 

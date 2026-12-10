@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { ownerFilter } from './filters.ts';
 import { formatCents } from '../../money.ts';
 
 /** Deals a contact is on: as the primary contact or as one of the deal's people. Takes the contact id twice. */
@@ -49,10 +50,9 @@ function conditions(filters: DealFilters, actorId: string): { where: string[]; p
   if (filters.stageId) {
     add('d.stage_id = ?', filters.stageId);
   }
-  if (filters.owner === 'unassigned') {
-    add('d.owner_id IS NULL');
-  } else if (filters.owner) {
-    add('d.owner_id = ?', filters.owner === 'mine' ? actorId : filters.owner);
+  const owner = ownerFilter('d.owner_id', filters.owner, actorId);
+  if (owner) {
+    add(owner.sql, ...owner.params);
   }
   if (['open', 'won', 'lost'].includes(filters.status)) {
     add('d.status = ?', filters.status);

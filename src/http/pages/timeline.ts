@@ -89,38 +89,48 @@ function scopeOf(target: TimelineTarget): { key: LinkKey; id: string } {
 }
 
 /**
+ * The ids of the activities that reach a record's timeline, from the indexed activity_links lookups.
  * A company's timeline also holds its deals' activity and that of the contacts now at it. A
  * contact's holds the activity of the deals they are on; a deal's holds that of its contacts since
  * the deal was created.
  */
 function scopeSql(key: LinkKey, id: string): { sql: string; params: string[] } {
+  const pick = (column: string, test: string) =>
+    `SELECT activity_id FROM activity_links WHERE ${column} ${test}`;
   if (key === 'companyId') {
     return {
-      sql: `l.company_id = ?
-        OR l.deal_id IN (SELECT id FROM deals WHERE company_id = ?)
-        OR l.contact_id IN (
-          SELECT contact_id FROM company_contacts WHERE company_id = ? AND ended_on IS NULL)`,
+      sql: [
+        pick('company_id', '= ?'),
+        pick('deal_id', 'IN (SELECT id FROM deals WHERE company_id = ?)'),
+        pick(
+          'contact_id',
+          'IN (SELECT contact_id FROM company_contacts WHERE company_id = ? AND ended_on IS NULL)',
+        ),
+      ].join(' UNION '),
       params: [id, id, id],
     };
   }
   if (key === 'contactId') {
     return {
-      sql: `l.contact_id = ?
-        OR l.deal_id IN (${CONTACT_DEALS_SQL})`,
+      sql: [pick('contact_id', '= ?'), pick('deal_id', `IN (${CONTACT_DEALS_SQL})`)].join(
+        ' UNION ',
+      ),
       params: [id, id, id],
     };
   }
   if (key === 'dealId') {
     return {
-      sql: `l.deal_id = ?
-        OR (l.contact_id IN (${DEAL_CONTACTS_SQL})
-            AND substr(a.occurred_at, 1, 10) >=
-                (SELECT substr(created_at, 1, 10) FROM deals WHERE id = ?))`,
+      sql: [
+        pick('deal_id', '= ?'),
+        `SELECT l.activity_id FROM activity_links l JOIN activities c ON c.id = l.activity_id
+         WHERE l.contact_id IN (${DEAL_CONTACTS_SQL})
+           AND c.occurred_at >= (SELECT substr(created_at, 1, 10) FROM deals WHERE id = ?)`,
+      ].join(' UNION '),
       params: [id, id, id, id],
     };
   }
   const column = LINK_KINDS.find((entry) => entry.key === key)!.column;
-  return { sql: `l.${column} = ?`, params: [id] };
+  return { sql: pick(column, '= ?'), params: [id] };
 }
 
 function parseCursor(before: string | null | undefined): [string, string] | null {
@@ -146,10 +156,10 @@ function fetchRows(
   const limit = (options.limit ?? PAGE_SIZE) + 1;
   return db
     .prepare(
-      `SELECT a.*, u.display_name AS author FROM activities a
+      `SELECT a.*, u.display_name AS author FROM (${scope.sql}) s
+       JOIN activities a ON a.id = s.activity_id
        LEFT JOIN users u ON u.id = a.created_by
-       WHERE EXISTS (SELECT 1 FROM activity_links l WHERE l.activity_id = a.id AND (${scope.sql}))
-         AND a.hidden_at IS ${showHidden ? 'NOT NULL' : 'NULL'} ${after}
+       WHERE a.hidden_at IS ${showHidden ? 'NOT NULL' : 'NULL'} ${after}
        ORDER BY a.occurred_at DESC, a.id DESC LIMIT ${limit}`,
     )
     .all(...params) as TimelineRow[];

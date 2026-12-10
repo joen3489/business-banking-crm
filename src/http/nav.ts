@@ -10,16 +10,7 @@ export { icon } from './icons.ts';
 /** Counts shown as badges beside links: what is waiting on the signed-in user. */
 export type NavCounts = { overdueTasks: number };
 
-function tableExists(db: DatabaseSync, name: string): boolean {
-  return Boolean(
-    db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name),
-  );
-}
-
 export function navCounts(db: DatabaseSync, actor: Actor, today: string): NavCounts {
-  if (!tableExists(db, 'tasks')) {
-    return { overdueTasks: 0 };
-  }
   const row = db
     .prepare(
       "SELECT count(*) AS n FROM tasks WHERE status = 'open' AND owner_id = ? AND due_on < ?",

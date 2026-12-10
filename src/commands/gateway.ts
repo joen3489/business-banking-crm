@@ -31,6 +31,8 @@ export type AuditEntry = {
   after: unknown;
   /** The approved proposal this change came from. Only `proposal.approve` sets it. */
   proposalId?: string;
+  /** System heartbeats only: a run that changed nothing worth auditing writes no audit row. */
+  skipAudit?: boolean;
 };
 
 export type HandlerOutcome = AuditEntry & {
@@ -64,6 +66,18 @@ export function defineCommand<Input>(
   definition: CommandDefinition<Input>,
 ): CommandDefinition<never> {
   return definition as unknown as CommandDefinition<never>;
+}
+
+/** Commands the mail runner repeats every few minutes under random keys: no receipt, no hashing. */
+const HEARTBEAT_COMMANDS: readonly string[] = [
+  'mail.recordSync',
+  'mail.storeMessages',
+  'mail.prune',
+];
+const HEARTBEAT_ACTOR = 'system:mail';
+
+function isHeartbeat(actor: Actor, command: string): boolean {
+  return actor.id === HEARTBEAT_ACTOR && HEARTBEAT_COMMANDS.includes(command);
 }
 
 function stableStringify(value: unknown): string {
@@ -201,8 +215,9 @@ function runInTransaction(
 ): unknown {
   const definition = lookupCommand(registry, request.command);
   requireRole(definition, actor, request.command);
-  const hash = hashRequest(actor, request);
-  const receipt = findReceipt(db, actor.id, request.idempotencyKey, hash);
+  const heartbeat = isHeartbeat(actor, request.command);
+  const hash = heartbeat ? '' : hashRequest(actor, request);
+  const receipt = heartbeat ? undefined : findReceipt(db, actor.id, request.idempotencyKey, hash);
   if (receipt) {
     return (receipt as { replayed: unknown }).replayed;
   }
@@ -217,7 +232,12 @@ function runInTransaction(
     now,
   );
   for (const entry of [outcome, ...(outcome.related ?? [])]) {
-    writeAudit(db, actor, request.command, entry, now);
+    if (!(heartbeat && entry.skipAudit)) {
+      writeAudit(db, actor, request.command, entry, now);
+    }
+  }
+  if (heartbeat) {
+    return outcome.result;
   }
   db.prepare(
     `INSERT INTO receipts (actor_id, idempotency_key, request_hash, result, created_at)

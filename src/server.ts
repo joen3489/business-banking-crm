@@ -1,11 +1,11 @@
 import { isLocalOrigin, loadEntraConfig, resolveAuthMode } from './auth/actor.ts';
-import { openDatabase } from './db/connection.ts';
+import { openDatabase, scheduleOptimize } from './db/connection.ts';
 import { migrate } from './db/migrate.ts';
 import { createApp } from './http/app.ts';
 import { loadConceptConfig } from './intake/concept-signature.ts';
 import { loadMailKey } from './mail/seal.ts';
 import { loadStaffDomains } from './mail/staff-domains.ts';
-import { startMailSync } from './mail/sync-runner.ts';
+import { startDailyPrune, startMailSync } from './mail/sync-runner.ts';
 
 const mode = resolveAuthMode(process.env);
 if (mode === 'local') {
@@ -23,13 +23,37 @@ const mailKeyRequired = process.env.NODE_ENV === 'production' || remoteOrigin;
 const mailKey = mode === 'entra' ? loadMailKey(process.env, mailKeyRequired) : null;
 const staffDomains = mode === 'entra' ? loadStaffDomains(process.env) : [];
 const concept = loadConceptConfig(process.env) ?? undefined;
-const server = createApp(db, mode, { entra, mailKey, staffDomains, concept });
+const log = (line: string) => console.log(line);
+const server = createApp(db, mode, { entra, mailKey, staffDomains, concept, log });
+const stopOptimize = scheduleOptimize(db);
+const stopPrune = startDailyPrune(db);
+let stopMailSync: () => Promise<void> = () => Promise.resolve();
 if (entra && mailKey && process.env.CRM_MAIL_SYNC === '1') {
-  startMailSync(db, { entra, fetch, mailKey, staffDomains });
+  stopMailSync = startMailSync(db, { entra, fetch, mailKey, staffDomains });
 }
 server.listen(port, host, () => {
   console.log(`CRM listening on http://${host}:${port} (auth: ${mode})`);
 });
+
+function closeServer(): Promise<void> {
+  return new Promise((resolve) => {
+    server.close(() => resolve());
+    server.closeIdleConnections();
+  });
+}
+
+/** Stops the timers and the mail runner, drains the server, then checkpoints the WAL and closes. */
+async function shutDown(): Promise<void> {
+  stopOptimize();
+  stopPrune();
+  await stopMailSync();
+  await closeServer();
+  db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+  db.close();
+  process.exit(0);
+}
+
 process.on('SIGTERM', () => {
-  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(1), 10_000).unref();
+  void shutDown();
 });

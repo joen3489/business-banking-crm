@@ -255,6 +255,25 @@ export async function syncConnection(
   }
 }
 
+/** Connections synced at once: Graph fetches overlap, while SQLite writes stay serialized. */
+export const SYNC_CONCURRENCY = 4;
+
+/** Runs `work` over the items with at most `limit` in flight. */
+async function inPool<Item>(
+  items: Item[],
+  limit: number,
+  work: (item: Item) => Promise<void>,
+): Promise<void> {
+  let next = 0;
+  const lane = async () => {
+    while (next < items.length) {
+      const item = items[next++]!;
+      await work(item);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, lane));
+}
+
 /** Runs every active, due connection once; one connection's failure never stops the others. */
 export async function syncAllDue(db: DatabaseSync, deps: SyncDeps): Promise<void> {
   const stamp = (deps.clock?.() ?? new Date()).toISOString();
@@ -264,29 +283,55 @@ export async function syncAllDue(db: DatabaseSync, deps: SyncDeps): Promise<void
        WHERE status = 'active' AND (next_attempt_at IS NULL OR next_attempt_at <= ?)`,
     )
     .all(stamp) as { id: string }[];
-  for (const connection of due) {
-    await syncConnection(db, connection.id, deps).catch((error: unknown) => {
-      console.error('Outlook sync failed', error);
-    });
-  }
+  await inPool(due, SYNC_CONCURRENCY, (connection) =>
+    syncConnection(db, connection.id, deps).then(
+      () => undefined,
+      (error: unknown) => {
+        console.error('Outlook sync failed', error);
+      },
+    ),
+  );
 }
 
-/** Starts the five-minute timer. Returns a function that stops it. */
-export function startMailSync(db: DatabaseSync, deps: SyncDeps): () => void {
-  let running = false;
+/** Starts the five-minute timer. Returns a function that stops it and waits for the run in flight. */
+export function startMailSync(db: DatabaseSync, deps: SyncDeps): () => Promise<void> {
+  let running: Promise<void> | null = null;
   const timer = setInterval(() => {
     if (running) {
       return;
     }
-    running = true;
-    void syncAllDue(db, deps)
+    running = syncAllDue(db, deps)
       .catch((error: unknown) => {
         console.error('Outlook sync failed', error);
       })
       .finally(() => {
-        running = false;
+        running = null;
       });
   }, SYNC_INTERVAL_MS);
+  timer.unref();
+  return async () => {
+    clearInterval(timer);
+    await running;
+  };
+}
+
+const PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
+/** Prunes old receipts and skipped-mail counts now and then daily. Returns a function that stops it. */
+export function startDailyPrune(db: DatabaseSync): () => void {
+  const prune = () => {
+    try {
+      runCommand(db, MAIL_ACTOR, {
+        command: 'mail.prune',
+        idempotencyKey: randomUUID(),
+        input: {},
+      });
+    } catch (error) {
+      console.error('Housekeeping failed', error);
+    }
+  };
+  prune();
+  const timer = setInterval(prune, PRUNE_INTERVAL_MS);
   timer.unref();
   return () => clearInterval(timer);
 }

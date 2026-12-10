@@ -50,6 +50,34 @@ function originMatches(
   }
 }
 
+export const SLOW_REQUEST_MS = 500;
+
+export type RequestLog = {
+  requestId: string;
+  method: string;
+  /** The matched route pattern (`/deals/:id`), never the raw path, query or an id. */
+  route: string;
+  status: number;
+  ms: number;
+  userId: string | null;
+  role: string | null;
+};
+
+/**
+ * One JSON line per request. It holds the route pattern, status, duration and who asked; query
+ * strings, bodies, emails and names never reach it. A slow request or a server error is a warning.
+ */
+export function requestLogLine(entry: RequestLog, at: Date = new Date()): string {
+  const slow = entry.ms > SLOW_REQUEST_MS;
+  const level = slow || entry.status >= 500 ? 'warn' : 'info';
+  return JSON.stringify({
+    time: at.toISOString(),
+    level,
+    ...entry,
+    ...(slow ? { slow: true } : {}),
+  });
+}
+
 export function readLimitedBody(req: IncomingMessage): Promise<string> {
   const declared = Number(req.headers['content-length'] ?? 0);
   if (declared > BODY_LIMIT_BYTES) {

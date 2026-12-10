@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { ownerFilter } from './filters.ts';
 import { TASK_TYPES } from '../../domain/vocab.ts';
 import { addDays } from '../../domain/key-dates.ts';
 
@@ -89,9 +90,9 @@ export function listTasks(
   } else if (filters.tab === 'done') {
     params.push(addDays(today, -30));
   }
-  const add = (clause: string, value: string) => {
+  const add = (clause: string, ...values: string[]) => {
     where.push(clause);
-    params.push(value);
+    params.push(...values);
   };
   if (filters.type) {
     add('t.type = ?', filters.type);
@@ -99,8 +100,9 @@ export function listTasks(
   if (filters.priority) {
     add('t.priority = ?', filters.priority);
   }
-  if (filters.owner) {
-    add('t.owner_id = ?', filters.owner === 'mine' ? actorId : filters.owner);
+  const owner = ownerFilter('t.owner_id', filters.owner, actorId);
+  if (owner) {
+    add(owner.sql, ...owner.params);
   }
   const order = filters.tab === 'done' ? 'ORDER BY t.completed_at DESC, t.id' : OPEN_ORDER;
   return db
@@ -131,7 +133,7 @@ export function groupByDue(tasks: TaskListRow[], today: string): DueGroup[] {
 export type TaskTarget = 'companyId' | 'contactId' | 'dealId' | 'loanId';
 
 const TARGET_CLAUSES: Record<TaskTarget, string> = {
-  companyId: '(t.company_id = ? OR d.company_id = ?)',
+  companyId: '(t.company_id = ? OR t.deal_id IN (SELECT id FROM deals WHERE company_id = ?))',
   contactId: 't.contact_id = ?',
   dealId: 't.deal_id = ?',
   loanId: 't.loan_id = ?',

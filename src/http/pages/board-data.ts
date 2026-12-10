@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { ownerFilter } from './filters.ts';
 import { addMonths } from '../../dates.ts';
 
 export type BoardFilters = { owner: string; product: string; close: string };
@@ -44,17 +45,10 @@ export function closeWindow(close: string, today: string): [string, string] | nu
   return [start, addMonths(start, close === 'month' ? 1 : 3)];
 }
 
-function ownerClause(owner: string, actorId: string): { sql: string; params: string[] } | null {
-  if (owner === 'unassigned') {
-    return { sql: 'd.owner_id IS NULL', params: [] };
-  }
-  return owner ? { sql: 'd.owner_id = ?', params: [owner === 'mine' ? actorId : owner] } : null;
-}
-
 function sharedWhere(filters: BoardFilters, actorId: string) {
   const sql = ['d.pipeline_id = ?'];
   const params: string[] = [];
-  const owner = ownerClause(filters.owner, actorId);
+  const owner = ownerFilter('d.owner_id', filters.owner, actorId);
   if (owner) {
     sql.push(owner.sql);
     params.push(...owner.params);

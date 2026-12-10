@@ -4,7 +4,7 @@ import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath, contactPath, dealPath, loanPath, referralSourcePath } from '../paths.ts';
 import { card, pageHeader } from './layout-widgets.ts';
-import { likePattern } from './members.ts';
+import { likePattern } from './filters.ts';
 
 export const SEARCH_LIMIT = 15;
 const JUMP_LABELS = ['Member numbers', 'Loans'];

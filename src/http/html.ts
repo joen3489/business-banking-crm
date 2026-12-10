@@ -1,3 +1,4 @@
+import { STYLESHEET_URL } from './static-assets.ts';
 import { currentBanner } from './form-state.ts';
 
 const ESCAPES: Record<string, string> = {
@@ -76,7 +77,7 @@ export function layout(title: string, body: SafeHtml): SafeHtml {
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>${title} - Business CRM</title>
-        <link rel="stylesheet" href="/static/styles.css" />
+        <link rel="stylesheet" href="${STYLESHEET_URL}" />
       </head>
       <body>
         <a class="skip-link" href="#main">Skip to main content</a>

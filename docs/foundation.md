@@ -14,12 +14,28 @@ Checks: `npm run verify` (Prettier, ESLint, `tsc --noEmit`, tests). Tests alone:
 
 ## What exists
 
-- `src/db/`: `connection.ts` opens SQLite (WAL, foreign keys on). `migrate.ts` applies `migrations/NNNN_*.sql` in order, each in a transaction, tracked by `PRAGMA user_version`. A migration whose first line is `-- rebuilds-referenced-table` rebuilds a table others reference: foreign keys are off around it and it commits only if `PRAGMA foreign_key_check` finds nothing. `0001_core.sql` creates `audit_log` (append-only by triggers), `receipts`, `branches`, `users` (role `admin`, `manager`, `banker` or `analyst`; Entra object id), `sessions`, `import_batches` and `source_records` (append-only except claiming).
+- `src/db/`: `connection.ts` opens SQLite (WAL, `synchronous=NORMAL`, foreign keys on, 64 MB page cache, temp tables in memory, a 64 MB journal size limit) and runs `PRAGMA optimize` at open and daily (`scheduleOptimize`, timer unref'd). `0012_indexes.sql` holds the indexes for timelines, the company and contact lists, the task tabs, the activity report and the receipt prune. `migrate.ts` applies `migrations/NNNN_*.sql` in order, each in a transaction, tracked by `PRAGMA user_version`. A migration whose first line is `-- rebuilds-referenced-table` rebuilds a table others reference: foreign keys are off around it and it commits only if `PRAGMA foreign_key_check` finds nothing. `0001_core.sql` creates `audit_log` (append-only by triggers), `receipts`, `branches`, `users` (role `admin`, `manager`, `banker` or `analyst`; Entra object id), `sessions`, `import_batches` and `source_records` (append-only except claiming).
 - `src/commands/`: `gateway.ts` runs a command in one `BEGIN IMMEDIATE` transaction: envelope validation (400), receipt replay (same actor, key and hash) or 409 (same actor and key, different hash), zod validation (400), role check (403), `expectedVersion` check (409), the handler, an audit row and the receipt. Any error rolls everything back. `SOURCED_TABLES` lists tables whose rows may claim a source record. `index.ts` is the registry. `branches.ts` holds `branch.create` and `branch.rename` (admins).
 - `src/auth/`: `actor.ts` (roles, auth mode, Entra config), `sessions.ts` (cookie sessions stored by token hash, CSRF token per session).
-- `src/http/`: `app.ts` (dispatch, sign-in redirect, role gate, CSRF), `router.ts` (route type and access levels), `routes.ts` (the route table), `forms.ts`, `form-errors.ts`, `form-state.ts`, `security.ts` (headers, 64KB body limit, same-origin POSTs), `html.ts` (the escaping `html` template and `layout`), `csrf.ts` (fills the shell), `nav.ts` (sidebar and top bar), `pages/` (widgets and the Today page) and the stylesheet in four parts under `static/`, served as one file at `/static/styles.css`.
+- `src/http/`: `app.ts` (dispatch, sign-in redirect, role gate, CSRF), `router.ts` (route type and access levels), `routes.ts` (the route table), `forms.ts`, `form-errors.ts`, `form-state.ts`, `security.ts` (headers, 64KB body limit, same-origin POSTs), `html.ts` (the escaping `html` template and `layout`), `csrf.ts` (fills the shell), `nav.ts` (sidebar and top bar), `pages/` (widgets and the Today page) `static-assets.ts` (the stylesheet and response compression) and the stylesheet in parts under `static/`.
 
-Routes: `GET /healthz`, `GET /static/styles.css`, `POST /api/commands` (JSON), `GET /` (Today).
+Routes: `GET /healthz`, `GET /static/styles.<hash>.css`, `GET /static/styles.css`, `POST /api/commands` (JSON), `GET /` (Today).
+
+## Serving
+
+- The stylesheet parts are joined once at boot and hashed. Pages link `/static/styles.<hash>.css`, sent with `Cache-Control: public, max-age=31536000, immutable`; `/static/styles.css` returns the same content with `max-age=300`. HTML stays `no-store`.
+- HTML, CSS, CSV and JSON bodies of 1 KB or more are gzipped (`node:zlib`) when `Accept-Encoding` allows it, with `Vary: Accept-Encoding`.
+- `createApp` takes a `log` function; `server.ts` passes one that prints a JSON line per request: time, level, request id (also sent as `X-Request-Id`), method, route pattern (`/companies/:id`, or `unmatched`), status, milliseconds, user id and role. Query strings, bodies, emails, names and path ids are never logged. A request over 500 ms or a 5xx is logged with `level: "warn"` (and `slow: true`).
+- `/healthz` runs `SELECT 1` and returns `{ "status": "ok", "mailSyncAgeSeconds": <seconds since the latest mailbox sync, or null> }`; it answers 503 `{ "status": "error" }` when the query fails.
+- On SIGTERM the server stops the optimize and prune timers, stops mail sync and waits for the run in flight, closes the HTTP server, checkpoints the WAL (`TRUNCATE`) and closes the database; a 10 second timer forces exit.
+
+## Shared list filters
+
+`src/http/pages/filters.ts` holds `likePattern` (a LIKE pattern that matches text literally) and `ownerFilter(column, owner, actorId)` (`mine`, `unassigned` or `none`, a user id, or empty for no filter). Lists and boards use them for their owner and search clauses.
+
+## Gateway heartbeats
+
+A handler outcome may set `skipAudit`. The gateway honours it, and skips the receipt and the request hash, only for the mail runner's own commands (`system:mail` running `mail.recordSync`, `mail.storeMessages` or `mail.prune`); every other command is audited and receipted as before.
 
 ## Access levels
 
@@ -51,11 +67,11 @@ A form POST that fails with 400 or 409 answers with the page the form lives on, 
 
 ## App shell
 
-`layout` opens every page at `SESSION_CONTROLS_MARKER`, which `fillPage` replaces with the sidebar and top bar, and closes after `<main>`. The sidebar groups: Today, Tasks, Key dates; Sales (Deals, Pipeline boards, Referral sources); Relationships (Companies, Contacts, Members, Loans); Insights (Reports); and, for admins and managers, Settings (Users, Branches, Pipelines, Imports), folded. Tasks carries a badge with the user's overdue open tasks once the `tasks` table exists. The top bar has a search box (GET `/search`), a New menu (not for analysts) and an account menu with the Outlook connection, Settings for managers, and Sign out. Helpers: `pageHeader`, `statTiles`, `card`, `pill`, `table` in `pages/layout-widgets.ts`; `breadcrumb`, `recordColumns`, `summaryList`, `panel`, `addDetails` in `pages/record-layout.ts`; form fields and `postForm` in `pages/widgets.ts`.
+`layout` opens every page at `SESSION_CONTROLS_MARKER`, which `fillPage` replaces with the sidebar and top bar, and closes after `<main>`. The sidebar groups: Today, Tasks, Key dates; Sales (Deals, Pipeline boards, Referral sources); Relationships (Companies, Contacts, Members, Loans); Insights (Reports); and, for admins and managers, Settings (Users, Branches, Pipelines, Imports), folded. Tasks carries a badge with the user's overdue open tasks. The top bar has a search box (GET `/search`), a New menu (not for analysts) and an account menu with the Outlook connection, Settings for managers, and Sign out. Helpers: `pageHeader`, `statTiles`, `card`, `pill`, `table` in `pages/layout-widgets.ts`; `breadcrumb`, `recordColumns`, `summaryList`, `panel`, `addDetails` in `pages/record-layout.ts`; form fields and `postForm` in `pages/widgets.ts`.
 
 ## Design rules
 
-Stylesheets in `src/http/static/` are served as one file in the order listed in `STYLESHEET` (`src/http/routes.ts`); each part stays under 400 lines. Board styles live only in `deals.css`. No inline styles, no client script.
+Stylesheets in `src/http/static/` are served as one file in the order listed in `STYLESHEET_PARTS` (`src/http/static-assets.ts`); each part stays under 400 lines. Board styles live only in `deals.css`. No inline styles, no client script.
 
 - **Tokens** (`tokens.css`): type `--fs-xs/sm/md/lg/xl` (12/13/14/16/22px); spacing `--space-1..6` (4/8/12/16/24/32px); `--control-h` 36px, `--control-h-small` 32px, `--control-h-touch` 44px; `--radius-sm`, `--radius`, `--radius-card`, `--radius-pill`; colors in ink/background/line sets, `--on-accent`, and `--bar-fill`, `--bar-committed`, `--bar-track`. Other files use tokens, not hex values or magic numbers. `--faint` is #5c6370 and input borders #8b9189 so text and controls meet contrast minimums. `color-scheme: light`.
 - **Buttons**: a bare `button` or `.button` is secondary. `.primary` is the filled accent button, at most one per card or page (New, Save, Create, Log, Add, Open). `.tertiary` is a text button. `.danger` is red text on a red border, filled on hover (Archive, Remove, End role, Close, Deactivate, Disconnect). `.small` is 32px, for tables, boards and card headers. Controls grow to 44px only under `@media (pointer: coarse)`. Buttons carry no margin; group them in `.actions` (flex with a gap).

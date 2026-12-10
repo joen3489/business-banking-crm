@@ -30,12 +30,14 @@ export function openDealTotals(db: DatabaseSync, ownerId: string): DealTotals {
 
 /** A user's deals won in the month of `today`, with the amount they closed for. */
 export function wonThisMonth(db: DatabaseSync, ownerId: string, today: string) {
+  const monthStart = `${today.slice(0, 7)}-01`;
+  const nextMonthStart = `${addDays(monthStart, 31).slice(0, 7)}-01`;
   return db
     .prepare(
       `SELECT count(*) AS count, COALESCE(SUM(COALESCE(closed_amount_cents, amount_cents)), 0) AS amount
-       FROM deals WHERE status = 'won' AND owner_id = ? AND substr(closed_on, 1, 7) = ?`,
+       FROM deals WHERE status = 'won' AND owner_id = ? AND closed_on >= ? AND closed_on < ?`,
     )
-    .get(ownerId, today.slice(0, 7)) as { count: number; amount: number };
+    .get(ownerId, monthStart, nextMonthStart) as { count: number; amount: number };
 }
 
 type AttentionDeal = {

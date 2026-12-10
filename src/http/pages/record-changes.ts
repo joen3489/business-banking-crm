@@ -76,11 +76,44 @@ export function systemActorName(actorId: string): string {
   return SYSTEM_ACTORS.find(([prefix]) => actorId.startsWith(prefix))?.[1] ?? actorId;
 }
 
-function lookupName(db: DatabaseSync, field: string, id: string): string {
-  const [table, column] = LOOKUPS[field]!;
-  const row = db.prepare(`SELECT ${column} AS name FROM ${table} WHERE id = ?`).get(id) as
-    { name: string } | undefined;
-  return row?.name ?? 'removed record';
+type Names = Map<string, string>;
+
+function nameKey(field: string, id: string): string {
+  return `${field}:${id}`;
+}
+
+/** The lookup fields of an audit row's before and after images, with the ids they hold. */
+function referencedIds(row: AuditRow): [field: string, id: string][] {
+  const found: [string, string][] = [];
+  for (const image of [parse(row.before_json), parse(row.after_json)]) {
+    for (const field of Object.keys(LOOKUPS)) {
+      const value = image?.[field];
+      if (value !== null && value !== undefined && value !== '') {
+        found.push([field, String(value)]);
+      }
+    }
+  }
+  return found;
+}
+
+/** Resolves every referenced name with one IN (…) query per lookup field. */
+function loadNames(db: DatabaseSync, rows: AuditRow[]): Names {
+  const idsByField = new Map<string, Set<string>>();
+  for (const [field, id] of rows.flatMap(referencedIds)) {
+    idsByField.set(field, (idsByField.get(field) ?? new Set()).add(id));
+  }
+  const names: Names = new Map();
+  for (const [field, ids] of idsByField) {
+    const [table, column] = LOOKUPS[field]!;
+    const marks = [...ids].map(() => '?').join(', ');
+    const found = db
+      .prepare(`SELECT id, ${column} AS name FROM ${table} WHERE id IN (${marks})`)
+      .all(...ids) as { id: string; name: string }[];
+    for (const row of found) {
+      names.set(nameKey(field, row.id), row.name);
+    }
+  }
+  return names;
 }
 
 function plainValue(field: string, value: unknown): string {
@@ -94,11 +127,13 @@ function plainValue(field: string, value: unknown): string {
   return text.length > MAX_VALUE_LENGTH ? `${text.slice(0, MAX_VALUE_LENGTH)}…` : text;
 }
 
-function valueText(db: DatabaseSync, field: string, value: unknown): string {
+function valueText(names: Names, field: string, value: unknown): string {
   if (value === null || value === undefined || value === '') {
     return 'none';
   }
-  return field in LOOKUPS ? lookupName(db, field, String(value)) : plainValue(field, value);
+  return field in LOOKUPS
+    ? (names.get(nameKey(field, String(value))) ?? 'removed record')
+    : plainValue(field, value);
 }
 
 function parse(json: string | null): Fields | null {
@@ -106,7 +141,7 @@ function parse(json: string | null): Fields | null {
 }
 
 /** "Label: old → new" for each shown field that differs. */
-function diffLines(db: DatabaseSync, row: AuditRow): string[] {
+function diffLines(names: Names, row: AuditRow): string[] {
   const before = parse(row.before_json);
   const after = parse(row.after_json);
   if (!before || !after) {
@@ -117,8 +152,8 @@ function diffLines(db: DatabaseSync, row: AuditRow): string[] {
     (field) => isShown(field) && JSON.stringify(before[field]) !== JSON.stringify(after[field]),
   );
   return changed.map((field) => {
-    const was = valueText(db, field, before[field]);
-    return `${labelOf(field)}: ${was} → ${valueText(db, field, after[field])}`;
+    const was = valueText(names, field, before[field]);
+    return `${labelOf(field)}: ${was} → ${valueText(names, field, after[field])}`;
   });
 }
 
@@ -129,8 +164,8 @@ function summaryOf(row: AuditRow): string {
   return row.after_json ? 'Changed' : 'Removed';
 }
 
-function rowHtml(db: DatabaseSync, row: AuditRow): SafeHtml {
-  const lines = diffLines(db, row).map((line) => html`<li>${line}</li>`);
+function rowHtml(names: Names, row: AuditRow): SafeHtml {
+  const lines = diffLines(names, row).map((line) => html`<li>${line}</li>`);
   return html`<li class="change-row">
     <span class="sub">${row.at.slice(0, 16).replace('T', ' ')} · ${actorName(row)}</span>
     <strong>${summaryOf(row)}</strong>
@@ -161,7 +196,9 @@ export function changesCard(
        WHERE l.record_type = ? AND l.record_id = ? ORDER BY l.id DESC LIMIT ${limit + 1}`,
     )
     .all(record.type, record.id) as AuditRow[];
-  const items = rows.slice(0, limit).map((row) => rowHtml(db, row));
+  const shown = rows.slice(0, limit);
+  const names = loadNames(db, shown);
+  const items = shown.map((row) => rowHtml(names, row));
   const more =
     !showAll && rows.length > limit
       ? html`<p><a href="${record.path}?changes=all#changes">Show all</a></p>`

@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { likePattern } from './filters.ts';
 import { normalizeName } from '../../domain/normalize.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
@@ -52,11 +53,6 @@ export function readMemberFilters(url: URL): MemberFilters {
     from: get('from'),
     to: get('to'),
   };
-}
-
-/** A LIKE pattern that matches the text literally. */
-export function likePattern(text: string): string {
-  return `%${text.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
 }
 
 type Clause = { sql: string; params: string[] };

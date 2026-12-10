@@ -24,6 +24,13 @@ The pilot runs as its own Railway service (root directory `crm`, separate from t
 | `CRM_DB_PATH` | no | `/data/workspace.db` (set by the image). |
 | `LITESTREAM_BUCKET`, `LITESTREAM_ENDPOINT`, `LITESTREAM_ACCESS_KEY_ID`, `LITESTREAM_SECRET_ACCESS_KEY` | yes | The backup bucket and an API token for it. `LITESTREAM_PATH` defaults to `workspace`. |
 
+## Runtime
+
+- Logs: one JSON line per request on stdout (route pattern, status, milliseconds, user id and role; no query strings, bodies, emails or names). Requests over 500 ms and server errors have `level: "warn"`.
+- Health check: `GET /healthz` returns 200 with `mailSyncAgeSeconds` when the database answers `SELECT 1`, and 503 otherwise. A mail sync age well over five minutes while `CRM_MAIL_SYNC=1` means the runner is stuck or every connection is failing.
+- Shutdown: on SIGTERM the server stops its timers and mail sync, finishes open requests, checkpoints the WAL and closes the database before exiting.
+- Idempotency receipts are kept for 7 days and skipped-mail counts for 14; a daily job prunes both.
+
 ## Restore drill
 
 `npm run restore-drill` (inside the container) restores the latest replica to a temporary file and runs `deploy/check-db.mjs` on it: integrity check, foreign key check, and the latest migration applied.

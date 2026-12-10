@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { DatabaseSync } from 'node:sqlite';
@@ -19,7 +20,8 @@ import { errorPage, forbiddenPage } from './pages.ts';
 import { routes } from './routes.ts';
 import { compileRoutes, htmlResult, matchRoute, roleMayAccess } from './router.ts';
 import type { Route, RouteContext, RouteResult } from './router.ts';
-import { SECURITY_HEADERS, assertSameOrigin, readLimitedBody } from './security.ts';
+import { SECURITY_HEADERS, assertSameOrigin, readLimitedBody, requestLogLine } from './security.ts';
+import { encodeBody } from './static-assets.ts';
 
 const compiled = compileRoutes(routes);
 const LOCAL_SESSION: CurrentSession = {
@@ -39,6 +41,8 @@ export type AppOptions = {
   staffDomains?: string[];
   /** The concept intake's secrets and https origin; absent means the endpoint answers 503. */
   concept?: ConceptConfig;
+  /** Receives one JSON line per request; absent in tests, `console.log` in the server. */
+  log?: (line: string) => void;
 };
 
 function toErrorResult(error: unknown, isApi: boolean): RouteResult {
@@ -167,6 +171,7 @@ async function handle(
   auth: AuthRuntime,
   req: IncomingMessage,
   session: CurrentSession | null,
+  trace: { route: string },
 ): Promise<RouteResult> {
   const url = new URL(req.url ?? '/', 'http://localhost');
   const method = req.method ?? 'GET';
@@ -179,6 +184,7 @@ async function handle(
     }
     return signInRequired(url);
   }
+  trace.route = match.route.pattern;
   const denial = accessDenial(match.route, session, url);
   if (denial) {
     return denial;
@@ -200,12 +206,14 @@ async function dispatch(
   db: DatabaseSync,
   auth: AuthRuntime,
   req: IncomingMessage,
+  trace: { route: string; session: CurrentSession | null },
 ): Promise<RouteResult> {
   let session: CurrentSession | null = null;
   let result: RouteResult;
   try {
     session = await resolveSession(db, auth, req);
-    result = await handle(db, auth, req, session);
+    trace.session = session;
+    result = await handle(db, auth, req, session, trace);
   } catch (error) {
     result = toErrorResult(error, isApiPath(req.url?.split('?')[0] ?? ''));
   }
@@ -220,8 +228,19 @@ async function dispatch(
   return fillPage(result, session, req.url?.split('?')[0] ?? '/', counts);
 }
 
-function send(req: IncomingMessage, res: ServerResponse, result: RouteResult): void {
-  const headers: Record<string, string | string[]> = { ...SECURITY_HEADERS, ...result.headers };
+async function send(
+  req: IncomingMessage,
+  res: ServerResponse,
+  result: RouteResult,
+  requestId: string,
+): Promise<void> {
+  const encoded = await encodeBody(req, result);
+  const headers: Record<string, string | string[]> = {
+    ...SECURITY_HEADERS,
+    ...result.headers,
+    ...encoded.headers,
+    'X-Request-Id': requestId,
+  };
   if (result.type) {
     headers['Content-Type'] = result.type;
   }
@@ -230,7 +249,7 @@ function send(req: IncomingMessage, res: ServerResponse, result: RouteResult): v
     res.on('finish', () => req.destroy());
   }
   res.writeHead(result.status, headers);
-  res.end(result.bodyBytes ?? result.body ?? '');
+  res.end(encoded.body);
 }
 
 /** The local actor needs a user row so records it owns satisfy their foreign keys. */
@@ -265,6 +284,24 @@ function buildRuntime(db: DatabaseSync, mode: AuthMode, options: AppOptions): Au
 export function createApp(db: DatabaseSync, mode: AuthMode, options: AppOptions = {}): http.Server {
   const auth = buildRuntime(db, mode, options);
   return http.createServer(async (req, res) => {
-    send(req, res, await dispatch(db, auth, req));
+    const started = performance.now();
+    const requestId = randomUUID();
+    const trace: { route: string; session: CurrentSession | null } = {
+      route: 'unmatched',
+      session: null,
+    };
+    const result = await dispatch(db, auth, req, trace);
+    await send(req, res, result, requestId);
+    options.log?.(
+      requestLogLine({
+        requestId,
+        method: req.method ?? 'GET',
+        route: trace.route,
+        status: result.status,
+        ms: Math.round(performance.now() - started),
+        userId: trace.session?.actor.id ?? null,
+        role: trace.session?.actor.role ?? null,
+      }),
+    );
   });
 }

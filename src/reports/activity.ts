@@ -1,3 +1,4 @@
+import { addDays } from '../domain/key-dates.ts';
 import type { Cell, ReportContext, Section } from './table.ts';
 
 type BankerCounts = {
@@ -12,24 +13,37 @@ type BankerCounts = {
   deals_won: number;
 };
 
-function activityCount(kind: string): string {
-  return `(SELECT count(*) FROM activities a
-           WHERE a.created_by = u.id AND a.kind = '${kind}' AND a.hidden_at IS NULL
-             AND substr(a.occurred_at, 1, 10) BETWEEN ?1 AND ?2)`;
-}
+const MEASURES = [
+  ['call', 'calls'],
+  ['meeting', 'meetings'],
+  ['email', 'emails'],
+  ['note', 'notes'],
+  ['tasks_done', 'tasks_done'],
+  ['deals_created', 'deals_created'],
+  ['deals_won', 'deals_won'],
+];
+const MEASURE_COLUMNS = MEASURES.map(
+  ([measure, column]) =>
+    `coalesce(sum(CASE WHEN c.measure = '${measure}' THEN c.total END), 0) AS ${column}`,
+).join(',\n    ');
 
-const COUNTS_SQL = `SELECT u.id, u.display_name,
-    ${activityCount('call')} AS calls,
-    ${activityCount('meeting')} AS meetings,
-    ${activityCount('email')} AS emails,
-    ${activityCount('note')} AS notes,
-    (SELECT count(*) FROM tasks t WHERE t.owner_id = u.id AND t.status = 'done'
-       AND substr(t.completed_at, 1, 10) BETWEEN ?1 AND ?2) AS tasks_done,
-    (SELECT count(*) FROM deals d WHERE d.created_by = u.id
-       AND substr(d.created_at, 1, 10) BETWEEN ?1 AND ?2) AS deals_created,
-    (SELECT count(*) FROM deals d WHERE d.owner_id = u.id AND d.status = 'won'
-       AND d.closed_on BETWEEN ?1 AND ?2) AS deals_won
-  FROM users u
+/** Counts per banker and measure over the half-open range ?1 <= value < ?2, in one pass. */
+const COUNTS_SQL = `WITH counts(user_id, measure, total) AS (
+    SELECT created_by, kind, count(*) FROM activities
+      WHERE hidden_at IS NULL AND occurred_at >= ?1 AND occurred_at < ?2 GROUP BY created_by, kind
+    UNION ALL
+    SELECT owner_id, 'tasks_done', count(*) FROM tasks
+      WHERE status = 'done' AND completed_at >= ?1 AND completed_at < ?2 GROUP BY owner_id
+    UNION ALL
+    SELECT created_by, 'deals_created', count(*) FROM deals
+      WHERE created_at >= ?1 AND created_at < ?2 GROUP BY created_by
+    UNION ALL
+    SELECT owner_id, 'deals_won', count(*) FROM deals
+      WHERE status = 'won' AND closed_on >= ?1 AND closed_on < ?2 GROUP BY owner_id
+  )
+  SELECT u.id, u.display_name,
+    ${MEASURE_COLUMNS}
+  FROM users u LEFT JOIN counts c ON c.user_id = u.id
   WHERE u.status <> 'disabled' AND u.role <> 'analyst'`;
 
 /**
@@ -38,12 +52,14 @@ const COUNTS_SQL = `SELECT u.id, u.display_name,
  */
 function bankerCounts(context: ReportContext): BankerCounts[] {
   const { db, actor, filters, params } = context;
+  const until = addDays(filters.to, 1);
   const only = actor.role === 'banker' ? actor.id : (params.get('banker') ?? '');
   const rows = db
     .prepare(
-      `${COUNTS_SQL} ${only ? 'AND u.id = ?3' : ''} ORDER BY u.display_name COLLATE NOCASE, u.id`,
+      `${COUNTS_SQL} ${only ? 'AND u.id = ?3' : ''} GROUP BY u.id
+       ORDER BY u.display_name COLLATE NOCASE, u.id`,
     )
-    .all(...(only ? [filters.from, filters.to, only] : [filters.from, filters.to]));
+    .all(...(only ? [filters.from, until, only] : [filters.from, until]));
   return rows as BankerCounts[];
 }
 

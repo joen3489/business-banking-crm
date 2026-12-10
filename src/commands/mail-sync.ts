@@ -14,6 +14,7 @@ type ConnectionRow = Row & {
   user_id: string;
   mailbox: string;
   backfill_done_at: string | null;
+  last_success_at: string | null;
   status: string;
   lease_token: string | null;
   failure_count: number;
@@ -154,7 +155,7 @@ export const mailRecordSync = defineCommand({
     }
     const before = requireConnection(db, input.id);
     if (before.lease_token !== input.leaseToken || before.status !== 'active') {
-      return outcome('mail_connection', before.id, before, before);
+      return { ...outcome('mail_connection', before.id, before, before), skipAudit: true };
     }
     const failures = input.ok ? 0 : before.failure_count + (input.countFailure ? 1 : 0);
     if (failures >= MAX_FAILURES) {
@@ -168,11 +169,49 @@ export const mailRecordSync = defineCommand({
         recordedColumns(before, input, failures, now),
       );
     }
-    return reload(db, 'mail_connections', 'mail_connection', input.id, before);
+    const result = reload(db, 'mail_connections', 'mail_connection', input.id, before);
+    return isRoutineSuccess(before, input) ? { ...result, skipAudit: true } : result;
+  },
+});
+
+/** A success after a success, with the backfill done and no failures to clear: only the lease changed. */
+function isRoutineSuccess(before: ConnectionRow, input: RecordInput): boolean {
+  const first = before.last_success_at === null || before.backfill_done_at === null;
+  return input.ok && !first && before.failure_count === 0;
+}
+
+/** Receipts are kept for a week, skipped-mail counts for two. */
+export const RECEIPT_KEEP_DAYS = 7;
+export const SKIP_COUNT_KEEP_DAYS = 14;
+
+/** The daily housekeeping: deletes old receipts and old skipped-mail counts. Writes no audit row. */
+export const mailPrune = defineCommand({
+  schema: z.strictObject({}),
+  roles: WRITERS,
+  handler: ({ db, actor, now }) => {
+    if (actor.id !== SYSTEM_MAIL) {
+      throw new AppError(403, 'Only mail sync prunes');
+    }
+    const day = (keep: number) => new Date(Date.parse(now) - keep * 86_400_000);
+    const receipts = db
+      .prepare('DELETE FROM receipts WHERE created_at < ?')
+      .run(day(RECEIPT_KEEP_DAYS).toISOString());
+    const skips = db
+      .prepare('DELETE FROM mail_skip_counts WHERE day < ?')
+      .run(day(SKIP_COUNT_KEEP_DAYS).toISOString().slice(0, 10));
+    return {
+      recordType: 'mail_housekeeping',
+      recordId: 'prune',
+      before: null,
+      after: null,
+      result: { receipts: Number(receipts.changes), skipCounts: Number(skips.changes) },
+      skipAudit: true,
+    };
   },
 });
 
 export const mailSyncCommands = {
+  'mail.prune': mailPrune,
   'mail.storeMessages': mailStoreMessages,
   'mail.recordSync': mailRecordSync,
 };
