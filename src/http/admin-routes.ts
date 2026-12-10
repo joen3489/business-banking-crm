@@ -1,3 +1,4 @@
+import { customFieldRoutes } from './custom-field-routes.ts';
 import { page, redirect, runForm } from './forms.ts';
 import { choiceListsPage } from './pages/choices.ts';
 import { branchesPage, usersPage } from './pages/users.ts';
@@ -25,6 +26,7 @@ function choiceAction(command: string, spec: Record<string, 'text'>, withId = tr
 }
 
 export const adminRoutes: Route[] = [
+  ...customFieldRoutes,
   {
     method: 'GET',
     pattern: '/admin/choices',

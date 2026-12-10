@@ -2,6 +2,8 @@ import type { DatabaseSync } from 'node:sqlite';
 import { choiceRows } from '../../domain/choices.ts';
 import type { ChoiceRow } from '../../domain/choices.ts';
 import { CHOICE_LISTS } from '../../domain/vocab.ts';
+import { OBJECT_TITLES, customFields, CUSTOM_OBJECTS } from '../../domain/custom-fields.ts';
+import { choiceListAnchor } from './custom-fields.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { card, pageHeader, pill } from './layout-widgets.ts';
@@ -74,6 +76,19 @@ function listCard(db: DatabaseSync, name: string, title: string): SafeHtml {
   );
 }
 
+/** The lists of custom choice fields, one card each, titled by record type and field. */
+function customListCards(db: DatabaseSync): SafeHtml[] {
+  return CUSTOM_OBJECTS.flatMap((object) =>
+    customFields(db, object, true).flatMap((field) =>
+      field.choice_list
+        ? html`<div id="${choiceListAnchor(field.choice_list)}">
+            ${listCard(db, field.choice_list, `${OBJECT_TITLES[object]}: ${field.label}`)}
+          </div>`
+        : [],
+    ),
+  );
+}
+
 /** Every admin-managed choice list, for admins to add, rename, reorder, archive and restore values. */
 export function choiceListsPage(db: DatabaseSync): SafeHtml {
   return layout(
@@ -82,6 +97,6 @@ export function choiceListsPage(db: DatabaseSync): SafeHtml {
       'Choice lists',
       'The options in pickers across the CRM. Archiving hides a choice from new records; records that already use it keep it. Choices marked "Used by the system" can be renamed and moved but not archived.',
     )}
-    ${CHOICE_LISTS.map((list) => listCard(db, list.name, list.title))}`,
+    ${CHOICE_LISTS.map((list) => listCard(db, list.name, list.title))} ${customListCards(db)}`,
   );
 }

@@ -10,6 +10,7 @@ import { loanFormFields } from './loan-forms.ts';
 import type { LoanFormValues } from './loan-forms.ts';
 import { statusPill } from './loan-list.ts';
 import { card } from './layout-widgets.ts';
+import { customDetailsCard } from './custom-details.ts';
 import { loanPanels } from './panels.ts';
 import {
   addDetails,
@@ -171,6 +172,9 @@ export function loanRecordPage(
       badge: statusPill(loan.status),
       symbol: 'bank',
     })}
-    ${recordColumns(html`${main}`, sidePanel(db, loan, writable))}`,
+    ${recordColumns(
+      html`${main}`,
+      html`${sidePanel(db, loan, writable)}${customDetailsCard(db, actor, 'loan', loan.id)}`,
+    )}`,
   );
 }

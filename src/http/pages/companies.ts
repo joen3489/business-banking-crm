@@ -7,6 +7,7 @@ import type { FieldSpec } from '../forms.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath, contactPath } from '../paths.ts';
+import { customDetailsCard } from './custom-details.ts';
 import { companyPanels } from './panels.ts';
 import { card, csvButton, listCard, pageHeader, pill } from './layout-widgets.ts';
 import {
@@ -260,6 +261,7 @@ function summaryCard(company: CompanyRow): SafeHtml {
 }
 
 function sideColumn(db: DatabaseSync, actor: Actor, company: CompanyRow): SafeHtml[] {
+  const more = customDetailsCard(db, actor, 'company', company.id);
   const address = [company.street, company.city, company.state, company.postal_code];
   const details = card(
     'Details',
@@ -273,7 +275,7 @@ function sideColumn(db: DatabaseSync, actor: Actor, company: CompanyRow): SafeHt
     ]),
   );
   if (!canWrite(actor)) {
-    return [details];
+    return [details, more];
   }
   const base = companyPath(company.id);
   const edit = addDetails({
@@ -283,7 +285,7 @@ function sideColumn(db: DatabaseSync, actor: Actor, company: CompanyRow): SafeHt
     body: postForm(`${base}/update`, 'Save', companyFields(db, company), company.version),
   });
   const owner = ownerForm(db, actor, base, company);
-  return [details, panel(html`${owner}${edit}${archiveForm(base, company)}`)];
+  return [details, more, panel(html`${owner}${edit}${archiveForm(base, company)}`)];
 }
 
 export function companyPage(db: DatabaseSync, actor: Actor, id: string): SafeHtml {

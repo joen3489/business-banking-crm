@@ -7,6 +7,7 @@ import type { FieldSpec } from '../forms.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath, contactPath } from '../paths.ts';
+import { customDetailsCard } from './custom-details.ts';
 import { contactPanels } from './panels.ts';
 import { card, listCard, pageHeader, pill } from './layout-widgets.ts';
 import {
@@ -238,6 +239,7 @@ function companiesCard(db: DatabaseSync, actor: Actor, contact: ContactRow): Saf
 }
 
 function sideColumn(db: DatabaseSync, actor: Actor, contact: ContactRow): SafeHtml[] {
+  const more = customDetailsCard(db, actor, 'contact', contact.id);
   const details = card(
     'Details',
     summaryList([
@@ -247,7 +249,7 @@ function sideColumn(db: DatabaseSync, actor: Actor, contact: ContactRow): SafeHt
     ]),
   );
   if (!canWrite(actor)) {
-    return [details];
+    return [details, more];
   }
   const base = contactPath(contact.id);
   const edit = addDetails({
@@ -258,6 +260,7 @@ function sideColumn(db: DatabaseSync, actor: Actor, contact: ContactRow): SafeHt
   });
   return [
     details,
+    more,
     panel(html`${ownerForm(db, actor, base, contact)}${edit}${archiveForm(base, contact)}`),
   ];
 }

@@ -60,6 +60,8 @@ const date: Parser = (value) => {
   return result;
 };
 
+export const parseDateCell: Parser = date;
+
 const list: Parser = (value) =>
   value
     .split(/[;,]/)

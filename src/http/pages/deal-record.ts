@@ -10,6 +10,7 @@ import type { DealDetail } from './deal-data.ts';
 import { editForm, ownerForm, stageActions } from './deal-forms.ts';
 import { statusPill } from './deals.ts';
 import { card } from './layout-widgets.ts';
+import { customDetailsCard } from './custom-details.ts';
 import { dealPanels } from './panels.ts';
 import { longDate, money, recordColumns, recordHeader, summaryList } from './record-layout.ts';
 import type { SummaryItem } from './record-layout.ts';
@@ -108,7 +109,7 @@ export function dealPage(db: DatabaseSync, actor: Actor, id: string): SafeHtml {
   const ownerBody = html`<p>${deal.owner_name ?? 'Unassigned'}</p>
     ${canWrite ? ownerForm(db, actor, deal) : ''}`;
   const side = html`${canWrite ? card('Details', editForm(db, deal)) : ''}
-  ${card('Owner', ownerBody)}`;
+  ${customDetailsCard(db, actor, 'deal', id)} ${card('Owner', ownerBody)}`;
   return layout(
     deal.name,
     html`${recordHeader({

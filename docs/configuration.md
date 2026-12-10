@@ -6,7 +6,7 @@ What admins change in the app, with no code change. Every change is a command wi
 
 Settings, Choice lists (admins only) shows one card per list: company types, roles at a company, deal roles, products, lost reasons, referral source kinds, task types, call outcomes and payment frequencies. Each value shows its label, the stored key and buttons to Rename, move Up or Down, and Archive. An Add form at the foot of each card appends a value.
 
-Storage is the `choice_values` table (migration 0013): `list`, `value` (the stored key), `label`, `position`, `locked`, `archived_at`, `version`. `UNIQUE (list, value)`. The migration seeds every list from the constants in `src/domain/vocab.ts`; those constants remain the seed and the fallback for a database without rows. Custom fields will reuse this table for their choice options.
+Storage is the `choice_values` table (migration 0013): `list`, `value` (the stored key), `label`, `position`, `locked`, `archived_at`, `version`. `UNIQUE (list, value)`. The migration seeds every list from the constants in `src/domain/vocab.ts`; those constants remain the seed and the fallback for a database without rows. Choice custom fields keep their options in this table too, under the list name `custom:<object>:<key>`; the `choice.*` commands accept those names once the field exists.
 
 Commands (admin only):
 - `choice.add` (list, label): the key is a slug of the label, made once and never changed by a rename. The value goes last. A label that makes an existing key is refused; if that value is archived the message says to restore it.
@@ -42,3 +42,23 @@ The code names these values, so they can be renamed and moved but not archived:
 ## Pipelines
 
 Settings, Pipelines (admins and managers). Commands `pipeline.create` (name: a pipeline starts with built-in Lead, Won and Lost stages, then stages are added as before), `pipeline.rename` and `pipeline.archive`. Archiving is refused while the pipeline has open deals, with the count in the message, and for the three pipelines concept intake files into (Commercial lending, SBA lending, Deposits and treasury). Archived pipelines leave boards, pickers and report filters; their deals and history stay.
+
+## Custom fields
+
+Settings, Custom fields (admins only) shows one card per record type: contacts, companies, deals and loans. Each field shows its label, kind, stored key and buttons to Rename (label, help text, required flag), move Up or Down, and Archive or Restore. An Add form takes a label, kind, help text and a required flag. A choice field links to its own card on Settings, Choice lists, where its options are added, renamed, moved and archived like any list.
+
+Kinds: text (200 characters), long text (2000), number (whole or decimal), money (cents), date (ISO), choice, yes or no, and person (an active user).
+
+Storage (migration 0014): `custom_fields` (`object`, `key` unique per object, `label`, `kind`, `choice_list`, `required`, `position`, `archived_at`, `help_text`, `version`) and `custom_values` (`PRIMARY KEY (field_id, record_id)`, `value` as canonical text, `version`). Canonical text is integer cents, an ISO date, `1` or `0`, a user id or a choice key. Clearing a value deletes its row.
+
+Commands:
+- Admin only, versioned and audited: `customField.create` (the key is a slug of the label, made once; a choice field gets its list), `customField.relabel` (label, help text, required), `customField.move`, `customField.archive`, `customField.restore`.
+- Admins, managers and bankers: `customValue.set` (field, record, value; versioned per value) and `customValue.setMany` (object, record, list of field, value and the version the form saw). Both validate by kind with plain 400 messages, refuse archived fields, and treat an empty value as clearing. A choice must be active, or already held by the record; a person must be an active user, or already held. `setMany` writes one audit entry and one receipt for the whole form.
+
+Record pages: a "More details" card in the side column of contact, company, deal and loan pages lists the active fields with their values and a "Needed" mark on empty required fields. Writers get a folded form saving every value at once; analysts see the values only. A required field never blocks other edits.
+
+History: a value change is audited on the record (`contact`, `company`, `deal` or `loan`) with images keyed `custom:<field id>`, so the Changes card of contacts, companies and deals reads "Broker license state: TX → OK". Archiving a field removes it from record pages and keeps its values, its history lines and its report column (labelled "(archived)").
+
+Reports: for contacts, companies, deals and loans the report builder lists each custom field as a column, filter, sort and grouping. Choice, yes or no and person fields filter by equals, number, money and date fields by range, and text fields by the new "contains" operator, which also works on built-in text fields.
+
+CSV import: a column whose header matches an active field's label or key (case-insensitive, and not a built-in column) fills that field on the new record for company, contact, deal and loan files. Money reads as dollars, choices by label or key, people by email or name. A bad value makes the row an error.

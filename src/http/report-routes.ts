@@ -80,7 +80,7 @@ const builderRoutes: Route[] = [
       const savedId = context.url.searchParams.get('saved');
       const saved = savedId ? loadSavedReport(context.db, context.actor, savedId) : null;
       const preview = runBuilder(context.db, definition);
-      return page(builderPage(definition, preview, context.actor, saved));
+      return page(builderPage(context.db, definition, preview, context.actor, saved));
     },
   },
   {

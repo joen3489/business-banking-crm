@@ -15,6 +15,8 @@ import { mailCommands } from './mail.ts';
 import { conceptCommands } from './concept.ts';
 import { reportCommands } from './reports.ts';
 import { importCommands } from './imports.ts';
+import { customFieldCommands } from './custom-fields.ts';
+import { customValueCommands } from './custom-values.ts';
 import { userCommands } from './users.ts';
 import { dryRun, execute, executeWithin } from './gateway.ts';
 import type { CommandRegistry, DryRun } from './gateway.ts';
@@ -38,6 +40,8 @@ export const commandRegistry: CommandRegistry = {
   ...reportCommands,
   ...importCommands,
   ...userCommands,
+  ...customFieldCommands,
+  ...customValueCommands,
 };
 
 export function runCommand(db: DatabaseSync, actor: Actor, request: unknown): unknown {

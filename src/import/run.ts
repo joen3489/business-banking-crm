@@ -7,6 +7,8 @@ import { runCommandWithin } from '../commands/index.ts';
 import { configuredToday } from '../dates.ts';
 import { AppError } from '../errors.ts';
 import { readTable } from './csv.ts';
+import { customColumns, customObjectOf, customValueInputs } from './custom-columns.ts';
+import type { CustomColumn } from './custom-columns.ts';
 import { CellError, MAPPINGS, mapRow } from './mappings.ts';
 import type { Kind, System } from './mappings.ts';
 import { resolveRow } from './resolve.ts';
@@ -85,6 +87,7 @@ type RowJob = {
   options: ImportOptions;
   file: string;
   context: ResolveContext;
+  custom: CustomColumn[];
   summary: ImportSummary;
   counters: Counters;
 };
@@ -129,6 +132,24 @@ function noteDuplicate(
   });
 }
 
+/** Columns that name a custom field fill it on the new record; a bad value makes the row an error. */
+function setCustomValues(
+  job: RowJob,
+  recordId: string,
+  row: { number: number; cells: Record<string, string> },
+) {
+  const object = customObjectOf(job.options.kind);
+  const values = customValueInputs(job.db, job.custom, row.cells);
+  if (!object || values.length === 0) {
+    return;
+  }
+  runCommandWithin(job.db, job.actor, {
+    command: 'customValue.setMany',
+    idempotencyKey: `${job.batchId}:${row.number}:custom`,
+    input: { object, recordId, values },
+  });
+}
+
 function processRow(job: RowJob, row: { number: number; cells: Record<string, string> }): Outcome {
   const { options, db, summary } = job;
   const mapping = MAPPINGS[options.kind];
@@ -156,6 +177,7 @@ function processRow(job: RowJob, row: { number: number; cells: Record<string, st
   for (const message of resolved.warnings) {
     summary.warnings.push({ row: row.number, message });
   }
+  setCustomValues(job, created.id, row);
   job.counters.createdBy.set(created.id, row.number);
   summary.created += 1;
   return 'created';
@@ -231,6 +253,10 @@ export function runImport(db: DatabaseSync, options: ImportOptions): ImportResul
   const admin = findAdmin(db, options.actor);
   const table = readTable(readFileSync(options.file, 'utf8'));
   const allowed = new Set([mapping.keyHeader, ...mapping.columns.map((column) => column.header)]);
+  const custom = customColumns(db, options.kind, table.headers, allowed);
+  for (const column of custom) {
+    allowed.add(column.header);
+  }
   const dropped = table.headers.filter((name) => !allowed.has(name));
   const summary = newSummary(options, table.rows.length, dropped);
   const batchId = insertBatch(db, options, admin.id);
@@ -243,7 +269,7 @@ export function runImport(db: DatabaseSync, options: ImportOptions): ImportResul
   const counters: Counters = { createdBy: new Map(), rows: [] };
   const context = { db, adminUserId: admin.id, today: configuredToday() };
   const file = summary.file;
-  const job: RowJob = { db, actor, batchId, options, file, context, summary, counters };
+  const job: RowJob = { db, actor, batchId, options, file, context, custom, summary, counters };
   const keptColumns = (name: string) => allowed.has(name);
   db.exec('BEGIN IMMEDIATE');
   try {

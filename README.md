@@ -26,4 +26,4 @@ The credit union's internal CRM for business banking: companies, contacts and th
 - [concept-intake](docs/concept-intake.md): the signed endpoint the Business Banking Concept posts conversations to.
 - [reports](docs/reports.md): the built-in reports, saved reports and the report builder.
 - [demo](docs/demo.md): demo mode, `npm run demo`, the sample users and the demo Microsoft provider.
-- [configuration](docs/configuration.md): admin-managed choice lists and pipelines.
+- [configuration](docs/configuration.md): admin-managed choice lists, custom fields and pipelines.

@@ -4,6 +4,8 @@ import { currentPagePath } from '../form-state.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath, contactPath, dealPath } from '../paths.ts';
+import { customChangeReader } from './custom-changes.ts';
+import type { CustomChangeReader } from './custom-changes.ts';
 import { card, words } from './layout-widgets.ts';
 import type { RecordPanel } from './panels.ts';
 
@@ -53,6 +55,9 @@ type AuditRow = {
 type Fields = Record<string, unknown>;
 
 function isShown(field: string): boolean {
+  if (field.startsWith('custom:')) {
+    return true;
+  }
   if (SKIPPED.has(field) || field.endsWith('_json')) {
     return false;
   }
@@ -141,7 +146,7 @@ function parse(json: string | null): Fields | null {
 }
 
 /** "Label: old → new" for each shown field that differs. */
-function diffLines(names: Names, row: AuditRow): string[] {
+function diffLines(names: Names, custom: CustomChangeReader, row: AuditRow): string[] {
   const before = parse(row.before_json);
   const after = parse(row.after_json);
   if (!before || !after) {
@@ -152,6 +157,9 @@ function diffLines(names: Names, row: AuditRow): string[] {
     (field) => isShown(field) && JSON.stringify(before[field]) !== JSON.stringify(after[field]),
   );
   return changed.map((field) => {
+    if (custom.isCustom(field)) {
+      return `${custom.label(field)}: ${custom.text(field, before[field])} → ${custom.text(field, after[field])}`;
+    }
     const was = valueText(names, field, before[field]);
     return `${labelOf(field)}: ${was} → ${valueText(names, field, after[field])}`;
   });
@@ -164,8 +172,8 @@ function summaryOf(row: AuditRow): string {
   return row.after_json ? 'Changed' : 'Removed';
 }
 
-function rowHtml(names: Names, row: AuditRow): SafeHtml {
-  const lines = diffLines(names, row).map((line) => html`<li>${line}</li>`);
+function rowHtml(names: Names, custom: CustomChangeReader, row: AuditRow): SafeHtml {
+  const lines = diffLines(names, custom, row).map((line) => html`<li>${line}</li>`);
   return html`<li class="change-row">
     <span class="sub">${row.at.slice(0, 16).replace('T', ' ')} · ${actorName(row)}</span>
     <strong>${summaryOf(row)}</strong>
@@ -198,7 +206,8 @@ export function changesCard(
     .all(record.type, record.id) as AuditRow[];
   const shown = rows.slice(0, limit);
   const names = loadNames(db, shown);
-  const items = shown.map((row) => rowHtml(names, row));
+  const custom = customChangeReader(db);
+  const items = shown.map((row) => rowHtml(names, custom, row));
   const more =
     !showAll && rows.length > limit
       ? html`<p><a href="${record.path}?changes=all#changes">Show all</a></p>`

@@ -4,12 +4,14 @@ import {
   MAX_FILTERS,
 } from '../../reports/builder-definition.ts';
 import type { BuilderDefinition } from '../../reports/builder-definition.ts';
-import { BUILDER_OBJECTS, builderObject } from '../../reports/builder-fields.ts';
+import { resolveObject } from '../../reports/builder-custom.ts';
+import { BUILDER_OBJECTS } from '../../reports/builder-fields.ts';
 import type { BuilderObject } from '../../reports/builder-fields.ts';
 import { mayChange } from '../../reports/builder-saved.ts';
 import type { SavedReport } from '../../reports/builder-saved.ts';
 import { COUNT_SORT } from '../../reports/builder-definition.ts';
 import type { Section } from '../../reports/table.ts';
+import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
@@ -114,12 +116,13 @@ function saveForms(definition: BuilderDefinition, actor: Actor, saved: SavedRepo
 
 /** The builder: its GET form, a preview of the current definition and the save form. */
 export function builderPage(
+  db: DatabaseSync,
   definition: BuilderDefinition,
   preview: Section,
   actor: Actor,
   saved: SavedReport | null,
 ): SafeHtml {
-  const object = builderObject(definition.object) ?? BUILDER_OBJECTS[0];
+  const object = resolveObject(db, definition.object) ?? BUILDER_OBJECTS[0];
   if (!object) {
     throw new Error('No builder objects');
   }
@@ -147,7 +150,7 @@ export function savedReportPage(report: SavedReport, section: Section, actor: Ac
       ? html`<a class="button small" href="/reports/builder?${editQuery.toString()}">Edit</a>`
       : ''
   }`;
-  const object = builderObject(report.definition.object);
+  const object = BUILDER_OBJECTS.find((item) => item.key === report.definition.object);
   const subtitle = `${object?.label ?? ''} · ${report.shared ? 'Shared' : 'Private'} · ${report.ownerName}`;
   return layout(
     report.name,

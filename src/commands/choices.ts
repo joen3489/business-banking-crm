@@ -25,12 +25,16 @@ type ChoiceRecord = Row & {
   archived_at: string | null;
 };
 
-const listField = z.enum(CHOICE_LISTS.map((entry) => entry.name) as [string, ...string[]]);
+const CUSTOM_LIST = /^custom:(contact|company|deal|loan):[a-z0-9_]+$/;
+const builtInLists = CHOICE_LISTS.map((entry) => entry.name);
+const listField = z
+  .string()
+  .refine((name) => builtInLists.includes(name) || CUSTOM_LIST.test(name), 'is not a known list');
 const labelField = z.string().trim().min(1).max(60);
 const MAX_VALUE_LENGTH = 40;
 
 /** "Broker license" becomes "broker_license": a value's stable key, made once from its label. */
-function slugOf(label: string): string {
+export function slugOf(label: string): string {
   return label
     .toLowerCase()
     .replaceAll(/[^a-z0-9]+/g, '_')
@@ -50,6 +54,16 @@ function requireChoice(db: DatabaseSync, id: string): ChoiceRecord {
   return requireRow<ChoiceRecord>(db, 'choice_values', id, 'Choice');
 }
 
+/** A custom field's list is known once the field exists. */
+function requireKnownList(db: DatabaseSync, list: string): void {
+  if (builtInLists.includes(list)) {
+    return;
+  }
+  if (!db.prepare('SELECT 1 FROM custom_fields WHERE choice_list = ?').get(list)) {
+    throw new AppError(404, 'That list does not exist');
+  }
+}
+
 function finish(db: DatabaseSync, id: string, before: ChoiceRecord | null) {
   clearChoiceCache(db);
   return reload(db, 'choice_values', 'choice_value', id, before);
@@ -59,6 +73,7 @@ const addChoice = defineCommand({
   schema: z.strictObject({ list: listField, label: labelField }),
   roles: ADMIN_ONLY,
   handler: ({ db, input, now }) => {
+    requireKnownList(db, input.list);
     const value = slugOf(input.label);
     if (!value) {
       throw new AppError(400, 'Give the choice a label with letters or numbers');

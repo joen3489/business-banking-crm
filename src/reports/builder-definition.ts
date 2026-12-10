@@ -2,8 +2,22 @@ import { z } from 'zod';
 import { AppError } from '../errors.ts';
 import { builderField, builderObject, BUILDER_OBJECTS } from './builder-fields.ts';
 import type { BuilderField, BuilderObject } from './builder-fields.ts';
+import { isCustomKey } from './builder-custom.ts';
 
-export const FILTER_OPERATORS = ['eq', 'neq', 'in', 'gte', 'lte', 'between', 'empty', 'not_empty'];
+export const FILTER_OPERATORS = [
+  'eq',
+  'neq',
+  'in',
+  'gte',
+  'lte',
+  'between',
+  'contains',
+  'empty',
+  'not_empty',
+];
+
+/** A custom field is checked against the database when the report runs; a definition alone cannot know it. */
+const CUSTOM_FIELD: BuilderField = { key: '', label: 'Custom field', sql: '', type: 'text' };
 export const MAX_FILTERS = 3;
 export const MAX_ROWS = 5000;
 export const DEFAULT_ROWS = 1000;
@@ -38,7 +52,7 @@ function unknownField(key: string, object: BuilderObject): AppError {
 }
 
 function requireField(object: BuilderObject, key: string): BuilderField {
-  const found = builderField(object, key);
+  const found = builderField(object, key) ?? (isCustomKey(key) ? CUSTOM_FIELD : undefined);
   if (!found) {
     throw unknownField(key, object);
   }

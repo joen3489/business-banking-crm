@@ -4,7 +4,8 @@ import { AppError } from '../errors.ts';
 import { parseDollars, parsePercent } from '../money.ts';
 import { COUNT_SORT } from './builder-definition.ts';
 import type { BuilderDefinition, ReportFilter } from './builder-definition.ts';
-import { builderField, builderObject } from './builder-fields.ts';
+import { resolveObject } from './builder-custom.ts';
+import { builderField } from './builder-fields.ts';
 import type { BuilderField, BuilderObject } from './builder-fields.ts';
 import type { Cell, Section } from './table.ts';
 
@@ -23,7 +24,7 @@ function typedValue(field: BuilderField, text: string): Param {
   } else if (field.type === 'bps') {
     converted = parsePercent(value);
   } else if (field.type === 'number') {
-    converted = /^-?\d+$/.test(value) ? Number(value) : Number.NaN;
+    converted = /^-?\d+(\.\d+)?$/.test(value) ? Number(value) : Number.NaN;
   } else if (field.type === 'date' && !ISO_DATE.test(value)) {
     converted = Number.NaN;
   }
@@ -61,6 +62,12 @@ function compileFilter(filter: ReportFilter, field: BuilderField): Clause {
       return { sql: `(${target} IS NULL OR ${target} = '')`, params: [] };
     case 'not_empty':
       return { sql: `(${target} IS NOT NULL AND ${target} <> '')`, params: [] };
+    case 'contains': {
+      const escaped = typedValue(field, filter.value)
+        .toString()
+        .replaceAll(/[\\%_]/g, '\\$&');
+      return { sql: `${target} LIKE ? ESCAPE '\\'`, params: [`%${escaped}%`] };
+    }
     case 'neq':
       return { sql: `${target} IS NOT ?${nocase}`, params: [typedValue(field, filter.value)] };
     case 'in': {
@@ -198,7 +205,7 @@ function rowCells(plan: Plan, row: Record<string, unknown>): Cell[] {
 
 /** Runs a validated definition and returns one table section. */
 export function runBuilder(db: DatabaseSync, definition: BuilderDefinition): Section {
-  const object = builderObject(definition.object);
+  const object = resolveObject(db, definition.object);
   if (!object) {
     throw new AppError(400, 'Unknown report object.');
   }

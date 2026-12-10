@@ -66,6 +66,7 @@ const GROUPS: NavGroup[] = [
       link('/admin/branches', 'Branches', 'sliders'),
       link('/admin/pipelines', 'Pipelines', 'sliders'),
       link('/admin/choices', 'Choice lists', 'sliders'),
+      link('/admin/custom-fields', 'Custom fields', 'sliders'),
       link('/admin/imports', 'Imports', 'archive'),
     ],
   },
