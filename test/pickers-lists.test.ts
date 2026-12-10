@@ -10,7 +10,7 @@ import { SMALL_PICKER } from '../src/http/pages/picker.ts';
 import { BANKER, freshDatabase, run } from './helpers.ts';
 import { addCompany } from './loan-fixtures.ts';
 
-type Reply = { status: number; text: string };
+type Reply = { status: number; text: string; location: string | null };
 type Web = {
   get: (path: string) => Promise<Reply>;
   post: (path: string, fields: Record<string, string>) => Promise<Reply>;
@@ -29,6 +29,7 @@ async function withWeb(db: DatabaseSync, actor: Actor, body: (web: Web) => Promi
   const headers = { cookie: `crm_session=${token}`, origin: 'http://x.test' };
   const read = async (response: Response): Promise<Reply> => ({
     status: response.status,
+    location: response.headers.get('location'),
     text: await response.text(),
   });
   try {
@@ -124,6 +125,12 @@ test('a large picker searches then chooses, keeps entered values and resolves a 
       companyId__q: 'zephyr',
       name: 'Keep this name',
     });
+    const withSecrets = new URLSearchParams(query);
+    withSecrets.set('_csrf', 'token-value');
+    withSecrets.set('idempotencyKey', 'key-value');
+    const stripped = await web.get(`/deals/new?${withSecrets}`);
+    assert.equal(stripped.status, 303);
+    assert.equal(stripped.location, `/deals/new?${query}`);
     const found = (await web.get(`/deals/new?${query}`)).text;
     assert.match(found, new RegExp(`<option value="${target}"[^>]*>Zephyr Metals</option>`));
     assert.doesNotMatch(found, /Filler 0001/);

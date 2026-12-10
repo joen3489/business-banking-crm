@@ -169,6 +169,21 @@ function csrfVerifier(session: CurrentSession | null) {
   };
 }
 
+const FORM_SECRETS = ['_csrf', 'idempotencyKey'];
+
+/** A picker's Find button submits its whole form by GET; drop the form token and key from the address so they never sit in browser history. */
+function withoutFormSecrets(url: URL, method: string): string | null {
+  if (method !== 'GET' || !FORM_SECRETS.some((name) => url.searchParams.has(name))) {
+    return null;
+  }
+  const query = new URLSearchParams(url.search);
+  for (const name of FORM_SECRETS) {
+    query.delete(name);
+  }
+  const search = query.toString();
+  return search ? `${url.pathname}?${search}` : url.pathname;
+}
+
 async function handle(
   db: DatabaseSync,
   auth: AuthRuntime,
@@ -216,7 +231,11 @@ async function dispatch(
   try {
     session = await resolveSession(db, auth, req);
     trace.session = session;
-    result = await handle(db, auth, req, session, trace);
+    const cleaned = withoutFormSecrets(
+      new URL(req.url ?? '/', 'http://localhost'),
+      req.method ?? 'GET',
+    );
+    result = cleaned ? redirect(cleaned) : await handle(db, auth, req, session, trace);
   } catch (error) {
     result = toErrorResult(error, isApiPath(req.url?.split('?')[0] ?? ''));
   }
