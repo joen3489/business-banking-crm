@@ -21,15 +21,36 @@ The sign-in page lists the demo users. Choosing one creates a real session throu
 | Priya Nair      | banker  |
 | Tom Reyes       | banker  |
 | Lena Hofstad    | analyst |
+| Renee Calder    | banker  |
+| Omar Haddad     | manager |
 
 Every page carries a fixed "Demo: fictional test data" strip.
+
+## Teams
+
+The demo has a team tree (`src/demo/seed-teams.ts`, details in [teams](teams.md)):
+
+| Team             | People      | Note                       |
+| ---------------- | ----------- | -------------------------- |
+| All teams        | Dana        | Open top team              |
+| Business Banking | Marcus      | Open                       |
+| Commercial Team  | Priya       | Open to SBA Team           |
+| SBA Team         | Tom         | Open to Commercial Team    |
+| Portfolio Review | Lena        | Shares with Special Assets |
+| Special Assets   | Renee, Omar | Walled                     |
+
+Try it in three steps:
+
+1. Sign in as Priya and open Deals: Tom's deals are there, Special Assets' four deals are not. Open the Cobalt Ridge Machining company page: its deals, loans, tasks and timeline show Business Banking work only. Search and the reports omit Special Assets too. Sign in as Marcus: the same, because Special Assets is not below him.
+2. Sign in as Renee: only Special Assets' deals, loan, notes, tasks and the Workout watch list appear on the same shared companies, and Priya's and Tom's work is gone. Sign in as Lena to see both sides through the share link.
+3. Sign in as Dana, who sees everything. Open Settings, Teams: untick the wall on Special Assets or change the Portfolio Review link, then sign in as Priya again.
 
 ## What is fictional
 
 - 25 companies and 50 contacts with made-up names; email domains end in `.test`.
-- 30 deals across every stage of the commercial pipeline (plus two SBA deals), four won and three lost with member-outcome reasons.
-- 17 loans with maturity and review dates (two not yet linked to a borrower company), 14 memberships, 6 referral sources, open and overdue tasks per banker, logged calls, meetings and notes, and two saved reports.
-- The data is in `src/demo/seed-data.ts` and `src/demo/seed-data-work.ts`; `src/demo/seed.ts` applies it.
+- 34 deals (four in Special Assets) across every stage of the commercial pipeline (plus two SBA deals), four won and three lost with member-outcome reasons.
+- 18 loans (one in Special Assets) with maturity and review dates (two not yet linked to a borrower company), 14 memberships, 6 referral sources, open and overdue tasks per banker, logged calls, meetings and notes, and two saved reports.
+- The data is in `src/demo/seed-data.ts`, `src/demo/seed-teams.ts` and `src/demo/seed-data-work.ts`; `src/demo/seed.ts` applies it.
 
 ## Demo Microsoft provider
 

@@ -13,6 +13,7 @@ import { LIBRARY_EMAIL, libraryWebUrl } from './library.ts';
 import { ensureDemoUsers } from './runtime.ts';
 import { seedImportMappings } from './seed-import-mappings.ts';
 import { seedProspecting } from './seed-prospects.ts';
+import { seedSpecialAssets, seedTeams } from './seed-teams.ts';
 import { seedSequences } from './seed-sequences.ts';
 import { seedTemplates } from './seed-templates.ts';
 import { seedVendors } from './seed-vendors.ts';
@@ -318,6 +319,7 @@ function seedWork(seeder: Seeder, seed: DemoSeed): void {
 export function seedDemo(db: DatabaseSync, today: string = configuredToday()): DemoSeed {
   const seeder: Seeder = { db, today, people: ensureDemoUsers(db) };
   const seed: DemoSeed = { companies: [], contacts: [], deals: [], referrals: [], loans: [] };
+  seedTeams(db, seeder.people);
   seedDirectory(seeder, seed);
   seedMemberships(seeder, seed);
   seedDeals(seeder, seed);
@@ -332,5 +334,6 @@ export function seedDemo(db: DatabaseSync, today: string = configuredToday()): D
   seedVendors(db, person(seeder, 'marcus'), bankers, today, seed.deals);
   const brokers = [11, 14, 17].map((index) => seed.contacts[index]![0]!);
   seedSequences(db, person(seeder, 'marcus'), person(seeder, 'priya'), brokers);
+  seedSpecialAssets(db, seeder.people, today, seed);
   return seed;
 }

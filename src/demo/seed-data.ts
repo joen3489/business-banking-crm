@@ -8,7 +8,7 @@ import type { Role } from '../auth/actor.ts';
 /** The demo credit union's own domain; mail on it is internal and never logged. */
 export const DEMO_STAFF_DOMAIN = 'cu-demo.test';
 
-export type DemoUserKey = 'dana' | 'marcus' | 'priya' | 'tom' | 'lena';
+export type DemoUserKey = 'dana' | 'marcus' | 'priya' | 'tom' | 'lena' | 'renee' | 'omar';
 
 export type DemoUser = { key: DemoUserKey; name: string; role: Role; email: string };
 
@@ -23,7 +23,105 @@ export const DEMO_USERS: readonly DemoUser[] = [
   user('priya', 'Priya Nair', 'banker'),
   user('tom', 'Tom Reyes', 'banker'),
   user('lena', 'Lena Hofstad', 'analyst'),
+  user('renee', 'Renee Calder', 'banker'),
+  user('omar', 'Omar Haddad', 'manager'),
 ];
+
+export type DemoTeamKey = 'business' | 'commercial' | 'sba' | 'review' | 'special';
+
+/** A team under "All teams" (or under another demo team) and the people who sit in it. */
+export type DemoTeam = {
+  key: DemoTeamKey;
+  name: string;
+  parent: DemoTeamKey | null;
+  walled: boolean;
+  members: readonly DemoUserKey[];
+};
+
+/**
+ * Business Banking holds two open teams and a review desk; Special Assets is walled. Dana stays
+ * at the root. The review desk shares with Special Assets, so Lena sees both sides.
+ */
+export const DEMO_TEAMS: readonly DemoTeam[] = [
+  { key: 'business', name: 'Business Banking', parent: null, walled: false, members: ['marcus'] },
+  {
+    key: 'commercial',
+    name: 'Commercial Team',
+    parent: 'business',
+    walled: false,
+    members: ['priya'],
+  },
+  { key: 'sba', name: 'SBA Team', parent: 'business', walled: false, members: ['tom'] },
+  { key: 'review', name: 'Portfolio Review', parent: 'business', walled: false, members: ['lena'] },
+  {
+    key: 'special',
+    name: 'Special Assets',
+    parent: null,
+    walled: true,
+    members: ['renee', 'omar'],
+  },
+];
+
+/** The one link: Portfolio Review shares with Special Assets, both ways. */
+export const DEMO_TEAM_LINK = { a: 'review', b: 'special', effect: 'share' } as const;
+
+/** Special Assets works companies Business Banking also works (indexes in `SEED_COMPANIES`). */
+export type SpecialDeal = {
+  company: number;
+  product: string;
+  thousands: number;
+  stage: 'application' | 'underwriting';
+  closeInDays: number;
+  owner: 'renee' | 'omar';
+  note: string;
+  taskTitle: string;
+};
+
+export const SPECIAL_DEALS: readonly SpecialDeal[] = [
+  {
+    company: 1,
+    product: 'term_loan',
+    thousands: 600,
+    stage: 'application',
+    closeInDays: 30,
+    owner: 'renee',
+    note: 'Covenant waiver and term-out discussed with the controller.',
+    taskTitle: 'Collect updated covenant certificate',
+  },
+  {
+    company: 3,
+    product: 'line_of_credit',
+    thousands: 250,
+    stage: 'underwriting',
+    closeInDays: 21,
+    owner: 'renee',
+    note: 'Seasonal line is past due; owner proposes a forbearance plan.',
+    taskTitle: 'Draft forbearance term sheet',
+  },
+  {
+    company: 10,
+    product: 'commercial_real_estate',
+    thousands: 1800,
+    stage: 'underwriting',
+    closeInDays: 45,
+    owner: 'omar',
+    note: 'Appraisal came in under the loan balance; reviewing options.',
+    taskTitle: 'Order updated appraisal review',
+  },
+  {
+    company: 13,
+    product: 'equipment',
+    thousands: 400,
+    stage: 'application',
+    closeInDays: 35,
+    owner: 'omar',
+    note: 'Borrower asked to restructure payments after losing a customer.',
+    taskTitle: 'Schedule site visit',
+  },
+];
+
+/** The workout loan Special Assets holds on the first of those companies. */
+export const SPECIAL_LOAN = { company: 1, loanNumber: 'SA-2001', thousands: 520, rateBps: 825 };
 
 /** A contact on a company: first name, last name, title and the role at the company. */
 export type SeedContact = readonly [first: string, last: string, title: string, role: string];

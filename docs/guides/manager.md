@@ -1,6 +1,6 @@
 # Manager guide
 
-Managers do everything bankers do (see the [banker guide](banker.md)) and also see the whole team's work. Managers can reassign owners, reopen deals, manage pipelines and shared email templates, and read every banker's activity report.
+Managers do everything bankers do (see the [banker guide](banker.md)) and also see the work of their whole line of teams. Managers can reassign owners, reopen deals, manage pipelines and shared email templates, and read every banker's activity report.
 
 Journeys:
 
@@ -11,6 +11,10 @@ Journeys:
 5. [Shared email templates](#5-shared-email-templates)
 6. [Reopen a deal](#6-reopen-a-deal)
 7. [Coach with activity reports](#7-coach-with-activity-reports)
+8. [Approve and review vendors](#8-approve-and-review-vendors)
+9. [See down your line](#9-see-down-your-line)
+8. [Approve and review vendors](#8-approve-and-review-vendors)
+9. [See down your line](#9-see-down-your-line)
 
 ## 1. See the team pipeline
 
@@ -155,3 +159,20 @@ Journeys:
 
 - Do not use stops new orders on deals; orders already placed stay on the record.
 - The Vendor categories list is edited under Settings, Choice lists.
+
+## 9. See down your line
+
+**Goal.** Know which work you can see, and why a colleague's differs from yours.
+
+**What you see.** Your home team and every team below it, even a team an admin has walled off. In other teams that are open to yours you see and work deals as a banker does. A walled team that is not below you, or a team blocked from yours, is invisible: its deals, loans, notes and tasks are missing from lists, counts, totals, search, reports and CSV downloads, and its records answer "not found".
+
+**Steps.**
+
+1. Open **Today**. **Team pipeline** and the tiles count only work you can see.
+2. On **Reports**, use the **Team** control to narrow a report to one of your teams. **Deals**, **Pipeline boards** and search list everything you can see.
+3. Reassigning an owner, reassigning another person's task, showing hidden activity and reading every banker's lists work for teams in your line. In a team outside your line you act as a banker.
+
+**Tips.**
+
+- A shared company or contact shows everyone's notes field, but its deals, loans, timeline and tasks show only your sight. Two managers can see different pictures of the same company.
+- If a deal you expect is missing, ask an admin which team it is in under **Settings**, **Teams**.

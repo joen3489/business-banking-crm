@@ -2,7 +2,7 @@
 
 A tree of **units** (root, then teams under it) decides whose work a person sees. Every user has one **home unit**; roles still come from Entra. Every row of *work* carries a `unit_id`. The shared directory (companies, contacts, memberships, referral sources, vendors, pipelines, choice lists, custom fields, templates, branches) carries none and is one directory for everyone.
 
-Today there is one unit, "All teams" (`ROOT_UNIT_ID`, `00000000-0000-4000-8000-000000000001`), holding every user and every row, with no walls. Everyone sees everything, `visibleSql` is `1 = 1`, and query plans are unchanged.
+New databases start with one unit, "All teams" (`ROOT_UNIT_ID`, `00000000-0000-4000-8000-000000000001`), holding every user and every row, with no walls. A new sign-in lands there. While nobody is walled off, everyone sees everything, `visibleSql` is `1 = 1` and query plans are unchanged. An admin builds the tree at Settings, Teams and places people in it.
 
 ## The rule
 
@@ -168,3 +168,51 @@ Commands, all admin only and audited (record types `unit`, `unit_link`, `user`):
 | `unitLink.set { unitAId, unitBId, effect }` | `share` or `block`. The two teams must differ and neither may be an ancestor of the other (400). One link per pair, stored with the lower id first. |
 | `unitLink.remove { id }` | Versioned; the row is deleted. |
 | `user.setUnit { id, unitId, moveBook }` | Target exists and is not archived; 409 when already there. The person's prospect lists, personal sequences, enrollments without a deal and open tasks with no deal or loan always move with them. Only with `moveBook` do the deals they own and loans they are officer of move too (each with its own audit row; a deal's tasks, activities, enrollments and folder follow by trigger). Declared `handsOff`. |
+
+## Where each module applies it
+
+Each module page has a Teams section with the details; this is the map.
+
+| Module | What the viewer's sight limits |
+| --- | --- |
+| [deals](deals.md) | Deal list, CSV, totals, boards, deal page and history, company and contact deal panels. |
+| [loans](loans.md) | Loan list, CSV, tiles, panels, guarantors, key dates (anniversaries stay shared). |
+| [activities](activities.md), [mail](mail.md) | Timelines, `/activities`, last contact and "not contacted" filters, link chips, upcoming meetings. |
+| [tasks](tasks.md) | Task lists, CSV, record panels, Today queues, reassignment. |
+| [directory](directory.md) | Today tiles and sections, navigation counts, search, last-contact columns. Companies, contacts and members are shared. |
+| [reports](reports.md) | Every report, its CSV, the builder and saved reports, plus a `team` control. |
+| [files](files.md), [email](email.md) | Record folders (one per team on a shared company or contact), library links, compose context. |
+| [sequences](sequences.md) | Sequences, enrollments, previews, Today counts. |
+| [prospecting](prospecting.md) | Lists, entries, CSV, panels. |
+| [vendors](vendors.md), [referral sources](referral-sources.md) | Engagements, orders, scorecards and referral metrics count only visible deals. |
+| [import](import.md), [concept intake](concept-intake.md) | System actors see every team; created work is stamped by the owner's team, else the root. |
+
+## Existence that can still be inferred
+
+Sight hides work; a few shared rules can still tell a person that something exists elsewhere. Each is accepted and says nothing about who or what:
+
+- **Loan numbers are unique across teams.** Entering a number another team uses is refused as a duplicate (409).
+- **A contact is in a sequence once.** The "Already in this sequence" skip count includes enrollments in teams the viewer cannot see.
+- **Steps stay locked while anyone is enrolled.** Editing the steps of a sequence answers 409 when people in an unseen team are enrolled; the page names no count or person.
+- **Concept intake deals are unowned.** They sit in the open root until assigned, so they are visible to everyone who sees the root and move into the new owner's team on assignment.
+- **Shared fields on shared records.** A company's or contact's notes and custom fields, memberships, owner and referral source are visible to every team. Only timeline notes are private to a team.
+- **A folder per team.** A company or contact can have one linked folder per team, so a viewer's Files panel shows only their own team's.
+- **Audit log.** Admins read all of it. A record's Changes panel shows only the record being viewed.
+
+## Guards
+
+- `test/sight-harness.ts` and the per-module `test/sight-*.test.ts` files: a viewer's pages are fetched, another team adds work, and the pages must be byte-identical.
+- The all-routes crawl, the SQL auditor (every statement on a scoped table carries a `/*sight:` marker), the command matrix (every command is classified) and the static scan (a file that names a scoped table imports `scope.ts` or is allowlisted with a reason).
+- `test/sight.test.ts` (the rule as a table) and `test/gateway-sight.test.ts` (writes by another team answer 404 with no audit row).
+
+## Demo teams
+
+`npm run demo` builds a tree through the real commands (`src/demo/seed-teams.ts`):
+
+- All teams (Dana Whitlock, admin)
+  - Business Banking (Marcus Oyelaran, manager)
+    - Commercial Team (Priya Nair) and SBA Team (Tom Reyes): open to each other.
+    - Portfolio Review (Lena Hofstad, analyst): a **share** link joins it to Special Assets.
+  - Special Assets (**walled**; Renee Calder, banker, and Omar Haddad, manager): four deals, a workout loan, notes, tasks and a prospect list on companies Business Banking also works.
+
+Priya and Tom see each other's work. Neither sees Special Assets' deals on a shared company page, in search or in reports, and Marcus does not either: the team is not below him. Renee and Omar see only their own team's work and Portfolio Review's. Lena sees both sides through the share link. Dana sees everything and can lift the wall or change the link at Settings, Teams. See [demo](demo.md).

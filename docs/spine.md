@@ -44,12 +44,12 @@ New:
 
 ## Roles
 
-- `admin`: settings, users, pipelines, imports, all records.
-- `manager`: all records, reassigns owners, sees every banker's activity reports.
-- `banker`: all companies, contacts, deals and loans; owns records; connects their own mailbox.
-- `analyst`: reads all records, works tasks and needs lists, cannot change owners or close deals.
+- `admin`: settings, users, teams, pipelines, imports; sees every team's work.
+- `manager`: sees the work of their own team and every team below it, even a walled one; reassigns owners and sees banker activity reports for that line. In other visible teams a manager acts as a banker.
+- `banker`: owns records and works every deal, loan, task and note their team can see; connects their own mailbox.
+- `analyst`: sees what a banker sees, works tasks and needs lists, cannot change owners or close deals.
 
-In the pilot every staff role can read every relationship record. A logged email is visible to staff who can open a record it is linked to. A banker's mailbox connection, its settings and anything it skipped are visible only to that banker and admins.
+Teams decide whose work a person sees (`docs/teams.md`). Everyone starts in the open top team "All teams" and sees all work; an admin places people in teams and can wall a team off. Companies, contacts, memberships, referral sources and vendors stay one shared directory for every role. A banker's mailbox connection, its settings and anything it skipped are visible only to that banker and admins, in every team. A logged email is visible to staff who can open a record it is linked to and whose team can see it, and to the banker whose own mailbox holds it.
 
 ## Data model
 

@@ -11,7 +11,8 @@ Journeys:
 5. [Imports with a dry run](#5-imports-with-a-dry-run)
 6. [Feature switches](#6-feature-switches)
 7. [Health and appearance](#7-health-and-appearance)
-8. [What admins cannot do](#8-what-admins-cannot-do)
+8. [Teams](#8-teams)
+9. [What admins cannot do](#9-what-admins-cannot-do)
 
 ## 1. Users and roles
 
@@ -149,7 +150,26 @@ To check the state of mail logging, open **Outlook connections** at `/admin/outl
 - `https://<your CRM address>/healthz` shows whether the CRM is well: `ok`, whether the database answers, whether every migration has run, the time of the last mail sync and the version. It answers 503 when something is wrong. IT's monitor polls it (see [self-hosting](../self-hosting.md), section 10); when you are asked "is the CRM up", open it.
 - Each person picks Light, Dark or System under their name menu. The choice is kept in a browser cookie, so it follows that browser, not the person's account; System follows the computer's own setting.
 
-## 8. What admins cannot do
+## 8. Teams
+
+**Goal.** Decide whose work each person sees. Everyone starts in the top team "All teams" and sees all work, so nothing changes until you act.
+
+**Steps.**
+
+1. Open **Settings**, **Teams**. The page lists every team in order, with its people and a **Walled** or **Archived** tag.
+2. To add a team, use **Add a team beneath** on its parent. Rename, move or archive a team from its row. Teams nest up to six levels. A team can be archived once it has no active people and no active sub-teams.
+3. To place a person, open **Settings**, **Users**, choose a team in their row and click **Set team**. Their prospect lists, personal sequences and open tasks with no deal move with them. Tick **Move the deals and loans they own** to hand over their book too; otherwise their deals stay with the team.
+4. To wall a team off, tick its wall box. A walled team stops seeing everyone else's work, and everyone else stops seeing it. Managers above the team still see it.
+5. To reopen one pair of teams, make a **share** link between them. To keep two open teams apart, make a **block** link. Saving a pair that already has a link changes its effect; remove a link with its button.
+
+**Tips.**
+
+- Companies, contacts, members, referral sources and vendors stay one shared directory. Only work (deals, loans, notes, tasks, lists, sequences, folders) is hidden.
+- Reassigning a deal to someone in another team moves the deal, its tasks, notes and folder to that team, and the previous team no longer sees it.
+- A link cannot join a team to its own parent or sub-team, and it does not reach through another wall.
+- Admins always see every team's work, and a record in a team someone cannot see answers "not found".
+
+## 9. What admins cannot do
 
 - Read another banker's mail, subjects, skipped mail or exclusions. Admins see connection status only.
 - Connect or use another person's Outlook. Each banker connects their own.

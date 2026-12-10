@@ -191,10 +191,10 @@ test('the seed runs on a fresh database and fills every commercial stage', () =>
   seedDemo(db, '2026-12-10');
   assert.equal(count(db, 'companies'), 33);
   assert.equal(count(db, 'contacts'), 58);
-  assert.equal(count(db, 'prospect_lists'), 4);
-  assert.equal(count(db, 'prospect_entries'), 13);
-  assert.equal(count(db, 'deals'), 30);
-  assert.equal(count(db, 'loans'), 17);
+  assert.equal(count(db, 'prospect_lists'), 5);
+  assert.equal(count(db, 'prospect_entries'), 17);
+  assert.equal(count(db, 'deals'), 34);
+  assert.equal(count(db, 'loans'), 18);
   assert.ok(count(db, 'saved_reports') >= 2);
   const stages = db
     .prepare(
@@ -217,4 +217,39 @@ test('the seed runs on a fresh database and fills every commercial stage', () =>
     .prepare("SELECT count(*) AS n FROM tasks WHERE status = 'open' AND due_on < '2026-12-10'")
     .get() as { n: number };
   assert.ok(overdue.n >= 2);
+});
+
+test('the teams walkthrough: open teams see each other, Special Assets is walled', async () => {
+  const harness = await start();
+  try {
+    seedDemo(harness.db, '2026-12-10');
+    const special = harness.db
+      .prepare(
+        `SELECT d.id FROM deals d JOIN units u ON u.id = d.unit_id WHERE u.name = 'Special Assets'`,
+      )
+      .all() as { id: string }[];
+    const tomsDeal = harness.db
+      .prepare('SELECT d.id FROM deals d JOIN users o ON o.id = d.owner_id WHERE o.email = ?')
+      .get(userEmail('tom')) as { id: string };
+    assert.equal(special.length, 4);
+    const status = async (key: string, id: string) =>
+      (await get(harness, await signInAs(harness, userEmail(key)), `/deals/${id}`)).status;
+    assert.equal(await status('priya', tomsDeal.id), 200);
+    for (const key of ['priya', 'tom', 'marcus']) {
+      assert.equal(await status(key, special[0]!.id), 404);
+    }
+    for (const key of ['renee', 'omar', 'dana', 'lena']) {
+      assert.equal(await status(key, special[0]!.id), 200);
+    }
+    assert.equal(await status('renee', tomsDeal.id), 404);
+    const priya = await signInAs(harness, userEmail('priya'));
+    const list = await (await get(harness, priya, '/deals')).text();
+    assert.ok(special.every((row) => !list.includes(row.id)));
+    const renee = await signInAs(harness, userEmail('renee'));
+    const own = await (await get(harness, renee, '/deals')).text();
+    assert.ok(special.every((row) => own.includes(row.id)));
+  } finally {
+    harness.server.close();
+    setDemoBanner(false);
+  }
 });
