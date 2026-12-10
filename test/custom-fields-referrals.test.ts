@@ -230,7 +230,7 @@ test('the referral custom fields migration keeps rows and every other constraint
   try {
     const source = join(import.meta.dirname, '../src/db/migrations');
     const files = readdirSync(source).sort();
-    const target = files.findIndex((file) => file.startsWith('0025_'));
+    const target = files.findIndex((file) => file.endsWith('_custom_fields_referrals.sql'));
     for (const file of files.slice(0, target)) {
       cpSync(join(source, file), join(dir, file));
     }
