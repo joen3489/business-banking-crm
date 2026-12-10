@@ -9,14 +9,14 @@ The CRM is built in house and runs on the credit union's own server. It needs no
 | Area | Demo mode (`npm run demo`) | Production |
 | --- | --- | --- |
 | Where it runs | A laptop or test server, port 3000 | An internal VM behind the credit union's web proxy, with HTTPS ([self-hosting](self-hosting.md)) |
-| Sign-in | Pick one of five sample users | Microsoft Entra ID single sign-on with the staff member's own account; roles come from Entra groups ([auth](auth.md)) |
+| Sign-in | Pick one of seven sample users | Microsoft Entra ID single sign-on with the staff member's own account; roles come from Entra groups ([auth](auth.md)) |
 | Data | Fictional companies, contacts, deals, loans, mail and meetings; the database is rebuilt on every start | Real records imported from today's spreadsheets and HubSpot exports ([import](import.md)); never rebuilt |
 | Outlook mail logging | Built-in fictional mailboxes | Each banker connects their own mailbox (Mail.Read) |
 | OneDrive files | A fictional in-memory OneDrive | The banker's own OneDrive, turned on with `CRM_MS_FILES=1` after Files.ReadWrite is approved |
 | Team library | A fictional library with Marketing and Collateral folders | The shared SharePoint library an admin pastes in Settings, read with each person's own permissions once Sites.Selected (or Files.ReadWrite.All, set with `CRM_MS_LIBRARY_SCOPE`) is approved and `CRM_MS_LIBRARY=1` is set; an admin finds the site by name in Settings |
 | Calendar | Fictional meetings | The banker's calendar, turned on with `CRM_MS_CALENDAR=1` after Calendars.Read is approved |
 | Sending email and sequences | Sends go to a fictional outbox and never leave the machine | Sent from the banker's own mailbox, turned on with `CRM_MS_SEND=1` after Mail.Send is approved |
-| Backups | None (data is throwaway) | Nightly checked backups to a file share, 14 daily and 8 weekly copies, plus a quarterly restore drill |
+| Backups | None (data is throwaway) | Nightly checked backups to a file share, 14 daily and 8 weekly copies, plus a monthly restore drill |
 | Safeguards | Green "Demo: fictional test data" bar on every page; demo mode refuses to start in production or alongside real Microsoft credentials | Production settings refuse local and demo sign-in |
 
 The two modes run the same code. Demo mode only swaps sign-in and the Microsoft connection for built-in test versions.
@@ -59,7 +59,7 @@ This is a planning estimate in weeks from the sponsor's go-ahead. Approvals usua
 | 7–11 | Pilot | 3 to 5 bankers and one manager use the CRM daily with mail logging; one 60-minute training session using the [user guides](guides/getting-started.md); weekly feedback; fixes shipped weekly | Pilot exit criteria below are met |
 | 9–14 | Feature switch-on | As each permission is approved, turn on files, then calendar, then sending and sequences, one at a time, each for the pilot group first | Each feature has run for two weeks in the pilot with no data or privacy issue |
 | 12–16 | Rollout | Remaining commercial bankers trained and connected; old spreadsheets frozen as read-only; HubSpot or spreadsheet use stops for pipeline tracking | Whole team on the CRM; product owner signs off |
-| 16+ | Run | Monthly upgrade window; quarterly restore drill; quarterly access review of roles and Entra groups; new fields and lists by admins, not developers | Ongoing |
+| 16+ | Run | Monthly upgrade window; monthly restore drill; quarterly access review of roles and Entra groups; new fields and lists by admins, not developers | Ongoing |
 
 ### Pilot exit criteria
 
@@ -89,9 +89,9 @@ This is a planning estimate in weeks from the sponsor's go-ahead. Approvals usua
 | Logged mail holds sensitive member data | Mail with account, routing or Social Security numbers, private mail, and mail with no matching contact are never stored; bankers can exclude addresses and mark mail "CRM private" |
 | Files hold sensitive data | The CRM never stores file contents; files stay in OneDrive, and every listing uses the viewer's own Microsoft permissions |
 | Sequences email someone who replied | Sequences stop on reply or a booked meeting before the next step, respect sending hours and daily limits, and never send twice on a retry |
-| Data loss | Nightly checked backups with rotation, quarterly restore drills, and the database is a single file that is easy to copy |
+| Data loss | Nightly checked backups with rotation, monthly restore drills, and the database is a single file that is easy to copy |
 | Staff turnover | Deal folders stay in OneDrive under the credit union's retention; team material lives in a shared library; records keep their history |
-| Dependence on the people who built it | Plain TypeScript with no framework, about 500 tests, one doc per module, and admin settings for routine changes |
+| Dependence on the people who built it | Plain TypeScript with no framework, about 930 tests, one doc per module, and admin settings for routine changes |
 | Adoption | A small pilot first, a short training session, Today as the daily starting page, and automatic logging so bankers type less than they do today |
 
 ## Costs
