@@ -241,7 +241,7 @@ Every activity from every record is listed at `/activities`, newest first, with 
 **Steps.**
 
 1. After you win a deal, click **Book a loan** in the deal's Loans section. The borrower, product and original amount are filled in; enter the loan number and terms and save.
-2. Open **Loans** to see every loan with balance, rate, maturity, officer and status. Filter by status, product, officer or maturing within 30 to 365 days. Click a loan for its page: update the balance, add guarantors, or close it as paid off or charged off.
+2. Open **Loans** to see every loan with balance, rate, maturity, officer and status. Filter by status, product, officer or maturing within 30 to 365 days. Filter **Borrower: Not linked** finds loans imported before their company existed; open one and use **Link borrower company**. Click a loan for its page: update the balance, add guarantors, or close it as paid off or charged off.
 3. Open **Key dates** for upcoming loan maturities, annual reviews and membership anniversaries. Choose the Window (30 to 180 days), the Kind and Responsible (Mine). Overdue dates come first.
 4. Today shows your next 30 days of key dates.
 

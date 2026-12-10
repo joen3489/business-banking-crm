@@ -101,7 +101,7 @@ function resolveLinks(db: DatabaseSync, input: Links): Links {
     links.companyId ??= deal.company_id;
   }
   if (links.loanId) {
-    const loan = requireRow<Row & { borrower_company_id: string }>(
+    const loan = requireRow<Row & { borrower_company_id: string | null }>(
       db,
       'loans',
       links.loanId,

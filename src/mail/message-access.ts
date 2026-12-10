@@ -23,14 +23,15 @@ export function mayViewStoredMessage(db: DatabaseSync, actor: Actor, activityId:
   return actor.role === 'admin' || ownsLoggedEmail(db, actor.id, activityId);
 }
 
-type OwnerColumn = { table: string; column: string };
+type OwnerColumn = { table: string; column: string; owner: string };
 const OWNED: OwnerColumn[] = [
-  { table: 'companies', column: 'company_id' },
-  { table: 'contacts', column: 'contact_id' },
-  { table: 'deals', column: 'deal_id' },
+  { table: 'companies', column: 'company_id', owner: 'owner_id' },
+  { table: 'contacts', column: 'contact_id', owner: 'owner_id' },
+  { table: 'deals', column: 'deal_id', owner: 'owner_id' },
+  { table: 'loans', column: 'loan_id', owner: 'officer_id' },
 ];
 
-/** Whether the actor is the owner of the record a link points at. Loans have no owner. */
+/** Whether the actor is the owner of the record a link points at. A loan's owner is its loan officer. */
 export function ownsLinkedRecord(
   db: DatabaseSync,
   actorId: string,
@@ -41,7 +42,7 @@ export function ownsLinkedRecord(
     return false;
   }
   const row = db
-    .prepare(`SELECT 1 FROM ${owned.table} WHERE id = ? AND owner_id = ?`)
+    .prepare(`SELECT 1 FROM ${owned.table} WHERE id = ? AND ${owned.owner} = ?`)
     .get(link[owned.column], actorId);
   return row !== undefined;
 }

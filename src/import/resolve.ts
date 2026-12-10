@@ -225,20 +225,38 @@ function lostOutcome(db: DatabaseSync, stageKind: string, values: Values): Value
 const OPEN_LOAN = ['pending', 'booked'];
 const CLOSED_LOAN = ['paid_off', 'charged_off'];
 
-function loanBorrower(db: DatabaseSync, values: Values): string {
+/** The borrower company, or null with a warning: a loan may wait for its borrower, never a guess. */
+function loanBorrower(db: DatabaseSync, values: Values, warnings: string[]): string | null {
   if (typeof values.borrowerMemberNumber === 'string') {
     const row = db
       .prepare('SELECT company_id FROM memberships WHERE member_number = ?')
       .get(values.borrowerMemberNumber) as { company_id: string | null } | undefined;
-    if (!row?.company_id) {
-      throw new CellError(`Member number ${values.borrowerMemberNumber} is not a company member`);
+    if (row?.company_id) {
+      return row.company_id;
     }
-    return row.company_id;
+    if (typeof values.borrowerName !== 'string') {
+      warnings.push(
+        `Member number ${values.borrowerMemberNumber} is not a company member; borrower left unlinked`,
+      );
+      return null;
+    }
   }
   if (typeof values.borrowerName !== 'string') {
     throw new CellError('Missing borrower_member_number or borrower_name');
   }
-  return onlyNamed(db, 'companies', values.borrowerName);
+  const found = ids(
+    db
+      .prepare('SELECT id FROM companies WHERE name_normalized = ?')
+      .all(normalizeName(values.borrowerName)),
+  );
+  if (found.length === 1) {
+    return found[0] ?? null;
+  }
+  const problem = found.length ? 'more than one company has that name' : 'no company has that name';
+  warnings.push(
+    `Borrower "${values.borrowerName}": ${problem}; loan imported with the borrower not linked`,
+  );
+  return null;
 }
 
 function loanData(context: ResolveContext, values: Values, key: string): Resolved {
@@ -256,7 +274,7 @@ function loanData(context: ResolveContext, values: Values, key: string): Resolve
   return {
     data: {
       loanNumber: key,
-      borrowerCompanyId: loanBorrower(db, values),
+      borrowerCompanyId: loanBorrower(db, values, warnings),
       originalAmountCents: values.originalAmountCents,
       balanceCents: values.balanceCents,
       balanceAsOf: today,

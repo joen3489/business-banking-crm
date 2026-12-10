@@ -36,16 +36,16 @@ function loanDates(context: ReportContext): LoanDates[] {
   }
   return db
     .prepare(
-      `SELECT l.id, l.loan_number, c.legal_name AS borrower, l.maturity_on, l.next_review_on,
+      `SELECT l.id, l.loan_number, coalesce(c.legal_name, 'Borrower not linked') AS borrower, l.maturity_on, l.next_review_on,
               coalesce(l.current_balance_cents, 0) AS balance_cents, l.officer_id,
               u.display_name AS officer, b.name AS branch
        FROM loans l
-       JOIN companies c ON c.id = l.borrower_company_id
+       LEFT JOIN companies c ON c.id = l.borrower_company_id
        LEFT JOIN users u ON u.id = l.officer_id
        LEFT JOIN branches b ON b.id = coalesce(c.branch_id, u.branch_id)
        WHERE ${where.join(' AND ')}
          AND (l.maturity_on <= ? OR l.next_review_on <= ?)
-       ORDER BY c.legal_name COLLATE NOCASE, l.id`,
+       ORDER BY coalesce(c.legal_name, '') COLLATE NOCASE, l.id`,
     )
     .all(...params, end, end) as LoanDates[];
 }

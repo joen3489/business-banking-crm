@@ -140,7 +140,7 @@ const CONTACTS: BuilderObject = {
 const LOANS: BuilderObject = {
   key: 'loans',
   label: 'Loans',
-  from: `loans l JOIN companies c ON c.id = l.borrower_company_id LEFT JOIN deals d ON d.id = l.deal_id
+  from: `loans l LEFT JOIN companies c ON c.id = l.borrower_company_id LEFT JOIN deals d ON d.id = l.deal_id
     LEFT JOIN referral_sources r ON r.id = d.referral_source_id LEFT JOIN users ou ON ou.id = l.officer_id`,
   idSql: 'l.id',
   link: { path: loanPath, nameField: 'loan_number' },

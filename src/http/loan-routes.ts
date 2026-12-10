@@ -85,7 +85,10 @@ export const loanRoutes: Route[] = [
     access: 'writer',
     handler: async (context) => {
       const dealId = context.params.dealId ?? '';
-      const booked = await runForm(context, 'loan.bookFromDeal', TERM_SPEC, { dealId });
+      const booked = await runForm(context, 'loan.bookFromDeal', TERM_SPEC, {
+        dealId,
+        ...(await customCreateInput(context, 'loan')),
+      });
       return redirect(loanPath(booked.id));
     },
   },
@@ -117,6 +120,12 @@ export const loanRoutes: Route[] = [
       currentBalanceCents: 'dollars',
       balanceAsOf: 'text',
     }),
+  },
+  {
+    method: 'POST',
+    pattern: '/loans/:id/link-borrower',
+    access: 'writer',
+    handler: loanAction('loan.linkBorrower', { borrowerCompanyId: 'text' }),
   },
   {
     method: 'POST',

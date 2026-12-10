@@ -25,6 +25,7 @@ import {
 import type { Row, Value } from './shared.ts';
 
 type LoanRow = Row & {
+  borrower_company_id: string | null;
   status: string;
   originated_on: string | null;
   maturity_on: string | null;
@@ -105,7 +106,7 @@ function checkTerms(db: DatabaseSync, terms: Terms, ownId: string | null): void 
 }
 
 type NewLoan = Terms & {
-  borrowerCompanyId: string;
+  borrowerCompanyId: string | null;
   dealId: string | null;
   product: string;
   originalAmountCents: number;
@@ -135,7 +136,7 @@ function insertLoan(
 export const loanCreate = defineCommand({
   schema: z.strictObject({
     ...termFields,
-    borrowerCompanyId: idField,
+    borrowerCompanyId: optionalId,
     dealId: optionalId,
     product: vocabField(PRODUCTS),
     originalAmountCents: nonNegativeCents,
@@ -162,7 +163,12 @@ type DealRow = {
 
 /** A won deal becomes a loan: the deal's company, product and closed amount are copied. */
 export const loanBookFromDeal = defineCommand({
-  schema: z.strictObject({ ...termFields, dealId: idField, status: openStatus }),
+  schema: z.strictObject({
+    ...termFields,
+    dealId: idField,
+    status: openStatus,
+    custom: customOnCreate,
+  }),
   roles: WRITERS,
   handler: (context) => {
     const { db, input } = context;
@@ -173,12 +179,29 @@ export const loanBookFromDeal = defineCommand({
     if (deal.closed_amount_cents === null) {
       throw new AppError(409, 'The deal has no closed amount to book.');
     }
-    return insertLoan(context, {
+    const created = insertLoan(context, {
       ...input,
       borrowerCompanyId: deal.company_id,
       product: deal.product,
       originalAmountCents: deal.closed_amount_cents,
     });
+    return withCustomValues(db, created, 'loan', input.custom, context.now);
+  },
+});
+
+/** Links the borrower company of a loan that has none. */
+export const loanLinkBorrower = defineCommand({
+  schema: z.strictObject({ id: idField, borrowerCompanyId: idField }),
+  roles: WRITERS,
+  currentVersion: versionOf('loans'),
+  handler: ({ db, input, now }) => {
+    const before = requireRow<LoanRow>(db, 'loans', input.id, 'Loan');
+    if (before.borrower_company_id !== null) {
+      throw new AppError(409, 'This loan already has a borrower company.');
+    }
+    requireExisting(db, 'companies', input.borrowerCompanyId, 'Borrower company');
+    updateRow(db, 'loans', input.id, now, { borrower_company_id: input.borrowerCompanyId });
+    return reload(db, 'loans', 'loan', input.id, before);
   },
 });
 
@@ -308,6 +331,7 @@ export const loanCommands: CommandRegistry = {
   'loan.updateBalance': loanUpdateBalance,
   'loan.close': loanClose,
   'loan.bookFromDeal': loanBookFromDeal,
+  'loan.linkBorrower': loanLinkBorrower,
   'loanGuarantor.add': loanGuarantorAdd,
   'loanGuarantor.remove': loanGuarantorRemove,
 };

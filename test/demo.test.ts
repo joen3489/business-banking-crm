@@ -194,7 +194,7 @@ test('the seed runs on a fresh database and fills every commercial stage', () =>
   assert.equal(count(db, 'prospect_lists'), 4);
   assert.equal(count(db, 'prospect_entries'), 13);
   assert.equal(count(db, 'deals'), 30);
-  assert.equal(count(db, 'loans'), 15);
+  assert.equal(count(db, 'loans'), 17);
   assert.ok(count(db, 'saved_reports') >= 2);
   const stages = db
     .prepare(

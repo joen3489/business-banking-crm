@@ -6,7 +6,7 @@ import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath, loanPath } from '../paths.ts';
 import { card } from './layout-widgets.ts';
-import { outstanding, statusPill } from './loan-list.ts';
+import { outstanding, statusPill, unlinkedPill } from './loan-list.ts';
 import type { LoanListRow } from './loan-list.ts';
 import { emptyRow, longDate } from './record-layout.ts';
 import { table } from './widgets.ts';
@@ -19,17 +19,21 @@ function loansWhere(db: DatabaseSync, where: string, id: string): LoanListRow[] 
       `SELECT l.id, l.loan_number, l.borrower_company_id, c.legal_name, l.product,
               l.original_amount_cents, l.current_balance_cents, l.balance_as_of, l.rate_bps,
               l.maturity_on, l.status, NULL AS officer_name
-       FROM loans l JOIN companies c ON c.id = l.borrower_company_id
+       FROM loans l LEFT JOIN companies c ON c.id = l.borrower_company_id
        WHERE ${where}
        ORDER BY l.closed_on IS NOT NULL, l.maturity_on IS NULL, l.maturity_on, l.id`,
     )
     .all(id) as LoanListRow[];
 }
 
+function borrowerLink(loan: LoanListRow): SafeHtml {
+  return loan.borrower_company_id === null
+    ? unlinkedPill()
+    : html`<a href="${companyPath(loan.borrower_company_id)}">${loan.legal_name}</a>`;
+}
+
 function panelRow(loan: LoanListRow, showBorrower: boolean): SafeHtml {
-  const borrower = showBorrower
-    ? html`<td><a href="${companyPath(loan.borrower_company_id)}">${loan.legal_name}</a></td>`
-    : '';
+  const borrower = showBorrower ? html`<td>${borrowerLink(loan)}</td>` : '';
   return html`<tr>
     <td><a href="${loanPath(loan.id)}">${loan.loan_number ?? 'No number'}</a></td>
     ${borrower}

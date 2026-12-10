@@ -8,7 +8,7 @@ import type { SafeHtml } from '../html.ts';
 import { companyPath, dealPath, loanPath } from '../paths.ts';
 import { loanFormFields } from './loan-forms.ts';
 import type { LoanFormValues } from './loan-forms.ts';
-import { statusPill } from './loan-list.ts';
+import { statusPill, unlinkedPill } from './loan-list.ts';
 import { card } from './layout-widgets.ts';
 import { customDetailsCard } from './custom-details.ts';
 import { loanPanels } from './panels.ts';
@@ -21,13 +21,13 @@ import {
   recordHeader,
   summaryList,
 } from './record-layout.ts';
-import { dateField, moneyField, postForm, selectField } from './widgets.ts';
+import { companyOptions, dateField, moneyField, postForm, selectField } from './widgets.ts';
 import { guarantorsCard } from './loan-guarantors.ts';
 
 export type LoanRecord = LoanFormValues & {
   id: string;
-  borrower_company_id: string;
-  legal_name: string;
+  borrower_company_id: string | null;
+  legal_name: string | null;
   deal_id: string | null;
   deal_name: string | null;
   current_balance_cents: number | null;
@@ -43,7 +43,7 @@ function loadLoan(db: DatabaseSync, id: string): LoanRecord {
     .prepare(
       `SELECT l.*, c.legal_name, d.name AS deal_name, u.display_name AS officer_name
        FROM loans l
-       JOIN companies c ON c.id = l.borrower_company_id
+       LEFT JOIN companies c ON c.id = l.borrower_company_id
        LEFT JOIN deals d ON d.id = l.deal_id
        LEFT JOIN users u ON u.id = l.officer_id
        WHERE l.id = ?`,
@@ -124,6 +124,30 @@ function closeCard(loan: LoanRecord, today: string): SafeHtml {
   return addDetails({ id: 'close', summary: 'Close this loan', formAction: action, body: form });
 }
 
+function borrowerLink(loan: LoanRecord): SafeHtml {
+  return loan.borrower_company_id === null
+    ? unlinkedPill()
+    : html`<a href="${companyPath(loan.borrower_company_id)}">${loan.legal_name}</a>`;
+}
+
+/** The action that gives a borrower-less loan its company; the picker never creates one. */
+function linkBorrowerCard(db: DatabaseSync, loan: LoanRecord): SafeHtml {
+  const action = loanPath(loan.id, '/link-borrower');
+  const picker = selectField(
+    'Borrower company',
+    'borrowerCompanyId',
+    companyOptions(db),
+    '',
+    'Choose a company',
+  );
+  return addDetails({
+    id: 'link-borrower',
+    summary: 'Link borrower company',
+    formAction: action,
+    body: postForm(action, 'Link borrower company', [picker], loan.version),
+  });
+}
+
 function sidePanel(db: DatabaseSync, loan: LoanRecord, writable: boolean): SafeHtml {
   const action = loanPath(loan.id, '/edit');
   const edit =
@@ -135,12 +159,14 @@ function sidePanel(db: DatabaseSync, loan: LoanRecord, writable: boolean): SafeH
           body: postForm(action, 'Save loan', loanFormFields(db, loan, '', false), loan.version),
         })
       : '';
+  const link = writable && loan.borrower_company_id === null ? linkBorrowerCard(db, loan) : '';
   const deal = loan.deal_id
     ? html`<p>Booked from <a href="${dealPath(loan.deal_id)}">${loan.deal_name}</a></p>`
     : '';
   return panel(
     html`<h2>Details</h2>
-      <p>Borrower: <a href="${companyPath(loan.borrower_company_id)}">${loan.legal_name}</a></p>
+      <p>Borrower: ${borrowerLink(loan)}</p>
+      ${link}
       <p>Officer: ${loan.officer_name ?? 'Unassigned'}</p>
       ${deal} ${edit}`,
   );
@@ -154,7 +180,9 @@ export function loanRecordPage(
   writable: boolean,
 ): SafeHtml {
   const loan = loadLoan(db, id);
-  const title = loan.loan_number ? `Loan ${loan.loan_number}` : `Loan for ${loan.legal_name}`;
+  const title = loan.loan_number
+    ? `Loan ${loan.loan_number}`
+    : `Loan for ${loan.legal_name ?? 'an unlinked borrower'}`;
   const open = loan.closed_on === null;
   const forms = writable && open ? [balanceCard(loan, today), closeCard(loan, today)] : [];
   const main = [
@@ -168,7 +196,7 @@ export function loanRecordPage(
     html`${recordHeader({
       collection: { label: 'Loans', href: '/loans' },
       title,
-      subtitle: html`<a href="${companyPath(loan.borrower_company_id)}">${loan.legal_name}</a>`,
+      subtitle: borrowerLink(loan),
       badge: statusPill(loan.status),
       symbol: 'bank',
     })}

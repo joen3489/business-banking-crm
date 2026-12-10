@@ -39,8 +39,8 @@ const SOURCES: Record<CustomObject, Source> = {
     path: dealPath,
   },
   loan: {
-    from: 'loans t JOIN companies c ON c.id = t.borrower_company_id',
-    name: "coalesce(t.loan_number || ' ', '') || c.legal_name",
+    from: 'loans t LEFT JOIN companies c ON c.id = t.borrower_company_id',
+    name: "coalesce(t.loan_number || ' ', '') || coalesce(c.legal_name, 'Borrower not linked')",
     ownerColumn: 't.officer_id',
     open: "t.status IN ('pending', 'booked')",
     path: loanPath,

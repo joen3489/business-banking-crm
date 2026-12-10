@@ -28,7 +28,7 @@ Every page carries a fixed "Demo: fictional test data" strip.
 
 - 25 companies and 50 contacts with made-up names; email domains end in `.test`.
 - 30 deals across every stage of the commercial pipeline (plus two SBA deals), four won and three lost with member-outcome reasons.
-- 15 loans with maturity and review dates, 14 memberships, 6 referral sources, open and overdue tasks per banker, logged calls, meetings and notes, and two saved reports.
+- 17 loans with maturity and review dates (two not yet linked to a borrower company), 14 memberships, 6 referral sources, open and overdue tasks per banker, logged calls, meetings and notes, and two saved reports.
 - The data is in `src/demo/seed-data.ts` and `src/demo/seed-data-work.ts`; `src/demo/seed.ts` applies it.
 
 ## Demo Microsoft provider

@@ -33,8 +33,8 @@ import type { RouteResult } from '../router.ts';
 export type LoanListRow = {
   id: string;
   loan_number: string | null;
-  borrower_company_id: string;
-  legal_name: string;
+  borrower_company_id: string | null;
+  legal_name: string | null;
   product: string;
   original_amount_cents: number;
   current_balance_cents: number | null;
@@ -56,11 +56,16 @@ export function statusPill(status: string): SafeHtml {
   return pill(words(status), STATUS_TONES[status] ?? 'neutral');
 }
 
+export function unlinkedPill(): SafeHtml {
+  return pill('Borrower not linked', 'warn');
+}
+
 export type LoanFilters = {
   status: string;
   product: string;
   officer: string;
   maturingWithin: number | null;
+  unlinked: boolean;
 };
 
 const STATUS_FILTERS: Option[] = [
@@ -82,6 +87,7 @@ export function loanFilters(params: URLSearchParams): LoanFilters {
     product: params.get('product') ?? '',
     officer: params.get('officer') ?? '',
     maturingWithin: MATURITY_WINDOWS.includes(within) ? within : null,
+    unlinked: params.get('borrower') === 'unlinked',
   };
 }
 
@@ -101,6 +107,9 @@ function whereClause(filters: LoanFilters, actor: Actor, today: string) {
   if (filters.officer) {
     clauses.push('l.officer_id = ?');
     params.push(filters.officer === 'mine' ? actor.id : filters.officer);
+  }
+  if (filters.unlinked) {
+    clauses.push('l.borrower_company_id IS NULL');
   }
   if (filters.maturingWithin !== null) {
     clauses.push('l.maturity_on BETWEEN ? AND ?');
@@ -122,7 +131,7 @@ export function listLoans(
               l.original_amount_cents, l.current_balance_cents, l.balance_as_of, l.rate_bps,
               l.maturity_on, l.status, u.display_name AS officer_name
        FROM loans l
-       JOIN companies c ON c.id = l.borrower_company_id
+       LEFT JOIN companies c ON c.id = l.borrower_company_id
        LEFT JOIN users u ON u.id = l.officer_id
        ${where.sql}
        ORDER BY l.maturity_on IS NULL, l.maturity_on, l.loan_number, l.id`,
@@ -135,12 +144,19 @@ export function outstanding(loan: LoanListRow): number {
   return loan.current_balance_cents ?? loan.original_amount_cents;
 }
 
+function borrowerCell(loan: LoanListRow): SafeHtml {
+  if (loan.borrower_company_id === null) {
+    return unlinkedPill();
+  }
+  return html`<a href="${companyPath(loan.borrower_company_id)}">${loan.legal_name}</a>`;
+}
+
 function loanRow(loan: LoanListRow, extra: string[]): SafeHtml {
   return html`<tr>
     <td>
       <a class="record-identity" href="${loanPath(loan.id)}">${loan.loan_number ?? 'No number'}</a>
     </td>
-    <td><a href="${companyPath(loan.borrower_company_id)}">${loan.legal_name}</a></td>
+    <td>${borrowerCell(loan)}</td>
     <td>${labelOf(PRODUCTS, loan.product)}</td>
     <td>${formatCents(outstanding(loan))}</td>
     <td>${loan.rate_bps === null ? '' : formatRate(loan.rate_bps)}</td>
@@ -161,6 +177,7 @@ function filterForm(db: DatabaseSync, filters: LoanFilters, params: URLSearchPar
     ${selectField('Status', 'status', STATUS_FILTERS, filters.status)}
     ${selectField('Product', 'product', vocabOptions(PRODUCTS), filters.product, 'All products')}
     ${selectField('Officer', 'officer', officerOptions(db), filters.officer, 'Everyone')}
+    ${selectField('Borrower', 'borrower', [['unlinked', 'Not linked']], filters.unlinked ? 'unlinked' : '', 'Any')}
     ${selectField('Maturing', 'maturingWithin', windows, String(filters.maturingWithin ?? ''), 'Any time')}
     ${customFilterInputs(db, 'loan', params)} ${filterActions()}
   </form>`;
@@ -248,7 +265,7 @@ export function loansCsv(db: DatabaseSync, actor: Actor, url: URL, today: string
   ];
   const rows = loans.map((loan) => [
     loan.loan_number,
-    loan.legal_name,
+    loan.legal_name ?? '',
     labelOf(PRODUCTS, loan.product),
     loan.status,
     dollars(loan.original_amount_cents),

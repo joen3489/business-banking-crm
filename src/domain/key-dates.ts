@@ -56,7 +56,7 @@ export function nextAnniversary(openedOn: string, from: string): string | null {
 type LoanDateRow = {
   id: string;
   loan_number: string | null;
-  legal_name: string;
+  legal_name: string | null;
   on: string;
   officer_id: string | null;
   officer_name: string | null;
@@ -90,7 +90,7 @@ function loanDates(
       `SELECT l.id, l.loan_number, c.legal_name, l.${column} AS "on", l.officer_id,
               u.display_name AS officer_name
        FROM loans l
-       JOIN companies c ON c.id = l.borrower_company_id
+       LEFT JOIN companies c ON c.id = l.borrower_company_id
        LEFT JOIN users u ON u.id = l.officer_id
        WHERE ${where.join(' AND ')}`,
     )
@@ -98,7 +98,7 @@ function loanDates(
   return rows.map((row) => ({
     kind,
     on: row.on,
-    title: row.legal_name,
+    title: row.legal_name ?? 'Borrower not linked',
     detail: `${row.loan_number ? `Loan ${row.loan_number}` : 'Loan'} ${detail}`,
     href: loanPath(row.id),
     ownerId: row.officer_id,

@@ -222,6 +222,29 @@ function seedLoans(seeder: Seeder, seed: DemoSeed): void {
     finish(actor, created.id, entry.thousands);
   }
   bookWonDeals(seeder, seed, () => `DL-${number++}`, finish);
+  seedUnlinkedLoans(seeder, () => `DL-${number++}`);
+}
+
+/** Two loans imported before their borrower company was in the CRM; a banker links them. */
+function seedUnlinkedLoans(seeder: Seeder, nextNumber: () => string): void {
+  const { today } = seeder;
+  const actor = person(seeder, 'priya');
+  for (const [product, thousands] of [
+    ['term_loan', 420],
+    ['line_of_credit', 750],
+  ] as const) {
+    exec(seeder, actor, 'loan.create', {
+      borrowerCompanyId: null,
+      product,
+      originalAmountCents: cents(thousands),
+      status: 'booked',
+      loanNumber: nextNumber(),
+      rateBasisPoints: 710,
+      rateType: 'fixed',
+      originatedOn: addDays(today, -200),
+      maturityOn: addDays(today, 500),
+    });
+  }
 }
 
 function bookWonDeals(

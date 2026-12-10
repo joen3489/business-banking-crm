@@ -60,8 +60,8 @@ function dealOptions(db: DatabaseSync): Option[] {
 function loanOptions(db: DatabaseSync): Option[] {
   return rows(
     db,
-    `SELECT l.id, COALESCE(l.loan_number, 'Loan ' || substr(l.id, 1, 8)) || ' (' || c.legal_name || ')' AS label
-     FROM loans l JOIN companies c ON c.id = l.borrower_company_id ORDER BY label`,
+    `SELECT l.id, COALESCE(l.loan_number, 'Loan ' || substr(l.id, 1, 8)) || coalesce(' (' || c.legal_name || ')', '') AS label
+     FROM loans l LEFT JOIN companies c ON c.id = l.borrower_company_id ORDER BY label`,
   );
 }
 

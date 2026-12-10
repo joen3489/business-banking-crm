@@ -39,11 +39,10 @@ function bookForm(db: DatabaseSync, actor: Actor, deal: DealRow): SafeHtml {
     { label: 'Product', value: labelOf(PRODUCTS, deal.product) },
     { label: 'Original amount', value: money(deal.closed_amount_cents) },
   ]);
-  const form = postForm(
-    `/loans/book/${encodeURIComponent(deal.id)}`,
-    'Book loan',
-    termFields(db, {}, actor.id),
-  );
+  const form = postForm(`/loans/book/${encodeURIComponent(deal.id)}`, 'Book loan', [
+    ...termFields(db, {}, actor.id),
+    ...newRecordInputs(db, 'loan'),
+  ]);
   const links = html`<p>
     <a href="${dealPath(deal.id)}">Back to the deal</a> ·
     <a href="${companyPath(deal.company_id)}">${deal.legal_name}</a>
