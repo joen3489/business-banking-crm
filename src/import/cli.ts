@@ -3,9 +3,11 @@ import { openDatabase } from '../db/connection.ts';
 import { migrate } from '../db/migrate.ts';
 import { KINDS, SYSTEMS } from './mappings.ts';
 import type { Kind, System } from './mappings.ts';
+import { runProspectImport } from './prospects.ts';
 import { runImport } from './run.ts';
 
 const USAGE = `Usage: npm run import -- --system hubspot|core --kind companies|contacts|memberships|deals|loans --file <path> [--commit] [--overwrite-crm-edits] [--actor <user id or entra oid>]
+       npm run import -- prospects <list name> <path> --as <owner email> --actor <admin> [--commit]
 Without --commit this is a dry run: it records a batch and a report under data/imports and changes nothing else.`;
 
 function oneOf<Value extends string>(
@@ -19,9 +21,36 @@ function oneOf<Value extends string>(
   return value as Value;
 }
 
+function prospects(positionals: string[], values: Record<string, string | boolean | undefined>) {
+  const [, listName, file] = positionals;
+  if (!listName || !file || typeof values.as !== 'string' || typeof values.actor !== 'string') {
+    throw new Error('prospects needs a list name, a file, --as and --actor');
+  }
+  const db = openDatabase(process.env.CRM_DB_PATH ?? 'data/crm.db');
+  migrate(db);
+  const commit = values.commit === true;
+  const result = runProspectImport(db, {
+    listName,
+    file,
+    commit,
+    actor: values.actor,
+    asEmail: values.as,
+  });
+  console.log(
+    JSON.stringify(
+      { batchId: result.batchId, report: result.reportPath, ...result.summary },
+      null,
+      2,
+    ),
+  );
+  return result.summary.errors.length ? 1 : 0;
+}
+
 function main(): number {
-  const { values } = parseArgs({
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
     options: {
+      as: { type: 'string' },
       system: { type: 'string' },
       kind: { type: 'string' },
       file: { type: 'string' },
@@ -30,6 +59,9 @@ function main(): number {
       'overwrite-crm-edits': { type: 'boolean', default: false },
     },
   });
+  if (positionals[0] === 'prospects') {
+    return prospects(positionals, values);
+  }
   const system: System = oneOf('system', values.system, SYSTEMS);
   const kind: Kind = oneOf('kind', values.kind, KINDS);
   if (!values.file || !values.actor) {

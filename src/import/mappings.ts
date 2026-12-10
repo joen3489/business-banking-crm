@@ -127,6 +127,8 @@ export const MAPPINGS: Record<Kind, Mapping> = {
       { header: 'Deal owner email', field: 'ownerEmail', parse: text },
       { header: 'Product', field: 'productText', parse: text },
       { header: 'Closed lost reason', field: 'lostReasonText', parse: text },
+      { header: 'Contact association labels', field: 'contactLabels', parse: list },
+      { header: 'Referral source', field: 'referralSourceText', parse: text },
     ],
   },
   memberships: {

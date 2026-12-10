@@ -1,18 +1,24 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { LOST_REASONS, PRODUCTS } from '../domain/vocab.ts';
+import { DEAL_ROLES, LOST_REASONS, PRODUCTS } from '../domain/vocab.ts';
 import { MAPPINGS, CellError, mapRow } from './mappings.ts';
 import type { Kind } from './mappings.ts';
 import { activeChoices } from '../domain/choices.ts';
 import type { Vocabulary } from '../domain/vocab.ts';
 
-export type MappingKind = 'lost_reason' | 'product' | 'owner';
+export type MappingKind = 'lost_reason' | 'product' | 'owner' | 'contact_role';
 
-export const MAPPING_KINDS: readonly MappingKind[] = ['lost_reason', 'product', 'owner'];
+export const MAPPING_KINDS: readonly MappingKind[] = [
+  'lost_reason',
+  'product',
+  'owner',
+  'contact_role',
+];
 
 export const MAPPING_TITLES: Record<MappingKind, string> = {
   lost_reason: 'Lost reasons',
   product: 'Products',
   owner: 'Owners',
+  contact_role: 'Deal contact roles',
 };
 
 /** Source values are compared trimmed and lower-case. */
@@ -38,6 +44,7 @@ function vocabularyMatch(vocabulary: Vocabulary, value: string): string | null {
 const VOCABULARIES: Partial<Record<MappingKind, Vocabulary>> = {
   lost_reason: LOST_REASONS,
   product: PRODUCTS,
+  contact_role: DEAL_ROLES,
 };
 
 /** A lost reason or product key: the admin's mapping first, then a CRM key or label of the same name. */
@@ -48,6 +55,11 @@ export function vocabularyTarget(
 ): string | null {
   const vocabulary = VOCABULARIES[kind];
   return mappedTarget(db, kind, value) ?? (vocabulary ? vocabularyMatch(vocabulary, value) : null);
+}
+
+/** A deal contact role for a HubSpot association label: the mapping, then a role of the same name. */
+export function roleTarget(db: DatabaseSync, label: string): string | null {
+  return mappedTarget(db, 'contact_role', label) ?? vocabularyMatch(DEAL_ROLES, label);
 }
 
 /** The active user an owner value stands for: a mapping, then an email address. */

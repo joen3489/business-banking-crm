@@ -2,13 +2,15 @@ import { z } from 'zod';
 import { AppError } from '../errors.ts';
 import { KINDS } from '../import/mappings.ts';
 import type { Kind } from '../import/mappings.ts';
+import { applyExtras, extrasSchema } from './import-extras.ts';
+import type { Extras } from './import-extras.ts';
 import { defineCommand, runNested } from './gateway.ts';
 import type { AuditEntry, CommandRegistry, HandlerContext, HandlerOutcome } from './gateway.ts';
 import { ADMIN_ONLY, idField, requireRow } from './shared.ts';
 import type { Row } from './shared.ts';
 
 type Data = Record<string, unknown>;
-type Run = (command: string, input: Data, version: number) => { id: string; version: number };
+type Run = (command: string, input: Data, version?: number) => { id: string; version: number };
 
 const TABLES: Partial<Record<Kind, string>> = {
   companies: 'companies',
@@ -115,6 +117,7 @@ type Input = {
   recordId: string;
   sourceRecordId: string;
   changes: Data;
+  extras?: Extras | undefined;
   balanceAsOf?: string | undefined;
 };
 
@@ -136,6 +139,7 @@ function importUpdate({ db, actor, input, now, registry }: HandlerContext<Input>
     return done.result as { id: string; version: number };
   };
   applyChanges(input, row, run);
+  applyExtras(db, input.kind, input.recordId, input.extras ?? {}, run);
   db.prepare(`UPDATE ${table} SET source_record_id = ? WHERE id = ?`).run(
     input.sourceRecordId,
     input.recordId,
@@ -158,6 +162,7 @@ const importUpdateCommand = defineCommand({
     recordId: idField,
     sourceRecordId: idField,
     changes: z.record(z.string(), z.unknown()),
+    extras: extrasSchema.optional(),
     balanceAsOf: z.string().optional(),
   }),
   roles: ADMIN_ONLY,

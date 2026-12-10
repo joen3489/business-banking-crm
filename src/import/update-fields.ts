@@ -26,6 +26,7 @@ export const UPDATABLE: Partial<Record<Kind, UpdateField[]>> = {
     { field: 'amountCents', column: 'amount_cents', label: 'Amount' },
     { field: 'closeDate', column: 'expected_close_on', label: 'Close date' },
     { field: 'product', column: 'product', label: 'Product' },
+    { field: 'referralSourceId', column: 'referral_source_id', label: 'Referral source' },
   ],
   loans: [
     { field: 'balanceCents', column: 'current_balance_cents', label: 'Balance' },
@@ -39,3 +40,10 @@ export const UPDATABLE: Partial<Record<Kind, UpdateField[]>> = {
 export function comparable(value: unknown): string {
   return value === null || value === undefined ? '' : String(value);
 }
+
+/** Source fields a re-import applies through `import.update` extras instead of plain field updates. */
+export const EXTRA_FIELDS: Partial<Record<Kind, string[]>> = {
+  companies: ['ownerEmail'],
+  contacts: ['email', 'phone', 'companySourceKey'],
+  deals: ['ownerEmail', 'stageName', 'contactSourceKeys', 'contactLabels', 'referralSourceText'],
+};

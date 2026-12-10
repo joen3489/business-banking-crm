@@ -38,7 +38,8 @@ test('the rebuilt loans table differs from the old one only in the borrower colu
   const dir = mkdtempSync(join(tmpdir(), 'loan-migrations-'));
   try {
     const files = readdirSync(MIGRATIONS).sort();
-    for (const file of files.filter((name) => !REBUILD.test(name))) {
+    const rebuildAt = files.findIndex((name) => REBUILD.test(name));
+    for (const file of files.slice(0, rebuildAt)) {
       copyFileSync(join(MIGRATIONS, file), join(dir, file));
     }
     const db = openDatabase(':memory:');

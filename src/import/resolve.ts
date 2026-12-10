@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { normalizeName } from '../domain/normalize.ts';
 import { CellError, MAPPINGS } from './mappings.ts';
 import type { Kind } from './mappings.ts';
-import { ownerTarget, vocabularyTarget } from './mapping-lookup.ts';
+import { ownerTarget, roleTarget, vocabularyTarget } from './mapping-lookup.ts';
 
 export type Duplicate = { field: 'name' | 'email'; value: string; existingIds: string[] };
 
@@ -22,7 +22,7 @@ function ids(rows: unknown[]): string[] {
 }
 
 /** The record an earlier import created from this source key, or null. */
-function importedRecord(db: DatabaseSync, key: string, recordType: string): string | null {
+export function importedRecord(db: DatabaseSync, key: string, recordType: string): string | null {
   const row = db
     .prepare(
       `SELECT record_id FROM source_records
@@ -194,6 +194,8 @@ function dealData(context: ResolveContext, values: Values): Resolved {
       companyId,
       primaryContactId: contactIds[0] ?? null,
       contactIds,
+      contactRoles: contactRoles(db, values, contactKeys, warnings),
+      referralSourceId: referralSourceNamed(db, values.referralSourceText, warnings),
       name: values.name,
       amountCents: values.amountCents,
       closeDate: values.closeDate,
@@ -204,6 +206,44 @@ function dealData(context: ResolveContext, values: Values): Resolved {
     warnings,
     duplicate: null,
   };
+}
+
+/** The deal role of each associated contact, by position in the label list; unmapped labels are Other. */
+function contactRoles(db: DatabaseSync, values: Values, keys: string[], warnings: string[]) {
+  const labels = (values.contactLabels as string[] | null) ?? [];
+  const roles: Record<string, string> = {};
+  keys.forEach((key, index) => {
+    const label = labels[index];
+    const found = label ? roleTarget(db, label) : 'other';
+    if (label && !found) {
+      warnings.push(`Association label "${label}" has no mapping; contact ${key} gets role Other`);
+    }
+    const contactId = importedRecord(db, key, 'contact');
+    if (contactId) {
+      roles[contactId] = found ?? 'other';
+    }
+  });
+  return roles;
+}
+
+/** The one active referral source with this name, or null with a warning. */
+function referralSourceNamed(db: DatabaseSync, name: unknown, warnings: string[]): string | null {
+  if (typeof name !== 'string') {
+    return null;
+  }
+  const found = ids(
+    db
+      .prepare('SELECT id FROM referral_sources WHERE name = ? COLLATE NOCASE AND active = 1')
+      .all(name),
+  );
+  if (found.length !== 1) {
+    warnings.push(
+      found.length
+        ? `More than one referral source is named "${name}"; left empty`
+        : `No referral source is named "${name}"; left empty`,
+    );
+  }
+  return found.length === 1 ? (found[0] ?? null) : null;
 }
 
 /** A lost deal records the member's outcome, from the mapped HubSpot reason; never a credit decision. */

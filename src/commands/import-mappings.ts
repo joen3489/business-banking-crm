@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { LOST_REASONS, PRODUCTS, vocabField } from '../domain/vocab.ts';
+import { DEAL_ROLES, LOST_REASONS, PRODUCTS, vocabField } from '../domain/vocab.ts';
+import type { Vocabulary } from '../domain/vocab.ts';
 import { AppError } from '../errors.ts';
 import { MAPPING_KINDS, sourceKey } from '../import/mapping-lookup.ts';
 import type { MappingKind } from '../import/mapping-lookup.ts';
@@ -26,7 +27,10 @@ function requireTarget(db: DatabaseSync, kind: MappingKind, target: string): voi
     }
     return;
   }
-  const parsed = vocabField(kind === 'product' ? PRODUCTS : LOST_REASONS).safeParse(target);
+  const vocabulary =
+    ({ product: PRODUCTS, contact_role: DEAL_ROLES } as Record<string, Vocabulary>)[kind] ??
+    LOST_REASONS;
+  const parsed = vocabField(vocabulary).safeParse(target);
   if (!parsed.success) {
     throw new AppError(400, parsed.error.issues[0]?.message ?? 'Choose a listed value');
   }

@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { LOST_REASONS, PRODUCTS, labelOf } from '../../domain/vocab.ts';
+import { DEAL_ROLES, LOST_REASONS, PRODUCTS, labelOf } from '../../domain/vocab.ts';
+import type { Vocabulary } from '../../domain/vocab.ts';
 import { MAPPING_KINDS, MAPPING_TITLES } from '../../import/mapping-lookup.ts';
 import type { MappingKind } from '../../import/mapping-lookup.ts';
 import { html } from '../html.ts';
@@ -13,6 +14,7 @@ const SOURCE_LABELS: Record<MappingKind, string> = {
   lost_reason: 'HubSpot lost reason',
   product: 'HubSpot product',
   owner: 'HubSpot owner (id, name or email)',
+  contact_role: 'HubSpot association label',
 };
 
 function targetLabel(db: DatabaseSync, row: MappingRow): string {
@@ -21,6 +23,9 @@ function targetLabel(db: DatabaseSync, row: MappingRow): string {
   }
   if (row.kind === 'product') {
     return labelOf(PRODUCTS, row.target);
+  }
+  if (row.kind === 'contact_role') {
+    return labelOf(DEAL_ROLES, row.target);
   }
   const user = db.prepare('SELECT display_name FROM users WHERE id = ?').get(row.target) as
     { display_name: string } | undefined;
@@ -31,7 +36,8 @@ function targetOptions(db: DatabaseSync, kind: MappingKind) {
   if (kind === 'owner') {
     return userOptions(db);
   }
-  return vocabOptions(kind === 'product' ? PRODUCTS : LOST_REASONS);
+  const vocabularies: Record<string, Vocabulary> = { product: PRODUCTS, contact_role: DEAL_ROLES };
+  return vocabOptions(vocabularies[kind] ?? LOST_REASONS);
 }
 
 function mappingRow(db: DatabaseSync, row: MappingRow): SafeHtml {

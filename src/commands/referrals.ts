@@ -278,7 +278,7 @@ export function openReferralThanks(
     .run(
       id,
       `Thank ${source.name} for referring ${company.legal_name}`,
-      deal.owner_id ?? actorId,
+      deal.owner_id ?? actorId.replace(/^import:/, ''),
       addDays(deal.closed_on, THANK_YOU_DAYS),
       deal.company_id,
       dealId,

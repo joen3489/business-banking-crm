@@ -1,12 +1,13 @@
-import { createHash, randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { basename } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../auth/actor.ts';
 import { runCommandWithin } from '../commands/index.ts';
 import { configuredToday } from '../dates.ts';
 import { AppError } from '../errors.ts';
 import { findAdmin } from './admin.ts';
+import { finishBatch, insertBatch, sha256, writeReport } from './batch.ts';
 import { readTable } from './csv.ts';
 import { customColumns, customObjectOf, customValueInputs } from './custom-columns.ts';
 import type { CustomColumn } from './custom-columns.ts';
@@ -55,6 +56,8 @@ export type ImportSummary = {
   skippedAlreadyImported: number;
   /** Existing records changed from a changed source row (or, in a dry run, that would be). */
   updated?: number;
+  /** Changed rows the CRM already matched; their new version is stored without a change. */
+  matched?: number;
   /** Source rows whose content differs from the last import, with the field differences. */
   changed?: ChangedNote[];
   /** Changed rows held back because a person edited the same field in the CRM. */
@@ -69,10 +72,6 @@ export type ImportSummary = {
 
 type Outcome = 'created' | 'updated' | 'skipped' | 'error';
 type Counters = { createdBy: Map<string, number>; rows: { row: number; outcome: Outcome }[] };
-
-function sha256(value: string): string {
-  return createHash('sha256').update(value).digest('hex');
-}
 
 /** What the database already holds for this source key: the same content, other content, or nothing. */
 function priorImport(db: DatabaseSync, system: string, key: string, sha: string) {
@@ -160,6 +159,12 @@ function setCustomValues(
 
 type Mapped = ReturnType<typeof mapRow>;
 
+function linkVersion(job: RowJob, sourceRecordId: string, recordId: string): void {
+  job.db
+    .prepare('UPDATE source_records SET record_id = ? WHERE id = ?')
+    .run(recordId, sourceRecordId);
+}
+
 /** A source row that changed since the last import: show its field differences and apply them unless a person edited the CRM. */
 function applyChange(
   job: RowJob,
@@ -177,6 +182,9 @@ function applyChange(
   );
   const shown = [...plan.changes, ...plan.conflicts];
   (summary.changed ??= []).push({ row: row.number, key: found.mapped.key, fields: shown });
+  for (const message of plan.warnings) {
+    summary.warnings.push({ row: row.number, message });
+  }
   for (const column of plan.ignored) {
     summary.warnings.push({
       row: row.number,
@@ -191,10 +199,13 @@ function applyChange(
     });
     return 'skipped';
   }
+  const sourceRecordId = insertSource(job, row, found.key);
   if (plan.changes.length === 0) {
+    // The CRM already matches, or only unapplied columns differ: keep the new version so the row stops showing as changed.
+    linkVersion(job, sourceRecordId, plan.recordId);
+    summary.matched = (summary.matched ?? 0) + 1;
     return 'skipped';
   }
-  const sourceRecordId = insertSource(job, row, found.key);
   runCommandWithin(job.db, job.actor, {
     command: 'import.update',
     idempotencyKey: `${job.batchId}:${row.number}`,
@@ -203,6 +214,7 @@ function applyChange(
       recordId: plan.recordId,
       sourceRecordId,
       changes: plan.apply,
+      extras: plan.extras,
       balanceAsOf: job.context.today,
     },
   });
@@ -261,15 +273,6 @@ function attemptRow(job: RowJob, row: { number: number; cells: Record<string, st
   }
 }
 
-function finishBatch(db: DatabaseSync, batchId: string, status: string, summary: ImportSummary) {
-  db.prepare('UPDATE import_batches SET status = ?, finished_at = ?, summary = ? WHERE id = ?').run(
-    status,
-    new Date().toISOString(),
-    JSON.stringify(summary),
-    batchId,
-  );
-}
-
 export type ImportResult = { batchId: string; summary: ImportSummary; reportPath: string };
 
 function newSummary(options: ImportOptions, rowsRead: number, dropped: string[]): ImportSummary {
@@ -290,22 +293,6 @@ function newSummary(options: ImportOptions, rowsRead: number, dropped: string[])
     warnings: [],
     droppedColumns: dropped,
   };
-}
-
-function insertBatch(db: DatabaseSync, options: ImportOptions, adminId: string): string {
-  const batchId = randomUUID();
-  db.prepare(
-    `INSERT INTO import_batches (id, label, source_dir_name, started_at, status, actor_id)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-  ).run(
-    batchId,
-    `${options.system} ${options.kind}`,
-    basename(dirname(options.file)),
-    new Date().toISOString(),
-    options.commit ? 'failed' : 'dry_run',
-    adminId,
-  );
-  return batchId;
 }
 
 type ReadRow = {
@@ -344,7 +331,13 @@ export function runImport(db: DatabaseSync, options: ImportOptions): ImportResul
   }
   const dropped = table.headers.filter((name) => !allowed.has(name));
   const summary = newSummary(options, table.rows.length, dropped);
-  const batchId = insertBatch(db, options, admin.id);
+  const label = `${options.system} ${options.kind}`;
+  const batchId = insertBatch(db, {
+    label,
+    file: options.file,
+    commit: options.commit,
+    adminId: admin.id,
+  });
   const actor: Actor = {
     id: `import:${admin.id}`,
     name: admin.display_name,
@@ -377,18 +370,9 @@ export function runImport(db: DatabaseSync, options: ImportOptions): ImportResul
     db.exec('ROLLBACK');
     finishBatch(db, batchId, options.commit ? 'failed' : 'dry_run', summary);
   }
-  return { batchId, summary, reportPath: writeReport(options, batchId, summary, counters) };
-}
-
-function writeReport(
-  options: ImportOptions,
-  batchId: string,
-  summary: ImportSummary,
-  counters: Counters,
-) {
-  const directory = options.reportDir ?? 'data/imports';
-  mkdirSync(directory, { recursive: true });
-  const path = join(directory, `${batchId}.json`);
-  writeFileSync(path, JSON.stringify({ batchId, summary, rows: counters.rows }, null, 2));
-  return path;
+  return {
+    batchId,
+    summary,
+    reportPath: writeReport(options.reportDir, batchId, summary, counters.rows),
+  };
 }

@@ -13,6 +13,8 @@ export function seedImportMappings(db: DatabaseSync, admin: Actor, ownerId: stri
     { kind: 'product', sourceValue: 'Equipment Finance', target: 'equipment' },
     { kind: 'product', sourceValue: 'Commercial Mortgage', target: 'commercial_real_estate' },
     { kind: 'owner', sourceValue: 'hs-owner-1001', target: ownerId },
+    { kind: 'contact_role', sourceValue: 'Signing authority', target: 'borrower_signer' },
+    { kind: 'contact_role', sourceValue: 'Outside accountant', target: 'outside_cpa' },
   ];
   for (const input of mappings) {
     runCommand(db, admin, { command: 'importMapping.set', idempotencyKey: randomUUID(), input });

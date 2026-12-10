@@ -3,12 +3,14 @@ import { CellError, MAPPINGS, mapRow } from './mappings.ts';
 import type { Kind } from './mappings.ts';
 import { resolveRow } from './resolve.ts';
 import type { ResolveContext } from './resolve.ts';
-import { UPDATABLE, comparable } from './update-fields.ts';
+import { planExtras } from './update-extras.ts';
+import type { ExtrasPlan } from './update-extras.ts';
+import { EXTRA_FIELDS, UPDATABLE, comparable } from './update-fields.ts';
 import type { UpdateField } from './update-fields.ts';
 
 export type FieldChange = { label: string; from: string; to: string; crm: string };
 
-export type UpdatePlan = {
+export type UpdatePlan = ExtrasPlan & {
   recordId: string;
   /** Source field to new value, for fields the CRM still holds as last imported. */
   apply: Record<string, unknown>;
@@ -27,8 +29,8 @@ const TABLES: Partial<Record<Kind, string>> = {
 };
 
 /** Source fields shown through another name in the resolved data. */
-const SAME_AS_RESOLVED = new Set(['productText']);
-const REQUIRED_FIELDS = new Set(['legalName', 'name']);
+const SAME_AS_RESOLVED = new Set(['productText', 'referralSourceText']);
+const REQUIRED_FIELDS = new Set(['legalName', 'name', 'referralSourceId']);
 
 type Previous = { payload: string; record_id: string };
 
@@ -52,7 +54,10 @@ function ignoredColumns(
   before: Record<string, unknown>,
   after: Record<string, unknown>,
 ) {
-  const handled = new Set((UPDATABLE[kind] ?? []).map((entry) => entry.field));
+  const handled = new Set([
+    ...(UPDATABLE[kind] ?? []).map((entry) => entry.field),
+    ...(EXTRA_FIELDS[kind] ?? []),
+  ]);
   return MAPPINGS[kind].columns
     .filter(({ field }) => !handled.has(field) && !SAME_AS_RESOLVED.has(field))
     .filter(({ field }) => comparable(before[field]) !== comparable(after[field]))
@@ -106,10 +111,21 @@ export function planUpdate(
     apply: {},
     changes: [],
     conflicts: [],
+    extras: {},
+    warnings: [],
     ignored: ignoredColumns(kind, oldValues, values),
   };
   for (const entry of current ? (UPDATABLE[kind] ?? []) : []) {
     sortField(plan, entry, { current: current ?? {}, oldData, newData, overwrite });
   }
+  const sides = {
+    recordId: previous.record_id,
+    oldValues,
+    newValues: values,
+    oldData,
+    newData,
+    overwrite,
+  };
+  planExtras(context, kind, sides, plan);
   return plan;
 }

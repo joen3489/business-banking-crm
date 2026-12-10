@@ -122,6 +122,8 @@ An archived pipeline stage appears under **Archived stages** on its pipeline car
 - A row already imported is skipped on a re-run. A row whose values changed in the file is listed as changed on the batch page, with the old and new values, and a commit applies it. Fields a person edited in the CRM since the last import are kept and listed; add `--overwrite-crm-edits` to replace them.
 - Under **Settings**, **Imports**, the mapping lists turn HubSpot lost reasons, products and owners into CRM ones. A lost reason or product with no mapping stops the run and is listed; owners with no match go to you with a warning.
 - A loan whose borrower name matches no company, or several, is imported with the borrower not linked and a warning on the batch page. Bankers link it from the loan page. Import the companies first to avoid this.
+- A re-import also applies changed owners (through the owner mapping), stages of open deals, contact emails and phones (added as the primary, old ones kept) and company links (added, never removed). HubSpot association labels become deal roles through the **Deal contact roles** mapping; an unmapped label gives Other with a warning.
+- To load a prospect list from a CSV of companies and contacts: `npm run import -- prospects "<list name>" <path> --as <owner email> --actor <your user id>`. Add `--commit` once the dry run looks right.
 - Details: [import](../import.md).
 
 ## 6. Feature switches
