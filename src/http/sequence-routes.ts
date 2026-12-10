@@ -68,41 +68,43 @@ function enrollmentAction(verb: string, command: string): Route {
   });
 }
 
-type Chosen = { contactIds: string[]; notes: string[] };
+type Chosen = { contactIds: string[]; noContact: { companyId: string; name: string }[] };
+
+type PickedEntry = { contact_id: string | null; company_id: string | null; name: string };
+
+function pickedEntries(context: RouteContext, form: URLSearchParams, listId: string) {
+  const { db } = context;
+  if (form.get('which') === 'filtered') {
+    const filters = entryFilters(new URLSearchParams(form.get('filters') ?? ''));
+    return listEntries(db, listId, filters, configuredToday());
+  }
+  const lookup = db.prepare(
+    `SELECT e.contact_id, e.company_id, coalesce(c.display_name, co.legal_name) AS name
+     FROM prospect_entries e LEFT JOIN contacts c ON c.id = e.contact_id
+     LEFT JOIN companies co ON co.id = e.company_id WHERE e.id = ? AND e.list_id = ?`,
+  );
+  return form.getAll('entryId').flatMap((id) => {
+    const row = lookup.get(id, listId) as PickedEntry | undefined;
+    return row ? [row] : [];
+  });
+}
 
 /** The people a posted form names: checked contacts, or a prospect list's selected or filtered entries. */
 function chosenContacts(context: RouteContext, form: URLSearchParams): Chosen {
   const contactIds = form.getAll('contactId');
   const listId = form.get('listId');
   if (!listId) {
-    return { contactIds, notes: [] };
+    return { contactIds, noContact: [] };
   }
   const list = viewableList(context.db, context.actor, listId);
-  const filtered = form.get('which') === 'filtered';
-  const entries = filtered
-    ? listEntries(
-        context.db,
-        list.id,
-        entryFilters(new URLSearchParams(form.get('filters') ?? '')),
-        configuredToday(),
-      )
-    : form.getAll('entryId').flatMap((id) => {
-        const row = context.db
-          .prepare(
-            'SELECT contact_id, company_id FROM prospect_entries WHERE id = ? AND list_id = ?',
-          )
-          .get(id, list.id) as { contact_id: string | null; company_id: string | null } | undefined;
-        return row ? [row] : [];
-      });
+  const entries = pickedEntries(context, form, list.id);
   const people = entries.flatMap((entry) => (entry.contact_id ? [entry.contact_id] : []));
-  const companies = entries.length - people.length;
-  const notes =
-    companies > 0
-      ? [
-          `${companies} company entries are left out: a sequence goes to a person, so add a contact.`,
-        ]
-      : [];
-  return { contactIds: [...contactIds, ...people], notes };
+  const noContact = entries.flatMap((entry) =>
+    entry.contact_id || !entry.company_id
+      ? []
+      : [{ companyId: entry.company_id, name: entry.name }],
+  );
+  return { contactIds: [...contactIds, ...people], noContact };
 }
 
 async function previewRoute(context: RouteContext) {
@@ -118,7 +120,7 @@ async function previewRoute(context: RouteContext) {
       contactIds: chosen.contactIds,
       dealId: form.get('dealId') ?? '',
       companyId: form.get('companyId') ?? '',
-      notes: chosen.notes,
+      noContact: chosen.noContact,
       senderProblem:
         sender.status === 'ok'
           ? null

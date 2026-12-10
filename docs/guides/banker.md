@@ -180,6 +180,9 @@ Sequences: see [sequences](../sequences.md).
 4. To find who needs a nudge, use the **Not contacted in** filter (7, 14, 30, 60 or 90 days) and click **Filter**. It lists people never contacted and those whose last call, meeting or email was at least that long ago. Sort by **Last contacted (longest ago first)** to work down the list.
 5. Click **Email** on a row to write to that contact.
 6. When a company is Converted, click **Create a deal** on its row.
+7. A company with "No contact yet" can sit on a list. Open **Add contact** on its row, enter the person and save: the contact is made at that company and the entry becomes theirs. Sequences skip entries with no contact.
+8. To bring back an archived list, open **Prospecting**, tick **Archived lists only**, click **Filter**, then **Restore**.
+9. **Today** shows one line: entries to contact today, contacted this week and converted this month. Click a count to open the list filtered to those entries.
 
 ![A prospect list filtered to people not contacted in 30 days](img/prospect-not-contacted.png)
 

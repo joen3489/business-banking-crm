@@ -189,10 +189,10 @@ test('the seed runs on a fresh database and fills every commercial stage', () =>
   const db = openDatabase(':memory:');
   migrate(db);
   seedDemo(db, '2026-12-10');
-  assert.equal(count(db, 'companies'), 25);
+  assert.equal(count(db, 'companies'), 27);
   assert.equal(count(db, 'contacts'), 56);
-  assert.equal(count(db, 'prospect_lists'), 2);
-  assert.equal(count(db, 'prospect_entries'), 11);
+  assert.equal(count(db, 'prospect_lists'), 4);
+  assert.equal(count(db, 'prospect_entries'), 13);
   assert.equal(count(db, 'deals'), 30);
   assert.equal(count(db, 'loans'), 15);
   assert.ok(count(db, 'saved_reports') >= 2);

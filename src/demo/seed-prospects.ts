@@ -154,7 +154,23 @@ function seedBorrowers(context: Context, companyIds: string[]): void {
   });
 }
 
-/** Two lists for the first banker: six brokers and five borrower companies. */
+const CHAMBER_FINDS = ['Riverbend Dental Group', 'Summit Auto Detailing'] as const;
+
+/** Two businesses found on a directory (no contact yet), and an archived list. */
+function seedChamberAndArchive(context: Context): void {
+  const chamber = exec(context, 'prospectList.create', {
+    name: 'Chamber of commerce finds',
+    description: 'Businesses from the chamber directory; no contact yet.',
+  });
+  const companyIds = CHAMBER_FINDS.map(
+    (legalName) => exec(context, 'company.create', { legalName, entityType: 'llc' }).id,
+  );
+  exec(context, 'prospectEntry.add', { listId: chamber.id, companyIds });
+  const old = exec(context, 'prospectList.create', { name: 'Last year trade show leads' });
+  exec(context, 'prospectList.archive', { id: old.id }, 1);
+}
+
+/** Lists for the first banker: six brokers, five borrower companies, two directory finds, one archived. */
 export function seedProspecting(
   db: DatabaseSync,
   banker: Actor,
@@ -164,4 +180,5 @@ export function seedProspecting(
   const context: Context = { db, actor: banker, today };
   seedBrokers(context);
   seedBorrowers(context, companyIds);
+  seedChamberAndArchive(context);
 }

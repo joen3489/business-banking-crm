@@ -222,7 +222,7 @@ test('Team pipeline is for managers only and links Unassigned', () => {
 
 test('Today registers the sections in order, with the badge and manager section by role', async () => {
   const { db } = seed();
-  assert.equal(todaySections.length, 9);
+  assert.equal(todaySections.length, 10);
   task(db, BANKER, 'Overdue chore', { dueOn: addDays(configuredToday(), -2) });
   const banker = await get(db, BANKER, '/');
   assert.equal(banker.status, 200);

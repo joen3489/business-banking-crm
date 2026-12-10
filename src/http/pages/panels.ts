@@ -9,6 +9,7 @@ import { companyMembershipPanel, contactMembershipPanel } from './membership-pan
 import { upcomingMeetingsSection } from './calendar.ts';
 import { keyDatesSection } from './key-dates.ts';
 import { companyProspectPanel, contactProspectPanel } from './prospect-panel.ts';
+import { prospectingTodaySection } from './prospect-today.ts';
 import { companyReferralPanel, dealReferralPanel } from './referral-panels.ts';
 import { dealsAttentionSection, teamPipelineSection } from './today-deals.ts';
 import {
@@ -93,5 +94,6 @@ export const todaySections: TodaySection[] = [
   upcomingSection,
   keyDatesSection,
   sequencesTodaySection,
+  prospectingTodaySection,
   teamPipelineSection,
 ];

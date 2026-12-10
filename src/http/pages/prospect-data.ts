@@ -20,6 +20,7 @@ export function mayViewLists(actor: Actor): boolean {
   return actor.role !== 'banker';
 }
 
+/** Active lists, or with `archived` only the archived ones. */
 export function listsFor(db: DatabaseSync, actor: Actor, archived: boolean): ProspectListSummary[] {
   const rows = db
     .prepare(
@@ -27,7 +28,7 @@ export function listsFor(db: DatabaseSync, actor: Actor, archived: boolean): Pro
          l.archived_at, l.version,
          (SELECT count(*) FROM prospect_entries e WHERE e.list_id = l.id) AS total
        FROM prospect_lists l JOIN users u ON u.id = l.owner_user_id
-       WHERE (l.archived_at IS NULL OR ?) ORDER BY l.name COLLATE NOCASE, l.id`,
+       WHERE (l.archived_at IS NOT NULL) = ? ORDER BY l.name COLLATE NOCASE, l.id`,
     )
     .all(archived ? 1 : 0) as ProspectListSummary[];
   return rows.filter((row) => mayViewLists(actor) || row.owner_user_id === actor.id);
@@ -66,6 +67,7 @@ export type EntryFilters = {
   due: string;
   role: string;
   type: string;
+  show: string;
   sort: string;
 };
 
@@ -75,9 +77,10 @@ export function entryFilters(params: URLSearchParams): EntryFilters {
   return {
     status: get('status'),
     days: contactDaysFrom(get('days')),
-    due: ['overdue', 'week'].includes(get('due')) ? get('due') : '',
+    due: ['overdue', 'today', 'week'].includes(get('due')) ? get('due') : '',
     role: get('role'),
     type: get('type'),
+    show: ['contacted-week', 'converted-month'].includes(get('show')) ? get('show') : '',
     sort: ['last', 'follow-up'].includes(sort) ? sort : 'name',
   };
 }
@@ -122,8 +125,17 @@ function addFilters(where: Where, filters: EntryFilters, today: string): void {
   if (filters.due === 'overdue') {
     add('e.next_follow_up < ?', today);
   }
+  if (filters.due === 'today') {
+    add("e.next_follow_up <= ? AND e.status NOT IN ('converted', 'not_now')", today);
+  }
   if (filters.due === 'week') {
     add('e.next_follow_up BETWEEN ? AND ?', today, addDays(today, 7));
+  }
+  if (filters.show === 'contacted-week') {
+    add(`${LAST} >= ?`, contactCutoff(7, today));
+  }
+  if (filters.show === 'converted-month') {
+    add("e.status = 'converted' AND e.updated_at >= ?", `${today.slice(0, 8)}01`);
   }
   if (filters.role) {
     add(

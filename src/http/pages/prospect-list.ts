@@ -31,7 +31,12 @@ import type { Option } from './widgets.ts';
 
 const DUE: Option[] = [
   ['overdue', 'Overdue'],
+  ['today', 'Due today or earlier'],
   ['week', 'Due in the next 7 days'],
+];
+const SHOW: Option[] = [
+  ['contacted-week', 'Contacted in the last 7 days'],
+  ['converted-month', 'Converted this month'],
 ];
 const SORTS: Option[] = [
   ['name', 'Name'],
@@ -58,6 +63,7 @@ function filterForm(filters: EntryFilters): SafeHtml {
     ${selectField('Status', 'status', vocabOptions(PROSPECT_STATUSES), filters.status, 'Any')}
     ${selectField('Not contacted in', 'days', days, String(filters.days || ''), 'Any')}
     ${selectField('Follow-up', 'due', DUE, filters.due, 'Any')}
+    ${selectField('Show', 'show', SHOW, filters.show, 'All')}
     ${selectField('Contact role', 'role', vocabOptions(COMPANY_ROLES), filters.role, 'Any')}
     ${selectField('Company type', 'type', vocabOptions(ENTITY_TYPES), filters.type, 'Any')}
     ${selectField('Sort by', 'sort', SORTS, filters.sort)} ${filterActions()}
@@ -137,7 +143,9 @@ function entryRow(
   const days = daysSinceContact(entry.last_contact, today);
   return html`<tr>
     ${pick ? entryPickBox(entry.id, entry.name) : ''}
-    <td class="prospect-name">${recordIdentity(path, entry.name)}</td>
+    <td class="prospect-name">
+      ${recordIdentity(path, entry.name, entry.contact_id ? '' : 'No contact yet')}
+    </td>
     <td>${typeCell(entry)}</td>
     <td class="prospect-status">${statusCell(list, entry, writable)}</td>
     <td>${followUpCell(entry, today)}</td>
@@ -149,6 +157,14 @@ function entryRow(
 }
 
 const HEADERS = ['Name', 'Type', 'Status', 'Next follow-up', 'Last contacted', 'Days', 'Note'];
+
+function restoreCard(list: ProspectListRow): SafeHtml {
+  return card(
+    'This list is archived',
+    html`<p class="sub">Restore it to add entries and change them again.</p>
+      ${postForm(listPath(list.id, '/restore'), 'Restore', [], list.version)}`,
+  );
+}
 
 function manageCard(list: ProspectListRow): SafeHtml {
   const rename = addDetails({
@@ -202,8 +218,16 @@ export function prospectListPage(
       html`${enroll}${table(headers, rows, 'No entries match.')}${pager(slice, url.searchParams)}`,
       filterForm(filters),
     )}
-    ${writable ? manageCard(list) : ''}`,
+    ${manageCards(actor, list)}`,
   );
+}
+
+/** Rename and Archive for an active list; Restore for an archived one. Only for who may change it. */
+function manageCards(actor: Actor, list: ProspectListRow): SafeHtml | '' {
+  if (!mayChangeList(actor, list)) {
+    return '';
+  }
+  return list.archived_at ? restoreCard(list) : manageCard(list);
 }
 
 export function prospectListCsv(db: DatabaseSync, actor: Actor, id: string, url: URL) {

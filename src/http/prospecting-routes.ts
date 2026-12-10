@@ -98,8 +98,17 @@ export const prospectingRoutes: Route[] = [
   },
   listAction('rename', 'prospectList.rename', { name: 'text', description: 'text' }),
   listAction('archive', 'prospectList.archive', {}),
+  listAction('restore', 'prospectList.restore', {}),
   entryAction('status', 'prospectEntry.setStatus', { status: 'text' }),
   entryAction('follow-up', 'prospectEntry.setFollowUp', { date: 'text' }),
   entryAction('note', 'prospectEntry.note', { note: 'text' }),
   entryAction('remove', 'prospectEntry.remove', {}),
+  entryAction('contact', 'prospectEntry.addContact', {
+    firstName: 'text',
+    lastName: 'text',
+    email: 'text',
+    phone: 'text',
+    role: 'text',
+    confirmDuplicate: 'flag',
+  }),
 ];

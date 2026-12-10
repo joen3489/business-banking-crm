@@ -7,6 +7,7 @@ import { listCard, pageHeader, pill } from './layout-widgets.ts';
 import { listsFor, statusCounts } from './prospect-data.ts';
 import type { ProspectListSummary } from './prospect-data.ts';
 import { addDetails, recordIdentity } from './record-layout.ts';
+import { mayChangeList } from '../../commands/prospect-lists.ts';
 import { canWrite, isManager } from './directory-widgets.ts';
 import { postForm, table, textAreaField, textField, userOptions, selectField } from './widgets.ts';
 
@@ -27,10 +28,26 @@ function countsText(counts: Map<string, number> | undefined): SafeHtml {
   )}`;
 }
 
+function restoreButton(list: ProspectListSummary, actor: Actor): SafeHtml {
+  if (!list.archived_at || !mayChangeList(actor, list)) {
+    return html``;
+  }
+  return postForm(
+    `/prospecting/${encodeURIComponent(list.id)}/restore`,
+    'Restore',
+    [],
+    list.version,
+    {
+      small: true,
+    },
+  );
+}
+
 function listRow(
   list: ProspectListSummary,
   counts: Map<string, Map<string, number>>,
   showOwner: boolean,
+  actor: Actor,
 ): SafeHtml {
   const archived = list.archived_at ? pill('Archived', 'warn') : '';
   return html`<tr>
@@ -41,6 +58,7 @@ function listRow(
     ${showOwner ? html`<td>${list.owner_name}</td>` : ''}
     <td>${list.total}</td>
     <td class="status-counts">${countsText(counts.get(list.id))}</td>
+    <td>${restoreButton(list, actor)}</td>
   </tr>`;
 }
 
@@ -61,12 +79,12 @@ export function prospectingPage(db: DatabaseSync, actor: Actor, url: URL): SafeH
   const lists = listsFor(db, actor, archived);
   const counts = statusCounts(db);
   const showOwner = actor.role !== 'banker';
-  const headers = ['List', ...(showOwner ? ['Owner'] : []), 'Entries', 'By status'];
-  const rows = lists.map((list) => listRow(list, counts, showOwner));
+  const headers = ['List', ...(showOwner ? ['Owner'] : []), 'Entries', 'By status', ''];
+  const rows = lists.map((list) => listRow(list, counts, showOwner, actor));
   const filter = html`<form class="filters" method="get">
     <label
-      ><input type="checkbox" name="archived" value="1" ${archived ? 'checked' : ''} /> Show
-      archived</label
+      ><input type="checkbox" name="archived" value="1" ${archived ? 'checked' : ''} /> Archived
+      lists only</label
     >
     <div class="filter-actions"><button type="submit">Filter</button></div>
   </form>`;

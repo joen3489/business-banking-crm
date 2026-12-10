@@ -4,7 +4,7 @@ import { notReadyReason, planEnrollment } from '../../sequences/plan.ts';
 import type { PlanEntry } from '../../sequences/plan.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
-import { contactPath } from '../paths.ts';
+import { companyPath, contactPath } from '../paths.ts';
 import { card, pageHeader, pill } from './layout-widgets.ts';
 import { usableSequences } from './sequence-data.ts';
 import { sequencePath } from './sequences.ts';
@@ -70,8 +70,16 @@ export function dealEnrollForm(
   </form>`;
 }
 
-function planRows(plan: PlanEntry[]): SafeHtml[] {
-  return plan.map(
+function planRows(plan: PlanEntry[], noContact: PreviewInput['noContact']): SafeHtml[] {
+  const skipped = noContact.map(
+    (company) =>
+      html`<tr>
+        <td><a href="${companyPath(company.companyId)}">${company.name}</a></td>
+        <td></td>
+        <td>${pill('Skipped: no contact', 'warn')}</td>
+      </tr>`,
+  );
+  const rows = plan.map(
     (entry) =>
       html`<tr>
         <td><a href="${contactPath(entry.contactId)}">${entry.name}</a></td>
@@ -81,6 +89,7 @@ function planRows(plan: PlanEntry[]): SafeHtml[] {
         </td>
       </tr>`,
   );
+  return [...rows, ...skipped];
 }
 
 export type PreviewInput = {
@@ -89,7 +98,8 @@ export type PreviewInput = {
   contactIds: string[];
   dealId: string;
   companyId: string;
-  notes: string[];
+  /** Company-only prospect entries: they have no contact, so they are skipped. */
+  noContact: { companyId: string; name: string }[];
   /** Why this banker cannot send now, or null. */
   senderProblem: string | null;
 };
@@ -109,17 +119,16 @@ export function enrollPreviewPage(db: DatabaseSync, actor: Actor, input: Preview
     going > 0 && !problem
       ? postForm(ENROLL_ACTION, `Enroll ${going} ${going === 1 ? 'person' : 'people'}`, hidden)
       : '';
-  const notes = input.notes.map((note) => html`<p class="muted">${note}</p>`);
   const summary = problem
     ? html`<p class="field-warning">${problem}</p>`
     : html`<p>
-        ${going} will be enrolled and ${plan.length - going} skipped. The first email goes at the
-        next five-minute run inside your send window, from your own mailbox.
+        ${going} will be enrolled and ${plan.length - going + input.noContact.length} skipped. The
+        first email goes at the next five-minute run inside your send window, from your own mailbox.
       </p>`;
   return layout(
     'Enroll in a sequence',
     html`${pageHeader('Enroll in a sequence', input.sequenceName)}
-      ${card('Preview', html`${summary}${notes}${table(['Contact', 'Email', 'Result'], planRows(plan), 'Nobody was chosen.')}${confirm}`)}
+      ${card('Preview', html`${summary}${table(['Contact', 'Email', 'Result'], planRows(plan, input.noContact), 'Nobody was chosen.')}${confirm}`)}
       <p><a href="${sequencePath(input.sequenceId)}">Open the sequence</a></p>`,
   );
 }

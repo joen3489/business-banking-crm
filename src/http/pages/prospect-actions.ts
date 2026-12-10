@@ -3,10 +3,38 @@ import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import type { EntryRow } from './prospect-data.ts';
 import { addDetails } from './record-layout.ts';
-import { dateField, postForm, textAreaField } from './widgets.ts';
+import { createAnywayField } from './directory-widgets.ts';
+import {
+  dateField,
+  postForm,
+  selectField,
+  textAreaField,
+  textField,
+  vocabOptions,
+} from './widgets.ts';
+import { COMPANY_ROLES } from '../../domain/vocab.ts';
 
 function entryPath(list: ProspectListRow, entry: EntryRow, verb: string): string {
   return `/prospecting/${encodeURIComponent(list.id)}/entries/${encodeURIComponent(entry.id)}/${verb}`;
+}
+
+/** The fold that makes the contact for a company-only entry; the entry moves onto the new contact. */
+function addContactFold(list: ProspectListRow, entry: EntryRow): SafeHtml {
+  const action = entryPath(list, entry, 'contact');
+  const fields = [
+    textField('First name', 'firstName', '', { max: 80 }),
+    textField('Last name', 'lastName', '', { max: 80 }),
+    textField('Email', 'email', '', { max: 200 }),
+    textField('Phone', 'phone', '', { max: 40 }),
+    selectField('Role at the company', 'role', vocabOptions(COMPANY_ROLES), 'other'),
+    ...createAnywayField(action),
+  ];
+  return addDetails({
+    id: `contact-${entry.id}`,
+    summary: 'Add contact',
+    formAction: action,
+    body: postForm(action, 'Add contact', fields, entry.version),
+  });
 }
 
 /** Email, one small Edit (follow-up date and note) and Remove for one entry. */
@@ -38,9 +66,10 @@ export function prospectActions(
   const email = canEmail
     ? html`<a class="button secondary small" href="${entryPath(list, entry, 'email')}">Email</a>`
     : '';
+  const addContact = entry.contact_id ? '' : addContactFold(list, entry);
   const remove = postForm(entryPath(list, entry, 'remove'), 'Remove', [], entry.version, {
     small: true,
     confirm: true,
   });
-  return html`<div class="row-actions">${email}${edit}${remove}</div>`;
+  return html`<div class="row-actions">${email}${edit}${addContact}${remove}</div>`;
 }

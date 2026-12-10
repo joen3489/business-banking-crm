@@ -1,8 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { AppError } from '../errors.ts';
-import { PROSPECT_STATUSES, vocabField } from '../domain/vocab.ts';
-import { defineCommand } from './gateway.ts';
+import { COMPANY_ROLES, PROSPECT_STATUSES, vocabField } from '../domain/vocab.ts';
+import { nullable } from './directory-shared.ts';
+import { emailInput, phoneInput } from './directory-links.ts';
+import { defineCommand, runNested } from './gateway.ts';
 import type { AuditEntry, CommandRegistry, HandlerContext } from './gateway.ts';
 import { syncFollowUpTask } from './prospect-follow-up.ts';
 import type { EntryRow } from './prospect-follow-up.ts';
@@ -159,10 +161,53 @@ const remove = defineCommand({
   },
 });
 
+/** Makes the contact at the company of a company-only entry, and moves the entry onto that contact. */
+const addContact = defineCommand({
+  schema: z.strictObject({
+    id: idField,
+    firstName: optionalText(80),
+    lastName: optionalText(80),
+    title: optionalText(120),
+    email: emailInput,
+    phone: phoneInput,
+    role: nullable(vocabField(COMPANY_ROLES)),
+    confirmDuplicate: z.boolean().default(false),
+  }),
+  roles: WRITERS,
+  currentVersion: versionOf('prospect_entries'),
+  handler: (context) => {
+    const { db, actor, input, now, registry } = context;
+    const { entry } = changeable(context);
+    if (!entry.company_id || !registry) {
+      throw new AppError(409, 'This entry already has a contact');
+    }
+    requireActive(db, 'companies', entry.company_id, 'Company');
+    const companyId = entry.company_id;
+    const fields = Object.fromEntries(Object.entries(input).filter(([name]) => name !== 'id'));
+    const made = runNested(
+      db,
+      actor,
+      'contact.create',
+      registry,
+      { ...fields, companyId },
+      undefined,
+      now,
+    );
+    updateRow(db, 'prospect_entries', entry.id, now, {
+      contact_id: made.recordId,
+      company_id: null,
+    });
+    const done = reload(db, 'prospect_entries', 'prospect_entry', entry.id, entry);
+    const { recordType, recordId, before, after } = made;
+    return { ...done, related: [{ recordType, recordId, before, after }, ...(made.related ?? [])] };
+  },
+});
+
 export const prospectEntryCommands: CommandRegistry = {
   'prospectEntry.add': add,
   'prospectEntry.setStatus': setStatus,
   'prospectEntry.setFollowUp': setFollowUp,
   'prospectEntry.note': note,
   'prospectEntry.remove': remove,
+  'prospectEntry.addContact': addContact,
 };

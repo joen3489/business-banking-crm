@@ -103,8 +103,23 @@ const archive = defineCommand({
   },
 });
 
+const restore = defineCommand({
+  schema: z.strictObject({ id: idField }),
+  roles: WRITERS,
+  currentVersion: versionOf('prospect_lists'),
+  handler: ({ db, actor, input, now }) => {
+    const before = requireChangeableList(db, actor, input.id, true);
+    if (!before.archived_at) {
+      throw new AppError(409, 'This list is not archived');
+    }
+    updateRow(db, 'prospect_lists', input.id, now, { archived_at: null });
+    return reload(db, 'prospect_lists', 'prospect_list', input.id, before);
+  },
+});
+
 export const prospectListCommands: CommandRegistry = {
   'prospectList.create': create,
   'prospectList.rename': rename,
   'prospectList.archive': archive,
+  'prospectList.restore': restore,
 };
