@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { sightOf } from '../../auth/sight.ts';
 import { configuredToday } from '../../dates.ts';
 import { mergeTemplate, stepsWithTemplates } from '../../sequences/plan.ts';
 import { html } from '../html.ts';
@@ -44,7 +45,14 @@ export function previewCard(
   }
   const target = { contactId: chosen.id, dealId: null, companyId: null };
   const steps = stepsWithTemplates(db, sequenceId).map((step) => {
-    const merged = mergeTemplate(db, step.template, actor, target, configuredToday());
+    const merged = mergeTemplate(
+      db,
+      step.template,
+      actor,
+      target,
+      configuredToday(),
+      sightOf(db, actor),
+    );
     const warning =
       merged.flagged.length > 0
         ? html`<p class="field-warning">

@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { SIGHT_CHECKED } from '../auth/scope.ts';
 import { defineList } from './choices.ts';
 import type { Vocabulary } from './choices.ts';
 
@@ -89,7 +90,8 @@ export function customValues(
 ): Map<string, StoredValue> {
   const rows = db
     .prepare(
-      'SELECT field_id, value, version FROM custom_values WHERE object = ? AND record_id = ?',
+      // Callers show a deal's or loan's values only on a page that already passed requireVisible.
+      `SELECT ${SIGHT_CHECKED} field_id, value, version FROM custom_values WHERE object = ? AND record_id = ?`,
     )
     .all(object, recordId) as { field_id: string; value: string; version: number }[];
   return new Map(rows.map((row) => [row.field_id, { value: row.value, version: row.version }]));

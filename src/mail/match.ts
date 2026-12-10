@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { ambientSight, visibleSql } from '../auth/scope.ts';
+import { visibleSql } from '../auth/scope.ts';
 import { loadSight } from '../auth/sight.ts';
 import type { Sight } from '../auth/sight.ts';
 import { isRole } from '../auth/actor.ts';
@@ -75,15 +75,10 @@ export function mailboxSight(db: DatabaseSync, userId: string): Sight {
 
 /**
  * The one open deal a contact is on, through deal_contacts or as primary contact; else null. Only
- * deals the `sight` can see count, so mail never links to a deal its mailbox owner cannot open. Without
- * a sight, a running command's own sight applies.
+ * deals the `sight` can see count, so mail never links to a deal its mailbox owner cannot open.
  */
-export function onlyOpenDeal(
-  db: DatabaseSync,
-  contactId: string,
-  sight: Sight | undefined = ambientSight(),
-): string | null {
-  const seen = (alias: string) => (sight ? `AND ${visibleSql(sight, 'deals', alias)}` : '');
+export function onlyOpenDeal(db: DatabaseSync, contactId: string, sight: Sight): string | null {
+  const seen = (alias: string) => `AND ${visibleSql(sight, 'deals', alias)}`;
   const rows = db
     .prepare(
       `SELECT d.id FROM deals d WHERE d.status = 'open' AND d.primary_contact_id = ? ${seen('d')}

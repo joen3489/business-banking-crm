@@ -76,7 +76,7 @@ export function linkActivity(
   }
   const id = randomUUID();
   db.prepare(
-    `INSERT INTO activity_links (id, activity_id, ${column}, link_source, created_by, created_at)
+    `${SIGHT_CHECKED} INSERT INTO activity_links (id, activity_id, ${column}, link_source, created_by, created_at)
      VALUES (?, ?, ?, ?, ?, ?)`,
   ).run(id, activityId, recordId, source, actor.id, now);
   return id;

@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../auth/actor.ts';
 import { SIGHT_CHECKED, visibleSql } from '../auth/scope.ts';
 import { SYSTEM_SIGHT } from '../auth/sight.ts';
+import type { Sight } from '../auth/sight.ts';
 import type { TemplateRow } from '../commands/email-templates.ts';
 import { MERGE_FIELDS, fillMergeFields } from '../domain/email-merge.ts';
 import type { MergeValues } from '../domain/email-merge.ts';
@@ -20,8 +21,9 @@ export function mergeTemplate(
   sender: Actor,
   at: MergeContext,
   today: string,
+  sight: Sight = SYSTEM_SIGHT,
 ): MergedMessage {
-  const base = loadComposeContext(db, 'contact', at.contactId);
+  const base = loadComposeContext(db, 'contact', at.contactId, sight);
   const context = {
     ...base,
     dealId: at.dealId ?? base.dealId,

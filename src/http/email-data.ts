@@ -1,7 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../auth/actor.ts';
 import { SIGHT_CHECKED, requireVisible, visibleSql } from '../auth/scope.ts';
-import { ambientSight } from '../auth/scope.ts';
 import type { Sight } from '../auth/sight.ts';
 import { AppError } from '../errors.ts';
 import type { MergeValues } from '../domain/email-merge.ts';
@@ -50,19 +49,17 @@ function currentContacts(db: DatabaseSync, companyId: string): string[] {
   return rows.map((row) => row.id);
 }
 
-function onlyOpenDealOfCompany(
-  db: DatabaseSync,
-  companyId: string,
-  sight: Sight | undefined,
-): string | null {
-  const seen = sight ? `AND ${visibleSql(sight, 'deals', 'd')}` : '';
+function onlyOpenDealOfCompany(db: DatabaseSync, companyId: string, sight: Sight): string | null {
   const rows = db
-    .prepare(`SELECT d.id FROM deals d WHERE d.company_id = ? AND d.status = 'open' ${seen}`)
+    .prepare(
+      `SELECT d.id FROM deals d
+       WHERE d.company_id = ? AND d.status = 'open' AND ${visibleSql(sight, 'deals', 'd')}`,
+    )
     .all(companyId) as { id: string }[];
   return rows.length === 1 ? rows[0]!.id : null;
 }
 
-function contactContext(db: DatabaseSync, id: string, sight: Sight | undefined): ComposeContext {
+function contactContext(db: DatabaseSync, id: string, sight: Sight): ComposeContext {
   const label = labelOf(
     db,
     'SELECT display_name AS label FROM contacts WHERE id = ?',
@@ -81,7 +78,7 @@ function contactContext(db: DatabaseSync, id: string, sight: Sight | undefined):
   };
 }
 
-function companyContext(db: DatabaseSync, id: string, sight: Sight | undefined): ComposeContext {
+function companyContext(db: DatabaseSync, id: string, sight: Sight): ComposeContext {
   const label = labelOf(
     db,
     'SELECT legal_name AS label FROM companies WHERE id = ?',
@@ -99,14 +96,8 @@ function companyContext(db: DatabaseSync, id: string, sight: Sight | undefined):
   };
 }
 
-function dealContext(db: DatabaseSync, id: string, sight: Sight | undefined): ComposeContext {
-  const deal = sight
-    ? requireVisible<DealHead>(db, sight, 'deals', id, 'Deal')
-    : (db.prepare(`SELECT ${SIGHT_CHECKED} * FROM deals WHERE id = ?`).get(id) as
-        DealHead | undefined);
-  if (!deal) {
-    throw new AppError(404, 'Deal not found');
-  }
+function dealContext(db: DatabaseSync, id: string, sight: Sight): ComposeContext {
+  const deal = requireVisible<DealHead>(db, sight, 'deals', id, 'Deal');
   const linked = db
     .prepare(`SELECT ${SIGHT_CHECKED} contact_id AS id FROM deal_contacts WHERE deal_id = ?`)
     .all(id) as { id: string }[];
@@ -126,16 +117,12 @@ function dealContext(db: DatabaseSync, id: string, sight: Sight | undefined): Co
   };
 }
 
-/**
- * Only deals the `sight` can see count as the record or as the one open deal. System code (the
- * sequence runner) passes none outside a command and sees every deal; inside a command the
- * command's own sight applies.
- */
+/** Only deals the `sight` can see count as the record or as the one open deal. */
 export function loadComposeContext(
   db: DatabaseSync,
   object: ComposeObject,
   recordId: string,
-  sight: Sight | undefined = ambientSight(),
+  sight: Sight,
 ): ComposeContext {
   if (object === 'contact') {
     return contactContext(db, recordId, sight);

@@ -1,4 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { visibleSql } from '../../auth/scope.ts';
+import type { Sight } from '../../auth/sight.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { card, pageHeader, pill } from './layout-widgets.ts';
@@ -18,11 +20,12 @@ type StageRow = {
   open_deals: number;
 };
 
-function stagesOf(db: DatabaseSync, pipelineId: string): StageRow[] {
+function stagesOf(db: DatabaseSync, sight: Sight, pipelineId: string): StageRow[] {
   return db
     .prepare(
       `SELECT s.id, s.name, s.kind, s.built_in, s.default_probability_bps, s.version,
-              (SELECT count(*) FROM deals d WHERE d.stage_id = s.id AND d.status = 'open') AS open_deals
+              (SELECT count(*) FROM deals d WHERE d.stage_id = s.id AND d.status = 'open'
+                 AND ${visibleSql(sight, 'deals', 'd')}) AS open_deals
        FROM pipeline_stages s WHERE s.pipeline_id = ? AND s.archived = 0 ORDER BY s.position, s.id`,
     )
     .all(pipelineId) as StageRow[];
@@ -117,8 +120,8 @@ function pipelineActions(pipeline: PipelineRow): SafeHtml {
   return html`<div class="actions">${rename} ${archive}</div>`;
 }
 
-function pipelineCard(db: DatabaseSync, pipeline: PipelineRow): SafeHtml {
-  const stages = stagesOf(db, pipeline.id);
+function pipelineCard(db: DatabaseSync, sight: Sight, pipeline: PipelineRow): SafeHtml {
+  const stages = stagesOf(db, sight, pipeline.id);
   const openStages = stages.filter((stage) => stage.kind === 'open');
   const action = `/admin/pipelines/${encodeURIComponent(pipeline.id)}/stages`;
   const add = addDetails({
@@ -147,7 +150,7 @@ function pipelineCard(db: DatabaseSync, pipeline: PipelineRow): SafeHtml {
 }
 
 /** Every pipeline's stages, for managers to add, rename, reorder and archive. */
-export function pipelineAdminPage(db: DatabaseSync): SafeHtml {
+export function pipelineAdminPage(db: DatabaseSync, sight: Sight): SafeHtml {
   const pipelines = db
     .prepare(`SELECT id, name, version FROM pipelines WHERE archived = 0 ORDER BY position`)
     .all() as PipelineRow[];
@@ -168,6 +171,6 @@ export function pipelineAdminPage(db: DatabaseSync): SafeHtml {
       'Pipelines',
       'The first stage and the won and lost stages are built in: they can be renamed but not removed or moved.',
     )}
-    ${pipelines.map((pipeline) => pipelineCard(db, pipeline))} ${newPipeline}`,
+    ${pipelines.map((pipeline) => pipelineCard(db, sight, pipeline))} ${newPipeline}`,
   );
 }

@@ -270,10 +270,5 @@ test('every prospecting read and write carries the sight marker', async () => {
     });
     run(db, viewer, 'prospectEntry.remove', { id: entries.north }, 4);
   });
-  // Today, nav and the directory pages run other modules' queries; this module's tables only.
-  // The generic insert and update in commands/shared.ts are not marked (foundation).
-  assert.deepEqual(
-    found.filter((sql) => /prospect_(lists|entries)/.test(sql) && !/^(INSERT|UPDATE)/.test(sql)),
-    [],
-  );
+  assert.deepEqual(found, []);
 });

@@ -12,7 +12,15 @@ import { changesCard } from '../src/http/pages/record-changes.ts';
 import { wonThisMonth } from '../src/http/pages/today-deals.ts';
 import { activitySections } from '../src/reports/activity.ts';
 import type { ReportContext } from '../src/reports/table.ts';
+import { listDeals } from '../src/http/pages/deal-data.ts';
+import type { DealFilters } from '../src/http/pages/deal-data.ts';
+import { timelineCard } from '../src/http/pages/timeline.ts';
+import { todayPage } from '../src/http/pages/today.ts';
+import { pipelineSections } from '../src/reports/pipeline.ts';
+import { pipelineId, stageId } from './deal-helpers.ts';
 import { BANKER, MANAGER, OTHER_BANKER, freshDatabase } from './helpers.ts';
+import { buildTeams } from './sight-harness.ts';
+import type { TeamsFixture } from './sight-harness.ts';
 import { addCompany, addDeal } from './loan-fixtures.ts';
 
 function pragma(db: DatabaseSync, name: string): number {
@@ -174,4 +182,80 @@ test('shared filters: literal LIKE patterns and the owner clause', () => {
     sql: 't.owner_id IS NULL',
     params: [],
   });
+});
+
+const BULK = 2000;
+const PAGE_BUDGET_MS = 1500;
+
+/** North, South and walled East, each with `BULK` open deals and as many notes on one shared company. */
+function bulkTeams(): TeamsFixture {
+  const fixture = buildTeams();
+  const { db, actors, companyId } = fixture;
+  const pipeline = pipelineId(db);
+  const stage = stageId(db, pipeline, 'lead');
+  const owners = [actors.northBanker, actors.southBanker, actors.eastBanker];
+  const deal = db.prepare(
+    `INSERT INTO deals (id, name, company_id, pipeline_id, stage_id, product, probability_bps,
+       stage_entered_at, owner_id, origin, created_by, created_at, updated_at, amount_cents)
+     VALUES (?, ?, ?, ?, ?, 'term_loan', 1000, ?, ?, 'manual', ?, ?, ?, 250000)`,
+  );
+  const note = db.prepare(
+    `INSERT INTO activities (id, kind, occurred_at, subject, created_by, created_at, updated_at)
+     VALUES (?, 'note', ?, ?, ?, ?, ?)`,
+  );
+  const link = db.prepare(
+    `INSERT INTO activity_links (id, activity_id, company_id, link_source, created_by, created_at)
+     VALUES (?, ?, ?, 'manual', ?, ?)`,
+  );
+  const at = '2026-12-01T10:00:00.000Z';
+  db.exec('BEGIN');
+  for (const owner of owners) {
+    for (let index = 0; index < BULK; index++) {
+      const activity = randomUUID();
+      const name = `${owner.id} deal ${index}`;
+      deal.run(randomUUID(), name, companyId, pipeline, stage, at, owner.id, owner.id, at, at);
+      note.run(activity, at, `${owner.id} note ${index}`, owner.id, at, at);
+      link.run(randomUUID(), activity, companyId, owner.id, at);
+    }
+  }
+  db.exec('COMMIT');
+  return fixture;
+}
+
+function milliseconds(action: () => unknown): number {
+  action();
+  const start = performance.now();
+  action();
+  return performance.now() - start;
+}
+
+test('a segregated viewer and viewers of open teams read the big pages within budget', () => {
+  const fixture = bulkTeams();
+  const { db, actors, companyId } = fixture;
+  const today = '2026-12-10';
+  for (const viewer of [actors.eastManager, actors.northManager, actors.southBanker]) {
+    const sight = sightOf(db, viewer);
+    const filters = { status: 'open', owner: '', text: '' } as DealFilters;
+    const pages: Record<string, () => unknown> = {
+      'deals list': () => listDeals(db, filters, viewer.id, sight),
+      'company timeline': () => timelineCard(db, { companyId }, { actor: viewer }).toString(),
+      today: () => todayPage(db, viewer, today).toString(),
+      'pipeline report': () =>
+        pipelineSections({ ...reportContext(db, '2026-01-01', today), actor: viewer }),
+    };
+    for (const [name, action] of Object.entries(pages)) {
+      const elapsed = milliseconds(action);
+      assert.ok(elapsed < PAGE_BUDGET_MS, `${name} for ${viewer.id}: ${Math.round(elapsed)} ms`);
+    }
+  }
+});
+
+test('the unit predicate finds deals by team through an index', () => {
+  const { db, units } = buildTeams();
+  const plan = planOf(
+    db,
+    `SELECT d.id FROM deals d WHERE d.status = 'open' AND d.unit_id IN ('${units.north}', '${units.south}')`,
+  );
+  assert.match(plan, /INDEX/);
+  assert.doesNotMatch(plan, /SCAN d\b|SCAN deals/);
 });

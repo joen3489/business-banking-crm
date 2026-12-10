@@ -143,11 +143,7 @@ test('every task read carries the sight marker', async () => {
     await fetchAll(fixture, actors.northBanker, paths(fixture));
     panels(fixture, actors.northBanker);
   });
-  // The sidebar badge count (navCounts) belongs to the navigation brief.
-  assert.deepEqual(
-    found.filter((sql) => !sql.startsWith('SELECT count(*) AS n FROM tasks WHERE status')),
-    [],
-  );
+  assert.deepEqual(found, []);
 });
 
 test('a visible task never names a deal the viewer cannot see', () => {

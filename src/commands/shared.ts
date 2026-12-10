@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { ambientSight, isScoped, visibleSql } from '../auth/scope.ts';
+import { SIGHT_CHECKED, ambientSight, isScoped, visibleSql } from '../auth/scope.ts';
 import { AppError } from '../errors.ts';
 import type { HandlerOutcome } from './gateway.ts';
 
@@ -131,7 +131,8 @@ export function insertRow(
   const marks = columns.map(() => '?').join(', ');
   writeSql(
     db,
-    `INSERT INTO ${table} (${columns.join(', ')}) VALUES (${marks})`,
+    // Generic write: a new row is stamped by its trigger; the gateway backstop checks the outcome.
+    `${SIGHT_CHECKED} INSERT INTO ${table} (${columns.join(', ')}) VALUES (${marks})`,
     Object.values(all),
   );
   return id;
@@ -146,7 +147,8 @@ export function updateRow(
 ): void {
   const assignments = Object.keys(values).map((column) => `${column} = ?`);
   assignments.push('version = version + 1', 'updated_at = ?');
-  writeSql(db, `UPDATE ${table} SET ${assignments.join(', ')} WHERE id = ?`, [
+  // Generic write: callers fetched the row with requireRow, and the gateway backstop checks it.
+  writeSql(db, `${SIGHT_CHECKED} UPDATE ${table} SET ${assignments.join(', ')} WHERE id = ?`, [
     ...Object.values(values),
     now,
     id,

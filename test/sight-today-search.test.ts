@@ -149,10 +149,5 @@ test('every scoped read on Today, search, directory and the nav carries the sigh
     await fetchAll(fixture, actors.northManager);
     await fetchAll(fixture, actors.northBanker);
   });
-  // Sequence, prospect and vendor Today sections belong to their own slices.
-  const foreign = /sequence_enrollments|FROM sequences|prospect_lists|deal_vendors/;
-  assert.deepEqual(
-    found.filter((sql) => !foreign.test(sql)),
-    [],
-  );
+  assert.deepEqual(found, []);
 });

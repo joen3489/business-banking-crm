@@ -163,6 +163,5 @@ test('loan pages and panels read through the sight helper', async () => {
   const unguarded = await unguardedSql(db, () =>
     crawl(db, actors.northBanker, pathsFor(east, companyId, memberId).slice(0, 6)),
   );
-  const loanSql = unguarded.filter((sql) => /\b(loans|loan_guarantors)\b/.test(sql));
-  assert.deepEqual(loanSql, []);
+  assert.deepEqual(unguarded, []);
 });

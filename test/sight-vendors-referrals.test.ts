@@ -151,7 +151,5 @@ test('vendor and referral pages read scoped tables only through the helper', asy
   const { db, actors, deals } = fixture;
   const list = paths(vendor.companyId, sourceId, deals.north);
   const found = await unguardedSql(db, () => crawl(db, actors.northBanker, list));
-  // Other slices own the rest of Today, deal and company pages; this slice owns these statements.
-  const mine = found.filter((sql) => /deal_vendors|referral|vendors/i.test(sql));
-  assert.deepEqual(mine, []);
+  assert.deepEqual(found, []);
 });

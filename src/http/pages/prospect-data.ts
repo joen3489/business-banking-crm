@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { visibleSql } from '../../auth/scope.ts';
-import { SYSTEM_SIGHT, sightOf } from '../../auth/sight.ts';
+import { sightOf } from '../../auth/sight.ts';
 import type { Sight } from '../../auth/sight.ts';
 import { mayChangeList, mayViewList } from '../../commands/prospect-lists.ts';
 import { addDays } from '../../domain/key-dates.ts';
@@ -177,7 +177,7 @@ export function listEntries(
   listId: string,
   filters: EntryFilters,
   today: string,
-  sight: Sight = SYSTEM_SIGHT,
+  sight: Sight,
 ): EntryRow[] {
   const where: Where = { clauses: ['e.list_id = ?'], params: [listId] };
   addFilters(where, filters, today, sight);

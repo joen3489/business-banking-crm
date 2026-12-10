@@ -1,3 +1,4 @@
+import { SYSTEM_SIGHT } from '../src/auth/sight.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { DatabaseSync } from 'node:sqlite';
@@ -243,12 +244,14 @@ test('last contacted and the not-contacted filter, on the boundary', () => {
   logCall(db, ids[4] as string, 2);
   const today = configuredToday();
   const found = (query: string) =>
-    listEntries(db, list.id, entryFilters(new URLSearchParams(query)), today).map((e) => e.name);
+    listEntries(db, list.id, entryFilters(new URLSearchParams(query)), today, SYSTEM_SIGHT).map(
+      (e) => e.name,
+    );
   assert.deepEqual(found('days=30').sort(), ['Exactly 30', 'Never', 'Only a note']);
   assert.deepEqual(found('days=7').sort(), ['Exactly 30', 'Never', 'Only a note', 'Twenty nine']);
   assert.deepEqual(found('days=90').sort(), ['Never', 'Only a note']);
   assert.equal(found('days=60').includes('Exactly 30'), false);
-  const all = listEntries(db, list.id, entryFilters(new URLSearchParams()), today);
+  const all = listEntries(db, list.id, entryFilters(new URLSearchParams()), today, SYSTEM_SIGHT);
   const recent = all.find((entry) => entry.name === 'Recent');
   assert.ok((recent?.last_contact ?? '') >= addDays(today, -3));
   assert.deepEqual(found('sort=last').slice(-1), ['Recent']);
@@ -269,7 +272,7 @@ test('follow-up filters and status filter', () => {
   });
   run(db, BANKER, 'prospectEntry.setStatus', { id: entries[2] as string, status: 'contacted' }, 2);
   const count = (query: string) =>
-    listEntries(db, list.id, entryFilters(new URLSearchParams(query)), today).length;
+    listEntries(db, list.id, entryFilters(new URLSearchParams(query)), today, SYSTEM_SIGHT).length;
   assert.equal(count('due=overdue'), 1);
   assert.equal(count('due=week'), 1);
   assert.equal(count('status=contacted'), 1);

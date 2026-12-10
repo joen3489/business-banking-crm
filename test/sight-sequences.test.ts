@@ -276,10 +276,7 @@ test('every sequence read carries the sight marker', async () => {
     await fetchAll(fixture, actors.northManager);
     contactSequencePanel(db, actors.northBanker, fixture.contactId, PANEL);
   });
-  assert.deepEqual(
-    found.filter((sql) => /sequence/.test(sql)),
-    [],
-  );
+  assert.deepEqual(found, []);
 });
 
 test('the runner still sends for a sender in a walled team', async () => {

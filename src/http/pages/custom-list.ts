@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { SIGHT_CHECKED } from '../../auth/scope.ts';
 import { FILTER_PREFIX, filterableFields } from '../../domain/custom-filters.ts';
 import { customFields } from '../../domain/custom-fields.ts';
 import type { CustomField, CustomObject } from '../../domain/custom-fields.ts';
@@ -78,7 +79,8 @@ export function listColumnValues(
   const held = new Map<string, string>();
   for (const field of fields) {
     const rows = db
-      .prepare('SELECT record_id, value FROM custom_values WHERE field_id = ?')
+      // Values are looked up only by the ids of rows the list already shows, which passed sight.
+      .prepare(`SELECT ${SIGHT_CHECKED} record_id, value FROM custom_values WHERE field_id = ?`)
       .all(field.id) as { record_id: string; value: string }[];
     for (const row of rows) {
       held.set(`${field.id}|${row.record_id}`, displayValue(db, field, row.value));

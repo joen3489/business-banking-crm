@@ -152,10 +152,7 @@ test('every query of the deals and boards pages and panels carries the sight mar
     loadDealDetail(db, sightOf(db, viewer), deals.north);
     dealEvents(db, { deal: deals.north }, { limit: 10 }, sightOf(db, viewer));
   });
-  assert.deepEqual(
-    [...lists, ...panels].filter((sql) => /\b(deals|deal_events|deal_contacts)\b/.test(sql)),
-    [],
-  );
+  assert.deepEqual([...lists, ...panels], []);
 });
 
 test('deal commands on an East deal are 404 for North and leave no trace', () => {

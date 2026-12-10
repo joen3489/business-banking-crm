@@ -131,9 +131,7 @@ test('every report and builder read carries the sight marker', async () => {
   const { db, actors } = fixture;
   for (const viewer of [actors.northBanker, actors.eastManager]) {
     const unguarded = await unguardedSql(db, () => crawl(db, viewer, paths(fixture)));
-    // The nav badge count belongs to T9; every report query must be marked.
-    const reportSql = unguarded.filter((sql) => !sql.includes('owner_id = ? AND due_on < ?'));
-    assert.deepEqual(reportSql, []);
+    assert.deepEqual(unguarded, []);
   }
 });
 
