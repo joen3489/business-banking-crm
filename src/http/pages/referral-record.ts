@@ -34,7 +34,7 @@ import type { Option } from './widgets.ts';
 function kindOptions(source: Partial<SourceRow>): Option[] {
   return source.system_key
     ? [[source.kind ?? '', labelOf(REFERRAL_KINDS, source.kind ?? null)]]
-    : vocabOptions(REFERRAL_KINDS);
+    : vocabOptions(REFERRAL_KINDS, source.kind);
 }
 
 function sourceFields(db: DatabaseSync, source: Partial<SourceRow>, actor: Actor): SafeHtml[] {

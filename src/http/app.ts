@@ -24,6 +24,7 @@ import { compileRoutes, htmlResult, matchRoute, roleMayAccess } from './router.t
 import type { Route, RouteContext, RouteResult } from './router.ts';
 import { SECURITY_HEADERS, assertSameOrigin, readLimitedBody, requestLogLine } from './security.ts';
 import { encodeBody } from './static-assets.ts';
+import { useChoiceDatabase } from '../domain/choices.ts';
 
 const compiled = compileRoutes(routes);
 const LOCAL_SESSION: CurrentSession = {
@@ -288,10 +289,12 @@ function buildRuntime(db: DatabaseSync, mode: AuthMode, options: AppOptions): Au
 
 export function createApp(db: DatabaseSync, mode: AuthMode, options: AppOptions = {}): http.Server {
   const auth = buildRuntime(db, mode, options);
+  useChoiceDatabase(db);
   setDemoBanner(mode === 'demo');
   return http.createServer(async (req, res) => {
     const started = performance.now();
     const requestId = randomUUID();
+    useChoiceDatabase(db);
     const trace: { route: string; session: CurrentSession | null } = {
       route: 'unmatched',
       session: null,

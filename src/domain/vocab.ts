@@ -1,29 +1,56 @@
 import { z } from 'zod';
+import {
+  activeChoices,
+  defineList,
+  isArchivedChoice,
+  listNameOf,
+  noteArchivedUse,
+  storedLabel,
+} from './choices.ts';
+import type { Vocabulary } from './choices.ts';
+
+export type { Vocabulary } from './choices.ts';
 
 /**
  * Vocabularies checked in zod, not in SQL, so a new value needs no table rebuild. Each is a list
- * of [value, label] pairs: the value is stored, the label is shown.
+ * of [value, label] pairs: the value is stored, the label is shown. These constants are the seed
+ * of the `choice_values` table (migration 0013) and the fallback when a database has no rows;
+ * once the table is seeded, admins change the lists in the app and the table is what the helpers
+ * below read.
  */
-export type Vocabulary = readonly (readonly [string, string])[];
 
-function values(vocabulary: Vocabulary): [string, ...string[]] {
-  return vocabulary.map(([value]) => value) as [string, ...string[]];
-}
-
-/** A zod enum over a vocabulary's stored values. */
+/**
+ * A zod check over a vocabulary's stored values. A new value must be active. An archived value
+ * passes only so the gateway can accept it when the record being updated already holds it.
+ */
 export function vocabField(vocabulary: Vocabulary) {
-  return z.enum(values(vocabulary));
+  return z.string().superRefine((value, context) => {
+    const active = activeChoices(vocabulary);
+    if (active.some(([key]) => key === value)) {
+      return;
+    }
+    const label = storedLabel(vocabulary, value);
+    const list = listNameOf(vocabulary);
+    if (label !== null && list && isArchivedChoice(vocabulary, value)) {
+      noteArchivedUse({ list, value, label });
+      return;
+    }
+    context.addIssue({
+      code: 'custom',
+      message: `must be one of: ${active.map(([, text]) => text).join(', ')}`,
+    });
+  });
 }
 
-/** The label for a stored value, or the value itself when unknown (older data). */
+/** The label for a stored value (archived values keep theirs), or the value itself when unknown. */
 export function labelOf(vocabulary: Vocabulary, value: string | null): string {
   if (value === null) {
     return '';
   }
-  return vocabulary.find(([key]) => key === value)?.[1] ?? value;
+  return storedLabel(vocabulary, value) ?? value;
 }
 
-export const ENTITY_TYPES: Vocabulary = [
+export const ENTITY_TYPES: Vocabulary = defineList('entity_type', [
   ['llc', 'LLC'],
   ['s_corp', 'S corporation'],
   ['c_corp', 'C corporation'],
@@ -31,10 +58,11 @@ export const ENTITY_TYPES: Vocabulary = [
   ['sole_proprietor', 'Sole proprietor'],
   ['nonprofit', 'Nonprofit'],
   ['trust', 'Trust'],
+  ['vendor', 'Vendor'],
   ['other', 'Other'],
-];
+]);
 
-export const COMPANY_ROLES: Vocabulary = [
+export const COMPANY_ROLES: Vocabulary = defineList('company_role', [
   ['owner', 'Owner'],
   ['officer', 'Officer'],
   ['cfo', 'CFO'],
@@ -44,9 +72,9 @@ export const COMPANY_ROLES: Vocabulary = [
   ['outside_attorney', 'Outside attorney'],
   ['employee', 'Employee'],
   ['other', 'Other'],
-];
+]);
 
-export const DEAL_ROLES: Vocabulary = [
+export const DEAL_ROLES: Vocabulary = defineList('deal_role', [
   ['decision_maker', 'Decision maker'],
   ['borrower_signer', 'Borrower signer'],
   ['guarantor', 'Guarantor'],
@@ -55,10 +83,12 @@ export const DEAL_ROLES: Vocabulary = [
   ['outside_attorney', 'Outside attorney'],
   ['referrer', 'Referrer'],
   ['influencer', 'Influencer'],
+  ['borrower', 'Borrower'],
+  ['broker', 'Broker'],
   ['other', 'Other'],
-];
+]);
 
-export const PRODUCTS: Vocabulary = [
+export const PRODUCTS: Vocabulary = defineList('product', [
   ['term_loan', 'Term loan'],
   ['line_of_credit', 'Line of credit'],
   ['commercial_real_estate', 'Commercial real estate'],
@@ -68,19 +98,19 @@ export const PRODUCTS: Vocabulary = [
   ['deposits', 'Deposits'],
   ['treasury_management', 'Treasury management'],
   ['other', 'Other'],
-];
+]);
 
 /** The member's outcome, never a credit decision. */
-export const LOST_REASONS: Vocabulary = [
+export const LOST_REASONS: Vocabulary = defineList('lost_reason', [
   ['chose_another_lender', 'Chose another lender'],
   ['withdrew', 'Withdrew'],
   ['referred_elsewhere', 'Referred elsewhere'],
   ['no_response', 'Stopped responding'],
   ['duplicate_or_test', 'Duplicate or test'],
   ['other', 'Other'],
-];
+]);
 
-export const REFERRAL_KINDS: Vocabulary = [
+export const REFERRAL_KINDS: Vocabulary = defineList('referral_kind', [
   ['cpa', 'CPA'],
   ['attorney', 'Attorney'],
   ['broker', 'Broker'],
@@ -91,9 +121,9 @@ export const REFERRAL_KINDS: Vocabulary = [
   ['event', 'Event'],
   ['campaign', 'Campaign'],
   ['other', 'Other'],
-];
+]);
 
-export const TASK_TYPES: Vocabulary = [
+export const TASK_TYPES: Vocabulary = defineList('task_type', [
   ['call', 'Call'],
   ['email', 'Email'],
   ['follow_up', 'Follow-up'],
@@ -101,19 +131,32 @@ export const TASK_TYPES: Vocabulary = [
   ['annual_review', 'Annual review'],
   ['referral_thanks', 'Thank the referrer'],
   ['other', 'Other'],
-];
+]);
 
-export const CALL_OUTCOMES: Vocabulary = [
+export const CALL_OUTCOMES: Vocabulary = defineList('call_outcome', [
   ['connected', 'Connected'],
   ['left_voicemail', 'Left voicemail'],
   ['no_answer', 'No answer'],
   ['wrong_number', 'Wrong number'],
-];
+]);
 
-export const PAYMENT_FREQUENCIES: Vocabulary = [
+export const PAYMENT_FREQUENCIES: Vocabulary = defineList('payment_frequency', [
   ['monthly', 'Monthly'],
   ['quarterly', 'Quarterly'],
   ['semiannual', 'Semiannual'],
   ['annual', 'Annual'],
   ['at_maturity', 'At maturity'],
+]);
+
+/** The lists admins manage, in the order the Choice lists page shows them. */
+export const CHOICE_LISTS: readonly { name: string; title: string; vocabulary: Vocabulary }[] = [
+  { name: 'entity_type', title: 'Company types', vocabulary: ENTITY_TYPES },
+  { name: 'company_role', title: 'Roles at a company', vocabulary: COMPANY_ROLES },
+  { name: 'deal_role', title: 'Deal roles', vocabulary: DEAL_ROLES },
+  { name: 'product', title: 'Products', vocabulary: PRODUCTS },
+  { name: 'lost_reason', title: 'Lost reasons', vocabulary: LOST_REASONS },
+  { name: 'referral_kind', title: 'Referral source kinds', vocabulary: REFERRAL_KINDS },
+  { name: 'task_type', title: 'Task types', vocabulary: TASK_TYPES },
+  { name: 'call_outcome', title: 'Call outcomes', vocabulary: CALL_OUTCOMES },
+  { name: 'payment_frequency', title: 'Payment frequencies', vocabulary: PAYMENT_FREQUENCIES },
 ];

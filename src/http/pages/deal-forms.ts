@@ -68,7 +68,7 @@ export function editForm(db: DatabaseSync, deal: DealDetail): SafeHtml {
   const open = deal.status === 'open';
   const fields = [
     textField('Name', 'name', deal.name, { required: true, max: 200 }),
-    selectField('Product', 'product', vocabOptions(PRODUCTS), deal.product),
+    selectField('Product', 'product', vocabOptions(PRODUCTS, deal.product), deal.product),
     moneyField('Amount', 'amountDollars', deal.amount_cents),
     dateField('Expected close', 'expectedCloseOn', deal.expected_close_on),
     selectField(

@@ -1,3 +1,4 @@
+import { activeChoices } from '../domain/choices.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { insertMethod } from '../commands/directory-links.ts';
 import type { AuditEntry } from '../commands/gateway.ts';
@@ -64,7 +65,7 @@ const ENTITY_ALIASES: Record<string, string> = {
 /** The ENTITY_TYPES key for what the member wrote ("S corp", "sole proprietor"); null when none fits. */
 export function entityTypeKey(text: string | null | undefined): string | null {
   const squashed = (text ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
-  const known = ENTITY_TYPES.find(
+  const known = activeChoices(ENTITY_TYPES).find(
     ([value, label]) =>
       value.replace(/_/g, '') === squashed ||
       label.toLowerCase().replace(/[^a-z0-9]/g, '') === squashed,

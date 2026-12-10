@@ -1,3 +1,4 @@
+import { activeChoices } from '../../domain/choices.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { ownerFilter } from './filters.ts';
 import { TASK_TYPES } from '../../domain/vocab.ts';
@@ -63,7 +64,7 @@ export function taskFilters(params: URLSearchParams): TaskFilters {
   const known = TASK_TABS.some(([key]) => key === tab);
   return {
     tab: known ? (tab as TaskTab) : 'mine',
-    type: TASK_TYPES.some(([key]) => key === type) ? type : '',
+    type: activeChoices(TASK_TYPES).some(([key]) => key === type) ? type : '',
     priority: ['low', 'normal', 'high'].includes(priority) ? priority : '',
     // The Done tab shows your own work unless another owner is chosen.
     owner: params.get('owner') ?? (tab === 'done' ? 'mine' : ''),

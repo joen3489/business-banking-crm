@@ -150,8 +150,96 @@ const archiveStage = defineCommand({
   },
 });
 
+const pipelineName = z.string().trim().min(1).max(60);
+/** Concept intake files deals into these pipelines by key, so they stay. */
+const INTAKE_PIPELINE_KEYS = ['commercial', 'sba', 'deposits'];
+const BUILT_IN_STAGES = [
+  { key: 'lead', name: 'Lead', kind: 'open', probability: 1000 },
+  { key: 'won', name: 'Won', kind: 'won', probability: 10000 },
+  { key: 'lost', name: 'Lost', kind: 'lost', probability: 0 },
+] as const;
+
+const createPipeline = defineCommand({
+  schema: z.strictObject({ name: pipelineName }),
+  roles: MANAGERS,
+  handler: ({ db, input, now }) => {
+    const key = keyOf(input.name);
+    if (!key) {
+      throw new AppError(400, 'Give the pipeline a name with letters or numbers');
+    }
+    if (db.prepare('SELECT 1 FROM pipelines WHERE key = ?').get(key)) {
+      throw new AppError(409, 'There is already a pipeline with this name');
+    }
+    const last = db.prepare('SELECT max(position) AS position FROM pipelines').get() as {
+      position: number | null;
+    };
+    const id = insertRow(db, 'pipelines', now, {
+      key,
+      name: input.name,
+      position: (last.position ?? -1) + 1,
+    });
+    BUILT_IN_STAGES.forEach((stage, position) => {
+      insertRow(db, 'pipeline_stages', now, {
+        pipeline_id: id,
+        key: stage.key,
+        name: stage.name,
+        position,
+        kind: stage.kind,
+        default_probability_bps: stage.probability,
+        built_in: 1,
+      });
+    });
+    return reload(db, 'pipelines', 'pipeline', id, null);
+  },
+});
+
+const renamePipeline = defineCommand({
+  schema: z.strictObject({ id: idField, name: pipelineName }),
+  roles: MANAGERS,
+  currentVersion: versionOf('pipelines'),
+  handler: ({ db, input, now }) => {
+    const before = requireRow<Row>(db, 'pipelines', input.id, 'Pipeline');
+    updateRow(db, 'pipelines', input.id, now, { name: input.name });
+    return reload(db, 'pipelines', 'pipeline', input.id, before);
+  },
+});
+
+const archivePipeline = defineCommand({
+  schema: z.strictObject({ id: idField }),
+  roles: MANAGERS,
+  currentVersion: versionOf('pipelines'),
+  handler: ({ db, input, now }) => {
+    const before = requireRow<Row & { key: string; archived: number }>(
+      db,
+      'pipelines',
+      input.id,
+      'Pipeline',
+    );
+    if (INTAKE_PIPELINE_KEYS.includes(before.key)) {
+      throw new AppError(
+        409,
+        'Concept intake files deals here, so this pipeline cannot be archived',
+      );
+    }
+    const open = db
+      .prepare("SELECT count(*) AS n FROM deals WHERE pipeline_id = ? AND status = 'open'")
+      .get(input.id) as { n: number };
+    if (open.n > 0) {
+      throw new AppError(
+        409,
+        `${open.n} open deal(s) are in this pipeline; move or close them first`,
+      );
+    }
+    updateRow(db, 'pipelines', input.id, now, { archived: 1 });
+    return reload(db, 'pipelines', 'pipeline', input.id, before);
+  },
+});
+
 /** B3a: this module's commands, spread into the registry in index.ts. */
 export const pipelineCommands: CommandRegistry = {
+  'pipeline.create': createPipeline,
+  'pipeline.rename': renamePipeline,
+  'pipeline.archive': archivePipeline,
   'pipeline.addStage': addStage,
   'pipeline.updateStage': updateStage,
   'pipeline.moveStage': moveStage,

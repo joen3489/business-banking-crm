@@ -5,7 +5,9 @@ import { card, pageHeader, pill } from './layout-widgets.ts';
 import { addDetails } from './record-layout.ts';
 import { postForm, selectField, table, textField } from './widgets.ts';
 
-type PipelineRow = { id: string; name: string };
+type PipelineRow = { id: string; name: string; version: number };
+
+const BACK = '/admin/pipelines';
 type StageRow = {
   id: string;
   name: string;
@@ -78,6 +80,23 @@ function stageRowHtml(stage: StageRow): SafeHtml {
   </tr>`;
 }
 
+function pipelineActions(pipeline: PipelineRow): SafeHtml {
+  const base = `/admin/pipelines/${encodeURIComponent(pipeline.id)}`;
+  const rename = addDetails({
+    id: `rename-${pipeline.id}`,
+    summary: 'Rename pipeline',
+    formAction: `${base}/rename`,
+    body: postForm(
+      `${base}/rename`,
+      'Save',
+      [textField('Name', 'name', pipeline.name, { required: true, max: 60 })],
+      pipeline.version,
+    ),
+  });
+  const archive = postForm(`${base}/archive`, 'Archive pipeline', [], pipeline.version);
+  return html`<div class="actions">${rename} ${archive}</div>`;
+}
+
 function pipelineCard(db: DatabaseSync, pipeline: PipelineRow): SafeHtml {
   const stages = stagesOf(db, pipeline.id);
   const openStages = stages.filter((stage) => stage.kind === 'open');
@@ -101,9 +120,8 @@ function pipelineCard(db: DatabaseSync, pipeline: PipelineRow): SafeHtml {
   const headers = ['Stage', 'Probability', 'Open deals', ''];
   return card(
     pipeline.name,
-    html`<div class="scroll-x">
-        ${table(headers, stages.map(stageRowHtml), 'No stages.', [2, 3])}
-      </div>
+    html`${pipelineActions(pipeline)}
+      <div class="scroll-x">${table(headers, stages.map(stageRowHtml), 'No stages.', [2, 3])}</div>
       ${add}`,
   );
 }
@@ -111,14 +129,25 @@ function pipelineCard(db: DatabaseSync, pipeline: PipelineRow): SafeHtml {
 /** Every pipeline's stages, for managers to add, rename, reorder and archive. */
 export function pipelineAdminPage(db: DatabaseSync): SafeHtml {
   const pipelines = db
-    .prepare('SELECT id, name FROM pipelines WHERE archived = 0 ORDER BY position')
+    .prepare(`SELECT id, name, version FROM pipelines WHERE archived = 0 ORDER BY position`)
     .all() as PipelineRow[];
+  const newPipeline = card(
+    'New pipeline',
+    addDetails({
+      id: 'add-pipeline',
+      summary: 'Add a pipeline',
+      formAction: BACK,
+      body: postForm(BACK, 'Add pipeline', [
+        textField('Name', 'name', '', { required: true, max: 60 }),
+      ]),
+    }),
+  );
   return layout(
     'Pipelines',
     html`${pageHeader(
       'Pipelines',
       'The first stage and the won and lost stages are built in: they can be renamed but not removed or moved.',
     )}
-    ${pipelines.map((pipeline) => pipelineCard(db, pipeline))}`,
+    ${pipelines.map((pipeline) => pipelineCard(db, pipeline))} ${newPipeline}`,
   );
 }

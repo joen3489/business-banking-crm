@@ -105,7 +105,7 @@ function companyFields(db: DatabaseSync, existing?: CompanyRow): SafeHtml[] {
     selectField(
       'Entity type',
       'entityType',
-      vocabOptions(ENTITY_TYPES),
+      vocabOptions(ENTITY_TYPES, company.entity_type),
       company.entity_type ?? '',
       'Not set',
     ),

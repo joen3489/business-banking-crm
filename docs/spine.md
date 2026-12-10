@@ -221,6 +221,6 @@ Collected from the slices' `NEEDS BRIEF` lines, roughly in priority order:
 - Import: apply changed source rows, lost HubSpot deals with a reason mapping, a product column for deals and loans, HubSpot owners as users, contact associations beyond the first.
 - `deal.create` and `deal.update` set the company's first referral source; concept and import paths that create won deals open the referral thank-you task.
 - Activities list page, `companyContact.update` form, contacts CSV, loan auto-link to the borrower company.
-- Pipeline create and archive, unarchiving stages, branch archive.
+- Unarchiving stages, branch archive.
 - Report builder: switch objects without Preview, pickers for vocabulary and user filters, record links in results.
 - Activity report visibility for bankers (today they see only their own row).

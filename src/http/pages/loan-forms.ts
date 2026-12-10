@@ -93,7 +93,7 @@ export function termFields(db: DatabaseSync, values: LoanFormValues, defaultOffi
     selectField(
       'Payments',
       'paymentFrequency',
-      vocabOptions(PAYMENT_FREQUENCIES),
+      vocabOptions(PAYMENT_FREQUENCIES, values.payment_frequency),
       values.payment_frequency ?? '',
       'Not set',
     ),
@@ -130,7 +130,12 @@ export function loanFormFields(
     : [];
   return [
     ...borrower,
-    selectField('Product', 'product', vocabOptions(PRODUCTS), values.product ?? 'term_loan'),
+    selectField(
+      'Product',
+      'product',
+      vocabOptions(PRODUCTS, values.product),
+      values.product ?? 'term_loan',
+    ),
     moneyField(
       'Original amount',
       'originalAmountDollars',

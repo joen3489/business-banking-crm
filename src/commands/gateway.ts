@@ -4,7 +4,9 @@ import { z } from 'zod';
 import type { ZodType } from 'zod';
 import type { Actor, Role } from '../auth/actor.ts';
 import { ANONYMOUS_ACTOR } from '../auth/actor.ts';
+import { clearChoiceCache, collectArchivedUses, useChoiceDatabase } from '../domain/choices.ts';
 import { AppError } from '../errors.ts';
+import { requireArchivedChoicesAlreadyHeld } from './archived-choices.ts';
 import { describeIssues, fieldIssues } from './messages.ts';
 
 const envelopeSchema = z.strictObject({
@@ -261,10 +263,13 @@ export function runNested(
 ): HandlerOutcome {
   const definition = lookupCommand(registry, command);
   requireRole(definition, actor, command);
-  const input = validateInput(definition, rawInput);
+  useChoiceDatabase(db);
+  const { result: input, uses } = collectArchivedUses(() => validateInput(definition, rawInput));
   checkSourceRecord(db, actor, input);
   checkVersion(db, definition, input, expectedVersion);
-  return definition.handler({ db, actor, input, now, registry });
+  const outcome = definition.handler({ db, actor, input, now, registry });
+  requireArchivedChoicesAlreadyHeld(uses, outcome);
+  return outcome;
 }
 
 function writeAudit(
@@ -310,6 +315,7 @@ export function execute(
     return result;
   } catch (error) {
     db.exec('ROLLBACK');
+    clearChoiceCache(db);
     throw error;
   }
 }
@@ -339,6 +345,7 @@ export function dryRun(
     return { result, changes: [main, ...(related ?? [])] };
   } finally {
     db.exec('ROLLBACK');
+    clearChoiceCache(db);
   }
 }
 
@@ -365,6 +372,7 @@ export function executeWithin(
   } catch (error) {
     db.exec('ROLLBACK TO command');
     db.exec('RELEASE command');
+    clearChoiceCache(db);
     throw error;
   }
 }

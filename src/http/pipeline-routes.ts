@@ -14,6 +14,27 @@ function stageAction(command: string, spec: FieldSpec) {
 
 export const pipelineRoutes: Route[] = [
   {
+    method: 'POST',
+    pattern: BACK,
+    access: 'manager',
+    handler: async (context) => {
+      await runForm(context, 'pipeline.create', { name: 'text' });
+      return redirect(BACK);
+    },
+  },
+  {
+    method: 'POST',
+    pattern: '/admin/pipelines/:id/rename',
+    access: 'manager',
+    handler: stageAction('pipeline.rename', { name: 'text' }),
+  },
+  {
+    method: 'POST',
+    pattern: '/admin/pipelines/:id/archive',
+    access: 'manager',
+    handler: stageAction('pipeline.archive', {}),
+  },
+  {
     method: 'GET',
     pattern: BACK,
     access: 'manager',

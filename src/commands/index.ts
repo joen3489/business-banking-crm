@@ -4,6 +4,7 @@ import { branchCreate, branchRename } from './branches.ts';
 import { directoryCommands } from './directory.ts';
 import { membershipCommands } from './memberships.ts';
 import { pipelineCommands } from './pipelines.ts';
+import { choiceCommands } from './choices.ts';
 import { dealCommands } from './deals.ts';
 import { dealContactCommands } from './deal-contacts.ts';
 import { referralCommands } from './referrals.ts';
@@ -25,6 +26,7 @@ export const commandRegistry: CommandRegistry = {
   ...directoryCommands,
   ...membershipCommands,
   ...pipelineCommands,
+  ...choiceCommands,
   ...dealCommands,
   ...dealContactCommands,
   ...referralCommands,

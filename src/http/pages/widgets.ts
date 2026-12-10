@@ -7,6 +7,7 @@ import { parseExpectedVersion } from '../forms.ts';
 import { SafeHtml, csrfField, html } from '../html.ts';
 import type { RouteResult } from '../router.ts';
 import type { Vocabulary } from '../../domain/vocab.ts';
+import { pickerChoices } from '../../domain/choices.ts';
 
 export type Option = readonly [value: string, label: string];
 type TextOptions = { required?: boolean; type?: string; max: number };
@@ -268,8 +269,8 @@ export function stageOptions(db: DatabaseSync): Option[] {
 }
 
 /** A vocabulary from src/domain/vocab.ts as select options. */
-export function vocabOptions(vocabulary: Vocabulary): Option[] {
-  return vocabulary.map(([value, label]) => [value, label] as const);
+export function vocabOptions(vocabulary: Vocabulary, current?: string | null): Option[] {
+  return pickerChoices(vocabulary, current).map(([value, label]) => [value, label] as const);
 }
 
 export function textAreaField(label: string, name: string, value: unknown = '', max = 2000) {

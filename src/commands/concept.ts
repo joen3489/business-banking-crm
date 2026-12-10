@@ -1,3 +1,4 @@
+import { activeChoices } from '../domain/choices.ts';
 import { z } from 'zod';
 import type { Actor } from '../auth/actor.ts';
 import { AppError } from '../errors.ts';
@@ -43,7 +44,7 @@ type Context = HandlerContext<ConceptIntake>;
 
 function productFor(input: ConceptIntake): string {
   const wanted = input.product?.trim().toLowerCase();
-  const match = PRODUCTS.find(
+  const match = activeChoices(PRODUCTS).find(
     ([value, label]) => value === wanted || label.toLowerCase() === wanted,
   );
   if (match) {

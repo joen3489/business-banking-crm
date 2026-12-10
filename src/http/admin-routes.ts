@@ -1,4 +1,5 @@
 import { page, redirect, runForm } from './forms.ts';
+import { choiceListsPage } from './pages/choices.ts';
 import { branchesPage, usersPage } from './pages/users.ts';
 import type { Route, RouteContext } from './router.ts';
 
@@ -16,7 +17,50 @@ function branchAction(command: string, withId: boolean) {
   };
 }
 
+function choiceAction(command: string, spec: Record<string, 'text'>, withId = true) {
+  return async (context: RouteContext) => {
+    await runForm(context, command, spec, withId ? { id: context.params.id } : {});
+    return redirect('/admin/choices');
+  };
+}
+
 export const adminRoutes: Route[] = [
+  {
+    method: 'GET',
+    pattern: '/admin/choices',
+    access: 'admin',
+    handler: (context) => page(choiceListsPage(context.db)),
+  },
+  {
+    method: 'POST',
+    pattern: '/admin/choices',
+    access: 'admin',
+    handler: choiceAction('choice.add', { list: 'text', label: 'text' }, false),
+  },
+  {
+    method: 'POST',
+    pattern: '/admin/choices/:id/relabel',
+    access: 'admin',
+    handler: choiceAction('choice.relabel', { label: 'text' }),
+  },
+  {
+    method: 'POST',
+    pattern: '/admin/choices/:id/move',
+    access: 'admin',
+    handler: choiceAction('choice.move', { direction: 'text' }),
+  },
+  {
+    method: 'POST',
+    pattern: '/admin/choices/:id/archive',
+    access: 'admin',
+    handler: choiceAction('choice.archive', {}),
+  },
+  {
+    method: 'POST',
+    pattern: '/admin/choices/:id/restore',
+    access: 'admin',
+    handler: choiceAction('choice.restore', {}),
+  },
   {
     method: 'GET',
     pattern: '/admin/users',
