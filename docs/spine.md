@@ -237,6 +237,7 @@ Wave 5 follow-ups, from its NEEDS BRIEF lines:
 - Deals and tasks: bulk close; a done-date filter on tasks; deals-created and won links on the activity report.
 - Goals and forecast: product goals on the forecast and Today, weekly goal periods, goals on loans and deposits, forecast filters, a snapshot page and pruning; configurable attention thresholds on the team view.
 - Audit: an analyst sidebar link to the audit report; decide whether managers may open it and whether analysts should see deletes.
+- Review follow-ups: the audit report's command and record-type filters list names used only by walled teams; tasks, companies and referral sources in a handover have no managed-line rule; a stale goal save without a version reads as "version required" rather than a conflict; decide whether `source_records.raw_sha256` (a fingerprint of the original imported row) may stay after a redaction; prospect-import payloads have no redactable fields today.
 - Teams: owner filters on list pages still list every user; tasks on another owner's deal or loan stay with the leaving banker in a handover unless the receiver can see that team; a handover to someone out of sight is refused rather than confirmed.
 
 Phase 2 follow-ups, from wave 4's NEEDS BRIEF lines:
