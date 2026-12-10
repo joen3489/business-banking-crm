@@ -5,7 +5,7 @@ import { runBuilder } from '../reports/builder-sql.ts';
 import { sightOf } from '../auth/sight.ts';
 import { AppError } from '../errors.ts';
 import { configuredToday } from '../dates.ts';
-import { reportFilters } from '../reports/filters.ts';
+import { lastMonths, reportFilters } from '../reports/filters.ts';
 import { REPORTS } from '../reports/registry.ts';
 import { csvRows } from '../reports/table.ts';
 import type { ReportContext, ReportDefinition, Section } from '../reports/table.ts';
@@ -23,7 +23,12 @@ function build(report: ReportDefinition, context: RouteContext): [Section[], Rep
     actor: context.actor,
     today,
     params: context.url.searchParams,
-    filters: reportFilters(context.url.searchParams, today, context.actor.id),
+    filters: reportFilters(
+      context.url.searchParams,
+      today,
+      context.actor.id,
+      report.defaultMonths ? lastMonths(today, report.defaultMonths) : undefined,
+    ),
   };
   return [report.build(reportContext), reportContext];
 }

@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { visibleSql } from '../auth/scope.ts';
 import type { Sight } from '../auth/sight.ts';
+import { addMonths } from '../dates.ts';
 import { addDays } from '../domain/key-dates.ts';
 import { closeWindow } from '../http/pages/board-data.ts';
 import { teamClause } from './team.ts';
@@ -37,13 +38,19 @@ function ownerUserId(owner: string, actorId: string): string {
   return owner === 'unassigned' ? '' : owner;
 }
 
-/** Reads the shared filters; a missing or bad date range falls back to this quarter. */
+/** The last `months` months, ending today. */
+export function lastMonths(today: string, months: number): [string, string] {
+  return [addDays(addMonths(today, -months), 1), today];
+}
+
+/** Reads the shared filters; a missing or bad date range falls back to `fallback`, by default this quarter. */
 export function reportFilters(
   params: URLSearchParams,
   today: string,
   actorId: string,
+  fallback: [string, string] = thisQuarter(today),
 ): ReportFilters {
-  const [quarterStart, quarterEnd] = thisQuarter(today);
+  const [quarterStart, quarterEnd] = fallback;
   let from = validDate(params.get('from')) || quarterStart;
   let to = validDate(params.get('to')) || quarterEnd;
   if (from > to) {

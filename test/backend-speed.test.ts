@@ -142,8 +142,11 @@ test('the activity report counts a day through its last second and not the next'
   insert.run(randomUUID(), 'note', '2026-03-15T08:00:00.000Z', OTHER_BANKER.id);
   const [section] = activitySections(reportContext(db, '2026-03-01', '2026-03-31'));
   const byName = new Map(section!.rows.map((row) => [row[0], row]));
-  assert.equal(byName.get('Test Banker')![1], 2);
-  assert.equal(byName.get('Other Banker')![4], 1);
+  assert.deepEqual(byName.get('Test Banker')![1], {
+    text: '2',
+    href: '/activities?kind=call&owner=test-banker&from=2026-03-01&to=2026-03-31',
+  });
+  assert.equal((byName.get('Other Banker')![4] as { text: string }).text, '1');
   assert.equal(byName.get('Test Manager')![1], 0);
 });
 

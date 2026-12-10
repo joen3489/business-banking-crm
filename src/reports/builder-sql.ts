@@ -6,10 +6,12 @@ import type { Sight } from '../auth/sight.ts';
 import { labelOf } from '../domain/vocab.ts';
 import { AppError } from '../errors.ts';
 import { parseDollars, parsePercent } from '../money.ts';
-import { COUNT_SORT } from './builder-definition.ts';
+import { COUNT_SORT, splitGroup } from './builder-definition.ts';
 import type { BuilderDefinition, ReportFilter } from './builder-definition.ts';
 import { resolveObject } from './builder-custom.ts';
 import { bindSight, builderField } from './builder-fields.ts';
+import { relativeRange } from './relative-dates.ts';
+import { configuredToday } from '../dates.ts';
 import { withViewer } from './builder-users.ts';
 import type { BuilderField, BuilderObject } from './builder-fields.ts';
 import type { Cell, Section } from './table.ts';
@@ -58,11 +60,21 @@ function listValues(filter: ReportFilter, field: BuilderField): Param[] {
   return parts.map((part) => typedValue(field, part));
 }
 
+function relativeClause(filter: ReportFilter, field: BuilderField, today: string): Clause {
+  const range = relativeRange(filter.value, today);
+  if (!range || field.type !== 'date') {
+    throw new AppError(400, `"${filter.value}" is not a relative date for ${field.label}.`);
+  }
+  return { sql: `${filterTarget(field)} BETWEEN ? AND ?`, params: range };
+}
+
 /** One filter as SQL with bound values; the SQL text comes only from the allow-list. */
-function compileFilter(filter: ReportFilter, field: BuilderField): Clause {
+function compileFilter(filter: ReportFilter, field: BuilderField, today: string): Clause {
   const target = filterTarget(field);
   const nocase = collation(field);
   switch (filter.op) {
+    case 'relative':
+      return relativeClause(filter, field, today);
     case 'empty':
       return { sql: `(${target} IS NULL OR ${target} = '')`, params: [] };
     case 'not_empty':
@@ -99,6 +111,7 @@ function whereClause(
   object: BuilderObject,
   viewerId: string | undefined,
   sight: Sight,
+  today: string,
 ): Clause {
   const sql: string[] = object.where ? [object.where] : [];
   if (object.scoped) {
@@ -113,6 +126,7 @@ function whereClause(
     const clause = compileFilter(
       field.type === 'user' ? withViewer(filter, viewerId) : filter,
       field,
+      today,
     );
     sql.push(clause.sql);
     params.push(...clause.params);
@@ -131,39 +145,83 @@ type Plan = {
   headers: string[];
   shown: BuilderField[];
   grouped: boolean;
+  /** Grouped reports: how many leading columns are groups; the count follows them. */
+  groupCount?: number;
   /** List reports: the shown column that links to each row's record page, and the page's path. */
   link?: { index: number; path: (id: string) => string };
 };
 
-/** Grouped: the group, a count and a sum of each selected money column. */
-function groupedPlan(definition: BuilderDefinition, object: BuilderObject): Plan {
-  const group = builderField(object, definition.groupBy ?? '');
-  if (!group) {
+const BUCKET_SQL: Record<string, (sql: string) => string> = {
+  month: (sql) => `substr(${sql}, 1, 7)`,
+  quarter: (sql) =>
+    `substr(${sql}, 1, 4) || '-Q' || ((CAST(substr(${sql}, 6, 2) AS INTEGER) + 2) / 3)`,
+};
+
+type Group = { field: BuilderField; sql: string; label: string; spec: string };
+
+/** A group choice as SQL: the field, or the month or quarter of a date field. */
+function groupOf(object: BuilderObject, spec: string): Group {
+  const { key, bucket } = splitGroup(spec);
+  const field = builderField(object, key);
+  if (!field) {
     throw new AppError(400, 'Unknown group field.');
   }
+  const bucketSql = BUCKET_SQL[bucket];
+  if (!bucket) {
+    return { field, sql: field.sql, label: field.label, spec };
+  }
+  if (!bucketSql || field.type !== 'date') {
+    throw new AppError(400, `${field.label} cannot be grouped by ${bucket}.`);
+  }
+  return {
+    field: { ...field, type: 'text' },
+    sql: bucketSql(field.sql),
+    label: `${field.label} (${bucket})`,
+    spec,
+  };
+}
+
+function sortAliasOf(definition: BuilderDefinition, groups: Group[], money: BuilderField[]) {
+  const sortKey = definition.sort?.field ?? groups[0]?.spec;
+  const groupIndex = groups.findIndex(
+    (group) => group.spec === sortKey || group.field.key === sortKey,
+  );
+  if (sortKey === COUNT_SORT) {
+    return `c${groups.length}`;
+  }
+  if (groupIndex >= 0) {
+    return `c${groupIndex}`;
+  }
+  return `c${money.findIndex((field) => field.key === sortKey) + groups.length + 1}`;
+}
+
+/** Grouped: one or two groups, a count and a sum of each selected money column. */
+function groupedPlan(definition: BuilderDefinition, object: BuilderObject): Plan {
+  const groups = [definition.groupBy, definition.groupBy2].flatMap((spec) =>
+    spec ? [groupOf(object, spec)] : [],
+  );
   const money = fieldsOf(object, definition.columns).filter(
-    (field) => field.type === 'money' && field.key !== group.key,
+    (field) => field.type === 'money' && !groups.some((group) => group.field.key === field.key),
   );
   const select = [
-    `${group.sql} AS c0`,
-    'count(*) AS c1',
-    ...money.map((f, i) => `sum(${f.sql}) AS c${i + 2}`),
+    ...groups.map((group, index) => `${group.sql} AS c${index}`),
+    `count(*) AS c${groups.length}`,
+    ...money.map((f, i) => `sum(${f.sql}) AS c${i + groups.length + 1}`),
   ];
-  const sortKey = definition.sort?.field ?? group.key;
-  let sortAlias = 'c0';
-  if (sortKey === COUNT_SORT) {
-    sortAlias = 'c1';
-  } else if (sortKey !== group.key) {
-    sortAlias = `c${money.findIndex((field) => field.key === sortKey) + 2}`;
-  }
   const direction = definition.sort?.direction === 'desc' ? 'DESC' : 'ASC';
+  const groupAliases = groups.map((_group, index) => `c${index}`).join(', ');
   return {
     select,
-    groupSql: `GROUP BY ${group.sql}`,
+    groupSql: `GROUP BY ${groups.map((group) => group.sql).join(', ')}`,
     grouped: true,
-    order: `ORDER BY ${sortAlias} ${direction}, c0`,
-    headers: [group.label, 'Count', ...money.map((field) => `Total ${field.label.toLowerCase()}`)],
-    shown: [group, ...money],
+    groupCount: groups.length,
+    order: `ORDER BY ${sortAliasOf(definition, groups, money)} ${direction}, ${groupAliases}`,
+    headers: [
+      ...groups.map((group) => group.label),
+      'Count',
+      ...money.map((field) => `Total ${field.label.toLowerCase()}`),
+    ],
+    shown: [...groups.map((group) => group.field), ...money],
   };
 }
 
@@ -205,12 +263,14 @@ const NUMERIC_TYPES = ['money', 'bps', 'number'];
 function numericColumns(plan: Plan): number[] {
   const columns: number[] = [];
   plan.shown.forEach((field, index) => {
-    const position = plan.grouped && index > 0 ? index + 2 : index + 1;
+    const position = plan.grouped && index >= (plan.groupCount ?? 1) ? index + 2 : index + 1;
     if (NUMERIC_TYPES.includes(field.type)) {
       columns.push(position);
     }
   });
-  return plan.grouped ? [...columns, 2].sort((left, right) => left - right) : columns;
+  return plan.grouped
+    ? [...columns, (plan.groupCount ?? 1) + 1].sort((left, right) => left - right)
+    : columns;
 }
 
 function rowCells(plan: Plan, row: Record<string, unknown>): Cell[] {
@@ -224,10 +284,15 @@ function rowCells(plan: Plan, row: Record<string, unknown>): Cell[] {
       return typeof cell === 'object' ? cell : { text: String(cell), href: plan.link.path(id) };
     });
   }
-  const [group, ...sums] = plan.shown;
-  const count = typeof row.c1 === 'number' ? row.c1 : 0;
-  const totals = sums.map((field, index) => toCell(field, row[`c${index + 2}`]));
-  return [group ? toCell(group, row.c0) : null, count, ...totals];
+  const groupCount = plan.groupCount ?? 1;
+  const groupCells = plan.shown
+    .slice(0, groupCount)
+    .map((field, index) => toCell(field, row[`c${index}`]));
+  const count = row[`c${groupCount}`];
+  const totals = plan.shown
+    .slice(groupCount)
+    .map((field, index) => toCell(field, row[`c${index + groupCount + 1}`]));
+  return [...groupCells, typeof count === 'number' ? count : 0, ...totals];
 }
 
 /**
@@ -238,6 +303,7 @@ export function runBuilder(
   db: DatabaseSync,
   definition: BuilderDefinition,
   viewer?: Actor,
+  today: string = configuredToday(),
 ): Section {
   const sight = viewer ? sightOf(db, viewer) : SYSTEM_SIGHT;
   const viewerId = viewer?.id;
@@ -245,10 +311,10 @@ export function runBuilder(
   if (!found) {
     throw new AppError(400, 'Unknown report object.');
   }
-  const object = bindSight(found, sight);
+  const object = bindSight(found, sight, today);
   const grouped = Boolean(definition.groupBy);
   const plan = grouped ? groupedPlan(definition, object) : listPlan(definition, object);
-  const where = whereClause(definition, object, viewerId, sight);
+  const where = whereClause(definition, object, viewerId, sight, today);
   const sql = `SELECT ${plan.select.join(', ')} FROM ${object.from} ${where.sql}
     ${plan.groupSql} ${plan.order} LIMIT ?`;
   const rows = db.prepare(sql).all(...where.params, definition.limit) as Array<

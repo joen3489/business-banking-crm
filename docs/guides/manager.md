@@ -22,10 +22,10 @@ Journeys:
 
 **Steps.**
 
-1. Open **Today**. Below your own sections, **Team pipeline** lists each owner with open deals, amount and weighted amount.
+1. Open **Today**. **Deals needing attention** lists every deal in your line that is overdue, quiet or stuck, grouped by banker; click a banker to open their deals with the Needs attention filter. Below your own sections, **Team pipeline** lists each owner with open deals, amount and weighted amount.
 2. Open **Pipeline boards**. Use the tabs for each pipeline. Filter by owner (Anyone, Mine, Unassigned or a person), product and expected close (this month or quarter).
 3. Each column header shows the deal count, total and weighted total. Each card shows days in stage (a warning past 30 days) and the expected close (a warning once it is past).
-4. Open **Deals** and filter by owner and status for a list you can download with **Download CSV**. The **Tasks** page has a **Team** tab with everyone's open tasks.
+4. Open **Deals** and filter by owner, status, days in stage, days without activity or Needs attention for a list you can download with **Download CSV**. The list shows probability, weighted amount, days in stage, last activity and the next open task. The **Tasks** page has a **Team** tab with everyone's open tasks.
 
 ![Today for a manager, with the Team pipeline table](img/manager-today.png)
 
@@ -69,6 +69,7 @@ Journeys:
 
 **Tips.**
 
+- In the builder, a date filter can use the operator Relative date (this month, last quarter, next 30 days and so on), a date can be grouped by month or quarter, and "Then by" adds a second grouping. Choose the Weighted amount column on Deals for a weighted total. The Referral sources report opens on the last 12 months.
 - The Pipeline report's totals equal the pipeline board's for the same filters.
 - Missing required fields lists, for each record type, the open records that lack a required custom field, with the owner and a link. Bankers see only their own records; you see everyone's.
 - Conversion also shows why deals were lost, using the member-outcome reasons.
@@ -132,7 +133,7 @@ Journeys:
 **Steps.**
 
 1. Open **Reports**, then **Banker activity**.
-2. Set the dates and, optionally, one banker, then click **Filter**. The table shows each banker's calls, meetings, emails logged, notes, tasks completed, deals created and deals won.
+2. Set the dates and, optionally, one banker, then click **Filter**. The table shows each banker's calls, meetings, emails logged, notes, tasks completed, deals created, deals won, prospects worked and new pipeline. Click a call, meeting, email or note count to see those activities; below it, the weekly trend shows the last eight weeks.
 3. Compare with the Pipeline and Cycle time reports: where do deals wait, and who has deals needing attention on Today?
 4. Click **Download CSV** to keep the numbers for a review.
 

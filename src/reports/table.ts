@@ -32,6 +32,8 @@ export type ReportDefinition = {
   title: string;
   summary: string;
   controls: Control[];
+  /** Months the date range covers when none is chosen; this quarter when absent. */
+  defaultMonths?: number;
   build: (context: ReportContext) => Section[];
 };
 

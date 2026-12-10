@@ -3,6 +3,7 @@ import { AppError } from '../errors.ts';
 import { builderField, builderObject, BUILDER_OBJECTS } from './builder-fields.ts';
 import type { BuilderField, BuilderObject } from './builder-fields.ts';
 import { isCustomKey } from './builder-custom.ts';
+import { isRelativeKey } from './relative-dates.ts';
 
 export const FILTER_OPERATORS = [
   'eq',
@@ -14,7 +15,17 @@ export const FILTER_OPERATORS = [
   'contains',
   'empty',
   'not_empty',
+  'relative',
 ];
+
+/** A date field can be grouped by the month or quarter it falls in: `expected_close:month`. */
+export const GROUP_BUCKETS = ['month', 'quarter'];
+
+/** Splits a group choice into its field key and, for a date field, its bucket. */
+export function splitGroup(spec: string): { key: string; bucket: string } {
+  const [key = '', bucket = ''] = spec.split(':');
+  return { key, bucket };
+}
 
 /** A custom field is checked against the database when the report runs; a definition alone cannot know it. */
 const CUSTOM_FIELD: BuilderField = { key: '', label: 'Custom field', sql: '', type: 'text' };
@@ -37,6 +48,7 @@ const definitionSchema = z.strictObject({
   columns: z.array(z.string().min(1).max(60)).min(1).max(20),
   filters: z.array(filterSchema).max(MAX_FILTERS).default([]),
   groupBy: z.string().max(60).nullish().default(null),
+  groupBy2: z.string().max(60).nullish().default(null),
   sort: z
     .strictObject({ field: z.string().max(60), direction: z.enum(['asc', 'desc']) })
     .nullish()
@@ -59,6 +71,41 @@ function requireField(object: BuilderObject, key: string): BuilderField {
   return found;
 }
 
+function requireGroup(object: BuilderObject, spec: string): void {
+  const { key, bucket } = splitGroup(spec);
+  const found = requireField(object, key);
+  if (bucket && !GROUP_BUCKETS.includes(bucket)) {
+    throw new AppError(400, `Group "${spec}" is not by month or quarter.`);
+  }
+  if (bucket && found.type !== 'date' && !isCustomKey(key)) {
+    throw new AppError(400, `${found.label} is not a date, so it cannot be grouped by ${bucket}.`);
+  }
+}
+
+function checkRelative(filter: ReportFilter, object: BuilderObject): void {
+  if (filter.op !== 'relative') {
+    return;
+  }
+  const found = requireField(object, filter.field);
+  if (!isRelativeKey(filter.value) || (found.type !== 'date' && !isCustomKey(filter.field))) {
+    throw new AppError(400, `"${filter.value}" is not a relative date for ${found.label}.`);
+  }
+}
+
+function checkGroups(definition: BuilderDefinition, object: BuilderObject): void {
+  if (definition.groupBy2 && !definition.groupBy) {
+    throw new AppError(400, 'Choose the first grouping before the second.');
+  }
+  if (definition.groupBy && definition.groupBy === definition.groupBy2) {
+    throw new AppError(400, 'The two groupings must differ.');
+  }
+  for (const spec of [definition.groupBy, definition.groupBy2]) {
+    if (spec) {
+      requireGroup(object, spec);
+    }
+  }
+}
+
 function checkSort(definition: BuilderDefinition, object: BuilderObject): void {
   const sort = definition.sort;
   if (!sort) {
@@ -68,7 +115,10 @@ function checkSort(definition: BuilderDefinition, object: BuilderObject): void {
     requireField(object, sort.field);
     return;
   }
-  if (sort.field === COUNT_SORT || sort.field === definition.groupBy) {
+  const groups = [definition.groupBy, definition.groupBy2].flatMap((spec) =>
+    spec ? [spec, splitGroup(spec).key] : [],
+  );
+  if (sort.field === COUNT_SORT || groups.includes(sort.field)) {
     return;
   }
   const sorted = requireField(object, sort.field);
@@ -84,10 +134,9 @@ function checkFields(definition: BuilderDefinition, object: BuilderObject): void
   }
   for (const filter of definition.filters) {
     requireField(object, filter.field);
+    checkRelative(filter, object);
   }
-  if (definition.groupBy) {
-    requireField(object, definition.groupBy);
-  }
+  checkGroups(definition, object);
   checkSort(definition, object);
 }
 
@@ -120,6 +169,9 @@ export function definitionQuery(definition: BuilderDefinition): URLSearchParams 
   });
   if (definition.groupBy) {
     params.set('group', definition.groupBy);
+  }
+  if (definition.groupBy2) {
+    params.set('group2', definition.groupBy2);
   }
   if (definition.sort) {
     params.set('sort', definition.sort.field);
@@ -185,6 +237,7 @@ export function definitionFromQuery(params: URLSearchParams): BuilderDefinition 
     columns: columns.length > 0 ? columns : starting.map((item) => item.key),
     filters: filtersFromQuery(params),
     groupBy: params.get('group') || null,
+    groupBy2: params.get('group2') || null,
     sort: sortFromQuery(params),
     limit: Number(params.get('limit') || DEFAULT_ROWS),
   });

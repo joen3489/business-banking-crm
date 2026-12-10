@@ -5,6 +5,7 @@ import {
 } from '../../reports/builder-definition.ts';
 import type { BuilderDefinition, ReportFilter } from '../../reports/builder-definition.ts';
 import { resolveObject } from '../../reports/builder-custom.ts';
+import { RELATIVE_RANGES } from '../../reports/relative-dates.ts';
 import { BUILDER_OBJECTS } from '../../reports/builder-fields.ts';
 import type { BuilderField, BuilderObject } from '../../reports/builder-fields.ts';
 import { ME, ME_LABEL, USER_LIST_LIMIT, emailOf, userCount } from '../../reports/builder-users.ts';
@@ -30,8 +31,29 @@ import type { Option } from './widgets.ts';
 import type { Vocabulary } from '../../domain/vocab.ts';
 
 const OPERATOR_OPTIONS: Option[] = FILTER_OPERATORS.map(
-  (operator) => [operator, words(operator.replace('_', ' '))] as const,
+  (operator) =>
+    [
+      operator,
+      operator === 'relative' ? 'Relative date' : words(operator.replace('_', ' ')),
+    ] as const,
 );
+
+const RELATIVE_OPTIONS: Option[] = RELATIVE_RANGES.map(([key, label]) => [key, label] as const);
+
+/** Every field to group by, with a month and a quarter choice for each date field. */
+function groupOptions(object: BuilderObject): Option[] {
+  return object.fields.flatMap((item): Option[] => {
+    const plain: Option = [item.key, item.label];
+    if (item.type !== 'date') {
+      return [plain];
+    }
+    return [
+      [`${item.key}:month`, `${item.label} (by month)`],
+      [`${item.key}:quarter`, `${item.label} (by quarter)`],
+      plain,
+    ];
+  });
+}
 
 function fieldOptions(object: BuilderObject): Option[] {
   return object.fields.map((item) => [item.key, item.label] as const);
@@ -77,6 +99,9 @@ function filterValue(filter: ReportFilter | undefined, index: number): FilterVal
 }
 
 function valueControl(db: DatabaseSync, field: BuilderField | undefined, current: FilterValue) {
+  if (current.op === 'relative') {
+    return selectField('Value', current.name, RELATIVE_OPTIONS, current.value, 'Choose');
+  }
   const single = SINGLE_VALUE_OPERATORS.includes(current.op);
   if (field?.vocab && (single || current.op === 'in')) {
     return vocabControl(field.vocab, current);
@@ -125,13 +150,15 @@ function builderForm(
 ) {
   const objects: Option[] = BUILDER_OBJECTS.map((item) => [item.key, item.label] as const);
   const fields = fieldOptions(object);
+  const groups = groupOptions(object);
   const sorts: Option[] = [[COUNT_SORT, 'Count (grouped)'], ...fields];
   return html`<form class="builder-form" method="get" action="/reports/builder">
     ${savedId ? html`<input type="hidden" name="saved" value="${savedId}" />` : ''}
     <input type="hidden" name="from_object" value="${definition.object}" />
     <div class="builder-row">
       ${selectField('Report on', 'object', objects, definition.object)}
-      ${selectField('Group by', 'group', fields, definition.groupBy ?? '', 'No grouping')}
+      ${selectField('Group by', 'group', groups, definition.groupBy ?? '', 'No grouping')}
+      ${selectField('Then by', 'group2', groups, definition.groupBy2 ?? '', 'No second grouping')}
       ${selectField('Sort by', 'sort', sorts, definition.sort?.field ?? '', 'Default order')}
       ${selectField(
         'Direction',
@@ -208,7 +235,7 @@ export function builderPage(
   }
   const header = pageHeader(
     saved ? `Edit ${saved.name}` : 'Report builder',
-    'Choose an object, columns, up to three filters and an optional grouping.',
+    'Choose an object, columns, up to three filters and up to two groupings.',
     html`<a href="/reports">All reports</a>`,
   );
   return layout(

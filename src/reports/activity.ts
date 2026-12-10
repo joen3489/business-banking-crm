@@ -3,6 +3,7 @@ import { sightOf } from '../auth/sight.ts';
 import type { Sight } from '../auth/sight.ts';
 import { addDays } from '../domain/key-dates.ts';
 import { teamClause } from './team.ts';
+import { weekStart } from './relative-dates.ts';
 import type { Cell, ReportContext, Section } from './table.ts';
 
 type BankerCounts = {
@@ -15,6 +16,8 @@ type BankerCounts = {
   tasks_done: number;
   deals_created: number;
   deals_won: number;
+  prospects_worked: number;
+  new_pipeline: number;
 };
 
 const MEASURES = [
@@ -25,6 +28,8 @@ const MEASURES = [
   ['tasks_done', 'tasks_done'],
   ['deals_created', 'deals_created'],
   ['deals_won', 'deals_won'],
+  ['prospects_worked', 'prospects_worked'],
+  ['new_pipeline', 'new_pipeline'],
 ];
 const MEASURE_COLUMNS = MEASURES.map(
   ([measure, column]) =>
@@ -42,6 +47,8 @@ function countsSql(context: ReportContext, sight: Sight): string {
   const [activities, tasks, deals] = ['activities', 'tasks', 'deals'].map((table) =>
     seen(context, sight, table),
   );
+  const listTeam = teamClause(context.db, context.filters.teamId, 'pl');
+  const prospects = `${visibleSql(sight, 'prospect_entries', 'pe')}${listTeam ? ` AND ${listTeam}` : ''}`;
   return `WITH counts(user_id, measure, total) AS (
     SELECT created_by, kind, count(*) FROM activities
       WHERE hidden_at IS NULL AND occurred_at >= ?1 AND occurred_at < ?2 AND ${activities}
@@ -56,6 +63,14 @@ function countsSql(context: ReportContext, sight: Sight): string {
     UNION ALL
     SELECT owner_id, 'deals_won', count(*) FROM deals
       WHERE status = 'won' AND closed_on >= ?1 AND closed_on < ?2 AND ${deals} GROUP BY owner_id
+    UNION ALL
+    SELECT pl.owner_user_id, 'prospects_worked', count(*) FROM prospect_entries pe
+      JOIN prospect_lists pl ON pl.id = pe.list_id
+      WHERE pe.status <> 'new' AND pe.updated_at >= ?1 AND pe.updated_at < ?2 AND ${prospects}
+      GROUP BY pl.owner_user_id
+    UNION ALL
+    SELECT created_by, 'new_pipeline', coalesce(sum(amount_cents), 0) FROM deals
+      WHERE created_at >= ?1 AND created_at < ?2 AND ${deals} GROUP BY created_by
   )
   SELECT u.id, u.display_name,
     ${MEASURE_COLUMNS}
@@ -84,17 +99,78 @@ function bankerCounts(context: ReportContext): BankerCounts[] {
   return db.prepare(sql).all(...(used as string[])) as BankerCounts[];
 }
 
-export function activitySections(context: ReportContext): Section[] {
-  const rows = bankerCounts(context).map((banker): Cell[] => [
+const WEEKS = 8;
+
+/** A count that links to the matching list; zero stays plain text. */
+function counted(count: number, href: string): Cell {
+  return count > 0 ? { text: String(count), href } : count;
+}
+
+function activitiesHref(banker: BankerCounts, kind: string, context: ReportContext): string {
+  const query = new URLSearchParams({
+    kind,
+    owner: banker.id,
+    from: context.filters.from,
+    to: context.filters.to,
+  });
+  return `/activities?${query.toString()}`;
+}
+
+function bankerRow(banker: BankerCounts, context: ReportContext): Cell[] {
+  const tasksHref = `/tasks?${new URLSearchParams({ tab: 'done', owner: banker.id }).toString()}`;
+  return [
     banker.display_name,
-    banker.calls,
-    banker.meetings,
-    banker.emails,
-    banker.notes,
-    banker.tasks_done,
+    counted(banker.calls, activitiesHref(banker, 'call', context)),
+    counted(banker.meetings, activitiesHref(banker, 'meeting', context)),
+    counted(banker.emails, activitiesHref(banker, 'email', context)),
+    counted(banker.notes, activitiesHref(banker, 'note', context)),
+    counted(banker.tasks_done, tasksHref),
     banker.deals_created,
     banker.deals_won,
-  ]);
+    banker.prospects_worked,
+    { cents: banker.new_pipeline },
+  ];
+}
+
+/** Activities logged per banker in each of the last eight weeks (Monday to Sunday). */
+function weeklyTrend(context: ReportContext, bankers: BankerCounts[]): Section {
+  const start = addDays(weekStart(context.today), -7 * (WEEKS - 1));
+  const sight = sightOf(context.db, context.actor);
+  const rows = context.db
+    .prepare(
+      `SELECT created_by AS user_id,
+              CAST((julianday(substr(occurred_at, 1, 10)) - julianday(?1)) / 7 AS INTEGER) AS week,
+              count(*) AS total
+       FROM activities
+       WHERE hidden_at IS NULL AND occurred_at >= ?1 AND occurred_at < ?2
+         AND ${seen(context, sight, 'activities')}
+       GROUP BY created_by, week`,
+    )
+    .all(start, addDays(start, 7 * WEEKS)) as Array<{
+    user_id: string;
+    week: number;
+    total: number;
+  }>;
+  const weeks = Array.from({ length: WEEKS }, (_unused, index) => addDays(start, index * 7));
+  return {
+    slug: 'weekly',
+    title: 'Weekly trend, last 8 weeks',
+    headers: ['Banker', ...weeks.map((week) => `Week of ${week}`)],
+    rows: bankers.map((banker): Cell[] => [
+      banker.display_name,
+      ...weeks.map((_week, index) =>
+        rows
+          .filter((row) => row.user_id === banker.id && row.week === index)
+          .reduce((sum, row) => sum + row.total, 0),
+      ),
+    ]),
+    numeric: weeks.map((_week, index) => index + 2),
+    empty: 'No bankers to report on.',
+  };
+}
+
+export function activitySections(context: ReportContext): Section[] {
+  const bankers = bankerCounts(context);
   return [
     {
       slug: 'activity',
@@ -108,10 +184,13 @@ export function activitySections(context: ReportContext): Section[] {
         'Tasks completed',
         'Deals created',
         'Deals won',
+        'Prospects worked',
+        'New pipeline',
       ],
-      rows,
-      numeric: [2, 3, 4, 5, 6, 7, 8],
+      rows: bankers.map((banker) => bankerRow(banker, context)),
+      numeric: [2, 3, 4, 5, 6, 7, 8, 9, 10],
       empty: 'No bankers to report on.',
     },
+    weeklyTrend(context, bankers),
   ];
 }

@@ -33,6 +33,7 @@ export const REPORTS: readonly ReportDefinition[] = [
     slug: 'referrals',
     title: 'Referral sources',
     summary: 'Deals referred, won and booked loan balances by referral source.',
+    defaultMonths: 12,
     controls: ['range', 'pipeline', 'owner', 'team', 'branch'],
     build: referralSections,
   },

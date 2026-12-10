@@ -3,6 +3,7 @@ import { visibleSql } from '../../auth/scope.ts';
 import type { Sight } from '../../auth/sight.ts';
 import { ownerFilter } from './filters.ts';
 import { formatCents } from '../../money.ts';
+import { attentionReasons } from './today-deals.ts';
 
 /** Deals a contact is on: as the primary contact or as one of the deal's people. Takes the contact id twice. */
 export const CONTACT_DEALS_SQL = `SELECT id FROM deals WHERE primary_contact_id = ?
@@ -36,6 +37,12 @@ export type DealListRow = Pick<
   owner_id: string | null;
   owner_name: string | null;
   expected_close_on: string | null;
+  probability_bps: number;
+  stage_entered_at: string;
+  created_at: string;
+  last_activity: string | null;
+  next_task_title: string | null;
+  next_task_due: string | null;
 };
 
 export type DealFilters = {
@@ -44,7 +51,43 @@ export type DealFilters = {
   owner: string;
   status: string;
   text: string;
+  /** Open deals at least this many days in their stage; 0 for no limit. */
+  stageDays: number;
+  /** Open deals with no activity for at least this many days; 0 for no limit. */
+  quietDays: number;
+  /** Only open deals that the Today page would flag. */
+  attention: boolean;
 };
+
+/** Whole days from `from` to `to`, both ISO dates or timestamps. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(to.slice(0, 10)) - Date.parse(from.slice(0, 10))) / 86_400_000);
+}
+
+/** The amount a deal is expected to bring, weighted by its stage probability. */
+export function weightedCents(deal: DealListRow): number | null {
+  return deal.amount_cents === null
+    ? null
+    : Math.round((deal.amount_cents * deal.probability_bps) / 10_000);
+}
+
+/** Days the deal has sat in its stage as of `today`. */
+export function daysInStage(deal: DealListRow, today: string): number {
+  return daysBetween(deal.stage_entered_at, today);
+}
+
+/** Applies the filters that need a deal's activity and time in stage. */
+export function filterByPace(deals: DealListRow[], filters: DealFilters, today: string) {
+  return deals.filter((deal) => {
+    const open = deal.status === 'open';
+    const quiet = daysBetween(deal.last_activity ?? deal.created_at, today);
+    return (
+      (!filters.attention || (open && attentionReasons(deal, today).length > 0)) &&
+      (!filters.stageDays || (open && daysInStage(deal, today) >= filters.stageDays)) &&
+      (!filters.quietDays || (open && quiet >= filters.quietDays))
+    );
+  });
+}
 
 /** The amount a deal counts for: its closed amount once won, else the expected amount. */
 const SHOWN_AMOUNT = `CASE WHEN d.status = 'won'
@@ -96,7 +139,19 @@ export function listDeals(
               s.name AS stage_name, d.status, ${SHOWN_AMOUNT} AS amount_cents, d.owner_id,
               u.display_name AS owner_name, d.expected_close_on, d.rate_bps, d.term_months,
               d.amortization_months, d.purpose, d.collateral, d.property_address, d.next_step,
-              d.next_step_on
+              d.next_step_on,
+                            d.probability_bps,
+              d.stage_entered_at, d.created_at,
+              (SELECT max(a.occurred_at) FROM activities a
+                 JOIN activity_links l ON l.activity_id = a.id
+                WHERE l.deal_id = d.id AND a.hidden_at IS NULL
+                  AND ${visibleSql(sight, 'activities', 'a')}) AS last_activity,
+              (SELECT t.title FROM tasks t WHERE t.deal_id = d.id AND t.status = 'open'
+                  AND ${visibleSql(sight, 'tasks', 't')}
+                ORDER BY t.due_on IS NULL, t.due_on, t.id LIMIT 1) AS next_task_title,
+              (SELECT t.due_on FROM tasks t WHERE t.deal_id = d.id AND t.status = 'open'
+                  AND ${visibleSql(sight, 'tasks', 't')}
+                ORDER BY t.due_on IS NULL, t.due_on, t.id LIMIT 1) AS next_task_due
        FROM deals d
        JOIN companies c ON c.id = d.company_id
        JOIN pipelines p ON p.id = d.pipeline_id

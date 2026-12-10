@@ -17,6 +17,7 @@ const ATTENTION_LIMIT = 10;
 const CLOSE_SOON_DAYS = 14;
 const QUIET_DAYS = 21;
 const STALE_STAGE_DAYS = 30;
+const TEAM_PER_BANKER = 5;
 
 export type DealTotals = { count: number; amount: number; weighted: number };
 
@@ -57,6 +58,8 @@ type AttentionDeal = {
   stage_entered_at: string;
   created_at: string;
   last_activity: string | null;
+  owner_id?: string | null;
+  owner_name?: string | null;
 };
 
 function plural(count: number, unit: string): string {
@@ -86,24 +89,80 @@ export function attentionReasons(deal: AttentionDeal, today: string): string[] {
   return reasons;
 }
 
-function openDealsOf(db: DatabaseSync, sight: Sight, ownerId: string): AttentionDeal[] {
+/** Open deals the viewer can see: one owner's, or with no owner given everyone's. */
+function openDealsOf(db: DatabaseSync, sight: Sight, ownerId?: string): AttentionDeal[] {
+  const ownerClause = ownerId ? 'AND d.owner_id = ?' : '';
   return db
     .prepare(
       `SELECT d.id, d.name, d.company_id, c.legal_name AS company_name, d.expected_close_on,
-              d.stage_entered_at, d.created_at,
+              d.stage_entered_at, d.created_at, d.owner_id, u.display_name AS owner_name,
               (SELECT max(a.occurred_at) FROM activities a
                  JOIN activity_links l ON l.activity_id = a.id
                 WHERE l.deal_id = d.id AND a.hidden_at IS NULL
                   AND ${visibleSql(sight, 'activities', 'a')}) AS last_activity
        FROM deals d JOIN companies c ON c.id = d.company_id
-       WHERE d.status = 'open' AND d.owner_id = ? AND ${visibleSql(sight, 'deals', 'd')}
+       LEFT JOIN users u ON u.id = d.owner_id
+       WHERE d.status = 'open' ${ownerClause} AND ${visibleSql(sight, 'deals', 'd')}
        ORDER BY d.name COLLATE NOCASE, d.id`,
     )
-    .all(ownerId) as AttentionDeal[];
+    .all(...(ownerId ? [ownerId] : [])) as AttentionDeal[];
 }
 
-/** The user's open deals that are due to close, gone quiet or stuck in a stage. */
+type Flagged = { deal: AttentionDeal; reasons: string[] };
+
+function attentionItem({ deal, reasons }: Flagged): SafeHtml {
+  return html`<li>
+    ${pill('Deal', 'warn')}
+    <span class="attention-text"
+      ><a class="attention-title" href="${dealPath(deal.id)}">${deal.name}</a>
+      <div class="sub">
+        <a href="${companyPath(deal.company_id)}">${deal.company_name}</a>: ${reasons.join('; ')}
+      </div></span
+    >
+  </li>`;
+}
+
+/** A manager's flagged deals, one block per banker, each linking to that banker's filtered list. */
+function teamAttention(flagged: Flagged[]): SafeHtml {
+  const byOwner = new Map<string, Flagged[]>();
+  for (const entry of flagged) {
+    const key = entry.deal.owner_id ?? 'unassigned';
+    byOwner.set(key, [...(byOwner.get(key) ?? []), entry]);
+  }
+  const groups = [...byOwner.entries()].sort(([, left], [, right]) =>
+    (left[0]?.deal.owner_name ?? '\uffff').localeCompare(right[0]?.deal.owner_name ?? '\uffff'),
+  );
+  const blocks = groups.map(([owner, entries]) => {
+    const shown = entries
+      .sort((left, right) => right.reasons.length - left.reasons.length)
+      .slice(0, TEAM_PER_BANKER);
+    const href = `/deals?owner=${encodeURIComponent(owner)}&attention=1`;
+    const name = entries[0]?.deal.owner_name ?? 'Unassigned';
+    return html`<h3><a href="${href}">${name} (${entries.length})</a></h3>
+      <ul class="attention">
+        ${shown.map(attentionItem)}
+      </ul>`;
+  });
+  return card(
+    `Deals needing attention (${flagged.length})`,
+    html`${blocks}
+      <p class="card-link"><a href="/deals?attention=1">All deals needing attention</a></p>`,
+  );
+}
+
+/**
+ * The user's open deals that are due to close, gone quiet or stuck in a stage. A manager sees
+ * every deal in their line, by banker; a banker sees their own.
+ */
 export function dealsAttentionSection(db: DatabaseSync, actor: Actor, today: string) {
+  if ((MANAGERS as readonly string[]).includes(actor.role)) {
+    const all = openDealsOf(db, sightOf(db, actor))
+      .map((deal) => ({ deal, reasons: attentionReasons(deal, today) }))
+      .filter((entry) => entry.reasons.length > 0);
+    return all.length === 0
+      ? emptyRow('Deals needing attention: none right now.')
+      : teamAttention(all);
+  }
   const flagged = openDealsOf(db, sightOf(db, actor), actor.id)
     .map((deal) => ({ deal, reasons: attentionReasons(deal, today) }))
     .filter((entry) => entry.reasons.length > 0)

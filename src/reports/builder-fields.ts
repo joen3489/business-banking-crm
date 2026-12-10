@@ -78,6 +78,16 @@ function team(): BuilderField {
   return field('team', 'Team', 'tu.name', 'text');
 }
 
+const LAST_ACTIVITY = `(SELECT max(substr(la.occurred_at, 1, 10)) FROM activities la
+  JOIN activity_links ll ON ll.activity_id = la.id
+  WHERE ll.deal_id = d.id AND la.hidden_at IS NULL AND {visible:activities:la})`;
+
+/** The deal's earliest open task, as one column of it. */
+function nextTask(column: string): string {
+  return `(SELECT ${column} FROM tasks t WHERE t.deal_id = d.id AND t.status = 'open'
+    AND {visible:tasks:t} ORDER BY t.due_on IS NULL, t.due_on, t.id LIMIT 1)`;
+}
+
 const DEALS: BuilderObject = {
   key: 'deals',
   label: 'Deals',
@@ -104,6 +114,21 @@ const DEALS: BuilderObject = {
     field('amount', 'Amount', 'd.amount_cents', 'money'),
     field('closed_amount', 'Closed amount', 'd.closed_amount_cents', 'money'),
     field('probability', 'Probability', 'd.probability_bps', 'bps'),
+    field(
+      'weighted',
+      'Weighted amount',
+      'CASE WHEN d.amount_cents IS NULL THEN NULL ELSE CAST(ROUND(d.amount_cents * d.probability_bps / 10000.0) AS INTEGER) END',
+      'money',
+    ),
+    field(
+      'days_in_stage',
+      'Days in stage',
+      'CAST(julianday({today}) - julianday(substr(d.stage_entered_at, 1, 10)) AS INTEGER)',
+      'number',
+    ),
+    field('last_activity', 'Last activity', LAST_ACTIVITY, 'date'),
+    field('next_task', 'Next task', nextTask('t.title'), 'text'),
+    field('next_task_due', 'Next task due', nextTask('t.due_on'), 'date'),
     field('expected_close', 'Expected close', 'd.expected_close_on', 'date'),
     field('closed_on', 'Closed on', 'd.closed_on', 'date'),
     field('created', 'Created', 'substr(d.created_at, 1, 10)', 'date'),
@@ -308,21 +333,28 @@ export function builderField(object: BuilderObject, key: string): BuilderField |
   return object.fields.find((item) => item.key === key);
 }
 
-function fill(text: string, sight: Sight): string {
-  return text.replaceAll(VISIBLE_TOKEN, (_match, table: string, alias: string) =>
-    visibleSql(sight, table, alias),
-  );
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+function fill(text: string, sight: Sight, today: string): string {
+  if (!ISO_DAY.test(today)) {
+    throw new Error(`Not a date: ${today}`);
+  }
+  return text
+    .replaceAll(VISIBLE_TOKEN, (_match, table: string, alias: string) =>
+      visibleSql(sight, table, alias),
+    )
+    .replaceAll('{today}', `'${today}'`);
 }
 
 /** The object with every `{visible:...}` token written out for this viewer's sight. */
-export function bindSight(object: BuilderObject, sight: Sight): BuilderObject {
+export function bindSight(object: BuilderObject, sight: Sight, today: string): BuilderObject {
   return {
     ...object,
-    from: fill(object.from, sight),
+    from: fill(object.from, sight, today),
     fields: object.fields.map((item) => ({
       ...item,
-      sql: fill(item.sql, sight),
-      filterSql: item.filterSql === undefined ? undefined : fill(item.filterSql, sight),
+      sql: fill(item.sql, sight, today),
+      filterSql: item.filterSql === undefined ? undefined : fill(item.filterSql, sight, today),
     })),
   };
 }
