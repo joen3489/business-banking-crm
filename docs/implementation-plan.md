@@ -25,7 +25,8 @@ The two modes run the same code. Demo mode only swaps sign-in and the Microsoft 
 
 - Every feature in the [spine](spine.md) Phase 2 table: Today work queue, deals and pipelines, contacts and companies with roles on deals, loans and key dates, referral sources, prospecting lists, reports and the report builder, admin-managed choice lists and custom fields, Outlook mail logging, OneDrive files, calendar, email from the CRM with templates, sequences, CSV import, seamless Entra sign-in and the self-hosting kit, and the shared team Library page.
 - Teams and data segregation: admins build a team tree in the CRM, wall a team off when its work must stay private, and link teams that should or should not see each other; managers see down their own line. Companies, contacts and referral sources stay shared.
-- About 920 automated tests run on every change: formatting, lint, type check and behaviour, including the privacy rules (another banker's mailbox is always refused, and mail with account, routing or Social Security numbers is never stored), and team guards that visit every page and run every command as each role to prove a walled team's work never shows.
+- Wave 5, from an independent buyer review and banker and manager walk-throughs: loan terms on deals, goals and a forecast, a manager team view, an audit report with export controls, admin redaction of sensitive data, a screen that refuses account, routing and Social Security numbers in every free-text field, and a handover tool for a departing banker.
+- About 1,000 automated tests run on every change: formatting, lint, type check and behaviour, including the privacy rules (another banker's mailbox is always refused, and mail with account, routing or Social Security numbers is never stored), and team guards that visit every page and run every command as each role to prove a walled team's work never shows.
 - Demo mode has been exercised end to end in a browser, and eight scripted browser journeys (banker, files, prospecting, vendors, manager, admin, analyst and dark mode) now repeat that walk-through on demand with `npm run e2e`; see [e2e](e2e.md).
 
 ## What production still needs
@@ -91,7 +92,7 @@ This is a planning estimate in weeks from the sponsor's go-ahead. Approvals usua
 | Sequences email someone who replied | Sequences stop on reply or a booked meeting before the next step, respect sending hours and daily limits, and never send twice on a retry |
 | Data loss | Nightly checked backups with rotation, monthly restore drills, and the database is a single file that is easy to copy |
 | Staff turnover | Deal folders stay in OneDrive under the credit union's retention; team material lives in a shared library; records keep their history |
-| Dependence on the people who built it | Plain TypeScript with no framework, about 930 tests, one doc per module, and admin settings for routine changes |
+| Dependence on the people who built it | Plain TypeScript with no framework, about 1,000 tests, one doc per module, and admin settings for routine changes |
 | Adoption | A small pilot first, a short training session, Today as the daily starting page, and automatic logging so bankers type less than they do today |
 
 ## Costs

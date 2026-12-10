@@ -225,6 +225,20 @@ Wave 4 landed (December 10, 2026): the team library behind `CRM_MS_LIBRARY` (Sit
 
 Teams landed (December 10, 2026): an admin-managed team tree (Settings, Teams) with walled teams, share and block links between teams, and managers who see down their own line even through a wall; every list, page, CSV, count, report, search, timeline, file panel, sequence and command follows it, while companies, contacts and referral sources stay one shared directory. New users start in the open top team. Three guards keep it whole: a crawl of every route as each role, every command aimed at hidden work, and a static scan. Demo mode seeds a walled Special Assets team to show it. Do not wall a real team off without re-running those guards on the release being deployed.
 
+Wave 5 landed (December 10, 2026), from the buyer, banker and manager reviews: loan terms on deals (rate, term, amortization, purpose, collateral, property address) and a next step with its date, with rate and collateral carried to the booked loan; search that finds records by name, saved list defaults, a confirmation page before Win or Lose, and Undo on a finished task; a manager team view and a deal report builder; a screen that refuses account, routing and Social Security numbers in every free-text field, with admin redaction of a stored field that also clears it from the audit history; a one-page new relationship form (company, people and deal together), call contacts and task check-offs on deal logs, warnings when another banker or a hidden team already works a prospect, and sharing a deal folder file with a borrower from compose; goals per banker and a forecast by category with weekly snapshots; an audit report with field-level before and after, and settings for who may download CSV, with every CSV download logged; and a handover tool for a departing banker, with tasks that follow their deal, a confirmation before handing work out of sight, and pickers and menus that only show what the viewer may use.
+
+Wave 5 follow-ups, from its NEEDS BRIEF lines:
+
+- Loans: the loans table has no term, amortization or purpose; decide whether a loan officer change needs a confirmation (a loan's team comes from its deal, so it never leaves sight).
+- Custom fields: the missing-fields report and custom import columns ignore product-limited fields.
+- Search: recently viewed records in the header list; full-text search (FTS5).
+- Redaction: prospect entries, calendar events, sequence steps, templates, vendors and referral sources; text copied elsewhere before redaction; a rescan report of existing records; redact forms on more pages.
+- Mail and sharing: Bcc, a Cc name field, long compose text kept on a share reload; a setting for external library sharing.
+- Deals and tasks: bulk close; a done-date filter on tasks; deals-created and won links on the activity report.
+- Goals and forecast: product goals on the forecast and Today, weekly goal periods, goals on loans and deposits, forecast filters, a snapshot page and pruning; configurable attention thresholds on the team view.
+- Audit: an analyst sidebar link to the audit report; decide whether managers may open it and whether analysts should see deletes.
+- Teams: owner filters on list pages still list every user; tasks on another owner's deal or loan stay with the leaving banker in a handover unless the receiver can see that team; a handover to someone out of sight is refused rather than confirmed.
+
 Phase 2 follow-ups, from wave 4's NEEDS BRIEF lines:
 
 - Microsoft: confirm in a live tenant that Graph delta returns `internetMessageHeaders`, and that site search works under Sites.Selected; a delegated or application path for a manager to share a folder only the old owner can open; revoke a folder share; timeline entries for file changes made outside the CRM; read-only library access for analysts.
