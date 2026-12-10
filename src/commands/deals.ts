@@ -5,6 +5,7 @@ import { PRODUCTS, labelOf, vocabField } from '../domain/vocab.ts';
 import { dealCloseCommands } from './deal-close.ts';
 import { firstStageOf, openStageOf, recordDealEvent, requireOpenDeal } from './deal-support.ts';
 import type { DealRow } from './deal-support.ts';
+import { adoptFirstReferral } from './referrals.ts';
 import { defineCommand } from './gateway.ts';
 import type { CommandRegistry } from './gateway.ts';
 import {
@@ -112,7 +113,9 @@ const create = defineCommand({
       actorId: actor.id,
       at: now,
     });
-    return reload(db, 'deals', 'deal', id, null);
+    const adopted = adoptFirstReferral(db, now, company.id, input.referralSourceId);
+    const created = reload(db, 'deals', 'deal', id, null);
+    return adopted ? { ...created, related: [adopted] } : created;
   },
 });
 
@@ -159,7 +162,9 @@ const update = defineCommand({
         at: now,
       });
     }
-    return reload(db, 'deals', 'deal', input.id, before);
+    const adopted = adoptFirstReferral(db, now, before.company_id, input.referralSourceId);
+    const updated = reload(db, 'deals', 'deal', input.id, before);
+    return adopted ? { ...updated, related: [adopted] } : updated;
   },
 });
 

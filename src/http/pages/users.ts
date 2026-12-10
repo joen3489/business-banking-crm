@@ -82,7 +82,7 @@ export function usersPage(db: DatabaseSync, actor: Actor): SafeHtml {
   );
 }
 
-type BranchRow = { id: string; name: string; version: number };
+type BranchRow = { id: string; name: string; version: number; archived: number };
 
 function branchRow(branch: BranchRow, isAdmin: boolean): SafeHtml {
   const rename = postForm(
@@ -91,16 +91,22 @@ function branchRow(branch: BranchRow, isAdmin: boolean): SafeHtml {
     [textField('Name', 'name', branch.name, { required: true, max: 120 })],
     branch.version,
   );
+  const base = `/admin/branches/${encodeURIComponent(branch.id)}`;
+  const archive = branch.archived
+    ? postForm(`${base}/restore`, 'Restore', [], branch.version)
+    : postForm(`${base}/archive`, 'Archive', [], branch.version);
   return html`<tr>
-    <td>${branch.name}</td>
-    ${isAdmin ? html`<td>${rename}</td>` : ''}
+    <td>${branch.name} ${branch.archived ? pill('Archived', 'neutral') : ''}</td>
+    ${isAdmin ? html`<td>${branch.archived ? '' : rename} ${archive}</td>` : ''}
   </tr>`;
 }
 
 export function branchesPage(db: DatabaseSync, actor: Actor): SafeHtml {
   const isAdmin = actor.role === 'admin';
   const branches = db
-    .prepare('SELECT id, name, version FROM branches ORDER BY name COLLATE NOCASE')
+    .prepare(
+      'SELECT id, name, version, archived FROM branches ORDER BY archived, name COLLATE NOCASE',
+    )
     .all() as BranchRow[];
   const rows = branches.map((branch) => branchRow(branch, isAdmin));
   const add = isAdmin

@@ -150,6 +150,34 @@ const archiveStage = defineCommand({
   },
 });
 
+const unarchiveStage = defineCommand({
+  schema: z.strictObject({ id: idField }),
+  roles: MANAGERS,
+  currentVersion: versionOf('pipeline_stages'),
+  handler: ({ db, input, now }) => {
+    const before = requireRow<StageRow & { pipeline_id: string }>(
+      db,
+      'pipeline_stages',
+      input.id,
+      'Stage',
+    );
+    if (!before.archived) {
+      throw new AppError(409, 'This stage is not archived');
+    }
+    const pipeline = requireRow<Row & { archived: number }>(
+      db,
+      'pipelines',
+      before.pipeline_id,
+      'Pipeline',
+    );
+    if (pipeline.archived) {
+      throw new AppError(409, 'This stage belongs to an archived pipeline');
+    }
+    updateRow(db, 'pipeline_stages', input.id, now, { archived: 0 });
+    return reload(db, 'pipeline_stages', 'pipeline_stage', input.id, before);
+  },
+});
+
 const pipelineName = z.string().trim().min(1).max(60);
 /** Concept intake files deals into these pipelines by key, so they stay. */
 const INTAKE_PIPELINE_KEYS = ['commercial', 'sba', 'deposits'];
@@ -244,4 +272,5 @@ export const pipelineCommands: CommandRegistry = {
   'pipeline.updateStage': updateStage,
   'pipeline.moveStage': moveStage,
   'pipeline.archiveStage': archiveStage,
+  'pipeline.unarchiveStage': unarchiveStage,
 };

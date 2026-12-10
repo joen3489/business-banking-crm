@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import type { Vocabulary } from '../../domain/vocab.ts';
 import { CONTACT_DAY_CHOICES } from '../../domain/last-contact.ts';
-import { labelOf } from '../../domain/vocab.ts';
+import { COMPANY_ROLES, labelOf } from '../../domain/vocab.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { pill } from './layout-widgets.ts';
@@ -11,9 +11,11 @@ import { submittedForm } from '../form-state.ts';
 import { CREATE_ANYWAY } from '../../commands/directory.ts';
 import {
   checkboxField,
+  dateField,
   filterActions,
   postForm,
   selectField,
+  textField,
   userOptions,
   vocabOptions,
 } from './widgets.ts';
@@ -119,4 +121,30 @@ export function createAnywayField(action: string): SafeHtml[] {
 export function notContactedFilter(filters: ListFilters): SafeHtml {
   const days: Option[] = CONTACT_DAY_CHOICES.map((count) => [String(count), `${count} days`]);
   return selectField('Not contacted in', 'days', days, String(filters.days || ''), 'Any');
+}
+
+type RoleLink = {
+  role: string;
+  ownership_bps: number | null;
+  started_on: string | null;
+  version: number;
+};
+
+/** The "Edit" form for a company-contact link, folded in beside its row. */
+export function roleEditForm(action: string, link: RoleLink): SafeHtml {
+  const percent = link.ownership_bps === null ? '' : String(link.ownership_bps / 100);
+  const form = postForm(
+    action,
+    'Save',
+    [
+      selectField('Role', 'role', vocabOptions(COMPANY_ROLES), link.role),
+      textField('Ownership (%)', 'ownershipBpsPercent', percent, { max: 7 }),
+      dateField('Started', 'startedOn', link.started_on),
+    ],
+    link.version,
+  );
+  return html`<details class="add">
+    <summary>Edit</summary>
+    ${form}
+  </details>`;
 }

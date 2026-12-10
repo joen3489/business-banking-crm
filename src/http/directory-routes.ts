@@ -91,6 +91,8 @@ const PERSON_ADD: FieldSpec = {
   startedOn: 'text',
 };
 
+const ROLE_EDIT: FieldSpec = { role: 'text', ownershipBps: 'percent', startedOn: 'text' };
+
 export const directoryRoutes: Route[] = [
   get('/companies', (c) => page(companiesPage(c.db, c.actor, c.url))),
   get('/companies.csv', (c) => companiesCsv(c.db, c.actor, c.url)),
@@ -119,6 +121,10 @@ export const directoryRoutes: Route[] = [
     addChild('companyContact.add', PERSON_ADD, 'companyId', companyPath),
   ),
   post('/companies/:id/people/:child/end', childAction('companyContact.end', {}, COMPANY_LINK)),
+  post(
+    '/companies/:id/people/:child/update',
+    childAction('companyContact.update', ROLE_EDIT, COMPANY_LINK),
+  ),
   get('/contacts', (c) => page(contactsPage(c.db, c.actor, c.url, sendEnabled(c.auth)))),
   get('/contacts/new', (c) => page(newContactPage(c.db, c.url)), 'writer'),
   get('/contacts/:id', async (c) => {
@@ -152,4 +158,8 @@ export const directoryRoutes: Route[] = [
     childAction('contactMethod.remove', {}, CONTACT_METHOD),
   ),
   post('/contacts/:id/roles/:child/end', childAction('companyContact.end', {}, CONTACT_LINK)),
+  post(
+    '/contacts/:id/roles/:child/update',
+    childAction('companyContact.update', ROLE_EDIT, CONTACT_LINK),
+  ),
 ];

@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { ROLES, SIGN_IN_ACTOR } from '../auth/actor.ts';
 import { AppError } from '../errors.ts';
+import { branchArchiveCommands } from './branches.ts';
 import { defineCommand } from './gateway.ts';
 import {
   ADMIN_ONLY,
@@ -161,6 +162,7 @@ export const userEnable = defineCommand({
 });
 
 export const userCommands = {
+  ...branchArchiveCommands,
   'user.signIn': userSignIn,
   'user.setBranch': userSetBranch,
   'user.disable': userDisable,

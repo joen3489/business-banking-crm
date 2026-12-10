@@ -28,6 +28,28 @@ function stagesOf(db: DatabaseSync, pipelineId: string): StageRow[] {
     .all(pipelineId) as StageRow[];
 }
 
+function archivedStages(db: DatabaseSync, pipelineId: string): SafeHtml {
+  const rows = db
+    .prepare(
+      `SELECT id, name, version FROM pipeline_stages
+       WHERE pipeline_id = ? AND archived = 1 ORDER BY position, id`,
+    )
+    .all(pipelineId) as { id: string; name: string; version: number }[];
+  if (!rows.length) {
+    return html``;
+  }
+  const items = rows.map((stage) => {
+    const action = `/admin/pipelines/stages/${encodeURIComponent(stage.id)}/unarchive`;
+    return html`<li>${stage.name} ${postForm(action, 'Unarchive', [], stage.version)}</li>`;
+  });
+  return html`<details class="add">
+    <summary>Archived stages (${rows.length})</summary>
+    <ul>
+      ${items}
+    </ul>
+  </details>`;
+}
+
 const percentText = (bps: number): string => String(bps / 100);
 
 function stageActions(stage: StageRow): SafeHtml {
@@ -120,7 +142,7 @@ function pipelineCard(db: DatabaseSync, pipeline: PipelineRow): SafeHtml {
     pipeline.name,
     html`${pipelineActions(pipeline)}
       <div class="scroll-x">${table(headers, stages.map(stageRowHtml), 'No stages.', [2, 3])}</div>
-      ${add}`,
+      ${add} ${archivedStages(db, pipeline.id)}`,
   );
 }
 

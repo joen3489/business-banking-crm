@@ -223,6 +223,8 @@ Sequences: see [sequences](../sequences.md).
 - A deal counts toward a source by its referral date. The first source on a company is kept as its first referral.
 - Click **Download CSV** for a spreadsheet.
 
+Every activity from every record is listed at `/activities`, newest first, with filters for type, who logged it, dates and the kind of record. On a company or contact page, **Edit** beside a person's role changes their role, ownership or start date. **Download CSV** on Contacts exports the list as filtered.
+
 ## 11. Loans and key dates
 
 **Goal.** Keep booked loans attached to the relationship, and never miss a review or maturity.

@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import { AppError } from '../errors.ts';
 import { defineCommand } from './gateway.ts';
+import type { CommandRegistry } from './gateway.ts';
 import {
   ADMIN_ONLY,
   idField,
@@ -32,3 +34,25 @@ export const branchRename = defineCommand({
     return reload(db, 'branches', 'branch', input.id, before);
   },
 });
+
+function setArchived(archived: boolean) {
+  return defineCommand({
+    schema: z.strictObject({ id: idField }),
+    roles: ADMIN_ONLY,
+    currentVersion: versionOf('branches'),
+    handler: ({ db, input, now }) => {
+      const before = requireRow<Row & { archived: number }>(db, 'branches', input.id, 'Branch');
+      if (Boolean(before.archived) === archived) {
+        throw new AppError(409, `This branch is already ${archived ? 'archived' : 'active'}`);
+      }
+      updateRow(db, 'branches', input.id, now, { archived: archived ? 1 : 0 });
+      return reload(db, 'branches', 'branch', input.id, before);
+    },
+  });
+}
+
+/** Archived branches leave the pickers; users and records that hold one keep it. */
+export const branchArchiveCommands: CommandRegistry = {
+  'branch.archive': setArchived(true),
+  'branch.restore': setArchived(false),
+};

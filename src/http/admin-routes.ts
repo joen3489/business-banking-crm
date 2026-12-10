@@ -11,9 +11,13 @@ function userAction(command: string, spec: Record<string, 'text'>) {
   };
 }
 
-function branchAction(command: string, withId: boolean) {
+function branchAction(
+  command: string,
+  withId: boolean,
+  spec: Record<string, 'text'> = { name: 'text' },
+) {
   return async (context: RouteContext) => {
-    await runForm(context, command, { name: 'text' }, withId ? { id: context.params.id } : {});
+    await runForm(context, command, spec, withId ? { id: context.params.id } : {});
     return redirect('/admin/branches');
   };
 }
@@ -104,5 +108,17 @@ export const adminRoutes: Route[] = [
     pattern: '/admin/branches/:id/rename',
     access: 'admin',
     handler: branchAction('branch.rename', true),
+  },
+  {
+    method: 'POST',
+    pattern: '/admin/branches/:id/archive',
+    access: 'admin',
+    handler: branchAction('branch.archive', true, {}),
+  },
+  {
+    method: 'POST',
+    pattern: '/admin/branches/:id/restore',
+    access: 'admin',
+    handler: branchAction('branch.restore', true, {}),
   },
 ];

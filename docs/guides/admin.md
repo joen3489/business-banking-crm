@@ -78,6 +78,10 @@ Journeys:
 - Each field is a column, filter and grouping in the report builder.
 - A CSV import fills a custom field when a column header matches its label.
 
+### Archived stages and branches
+
+An archived pipeline stage appears under **Archived stages** on its pipeline card in **Settings, Pipelines**; click **Unarchive** to bring it back. In **Settings, Branches** (admins), **Archive** removes a branch from the pickers while users and records that already hold it keep it; **Restore** brings it back.
+
 ## 4. Deal folder subfolders
 
 **Goal.** Decide which subfolders "Create deal folder" makes, and so what the deal checklist asks for.

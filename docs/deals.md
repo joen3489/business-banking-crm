@@ -10,9 +10,10 @@ Commands (managers and admins):
 - `pipeline.updateStage` (versioned): name and default probability. A won or lost stage's probability is fixed.
 - `pipeline.moveStage` (versioned): one place up or down among open stages; the first stage stays first.
 - `pipeline.archiveStage` (versioned): refused for built-in stages and, with 409 and a count, for a stage any open deal sits on.
+- `pipeline.unarchiveStage` (versioned, managers): brings an archived stage back in its old position; refused with 409 when the stage is not archived or its pipeline is.
 - `pipeline.create` (name; managers): a new pipeline starts with built-in Lead, Won and Lost stages. `pipeline.rename` (versioned). `pipeline.archive` (versioned): refused with 409 and a count while open deals are in it, and for the pipelines concept intake files into.
 
-`/admin/pipelines` (managers) lists each pipeline's stages with these forms and the number of open deals per stage.
+`/admin/pipelines` (managers) lists each pipeline's stages with these forms and the number of open deals per stage. A folded "Archived stages" list under each pipeline has an Unarchive button per stage.
 
 ## Deals
 
@@ -21,7 +22,7 @@ A deal belongs to a company and a pipeline and sits on one of that pipeline's st
 Commands (admins, managers and bankers unless noted):
 
 - `deal.create`: starts at the pipeline's first stage with that stage's probability. The name defaults to "<company> <product>", the owner to the actor (send a null owner for Unassigned), `amount_cents` to the requested amount, origin `manual`. Writes a `created` event.
-- `deal.update` (versioned): name, product, expected close, primary contact, referral source and date, amount. An amount change writes an `amount` event and is refused on a closed deal.
+- `deal.update` (versioned): name, product, expected close, primary contact, referral source and date, amount. `deal.create` and `deal.update` with a referral source set the company's first referral source when it has none (`adoptFirstReferral` in `src/commands/referrals.ts`, also used by `deal.setReferral` and concept intake); the company change is audited with the deal. An amount change writes an `amount` event and is refused on a closed deal.
 - `deal.setOwner` (versioned): managers assign anyone or clear the owner; a banker can only take an unowned deal. Writes an `owner` event.
 - `deal.move` (versioned): to any unarchived open stage of the deal's own pipeline; resets the stage entry time and probability. Writes a `stage` event.
 - `deal.win` (versioned): moves to the pipeline's won stage with a closed amount (default the deal amount) and closed date (default today).

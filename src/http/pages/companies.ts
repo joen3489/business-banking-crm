@@ -48,6 +48,7 @@ import {
   notContactedFilter,
   lifecyclePill,
   ownerForm,
+  roleEditForm,
 } from './directory-widgets.ts';
 
 type CompanyRow = {
@@ -208,6 +209,7 @@ function personRow(company: CompanyRow, person: PersonRow, writable: boolean): S
   const base = companyPath(company.id, `/people/${encodeURIComponent(person.link_id)}`);
   const end =
     writable && !person.ended_on ? postForm(`${base}/end`, 'End role', [], person.version) : '';
+  const edit = writable ? roleEditForm(`${base}/update`, person) : '';
   const period = person.ended_on ? `Ended ${person.ended_on}` : (person.started_on ?? '');
   return html`<tr>
     <td>${recordIdentity(contactPath(person.contact_id), person.display_name)}</td>
@@ -216,7 +218,7 @@ function personRow(company: CompanyRow, person: PersonRow, writable: boolean): S
     <td>${period}</td>
     <td>${person.email ?? ''}</td>
     <td>${person.phone ?? ''}</td>
-    ${writable ? html`<td>${end}</td>` : ''}
+    ${writable ? html`<td>${edit}${end}</td>` : ''}
   </tr>`;
 }
 

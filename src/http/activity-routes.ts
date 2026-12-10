@@ -3,6 +3,7 @@ import { page, readForm, redirect, runForm } from './forms.ts';
 import type { FieldSpec } from './forms.ts';
 import { storedMessagePage } from './pages/mail-message.ts';
 import { activityPage } from './pages/activity.ts';
+import { activitiesPage } from './pages/activity-list.ts';
 import { activityPath, linkedRecords } from './pages/timeline.ts';
 import type { Route, RouteContext } from './router.ts';
 
@@ -71,6 +72,11 @@ async function unlinkEmail(context: RouteContext) {
 }
 
 export const activityRoutes: Route[] = [
+  {
+    method: 'GET',
+    pattern: '/activities',
+    handler: (context) => page(activitiesPage(context.db, context.actor, context.url)),
+  },
   {
     method: 'GET',
     pattern: '/activities/:id',

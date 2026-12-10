@@ -192,22 +192,33 @@ const setReferral = defineCommand({
       referred_on: input.referredOn ?? configuredToday(),
     });
     const outcome = reload(db, 'deals', 'deal', input.id, before);
-    const company = requireRow<{ first_referral_source_id: string | null } & Row>(
-      db,
-      'companies',
-      before.company_id,
-      'Company',
-    );
-    if (company.first_referral_source_id) {
-      return outcome;
-    }
-    updateRow(db, 'companies', company.id, now, {
-      first_referral_source_id: input.referralSourceId,
-    });
-    const after = requireRow<Row>(db, 'companies', company.id, 'Company');
-    return { ...outcome, related: [companyAudit(company.id, company, after)] };
+    const adopted = adoptFirstReferral(db, now, before.company_id, input.referralSourceId);
+    return adopted ? { ...outcome, related: [adopted] } : outcome;
   },
 });
+
+/**
+ * Sets the company's first referral source when it has none; returns the company's audit entry,
+ * or null when nothing changed. The one place deals, concept intake and imports share.
+ */
+export function adoptFirstReferral(
+  db: DatabaseSync,
+  now: string,
+  companyId: string,
+  sourceId: string | null,
+): AuditEntry | null {
+  const before = requireRow<Row & { first_referral_source_id: string | null }>(
+    db,
+    'companies',
+    companyId,
+    'Company',
+  );
+  if (!sourceId || before.first_referral_source_id) {
+    return null;
+  }
+  updateRow(db, 'companies', companyId, now, { first_referral_source_id: sourceId });
+  return companyAudit(companyId, before, requireRow<Row>(db, 'companies', companyId, 'Company'));
+}
 
 function companyAudit(id: string, before: Row, after: Row): AuditEntry {
   return { recordType: 'company', recordId: id, before, after };

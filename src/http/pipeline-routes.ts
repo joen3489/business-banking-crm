@@ -75,4 +75,10 @@ export const pipelineRoutes: Route[] = [
     access: 'manager',
     handler: stageAction('pipeline.archiveStage', {}),
   },
+  {
+    method: 'POST',
+    pattern: '/admin/pipelines/stages/:id/unarchive',
+    access: 'manager',
+    handler: stageAction('pipeline.unarchiveStage', {}),
+  },
 ];

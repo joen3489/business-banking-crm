@@ -2,7 +2,8 @@ import { activeChoices } from '../domain/choices.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { insertMethod } from '../commands/directory-links.ts';
 import type { AuditEntry } from '../commands/gateway.ts';
-import { insertRow, requireRow, updateRow } from '../commands/shared.ts';
+import { adoptFirstReferral } from '../commands/referrals.ts';
+import { insertRow, requireRow } from '../commands/shared.ts';
 import type { Row } from '../commands/shared.ts';
 import { normalizeEmail, normalizeName } from '../domain/normalize.ts';
 import { ENTITY_TYPES } from '../domain/vocab.ts';
@@ -120,31 +121,6 @@ function audit(db: DatabaseSync, type: string, table: string, id: string): Audit
   };
 }
 
-/** Sets the company's first referral source when it has none; returns its audit entry. */
-function defaultFirstReferral(
-  db: DatabaseSync,
-  now: string,
-  companyId: string,
-  sourceId: string | null,
-): AuditEntry | null {
-  const before = requireRow<Row & { first_referral_source_id: string | null }>(
-    db,
-    'companies',
-    companyId,
-    'Company',
-  );
-  if (!sourceId || before.first_referral_source_id) {
-    return null;
-  }
-  updateRow(db, 'companies', companyId, now, { first_referral_source_id: sourceId });
-  return {
-    recordType: 'company',
-    recordId: companyId,
-    before,
-    after: requireRow<Row>(db, 'companies', companyId, 'Company'),
-  };
-}
-
 /** Links a new company or contact into the directory; returns audit entries for what was created. */
 function auditCreated(
   db: DatabaseSync,
@@ -178,7 +154,7 @@ export function resolveParties(
   const made = { contact: !found, company: !knownCompany };
   const entries = auditCreated(db, now, { contactId, companyId }, made);
   const referralSourceId = sourceByKey(db)?.id ?? null;
-  const first = defaultFirstReferral(db, now, companyId, referralSourceId);
+  const first = adoptFirstReferral(db, now, companyId, referralSourceId);
   return {
     contact: { id: contactId, created: made.contact },
     company: { id: companyId, created: made.company },

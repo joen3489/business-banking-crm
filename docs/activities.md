@@ -30,6 +30,7 @@ The timeline is registered as a panel in `companyPanels`, `contactPanels`, `deal
 
 ## Pages and routes
 
+- `GET /activities`: every visible activity, newest first, 50 a page, with filters for type (call, meeting, note, email), who logged it (Mine or a person), a date range (in the CRM's time zone) and a linked record type (company, contact, deal, loan). Each row shows when, type, subject, the records it is linked to and the author. Hidden activities are never listed, for any role. Every signed-in role can read it.
 - `GET /activities/:id`: the activity, its links (with unlink and link forms), edit, hide and unhide. A hidden activity is a 404 for non-managers.
 - `POST /activities/log/:kind` (call, meeting, note), `/activities/:id/update`, `/link`, `/links/:linkId/unlink`, `/hide`, `/unhide`.
 

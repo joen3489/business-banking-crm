@@ -49,6 +49,7 @@ import {
   lifecyclePill,
   notContactedFilter,
   ownerForm,
+  roleEditForm,
 } from './directory-widgets.ts';
 
 type ContactRow = {
@@ -250,13 +251,14 @@ function companiesCard(db: DatabaseSync, actor: Actor, contact: ContactRow): Saf
     const base = contactPath(contact.id, `/roles/${encodeURIComponent(role.link_id)}`);
     const end =
       writable && !role.ended_on ? postForm(`${base}/end`, 'End role', [], role.version) : '';
+    const edit = writable ? roleEditForm(`${base}/update`, role) : '';
     const share = role.ownership_bps === null ? '' : ` (${formatRate(role.ownership_bps)})`;
     const period = role.ended_on ? `Ended ${role.ended_on}` : (role.started_on ?? '');
     return html`<tr>
       <td>${recordIdentity(companyPath(role.company_id), role.legal_name)}</td>
       <td>${labelOf(COMPANY_ROLES, role.role)}${share}</td>
       <td>${period}</td>
-      ${writable ? html`<td>${end}</td>` : ''}
+      ${writable ? html`<td>${edit}${end}</td>` : ''}
     </tr>`;
   });
   const headers = ['Company', 'Role', 'Since'];

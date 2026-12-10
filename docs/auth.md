@@ -36,7 +36,7 @@ Commands (admins only): `user.setBranch`, `user.disable` (also deletes the user'
 ## Pages
 
 - `/admin/users` (managers and admins see it; admins change it): email, name, role, branch, status, last sign-in. Roles are read-only here and managed in Entra.
-- `/admin/branches` (managers and admins see it; admins add and rename), using `branch.create` and `branch.rename`.
+- `/admin/branches` (managers and admins see it; admins add, rename, archive and restore), using `branch.create`, `branch.rename`, `branch.archive` and `branch.restore` (versioned, admins). An archived branch leaves the branch pickers and `user.setBranch` refuses it; users that already hold it keep it. Archived branches list last, tagged Archived.
 
 ## Entra app registration
 
