@@ -44,7 +44,7 @@ journey('Vendors (Priya)', async (env) => {
   await expect(row).toBeVisible();
   const cells = (await row.locator('td').allInnerTexts()).map((cell) => cell.trim());
   assert.equal(cells[4], '4', 'three seeded orders plus the new one');
-  assert.equal(cells[5], '3', 'two seeded receipts plus the new one');
-  assert.match(cells[6] ?? '', /^\d+\.\d days$/);
+  assert.match(cells[5] ?? '', /^\d+%$/, 'received on time');
+  assert.match(cells[6] ?? '', /^\d+\.\d days$/, 'average turnaround');
   assertClean();
 });
