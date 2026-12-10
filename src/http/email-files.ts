@@ -3,7 +3,7 @@ import type { DriveItem, FilesClient } from '../microsoft/files.ts';
 import { viewerFiles } from '../microsoft/viewer.ts';
 import type { ComposeContext } from './email-data.ts';
 import type { FileChoice } from './email-state.ts';
-import { folderLink, viewerMessage } from './files-data.ts';
+import { viewerFolder, viewerMessage } from './files-data.ts';
 import type { FolderLink } from './files-data.ts';
 import type { RouteContext } from './router.ts';
 
@@ -36,7 +36,7 @@ export async function composeFiles(
   context: RouteContext,
   compose: ComposeContext,
 ): Promise<FileChoices> {
-  const link = folderLink(context.db, compose.object, compose.recordId);
+  const link = viewerFolder(context, compose.object, compose.recordId);
   if (!link) {
     return { files: [], note: '' };
   }

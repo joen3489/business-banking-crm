@@ -1,5 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../auth/actor.ts';
+import { SIGHT_CHECKED, requireVisible, visibleSql } from '../auth/scope.ts';
+import { ambientSight } from '../auth/scope.ts';
+import type { Sight } from '../auth/sight.ts';
 import { AppError } from '../errors.ts';
 import type { MergeValues } from '../domain/email-merge.ts';
 import { normalizeEmail } from '../domain/normalize.ts';
@@ -23,6 +26,8 @@ export type ComposeContext = {
 
 export type ContactAddress = { address: string; name: string; contactId: string };
 
+type DealHead = { name: string; company_id: string; primary_contact_id: string | null };
+
 type Named = { label: string } | undefined;
 
 function labelOf(db: DatabaseSync, sql: string, id: string, noun: string): string {
@@ -45,14 +50,19 @@ function currentContacts(db: DatabaseSync, companyId: string): string[] {
   return rows.map((row) => row.id);
 }
 
-function onlyOpenDealOfCompany(db: DatabaseSync, companyId: string): string | null {
+function onlyOpenDealOfCompany(
+  db: DatabaseSync,
+  companyId: string,
+  sight: Sight | undefined,
+): string | null {
+  const seen = sight ? `AND ${visibleSql(sight, 'deals', 'd')}` : '';
   const rows = db
-    .prepare("SELECT id FROM deals WHERE company_id = ? AND status = 'open'")
+    .prepare(`SELECT d.id FROM deals d WHERE d.company_id = ? AND d.status = 'open' ${seen}`)
     .all(companyId) as { id: string }[];
   return rows.length === 1 ? rows[0]!.id : null;
 }
 
-function contactContext(db: DatabaseSync, id: string): ComposeContext {
+function contactContext(db: DatabaseSync, id: string, sight: Sight | undefined): ComposeContext {
   const label = labelOf(
     db,
     'SELECT display_name AS label FROM contacts WHERE id = ?',
@@ -67,11 +77,11 @@ function contactContext(db: DatabaseSync, id: string): ComposeContext {
     contactIds: [id],
     defaultContactId: id,
     companyId: companies.length === 1 ? companies[0]! : null,
-    dealId: onlyOpenDeal(db, id),
+    dealId: onlyOpenDeal(db, id, sight),
   };
 }
 
-function companyContext(db: DatabaseSync, id: string): ComposeContext {
+function companyContext(db: DatabaseSync, id: string, sight: Sight | undefined): ComposeContext {
   const label = labelOf(
     db,
     'SELECT legal_name AS label FROM companies WHERE id = ?',
@@ -85,19 +95,20 @@ function companyContext(db: DatabaseSync, id: string): ComposeContext {
     contactIds: currentContacts(db, id),
     defaultContactId: null,
     companyId: id,
-    dealId: onlyOpenDealOfCompany(db, id),
+    dealId: onlyOpenDealOfCompany(db, id, sight),
   };
 }
 
-function dealContext(db: DatabaseSync, id: string): ComposeContext {
-  const deal = db
-    .prepare('SELECT name, company_id, primary_contact_id FROM deals WHERE id = ?')
-    .get(id) as { name: string; company_id: string; primary_contact_id: string | null } | undefined;
+function dealContext(db: DatabaseSync, id: string, sight: Sight | undefined): ComposeContext {
+  const deal = sight
+    ? requireVisible<DealHead>(db, sight, 'deals', id, 'Deal')
+    : (db.prepare(`SELECT ${SIGHT_CHECKED} * FROM deals WHERE id = ?`).get(id) as
+        DealHead | undefined);
   if (!deal) {
     throw new AppError(404, 'Deal not found');
   }
   const linked = db
-    .prepare('SELECT contact_id AS id FROM deal_contacts WHERE deal_id = ?')
+    .prepare(`SELECT ${SIGHT_CHECKED} contact_id AS id FROM deal_contacts WHERE deal_id = ?`)
     .all(id) as { id: string }[];
   const ids = [
     deal.primary_contact_id,
@@ -115,15 +126,23 @@ function dealContext(db: DatabaseSync, id: string): ComposeContext {
   };
 }
 
+/**
+ * Only deals the `sight` can see count as the record or as the one open deal. System code (the
+ * sequence runner) passes none outside a command and sees every deal; inside a command the
+ * command's own sight applies.
+ */
 export function loadComposeContext(
   db: DatabaseSync,
   object: ComposeObject,
   recordId: string,
+  sight: Sight | undefined = ambientSight(),
 ): ComposeContext {
   if (object === 'contact') {
-    return contactContext(db, recordId);
+    return contactContext(db, recordId, sight);
   }
-  return object === 'company' ? companyContext(db, recordId) : dealContext(db, recordId);
+  return object === 'company'
+    ? companyContext(db, recordId, sight)
+    : dealContext(db, recordId, sight);
 }
 
 /** The email addresses of the contacts, primary first, one row per address and contact. */
@@ -170,8 +189,9 @@ function contactNames(db: DatabaseSync, id: string | null) {
 
 function dealFacts(db: DatabaseSync, dealId: string | null) {
   const row = dealId
-    ? (db.prepare('SELECT name, amount_cents FROM deals WHERE id = ?').get(dealId) as
-        { name: string; amount_cents: number | null } | undefined)
+    ? (db
+        .prepare(`SELECT ${SIGHT_CHECKED} name, amount_cents FROM deals WHERE id = ?`)
+        .get(dealId) as { name: string; amount_cents: number | null } | undefined)
     : undefined;
   return {
     name: row?.name ?? null,

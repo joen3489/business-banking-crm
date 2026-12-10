@@ -1,3 +1,5 @@
+import { visibleSql } from '../auth/scope.ts';
+import { sightOf } from '../auth/sight.ts';
 import { runCommand } from '../commands/index.ts';
 import { SENSITIVE_SEND_MESSAGE } from '../commands/email-log.ts';
 import { configuredToday } from '../dates.ts';
@@ -51,7 +53,7 @@ function recordTarget(object: ComposeObject): Resolve {
   const record = RECORDS.find((entry) => entry.object === object)!;
   return (context) => {
     const id = context.params.id ?? '';
-    const compose = loadComposeContext(context.db, object, id);
+    const compose = loadComposeContext(context.db, object, id, sightOf(context.db, context.actor));
     return {
       context: compose,
       action: composePath(object, id),
@@ -63,15 +65,20 @@ function recordTarget(object: ComposeObject): Resolve {
 /** A prospect list entry: the email starts from its contact or its company. */
 function entryTarget(context: RouteContext): Target {
   const listId = context.params.id ?? '';
+  const sight = sightOf(context.db, context.actor);
   const entry = context.db
-    .prepare('SELECT contact_id, company_id FROM prospect_entries WHERE id = ? AND list_id = ?')
+    .prepare(
+      `SELECT e.contact_id, e.company_id FROM prospect_entries e
+       WHERE e.id = ? AND e.list_id = ? AND ${visibleSql(sight, 'prospect_entries', 'e')}`,
+    )
     .get(context.params.entry ?? '', listId) as
     { contact_id: string | null; company_id: string | null } | undefined;
   if (!entry) {
     throw new AppError(404, 'Not found');
   }
   const object = entry.contact_id ? 'contact' : 'company';
-  const compose = loadComposeContext(context.db, object, entry.contact_id ?? entry.company_id!);
+  const recordId = entry.contact_id ?? entry.company_id!;
+  const compose = loadComposeContext(context.db, object, recordId, sight);
   const base = `/prospecting/${encodeURIComponent(listId)}`;
   return {
     context: compose,

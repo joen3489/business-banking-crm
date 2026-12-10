@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SIGHT_CHECKED } from '../auth/scope.ts';
 import { AppError } from '../errors.ts';
 import { insertActivity, linkAudit } from './activity-store.ts';
 import { isMicrosoftUrl } from '../microsoft/trusted-urls.ts';
@@ -21,8 +22,9 @@ type FolderRow = Row & { object: string; record_id: string; owner_user_id: strin
 /** The folder of a deal the actor owns whose folder sits in someone else's OneDrive. */
 export function requireHandOff(db: DatabaseSync, actorId: string, folderId: string): FolderRow {
   const folder = requireRow<FolderRow>(db, 'record_folders', folderId, 'Folder');
-  const deal = db.prepare('SELECT owner_id FROM deals WHERE id = ?').get(folder.record_id) as
-    { owner_id: string | null } | undefined;
+  const deal = db
+    .prepare(`SELECT ${SIGHT_CHECKED} owner_id FROM deals WHERE id = ?`)
+    .get(folder.record_id) as { owner_id: string | null } | undefined;
   if (folder.object !== 'deal' || deal?.owner_id !== actorId) {
     throw new AppError(403, "Only the deal's owner can copy its folder to their OneDrive");
   }
@@ -47,10 +49,10 @@ export const recordFolderCopyStart = defineCommand({
   handler: ({ db, actor, input, now }) => {
     requireHandOff(db, actor.id, input.id);
     const earlier = db
-      .prepare('SELECT * FROM folder_copies WHERE record_folder_id = ?')
+      .prepare(`SELECT ${SIGHT_CHECKED} * FROM folder_copies WHERE record_folder_id = ?`)
       .get(input.id) as Row | undefined;
     if (earlier) {
-      db.prepare('DELETE FROM folder_copies WHERE id = ?').run(earlier.id);
+      db.prepare(`DELETE ${SIGHT_CHECKED} FROM folder_copies WHERE id = ?`).run(earlier.id);
     }
     const id = insertRow(db, 'folder_copies', now, {
       record_folder_id: input.id,
@@ -88,7 +90,9 @@ export const recordFolderCopyFinish = defineCommand({
   handler: ({ db, actor, input, now }: HandlerContext<z.infer<typeof finishSchema>>) => {
     const before = requireHandOff(db, actor.id, input.id);
     const pending = db
-      .prepare('SELECT * FROM folder_copies WHERE record_folder_id = ? AND requested_by = ?')
+      .prepare(
+        `SELECT ${SIGHT_CHECKED} * FROM folder_copies WHERE record_folder_id = ? AND requested_by = ?`,
+      )
       .get(input.id, actor.id) as Row | undefined;
     if (!pending) {
       throw new AppError(409, 'No folder copy is waiting for this deal');
@@ -100,7 +104,7 @@ export const recordFolderCopyFinish = defineCommand({
       web_url: input.webUrl,
       owner_user_id: actor.id,
     });
-    db.prepare('DELETE FROM folder_copies WHERE id = ?').run(pending.id);
+    db.prepare(`DELETE ${SIGHT_CHECKED} FROM folder_copies WHERE id = ?`).run(pending.id);
     const after = requireRow<Row>(db, 'record_folders', input.id, 'Folder');
     return {
       ...outcome('record_folder', input.id, before, after),
@@ -124,7 +128,7 @@ export function requireShareTarget(
   const folder = requireRow<SharedFolder>(db, 'record_folders', folderId, 'Folder');
   const row = db
     .prepare(
-      `SELECT u.id, u.display_name, u.email FROM deals d JOIN users u ON u.id = d.owner_id
+      `SELECT ${SIGHT_CHECKED} u.id, u.display_name, u.email FROM deals d JOIN users u ON u.id = d.owner_id
        WHERE d.id = ? AND u.status = 'active'`,
     )
     .get(folder.record_id) as NewOwner | undefined;
@@ -148,7 +152,9 @@ export const recordFolderShare = defineCommand({
   handler: ({ db, actor, input, now }) => {
     const { folder, newOwner } = requireShareTarget(db, actor, input.id);
     const earlier = db
-      .prepare('SELECT * FROM folder_shares WHERE record_folder_id = ? AND shared_with_user_id = ?')
+      .prepare(
+        `SELECT ${SIGHT_CHECKED} * FROM folder_shares WHERE record_folder_id = ? AND shared_with_user_id = ?`,
+      )
       .get(folder.id, newOwner.id) as Row | undefined;
     if (earlier) {
       updateRow(db, 'folder_shares', earlier.id, now, { shared_by: actor.id });

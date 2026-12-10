@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
+import { SIGHT_CHECKED } from '../auth/scope.ts';
 import { requireHandOff, requireShareTarget } from '../commands/folder-copy.ts';
 import { runCommand } from '../commands/index.ts';
 import { AppError } from '../errors.ts';
 import { copyStatus, inviteEditor, startCopy } from '../microsoft/files-share.ts';
 import { ensureFolderPath, safeName } from '../microsoft/files-write.ts';
 import { viewerFiles } from '../microsoft/viewer.ts';
-import { folderLink } from './files-data.ts';
+import { viewerFolder } from './files-data.ts';
 import type { FolderLink } from './files-data.ts';
 import { parentPath, plainly, requireClient, requireEnabled } from './files-support.ts';
 import { readForm, redirect } from './forms.ts';
@@ -20,7 +21,7 @@ type Names = { owner: string | null; holder: string; ownerName: string };
 function names(context: RouteContext, link: FolderLink, dealId: string): Names {
   const row = context.db
     .prepare(
-      `SELECT d.owner_id AS owner, u.display_name AS holder,
+      `SELECT ${SIGHT_CHECKED} d.owner_id AS owner, u.display_name AS holder,
          COALESCE((SELECT display_name FROM users WHERE id = d.owner_id), '') AS ownerName
        FROM deals d, users u WHERE d.id = ? AND u.id = (
          SELECT owner_user_id FROM record_folders WHERE id = ?)`,
@@ -87,7 +88,7 @@ const shareAction = (dealId: string) => dealPath(dealId, '/files/share-folder');
 function shareStrip(context: RouteContext, link: FolderLink, dealId: string, ownerName: string) {
   const shared = context.db
     .prepare(
-      `SELECT 1 FROM folder_shares WHERE record_folder_id = ?
+      `SELECT ${SIGHT_CHECKED} 1 FROM folder_shares WHERE record_folder_id = ?
        AND shared_with_user_id = (SELECT owner_id FROM deals WHERE id = ?)`,
     )
     .get(link.id, dealId);
@@ -122,7 +123,7 @@ export async function handoffStrip(
   }
   const pending = context.db
     .prepare(
-      'SELECT monitor_url FROM folder_copies WHERE record_folder_id = ? AND requested_by = ?',
+      `SELECT ${SIGHT_CHECKED} monitor_url FROM folder_copies WHERE record_folder_id = ? AND requested_by = ?`,
     )
     .get(link.id, context.actor.id) as Pending | undefined;
   const progress = pending ? await pollCopy(context, link, pending, holder) : null;
@@ -138,7 +139,7 @@ export async function handoffStrip(
 async function shareFolderRoute(context: RouteContext) {
   requireEnabled(context);
   const dealId = context.params.id ?? '';
-  const link = folderLink(context.db, 'deal', dealId);
+  const link = viewerFolder(context, 'deal', dealId);
   if (!link) {
     throw new AppError(404, 'No folder is linked');
   }
@@ -164,7 +165,7 @@ async function shareFolderRoute(context: RouteContext) {
 async function copyRoute(context: RouteContext) {
   requireEnabled(context);
   const dealId = context.params.id ?? '';
-  const link = folderLink(context.db, 'deal', dealId);
+  const link = viewerFolder(context, 'deal', dealId);
   if (!link) {
     throw new AppError(404, 'No folder is linked');
   }

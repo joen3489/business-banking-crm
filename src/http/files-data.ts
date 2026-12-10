@@ -1,4 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { canSee, visibleSql } from '../auth/scope.ts';
+import type { Sight } from '../auth/sight.ts';
+import { sightOf } from '../auth/sight.ts';
 import { activeChoices } from '../domain/choices.ts';
 import { DEAL_FOLDER_SUBFOLDERS } from '../domain/vocab.ts';
 import { FilesError } from '../microsoft/files.ts';
@@ -37,14 +40,49 @@ export type FilesState =
 
 const MAX_DEPTH = 12;
 
+/**
+ * The folder the viewer sees for a record. Each team links its own folder to a shared company or
+ * contact, so several may be in sight; the viewer's own team's comes first, then the oldest.
+ */
 export function folderLink(
   db: DatabaseSync,
+  sight: Sight,
   object: FolderObject,
   recordId: string,
 ): FolderLink | undefined {
   return db
-    .prepare('SELECT * FROM record_folders WHERE object = ? AND record_id = ?')
-    .get(object, recordId) as FolderLink | undefined;
+    .prepare(
+      `SELECT f.* FROM record_folders f
+       WHERE f.object = ? AND f.record_id = ? AND ${visibleSql(sight, 'record_folders', 'f')}
+       ORDER BY f.unit_id = ? DESC, f.created_at, f.id`,
+    )
+    .get(object, recordId, sight.homeUnitId) as FolderLink | undefined;
+}
+
+const RECORD_TABLES = { deal: 'deals', company: 'companies', contact: 'contacts' } as const;
+
+/** True when the record exists and the viewer may see it (companies and contacts are shared). */
+export function recordVisible(
+  context: Pick<RouteContext, 'db' | 'actor'>,
+  object: FolderObject,
+  recordId: string,
+): boolean {
+  const { db, actor } = context;
+  if (object === 'deal') {
+    return canSee(db, sightOf(db, actor), 'deals', recordId);
+  }
+  return (
+    db.prepare(`SELECT 1 FROM ${RECORD_TABLES[object]} WHERE id = ?`).get(recordId) !== undefined
+  );
+}
+
+/** The folder of a record as the person making the request sees it. */
+export function viewerFolder(
+  context: Pick<RouteContext, 'db' | 'actor'>,
+  object: FolderObject,
+  recordId: string,
+): FolderLink | undefined {
+  return folderLink(context.db, sightOf(context.db, context.actor), object, recordId);
 }
 
 /**
@@ -156,7 +194,7 @@ export async function loadFilesState(
   recordId: string,
 ): Promise<FilesState> {
   const { db, auth, actor, url } = context;
-  const link = folderLink(db, object, recordId);
+  const link = viewerFolder(context, object, recordId);
   const viewer = await viewerFiles(db, auth, actor);
   if (!link) {
     const query = (url.searchParams.get('findFolder') ?? '').trim();

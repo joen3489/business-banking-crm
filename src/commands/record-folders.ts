@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SIGHT_CHECKED, visibleSql } from '../auth/scope.ts';
 import { folderCopyCommands } from './folder-copy.ts';
 import { defineCommand } from './gateway.ts';
 import { libraryCommands } from './library.ts';
@@ -29,11 +30,13 @@ const createSchema = z.strictObject({
 type LinkInput = z.infer<typeof linkSchema>;
 
 /** Stores the reference to a folder; the file details stay in OneDrive. */
-function store({ db, actor, input, now }: HandlerContext<LinkInput>) {
+function store({ db, actor, input, now, sight }: HandlerContext<LinkInput>) {
   requireRow(db, TABLES[input.object], input.recordId, input.object);
+  // A record has one folder per team: another team's folder, out of this actor's sight, does not count.
   refuseIf(
     db,
-    'SELECT 1 FROM record_folders WHERE object = ? AND record_id = ?',
+    `SELECT 1 FROM record_folders f
+     WHERE f.object = ? AND f.record_id = ? AND ${visibleSql(sight, 'record_folders', 'f')}`,
     [input.object, input.recordId],
     409,
     'This record already has a folder. Unlink it first.',
@@ -79,7 +82,7 @@ export const recordFolderUnlink = defineCommand({
   currentVersion: versionOf('record_folders'),
   handler: ({ db, input }) => {
     const before = requireRow<Row>(db, 'record_folders', input.id, 'Folder');
-    db.prepare('DELETE FROM record_folders WHERE id = ?').run(input.id);
+    db.prepare(`DELETE ${SIGHT_CHECKED} FROM record_folders WHERE id = ?`).run(input.id);
     return outcome('record_folder', input.id, before, null);
   },
 });

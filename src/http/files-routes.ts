@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
+import { SIGHT_CHECKED } from '../auth/scope.ts';
 import { runCommand } from '../commands/index.ts';
 import { activeChoices } from '../domain/choices.ts';
 import { DEAL_FOLDER_SUBFOLDERS } from '../domain/vocab.ts';
@@ -13,7 +13,7 @@ import {
   safeName,
   uploadFile,
 } from '../microsoft/files-write.ts';
-import { folderLink, insideFolder, loadFilesState, locate } from './files-data.ts';
+import { insideFolder, loadFilesState, locate, recordVisible, viewerFolder } from './files-data.ts';
 import {
   declaredFileSize,
   parentPath,
@@ -46,9 +46,8 @@ export async function filesExtras(
   object: FolderObject,
   recordId: string,
 ): Promise<PanelExtras> {
-  const { db, auth, actor, url } = context;
-  const table = OBJECTS.find((entry) => entry.object === object)?.table ?? '';
-  if (!filesEnabled(auth) || !db.prepare(`SELECT 1 FROM ${table} WHERE id = ?`).get(recordId)) {
+  const { auth, actor, url } = context;
+  if (!filesEnabled(auth) || !recordVisible(context, object, recordId)) {
     return {};
   }
   const notice = FILES_NOTICES[url.searchParams.get('files') ?? ''] ?? null;
@@ -67,11 +66,15 @@ export async function filesExtras(
 
 /** The hand-off strip, drawn (and a finished copy applied) before the folder is listed. */
 async function handoffFor(context: RouteContext, object: FolderObject, recordId: string) {
-  const link = object === 'deal' ? folderLink(context.db, object, recordId) : undefined;
+  const link = object === 'deal' ? viewerFolder(context, object, recordId) : undefined;
   return link ? handoffStrip(context, link, recordId) : '';
 }
 
-function folderNameFor(db: DatabaseSync, object: FolderObject, id: string): string {
+function folderNameFor(context: RouteContext, object: FolderObject, id: string): string {
+  const { db } = context;
+  if (!recordVisible(context, object, id)) {
+    throw new AppError(404, 'Record not found');
+  }
   if (object !== 'deal') {
     const table = object === 'company' ? 'companies' : 'contacts';
     const column = object === 'company' ? 'legal_name' : 'display_name';
@@ -84,7 +87,7 @@ function folderNameFor(db: DatabaseSync, object: FolderObject, id: string): stri
   }
   const row = db
     .prepare(
-      'SELECT c.legal_name AS company, d.name AS deal FROM deals d JOIN companies c ON c.id = d.company_id WHERE d.id = ?',
+      `SELECT ${SIGHT_CHECKED} c.legal_name AS company, d.name AS deal FROM deals d JOIN companies c ON c.id = d.company_id WHERE d.id = ?`,
     )
     .get(id) as { company: string; deal: string } | undefined;
   if (!row) {
@@ -115,6 +118,9 @@ function save(context: RouteContext, command: string, ref: Reference, extra: obj
 async function linkRoute(context: RouteContext, object: FolderObject, prefix: string) {
   requireEnabled(context);
   const recordId = context.params.id ?? '';
+  if (!recordVisible(context, object, recordId)) {
+    throw new AppError(404, 'Record not found');
+  }
   const form = await readForm(context);
   const client = await requireClient(context);
   const item = await plainly(() =>
@@ -137,7 +143,7 @@ async function createRoute(context: RouteContext, object: FolderObject, prefix: 
   requireEnabled(context);
   const recordId = context.params.id ?? '';
   const form = await readForm(context);
-  const name = folderNameFor(context.db, object, recordId);
+  const name = folderNameFor(context, object, recordId);
   const client = await requireClient(context);
   const labels =
     object === 'deal' ? activeChoices(DEAL_FOLDER_SUBFOLDERS).map(([, label]) => label) : [];
@@ -163,7 +169,7 @@ async function createRoute(context: RouteContext, object: FolderObject, prefix: 
 async function unlinkRoute(context: RouteContext, object: FolderObject, prefix: string) {
   requireEnabled(context);
   const recordId = context.params.id ?? '';
-  const link = folderLink(context.db, object, recordId);
+  const link = viewerFolder(context, object, recordId);
   if (!link) {
     throw new AppError(404, 'No folder is linked');
   }
@@ -186,7 +192,7 @@ async function unlinkRoute(context: RouteContext, object: FolderObject, prefix: 
 async function downloadRoute(context: RouteContext, object: FolderObject) {
   requireEnabled(context);
   const recordId = context.params.id ?? '';
-  const link = folderLink(context.db, object, recordId);
+  const link = viewerFolder(context, object, recordId);
   const itemId = context.url.searchParams.get('item') ?? '';
   if (!link || !itemId) {
     throw new AppError(404, 'No such file');
@@ -262,7 +268,7 @@ async function runUpload(context: RouteContext, link: FolderLink): Promise<Uploa
 async function uploadRoute(context: RouteContext, object: FolderObject, prefix: string) {
   requireEnabled(context);
   const recordId = context.params.id ?? '';
-  const link = folderLink(context.db, object, recordId);
+  const link = viewerFolder(context, object, recordId);
   if (!link) {
     throw new AppError(404, 'No folder is linked');
   }

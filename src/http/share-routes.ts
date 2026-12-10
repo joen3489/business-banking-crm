@@ -3,7 +3,7 @@ import { AppError } from '../errors.ts';
 import { FilesError } from '../microsoft/files.ts';
 import type { DriveItem } from '../microsoft/files.ts';
 import { createViewLink, shareScope } from '../microsoft/files-share.ts';
-import { folderLink, insideFolder } from './files-data.ts';
+import { viewerFolder, insideFolder } from './files-data.ts';
 import type { FolderObject } from './files-data.ts';
 import { plainly, requireClient, requireEnabled } from './files-support.ts';
 import { page, readForm } from './forms.ts';
@@ -30,7 +30,7 @@ export function parsePeople(raw: string): string[] {
 async function sharedFile(context: RouteContext, object: FolderObject, itemId: string) {
   requireEnabled(context);
   const recordId = context.params.id ?? '';
-  const link = folderLink(context.db, object, recordId);
+  const link = viewerFolder(context, object, recordId);
   if (!link || !itemId) {
     throw new AppError(404, 'No such file');
   }

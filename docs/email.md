@@ -22,6 +22,8 @@ A banker who connected Outlook before the flag was on has a connection without t
 
 The message is plain text. It is sent as simple HTML: blank lines make paragraphs, line breaks become `<br />`, everything is escaped, and `https://` addresses become links.
 
+The compose page reads only what the sender can see: a deal the sender cannot see answers 404 (also from a prospect entry), and the one open deal named for a contact or company, with its `{{deal.*}}` merge values, is chosen among visible deals only. The files offered come from the folder in the sender's sight.
+
 ## Merge fields
 
 Replaced the same way every time when a template is applied: `{{contact.first_name}}`, `{{contact.last_name}}`, `{{contact.full_name}}`, `{{company.name}}`, `{{deal.name}}`, `{{deal.amount}}`, `{{banker.name}}`, `{{banker.email}}`, `{{today}}`.

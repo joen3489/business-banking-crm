@@ -13,7 +13,7 @@ A banker who connected Outlook before the flag was on has a connection without t
 
 ## Data
 
-`record_folders` (migration 0015): `object` (`deal`, `company`, `contact`), `record_id`, `drive_id`, `item_id`, `name`, `web_url`, `owner_user_id` (whose OneDrive holds it), `linked_by`, `version`. One folder per record (`UNIQUE (object, record_id)`). The migration also seeds the admin choice list `deal_folder_subfolders`: Financials, Tax returns, Legal, Collateral, Correspondence (Settings, Choice lists).
+`record_folders` (migrations 0015 and 0031): `object` (`deal`, `company`, `contact`), `record_id`, `drive_id`, `item_id`, `name`, `web_url`, `owner_user_id` (whose OneDrive holds it), `linked_by`, `version`. Each folder carries the `unit_id` of the team that linked it (a deal's folder takes the deal's team and follows it), and the table is `UNIQUE (object, record_id, unit_id)`: one folder per record and team. A walled team therefore links its own folder to a shared company or contact. Open teams still share one: linking is refused (409) while a folder for the record is in the person's sight. A page shows the folder in sight, the person's own team's first, then the oldest. Another team's folder, and a hidden deal's files, share, copy and email routes, answer 404 and never call OneDrive. The migration also seeds the admin choice list `deal_folder_subfolders`: Financials, Tax returns, Legal, Collateral, Correspondence (Settings, Choice lists).
 
 ## Commands
 
