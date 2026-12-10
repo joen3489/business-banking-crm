@@ -276,11 +276,26 @@ function visibleSnapshot(
       ? unitVisible(sight, row.unit_id)
       : canSeeOrGone(db, sight, table, id);
   }
-  const parent = scope.parents[0];
-  const parentId = parent ? row[parent.column] : undefined;
-  return parent && typeof parentId === 'string'
-    ? canSeeOrGone(db, sight, parent.table, parentId)
-    : true;
+  return derivedSnapshotVisible(db, sight, scope, row);
+}
+
+/** A derived snapshot must name its parent; one that does not is treated as not visible. */
+function derivedSnapshotVisible(
+  db: DatabaseSync,
+  sight: Sight,
+  scope: Extract<Scope, { kind: 'derived' }>,
+  row: Record<string, unknown>,
+): boolean {
+  const parent = scope.parents.find(
+    (each) => !each.when || row[each.when.column] === each.when.value,
+  );
+  if (!parent) {
+    // A polymorphic row whose kind is not work belongs to no unit.
+    const kind = scope.parents[0]?.when?.column;
+    return kind !== undefined && typeof row[kind] === 'string';
+  }
+  const parentId = row[parent.column];
+  return typeof parentId === 'string' && canSeeOrGone(db, sight, parent.table, parentId);
 }
 
 type Audited = { recordType: string; recordId: string; before: unknown; after: unknown };

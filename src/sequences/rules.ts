@@ -42,6 +42,7 @@ export type EnrollmentRow = Row & {
   next_send_at: string | null;
   started_at: string;
   ended_at: string | null;
+  unit_id: string;
 };
 
 export type StepRow = Row & {

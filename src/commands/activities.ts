@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { SIGHT_CHECKED, requireManages } from '../auth/scope.ts';
 import { CALL_OUTCOMES, vocabField } from '../domain/vocab.ts';
 import { AppError } from '../errors.ts';
+import { unitVisible } from '../auth/sight.ts';
 import { isLinkVisible } from '../mail/message-access.ts';
 import { followUpEntries, followUpFields } from './follow-up.ts';
 import { defineCommand } from './gateway.ts';
@@ -201,8 +202,12 @@ function linkOutcome(db: DatabaseSync, activityId: string, linkIds: string[]): H
 export const activityLink = defineCommand({
   schema: linkSchema,
   roles: WRITERS,
-  handler: ({ db, actor, input, now }) => {
-    requireRow<Row>(db, 'activities', input.id, 'Activity');
+  handler: ({ db, actor, input, now, sight }) => {
+    const activity = requireRow<ActivityRow>(db, 'activities', input.id, 'Activity');
+    // Seen only through the own-mailbox exception: linking could hand the email to another team.
+    if (!unitVisible(sight, activity.unit_id)) {
+      throw new AppError(404, 'Activity not found');
+    }
     const chosen = explicitTargets(input);
     if (chosen.length !== 1) {
       throw new AppError(400, 'Choose exactly one record to link');

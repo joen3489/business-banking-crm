@@ -105,6 +105,32 @@ export const unitRename = defineCommand({
   },
 });
 
+/** A move must not turn two linked teams into a team and its own ancestor, which `unitLink.set` forbids. */
+function requireLinksStaySideBySide(
+  db: DatabaseSync,
+  tree: Tree,
+  moved: UnitRow,
+  parentId: string,
+): void {
+  const after: Tree = new Map(tree).set(moved.id, parentId);
+  const links = db.prepare('SELECT unit_a_id, unit_b_id FROM unit_links').all() as {
+    unit_a_id: string;
+    unit_b_id: string;
+  }[];
+  const clash = links.find(
+    (link) =>
+      lineOf(after, link.unit_a_id).includes(link.unit_b_id) ||
+      lineOf(after, link.unit_b_id).includes(link.unit_a_id),
+  );
+  if (clash) {
+    const names = [clash.unit_a_id, clash.unit_b_id].map((id) => requireUnit(db, id).name);
+    throw new AppError(
+      409,
+      `This move would put ${names[0]} above or below ${names[1]}, and the two teams are linked. Remove the link first`,
+    );
+  }
+}
+
 export const unitMove = defineCommand({
   schema: z.strictObject({ id: idField, parentId: idField }),
   roles: ADMIN_ONLY,
@@ -118,6 +144,7 @@ export const unitMove = defineCommand({
       throw new AppError(400, 'A team cannot move under itself or one of its own sub-teams');
     }
     requireDepth(tree, input.parentId, heightOf(tree, before.id));
+    requireLinksStaySideBySide(db, tree, before, input.parentId);
     updateRow(db, 'units', before.id, now, { parent_id: input.parentId });
     return reload(db, 'units', 'unit', before.id, before);
   },

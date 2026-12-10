@@ -37,7 +37,13 @@ function insertRole(db: DatabaseSync, link: RoleLink, actorId: string, now: stri
     `${SIGHT_CHECKED} INSERT INTO deal_contacts (deal_id, contact_id, role, created_by, created_at)
      VALUES (?, ?, ?, ?, ?)`,
   ).run(link.dealId, link.contactId, link.role, actorId, now);
-  const after = { ...link, createdBy: actorId, createdAt: now };
+  const after = {
+    deal_id: link.dealId,
+    contact_id: link.contactId,
+    role: link.role,
+    created_by: actorId,
+    created_at: now,
+  };
   return { recordType: 'deal_contact', recordId: linkId(link), before: null, after };
 }
 
@@ -98,7 +104,7 @@ const remove = defineCommand({
     return {
       recordType: 'deal_contact',
       recordId: id,
-      before: input,
+      before: { deal_id: input.dealId, contact_id: input.contactId, role: input.role },
       after: null,
       result: { id },
       related,

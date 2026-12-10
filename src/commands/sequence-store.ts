@@ -57,6 +57,7 @@ export function stopEnrollment(
     subject: `Sequence stopped: ${STOP_LABELS[reason]}`,
     body: `${sequence.name}. ${before.current_step - 1} step(s) sent.`,
     linkSource: 'system',
+    unitId: before.unit_id,
     targets: { contactId: before.contact_id, dealId: before.deal_id },
   });
   const outcome = reload(db, TABLE, 'sequence_enrollment', before.id, before);

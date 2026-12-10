@@ -32,14 +32,14 @@ Stamping is done by triggers, so no handler can forget it. The first match wins:
 | `deals` | owner's home unit, else creator's, else root |
 | `loans` | originating deal's, else officer's, else creator's, else root |
 | `tasks` | linked deal's, else linked loan's, else owner's, else creator's, else root |
-| `activities` | creator's; then the first deal or loan link moves it to that deal's or loan's unit |
+| `activities` | creator's (a sequence stop note: the enrollment's; a logged email or calendar meeting: the mailbox owner's); then the first deal or loan link moves a note, call or meeting to that deal's or loan's unit. An email never moves |
 | `prospect_lists` | owner's |
 | `sequences` | owner's, else creator's |
 | `sequence_enrollments` | linked deal's, else the enrolling user's |
 | `record_folders` | the deal's when the folder is a deal's, else the linking user's |
 | `users` | root |
 
-When a deal's `unit_id` changes, its tasks, deal-linked activities, enrollments and deal folder follow in the same statement (loans move their tasks and linked activities). Clearing a `unit_id` is refused. These moves are derived data: no version bump and no audit row of their own.
+Writing a note, call or meeting on another team's deal hands that note to that team: it is stamped with the deal's unit. A logged email keeps the unit of the mailbox that holds it, even when mail matching links it to a deal in a team the mailbox owner sees through a share link, and `activity.link` refuses (404) a viewer who sees the email only through their own mailbox. When a deal's `unit_id` changes, its tasks, enrollments and deal folder follow in the same statement, and so do the activities whose first deal or loan link is that deal, never an email (loans move their tasks and the activities first linked to them). Notes first linked to another team's deal stay where they are. Clearing a `unit_id` is refused. These moves are derived data: no version bump and no audit row of their own.
 
 ## The helper API
 
@@ -166,7 +166,7 @@ Commands, all admin only and audited (record types `unit`, `unit_link`, `user`):
 | --- | --- |
 | `unit.create { name, parentId }` | Parent exists and is not archived. At most 6 levels, counting the top team as level 1. Sibling names are unique ignoring case (409). |
 | `unit.rename { id, name }` | Versioned. |
-| `unit.move { id, parentId }` | Not the top team. Not under itself or one of its own sub-teams. The moved subtree must fit in 6 levels. Records keep their `unit_id`; sight follows the new position on the next request. |
+| `unit.move { id, parentId }` | Not the top team. Not under itself or one of its own sub-teams. The moved subtree must fit in 6 levels. Refused (409) when it would make two teams joined by a share or block link into an ancestor and a descendant. Records keep their `unit_id`; sight follows the new position on the next request. |
 | `unit.setSegregated { id, segregated }` | Not the top team (400): it is the commons. |
 | `unit.archive` / `unit.restore` | Archive is refused (409) while the team holds an active user or an unarchived sub-team, and for the top team. Restore needs an unarchived parent. Archived teams stay in the tree and their records stay visible by the same rule. |
 | `unitLink.set { unitAId, unitBId, effect }` | `share` or `block`. The two teams must differ and neither may be an ancestor of the other (400). One link per pair, stored with the lower id first. |
