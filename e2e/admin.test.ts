@@ -49,7 +49,7 @@ journey('Admin (Dana)', async (env) => {
 
   await page.goto(`${env.origin}/admin/users`);
   const priya = page.locator('tr', { hasText: 'priya.nair@cu-demo.test' });
-  await priya.locator('select').selectOption({ label: 'Downtown' });
+  await priya.locator('select[name="branchId"]').selectOption({ label: 'Downtown' });
   await priya.getByRole('button', { name: 'Set branch' }).click();
   await expect(
     page.locator('tr', { hasText: 'priya.nair@cu-demo.test' }).getByText('Downtown').first(),
