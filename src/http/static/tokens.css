@@ -1,6 +1,7 @@
 /* Design tokens. Colors come in sets of ink (text), background and border per meaning. */
 :root {
-  color-scheme: light;
+  /* The system setting by default; a person's Light or Dark choice sets data-theme on the page. */
+  color-scheme: light dark;
   --font:
     -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', system-ui, Roboto,
     'Helvetica Neue', Arial, sans-serif;
@@ -29,46 +30,54 @@
   --radius-card: 12px;
   --radius-pill: 999px;
 
-  --ground: #f3f6f3;
-  --sidebar: #fbfcfa;
-  --surface: #fff;
-  --ink: #17191f;
-  --muted: #5c6270;
-  --faint: #5c6370;
-  --nav-ink: #3a3f4b;
-  --group-label: #5f6779;
-  --line: #dce5de;
-  --row-line: #efefeb;
-  --head-bg: #f6f8f5;
-  --hover-bg: #f7f7f4;
-  --input-line: #8b9189;
-  --accent: #1e5b47;
-  --accent-hover: #123b2e;
-  --accent-soft: #e6efea;
-  --accent-line: #c9ddd1;
-  --on-accent: #fff;
-  --focus-ring: #23664f;
+  --ground: light-dark(#f3f6f3, #101512);
+  --sidebar: light-dark(#fbfcfa, #141a16);
+  --surface: light-dark(#fff, #1a211c);
+  --ink: light-dark(#17191f, #e8ece9);
+  --muted: light-dark(#5c6270, #a6afa9);
+  --faint: light-dark(#5c6370, #9ea8a1);
+  --nav-ink: light-dark(#3a3f4b, #cdd4cf);
+  --group-label: light-dark(#5f6779, #9ea8a1);
+  --line: light-dark(#dce5de, #2b3630);
+  --row-line: light-dark(#efefeb, #242d27);
+  --head-bg: light-dark(#f6f8f5, #1f2722);
+  --hover-bg: light-dark(#f7f7f4, #222b25);
+  --input-line: light-dark(#8b9189, #7a847d);
+  --accent: light-dark(#1e5b47, #6fc4a0);
+  --accent-hover: light-dark(#123b2e, #97dbbd);
+  --accent-soft: light-dark(#e6efea, #1b2f26);
+  --accent-line: light-dark(#c9ddd1, #2f4d3f);
+  --on-accent: light-dark(#fff, #0b1a13);
+  --focus-ring: light-dark(#23664f, #8ad6b4);
 
-  --good-ink: #1d6b45;
-  --good-bg: #e7f4ec;
-  --warn-ink: #7a4f00;
-  --warn-bg: #fdf3dc;
-  --warn-line: #e7b84b;
-  --bad-ink: #a12b22;
-  --bad-bg: #fdecea;
-  --info-ink: #1f4f8a;
-  --info-bg: #e8f0fb;
-  --neutral-ink: #4a505c;
-  --neutral-bg: #f0f0ec;
-  --danger-line: #c0392b;
-  --danger-bg: #fdecea;
+  --good-ink: light-dark(#1d6b45, #6fd09a);
+  --good-bg: light-dark(#e7f4ec, #14301f);
+  --warn-ink: light-dark(#7a4f00, #f0c36a);
+  --warn-bg: light-dark(#fdf3dc, #33270e);
+  --warn-line: light-dark(#e7b84b, #8a6a1c);
+  --bad-ink: light-dark(#a12b22, #ff9a90);
+  --bad-bg: light-dark(#fdecea, #3a1816);
+  --info-ink: light-dark(#1f4f8a, #8db8f0);
+  --info-bg: light-dark(#e8f0fb, #162a47);
+  --neutral-ink: light-dark(#4a505c, #b8bfc8);
+  --neutral-bg: light-dark(#f0f0ec, #272c2a);
+  --danger-line: light-dark(#c0392b, #e5645a);
+  --danger-bg: light-dark(#fdecea, #3a1816);
 
   /* Bars: dark is spent or in hand, light is committed, the track is what remains. */
-  --bar-fill: #1e5b47;
-  --bar-committed: #8dbfa7;
-  --bar-track: #ecece7;
+  --bar-fill: light-dark(#1e5b47, #4fae86);
+  --bar-committed: light-dark(#8dbfa7, #2f6b53);
+  --bar-track: light-dark(#ecece7, #2a332d);
 
-  --shadow-card: 0 1px 2px rgb(20 48 35 / 6%);
-  --shadow-pop: 0 8px 24px rgb(0 0 0 / 8%);
+  --shadow-card: light-dark(0 1px 2px rgb(20 48 35 / 6%), 0 1px 2px rgb(0 0 0 / 40%));
+  --shadow-pop: light-dark(0 8px 24px rgb(0 0 0 / 8%), 0 8px 24px rgb(0 0 0 / 50%));
   --motion-fast: 150ms;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
 }

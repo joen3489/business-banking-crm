@@ -3,11 +3,21 @@
 #   docker compose -f deploy/docker-compose.yml up -d --build
 # The database lives in the "crm-data" volume. Local backups go to the "backups" folder next to
 # crm/; to use a file share, change the left side of the second volume line to its mount point.
+#
+# Optional off-site replication to Azure Blob Storage (docs/self-hosting.md, section 8): put the three
+# LITESTREAM_AZURE_* values in crm.env, set LITESTREAM_DISABLED=1 there, and start with
+#   docker compose -f deploy/docker-compose.yml --profile azure up -d --build
+# litestream-restore runs once before the CRM and restores the latest replica only when the volume
+# has no database; litestream keeps streaming changes while the CRM runs.
+x-image: &image
+  image: crm:local
+  build:
+    context: ..
+    dockerfile: deploy/Dockerfile
+
 services:
   crm:
-    build:
-      context: ..
-      dockerfile: deploy/Dockerfile
+    <<: *image
     restart: unless-stopped
     env_file: crm.env
     environment:
@@ -22,6 +32,10 @@ services:
       - crm-data:/data
       - ../backups:/backups
     stop_grace_period: 30s
+    depends_on:
+      litestream-restore:
+        condition: service_completed_successfully
+        required: false
     healthcheck:
       test:
         - CMD
@@ -32,6 +46,32 @@ services:
       timeout: 5s
       start_period: 30s
       retries: 3
+
+  litestream-restore:
+    <<: *image
+    profiles: [azure]
+    user: root
+    restart: 'no'
+    env_file: crm.env
+    entrypoint: ['/bin/sh', '/app/deploy/litestream-sidecar.sh', 'restore']
+    volumes:
+      - crm-data:/var/lib/crm
+      - ./litestream-azure.yml.example:/etc/litestream.yml:ro
+
+  litestream:
+    <<: *image
+    profiles: [azure]
+    user: node
+    restart: unless-stopped
+    env_file: crm.env
+    entrypoint: ['/bin/sh', '/app/deploy/litestream-sidecar.sh', 'replicate']
+    depends_on:
+      litestream-restore:
+        condition: service_completed_successfully
+    volumes:
+      - crm-data:/var/lib/crm
+      - ./litestream-azure.yml.example:/etc/litestream.yml:ro
+    stop_grace_period: 30s
 
 volumes:
   crm-data:

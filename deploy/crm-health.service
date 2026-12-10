@@ -1,0 +1,11 @@
+# One health poll. Install as /etc/systemd/system/crm-health.service next to crm-health.timer.
+# Put CRM_HEALTH_ALERT_COMMAND (and, if needed, CRM_HEALTH_URL) in /etc/crm/crm.env.
+[Unit]
+Description=CRM health check
+
+[Service]
+Type=oneshot
+User=crm
+Group=crm
+EnvironmentFile=/etc/crm/crm.env
+ExecStart=/bin/sh /opt/crm/deploy/health-check.sh

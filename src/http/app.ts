@@ -20,6 +20,7 @@ import { withScope } from './form-state.ts';
 import { redirect } from './forms.ts';
 import { errorPage, forbiddenPage } from './pages.ts';
 import { routes } from './routes.ts';
+import { themeOf } from './theme.ts';
 import { compileRoutes, htmlResult, matchRoute, roleMayAccess } from './router.ts';
 import type { Route, RouteContext, RouteResult } from './router.ts';
 import { SECURITY_HEADERS, assertSameOrigin, readLimitedBody, requestLogLine } from './security.ts';
@@ -263,7 +264,8 @@ async function dispatch(
     }
   };
   const [path = '/', query = ''] = (req.url ?? '/').split('?');
-  return fillPage(result, session, path, counts, searchTextOf(path, query));
+  const theme = themeOf(req.headers.cookie);
+  return fillPage(result, session, path, counts, searchTextOf(path, query), theme);
 }
 
 async function send(

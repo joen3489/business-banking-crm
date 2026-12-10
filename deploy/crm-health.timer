@@ -1,0 +1,12 @@
+# Polls /healthz every minute. Install next to crm-health.service, then:
+#   sudo systemctl enable --now crm-health.timer
+[Unit]
+Description=CRM health check every minute
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

@@ -7,6 +7,12 @@ There are two ways to run it. Pick one:
 - Path A, Docker: one container built from `deploy/Dockerfile`, started with `deploy/docker-compose.yml`.
 - Path B, plain Node as a service: Node 24 and systemd on Linux, or a service on Windows Server.
 
+| Install | Status |
+| --- | --- |
+| Docker (path A) | The standard install; its Azure Litestream sidecar has been checked with `docker compose config` and a stand-in Litestream in tests, not against a real Azure container. |
+| Linux with systemd (path B) | Supported. |
+| Windows Server with NSSM and IIS (path B) | **Untested.** Follow the checklist in section 3; nothing in it has been run against a real Windows Server. |
+
 ## 1. Size and prerequisites
 
 For a team of 25 bankers: 2 vCPU, 4 GB RAM and 20 GB of disk. The database is one SQLite file; it stays small (hundreds of MB at most) and the disk is mostly for backup copies. One instance only: the CRM must never run twice against the same database file.
@@ -67,11 +73,14 @@ systemctl status crm
 curl -s http://127.0.0.1:4410/healthz
 ```
 
-`healthz` should answer `{"status":"ok","mailSyncAgeSeconds":null}` with status 200. If the service stops at once, `journalctl -u crm -n 50` says why; a missing or malformed setting is named in the message. The unit file assumes Node at `/usr/bin/node`; check with `command -v node` and edit `ExecStart` if it differs. Logs go to the journal: `journalctl -u crm -f`.
+`healthz` should answer 200 with `"ok":true` (the reply also names the database, migrations, last mail sync and version; see section 10). If the service stops at once, `journalctl -u crm -n 50` says why; a missing or malformed setting is named in the message. The unit file assumes Node at `/usr/bin/node`; check with `command -v node` and edit `ExecStart` if it differs. Logs go to the journal: `journalctl -u crm -f`.
 
-### Windows Server
+### Windows Server (untested)
 
-Node runs natively. Install Node 24 (the .msi from nodejs.org), git, then in an administrator PowerShell:
+This section has not been run on a real Windows Server. Work through it as a checklist, tick each line, and report any step that fails so the guide can be corrected before go-live.
+
+- [ ] Install Node 24 (the .msi from nodejs.org) and git. `node --version` prints `v24` or higher.
+- [ ] In an administrator PowerShell, fetch the code and its packages:
 
 ```powershell
 git clone <the repository's address> C:\crm-src
@@ -80,7 +89,7 @@ npm ci --omit=dev
 New-Item -ItemType Directory C:\crm-data
 ```
 
-Run the CRM as a service with NSSM (nssm.cc), which restarts it on failure:
+- [ ] Install NSSM (nssm.cc), which restarts the CRM on failure, and create the service:
 
 ```powershell
 nssm install CRM "C:\Program Files\nodejs\node.exe" src/server.ts
@@ -90,11 +99,18 @@ nssm set CRM AppStdout C:\crm-data\crm.log
 nssm set CRM AppStderr C:\crm-data\crm.log
 nssm set CRM AppRotateFiles 1
 nssm set CRM AppStopMethodConsole 20000
-nssm start CRM
-Invoke-RestMethod http://127.0.0.1:4410/healthz
 ```
 
-Add any other variable from `deploy/crm.env.example` to `AppEnvironmentExtra` the same way. Restrict `C:\crm-data` to the service account and administrators, because the NSSM settings hold the secrets. Without NSSM, a scheduled task works: Action `node.exe`, arguments `src/server.ts`, start in `C:\crm-src\crm`, run whether or not a user is logged on, restart every minute on failure, with the variables set as machine environment variables. Windows has no `sh`, so for backups use the Node command in section 8 in a scheduled task.
+- [ ] Add any other variable from `deploy/crm.env.example` to `AppEnvironmentExtra` the same way.
+- [ ] Restrict `C:\crm-data` to the service account and administrators, because the NSSM settings hold the secrets.
+- [ ] `nssm start CRM`, then `Invoke-RestMethod http://127.0.0.1:4410/healthz` returns `ok` true.
+- [ ] Reboot the server and check the service came back by itself.
+- [ ] Set up the IIS reverse proxy (section 4) and open `https://crm.example.org/healthz` from a staff PC.
+- [ ] Schedule backups with Task Scheduler: Action `node.exe`, arguments `src/ops/backup-cli.ts C:\crm-backups` (the Node command in section 8), start in `C:\crm-src\crm`, with `CRM_DB_PATH` set as a machine environment variable. Windows has no `sh`, so the `.sh` scripts in `deploy/` do not run there.
+- [ ] Schedule the health poll (section 10) in Task Scheduler.
+- [ ] Run the restore drill (section 8) once.
+
+Without NSSM, a scheduled task also works: Action `node.exe`, arguments `src/server.ts`, start in `C:\crm-src\crm`, run whether or not a user is logged on, restart every minute on failure, with the variables set as machine environment variables.
 
 ## 4. TLS and the reverse proxy
 
@@ -108,7 +124,7 @@ For a plain-http origin the CRM refuses to start unless the host is `localhost`,
 
 nginx: copy `deploy/nginx.conf.example` to `/etc/nginx/conf.d/crm.conf`, change the name and certificate paths, then `sudo nginx -t && sudo systemctl reload nginx`.
 
-IIS with Application Request Routing: install the URL Rewrite and ARR modules; in ARR "Server Proxy Settings" tick Enable proxy; create an https site `crm.example.org` with your certificate and an inbound rule in its `web.config`:
+IIS with Application Request Routing (untested; see the Windows checklist in section 3): install the URL Rewrite and ARR modules; in ARR "Server Proxy Settings" tick Enable proxy; create an https site `crm.example.org` with your certificate and an inbound rule in its `web.config`:
 
 ```xml
 <configuration>
@@ -254,7 +270,7 @@ Everything entered after that copy was taken is lost; the nightly copy bounds th
 
 ### Alternative: Litestream to Azure Blob
 
-Litestream streams every change to cloud storage, so a loss is seconds rather than a day. Use it if the credit union approves Azure storage for member data. For the Node install on Linux: install the Litestream release (0.5.17 or later) from github.com/benbjohnson/litestream, create a storage account and a private container, copy `deploy/litestream-azure.yml.example` to `/etc/litestream.yml`, and put `LITESTREAM_AZURE_ACCOUNT_NAME`, `LITESTREAM_AZURE_ACCOUNT_KEY` and `LITESTREAM_AZURE_CONTAINER` in `/etc/crm/crm.env`. Run it as a second service next to `crm`, with the same `User=crm`, `EnvironmentFile=/etc/crm/crm.env` and `ReadWritePaths=/var/lib/crm` as `crm.service`, and `ExecStart=/usr/local/bin/litestream replicate -config /etc/litestream.yml`. Restore the latest state into an empty folder with `litestream restore -config /etc/litestream.yml -o /tmp/restored.db /var/lib/crm/workspace.db`, then check it with `sh deploy/restore-drill.sh /tmp/restored.db`. The Docker image's built-in replication takes S3-compatible storage (`LITESTREAM_BUCKET`, `LITESTREAM_ENDPOINT` and the key variables in [deploy.md](deploy.md)); without those, set `LITESTREAM_DISABLED=1` as in section 2. Local backups can run alongside Litestream.
+Litestream streams every change to cloud storage, so a loss is seconds rather than a day. Use it if the credit union approves Azure storage for member data. For the Node install on Linux: install the Litestream release (0.5.17 or later) from github.com/benbjohnson/litestream, create a storage account and a private container, copy `deploy/litestream-azure.yml.example` to `/etc/litestream.yml`, and put `LITESTREAM_AZURE_ACCOUNT_NAME`, `LITESTREAM_AZURE_ACCOUNT_KEY` and `LITESTREAM_AZURE_CONTAINER` in `/etc/crm/crm.env`. Run it as a second service next to `crm`, with the same `User=crm`, `EnvironmentFile=/etc/crm/crm.env` and `ReadWritePaths=/var/lib/crm` as `crm.service`, and `ExecStart=/usr/local/bin/litestream replicate -config /etc/litestream.yml`. Restore the latest state into an empty folder with `litestream restore -config /etc/litestream.yml -o /tmp/restored.db /var/lib/crm/workspace.db`, then check it with `sh deploy/restore-drill.sh /tmp/restored.db`. Under Docker, the compose file has an optional `azure` profile with two extra services built from the same image: `litestream-restore` runs once before the CRM and restores the latest replica into the `crm-data` volume only when the volume has no database (and only when the replica holds a backup; any other failure stops the start), and `litestream` then streams every change. Both mount `deploy/litestream-azure.yml.example` as their config. Put the three `LITESTREAM_AZURE_*` values and `LITESTREAM_DISABLED=1` (the image's own S3 replication stays off) in `deploy/crm.env`, then start with `docker compose -f deploy/docker-compose.yml --profile azure up -d --build`. To rebuild a lost machine, start the same command on the new one with the same `crm.env`: the empty volume is filled from Azure before the CRM opens. Check with `docker compose -f deploy/docker-compose.yml --profile azure logs litestream-restore litestream`. Use `--profile azure` on every later `up` and `down` too, or the sidecar stops. The image's built-in replication takes S3-compatible storage (`LITESTREAM_BUCKET`, `LITESTREAM_ENDPOINT` and the key variables in [deploy.md](deploy.md)); without those, set `LITESTREAM_DISABLED=1` as in section 2. Local backups can run alongside Litestream.
 
 ## 9. Upgrades
 
@@ -267,11 +283,14 @@ sudo systemctl start crm
 sleep 5; curl -s http://127.0.0.1:4410/healthz
 ```
 
-Database migrations run automatically at start, in order, and each runs once. `/healthz` answering 200 with `"status":"ok"` means the service started and the database answers. Under Docker: take a backup (section 8), then `git pull`, then `docker compose -f deploy/docker-compose.yml up -d --build`; the build runs the tests, and the old container keeps running until the new image is built. To roll back, stop the service, restore the pre-upgrade backup (section 8), check out the previous version and start. Never run an older release against a database a newer one has migrated without restoring the backup first: the old release does not know the newer schema.
+Database migrations run automatically at start, in order, and each runs once. `/healthz` answering 200 with `"ok":true` means the service started, the database answers and every migration has run. Under Docker: take a backup (section 8), then `git pull`, then `docker compose -f deploy/docker-compose.yml up -d --build`; the build runs the tests, and the old container keeps running until the new image is built. To roll back, stop the service, restore the pre-upgrade backup (section 8), check out the previous version and start. Never run an older release against a database a newer one has migrated without restoring the backup first: the old release does not know the newer schema.
 
 ## 10. Monitoring
 
-- Health: poll `https://crm.example.org/healthz` every minute from your monitoring tool. It answers 200 when the database answers and 503 otherwise, and includes `mailSyncAgeSeconds`.
+- Health: poll `https://crm.example.org/healthz` every minute from your monitoring tool. It answers JSON: `ok`, `db` (the database answers), `migrations` (`applied`, `latest`, `pending`), `lastSyncAt` (the latest mailbox sync, or null), `mailSyncAgeSeconds` and `version`. The status is 200 when `ok` is true and 503 when the database does not answer or a migration has not run.
+- Linux monitor: `deploy/health-check.sh` curls `/healthz` once, logs each failure to the journal and, after three failures in a row (`CRM_HEALTH_FAILURES`), runs `CRM_HEALTH_ALERT_COMMAND` once, and again on recovery. Install it with `sudo cp deploy/crm-health.service deploy/crm-health.timer /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now crm-health.timer`. Set the alert command in `/etc/crm/crm.env`, for example `CRM_HEALTH_ALERT_COMMAND='printf "%s\n" "$CRM_HEALTH_MESSAGE" | mail -s "CRM health" it@example.org'`; it can be any command that sends mail or calls the team's chat webhook. Failures show in `journalctl -t crm-health`.
+- Uptime Kuma: add an HTTP(s) monitor for `https://crm.example.org/healthz`, interval 60 seconds, accepted status 200-299; add a second "HTTP(s) - Json Query" check with query `ok` expecting `true` if you want the body checked too, and attach the notification channel IT already uses.
+- Windows Task Scheduler (untested): a task that runs every minute with `powershell -NoProfile -Command "if ((Invoke-RestMethod https://crm.example.org/healthz).ok -ne $true) { exit 1 }"`, with the option "If the task fails, restart every 1 minute" and an email or event-log action on failure. `Invoke-RestMethod` throws on a 503, which also fails the task.
 - Logs: the service writes one JSON line per request to standard output (journal, container log or the NSSM file): route pattern, status, milliseconds, user id and role; never query strings, bodies, emails or names. Ship them to the log collector with your usual agent. Requests over 500 ms and server errors have `"level":"warn"`.
 - Alert on: `/healthz` not 200 for 3 minutes; the service restarting more than three times in an hour; `"level":"warn"` lines rising sharply, or any status 500; with `CRM_MAIL_SYNC=1`, `mailSyncAgeSeconds` above 900 (the sync runs every five minutes, so this means it is stuck or every connection is failing); the latest backup file older than 26 hours or the backup job failed; backup folder or data disk above 80 percent full; the Entra client secret within 30 days of expiry; the TLS certificate within 30 days of expiry.
 

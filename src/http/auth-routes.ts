@@ -25,6 +25,7 @@ import { AppError } from '../errors.ts';
 import { page, redirect } from './forms.ts';
 import { demoSignInPage, refusalPage, signInPage } from './pages/sign-in.ts';
 import { htmlResult } from './router.ts';
+import { themeRoutes } from './theme.ts';
 import type { Route, RouteContext, RouteResult } from './router.ts';
 
 const REFUSAL_CODES = ['no_access', 'account_disabled', 'email_in_use'];
@@ -161,5 +162,6 @@ export const authRoutes: Route[] = [
   { method: 'GET', pattern: '/auth/start', access: 'public', handler: startRoute },
   { method: 'GET', pattern: '/auth/callback', access: 'public', handler: callbackRoute },
   { method: 'POST', pattern: '/sign-out', handler: signOutRoute },
+  ...themeRoutes,
   ...adminRoutes,
 ];

@@ -88,6 +88,11 @@ function applyInTransaction(
   }
 }
 
+/** The number of the newest migration file: what `user_version` reads once everything has run. */
+export function latestMigrationVersion(dir: string = MIGRATIONS_DIR): number {
+  return listMigrations(dir).length;
+}
+
 export function migrate(db: DatabaseSync, dir: string = MIGRATIONS_DIR): number {
   const migrations = listMigrations(dir);
   const current = currentVersion(db);

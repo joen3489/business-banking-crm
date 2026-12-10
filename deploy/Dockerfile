@@ -35,7 +35,7 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/package.json ./package.json
 COPY --from=build /app/src ./src
 COPY deploy/litestream.yml /etc/litestream.yml
-COPY deploy/entrypoint.sh deploy/restore-drill.sh deploy/backup.sh deploy/check-db.mjs /app/deploy/
+COPY deploy/entrypoint.sh deploy/restore-drill.sh deploy/litestream-sidecar.sh deploy/backup.sh deploy/check-db.mjs /app/deploy/
 RUN mkdir -p /data && chown node:node /data && chmod +x /app/deploy/*.sh
 # No USER line on purpose: the entrypoint starts as root only to chown the Railway volume,
 # then drops to the non-root "node" user with setpriv before anything else runs.

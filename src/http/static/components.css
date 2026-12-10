@@ -333,3 +333,33 @@ nav.pager {
 nav.pager p {
   margin: 0;
 }
+
+/* Theme choice in the account menu: three buttons, the current one filled. */
+.theme-choice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+}
+
+.segmented {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.segmented button {
+  flex: 1;
+  min-height: var(--control-h-small);
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--input-line);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  cursor: pointer;
+}
+
+.segmented button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}

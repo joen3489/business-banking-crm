@@ -125,7 +125,10 @@ test('a request slower than 500 ms or a server error is logged as a warning', ()
 test('/healthz checks the database and reports the age of the last mail sync', async () => {
   await withApp(async (base, _lines, db) => {
     const empty = await rawGet(`${base}/healthz`);
-    assert.deepEqual(JSON.parse(empty.body.toString()), { status: 'ok', mailSyncAgeSeconds: null });
+    const body = JSON.parse(empty.body.toString());
+    assert.equal(body.ok, true);
+    assert.equal(body.mailSyncAgeSeconds, null);
+    assert.equal(body.lastSyncAt, null);
     db.prepare(
       `INSERT INTO mail_connections (id, user_id, mailbox, entra_oid, status, last_success_at, connected_at, created_at, updated_at)
        VALUES ('c1', 'test-banker', 'b@cu.example', 'oid', 'active', ?, 'x', 'x', 'x')`,

@@ -7,6 +7,8 @@ import type { SafeHtml } from './html.ts';
 import { sidebar, staffBar } from './nav.ts';
 import type { NavCounts } from './nav.ts';
 import type { RouteResult } from './router.ts';
+import { applyTheme, themeForm } from './theme.ts';
+import type { ThemeChoice } from './theme.ts';
 
 /** Every POST must carry the session's token. */
 export async function assertCsrf(
@@ -46,6 +48,7 @@ export function sessionControls(
   path: string,
   counts: NavCounts | null = null,
   searchText = '',
+  theme: ThemeChoice = 'system',
 ): string {
   if (!session) {
     return openShell('plain', '', '');
@@ -53,7 +56,7 @@ export function sessionControls(
   return openShell(
     'staff',
     sidebar(session, path, counts),
-    staffBar(session, signOutForm(session), searchText),
+    staffBar(session, signOutForm(session), searchText, themeForm(session, path, theme)),
   );
 }
 
@@ -61,16 +64,17 @@ export function sessionControls(
 export function fillPage(
   result: RouteResult,
   session: CurrentSession | null,
-  path = '/',
-  counts: () => NavCounts | null = () => null,
-  searchText = '',
+  path: string,
+  counts: () => NavCounts | null,
+  searchText: string,
+  theme: ThemeChoice,
 ): RouteResult {
   if (result.body === undefined || !result.type?.startsWith('text/html')) {
     return result;
   }
-  const controls = sessionControls(session, path, session ? counts() : null, searchText);
+  const controls = sessionControls(session, path, session ? counts() : null, searchText, theme);
   const token = session?.csrfToken ?? '';
-  const body = result.body
+  const body = applyTheme(result.body, theme)
     .replaceAll(CSRF_PLACEHOLDER, () => token)
     .replaceAll(SESSION_CONTROLS_MARKER, () => controls);
   return { ...result, body };

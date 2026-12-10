@@ -83,7 +83,7 @@ function demoStrip(): SafeHtml | string {
  */
 export function layout(title: string, body: SafeHtml): SafeHtml {
   return html`<!doctype html>
-    <html lang="en">
+    <html lang="en" data-theme="system">
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />

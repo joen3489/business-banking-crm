@@ -10,7 +10,8 @@ Journeys:
 4. [Deal folder subfolders](#4-deal-folder-subfolders)
 5. [Imports with a dry run](#5-imports-with-a-dry-run)
 6. [Feature switches](#6-feature-switches)
-7. [What admins cannot do](#7-what-admins-cannot-do)
+7. [Health and appearance](#7-health-and-appearance)
+8. [What admins cannot do](#8-what-admins-cannot-do)
 
 ## 1. Users and roles
 
@@ -129,7 +130,12 @@ After IT turns a feature on, ask bankers to open **Outlook connection** and clic
 
 To check the state of mail logging, open **Outlook connections** at `/admin/outlook`: each banker, mailbox, status, paused reason, last success and last error. It shows status only, never tokens or message content. A connection that says "Reconnect needed" means that banker must reconnect.
 
-## 7. What admins cannot do
+## 7. Health and appearance
+
+- `https://<your CRM address>/healthz` shows whether the CRM is well: `ok`, whether the database answers, whether every migration has run, the time of the last mail sync and the version. It answers 503 when something is wrong. IT's monitor polls it (see [self-hosting](../self-hosting.md), section 10); when you are asked "is the CRM up", open it.
+- Each person picks Light, Dark or System under their name menu. The choice is kept in a browser cookie, so it follows that browser, not the person's account; System follows the computer's own setting.
+
+## 8. What admins cannot do
 
 - Read another banker's mail, subjects, skipped mail or exclusions. Admins see connection status only.
 - Connect or use another person's Outlook. Each banker connects their own.

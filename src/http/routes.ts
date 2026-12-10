@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { runCommand } from '../commands/index.ts';
 import { configuredToday } from '../dates.ts';
 import { AppError } from '../errors.ts';
+import { healthReport } from '../ops/health.ts';
 import { page } from './forms.ts';
 import { todayPage } from './pages/today.ts';
 import { directoryRoutes } from './directory-routes.ts';
@@ -32,20 +33,10 @@ export function json(status: number, value: unknown): RouteResult {
   return { status, type: 'application/json', body: JSON.stringify(value) };
 }
 
-/** Answers only if the database does: `SELECT 1`, plus how long ago a mailbox last synced. */
+/** 200 when the database answers and every migration has run, 503 otherwise. */
 function healthResult(db: DatabaseSync): RouteResult {
-  try {
-    db.prepare('SELECT 1').get();
-    const row = db.prepare('SELECT max(last_success_at) AS last FROM mail_connections').get() as {
-      last: string | null;
-    };
-    const age = row.last
-      ? Math.max(0, Math.round((Date.now() - Date.parse(row.last)) / 1000))
-      : null;
-    return json(200, { status: 'ok', mailSyncAgeSeconds: age });
-  } catch {
-    return json(503, { status: 'error' });
-  }
+  const report = healthReport(db);
+  return json(report.ok ? 200 : 503, report);
 }
 
 async function apiCommand(context: RouteContext): Promise<RouteResult> {

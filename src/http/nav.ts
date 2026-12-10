@@ -143,7 +143,12 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 /** Search, a New menu and the account menu. Menus are <details>, so they need no script. */
-export function staffBar(session: CurrentSession, signOut: SafeHtml | '', searchText = '') {
+export function staffBar(
+  session: CurrentSession,
+  signOut: SafeHtml | '',
+  searchText = '',
+  themeChoice: SafeHtml | '' = '',
+) {
   const settings = isManager(session) ? html`<a href="/admin/users">Settings</a>` : '';
   const newMenu =
     session.actor.role === 'analyst'
@@ -173,7 +178,7 @@ export function staffBar(session: CurrentSession, signOut: SafeHtml | '', search
       <div class="menu-items">
         <div class="user-role">${ROLE_LABELS[session.actor.role] ?? ''}</div>
         <a href="/me/outlook">Outlook connection</a>
-        ${settings}${signOut}
+        ${themeChoice}${settings}${signOut}
       </div>
     </details>
   </header>`;
