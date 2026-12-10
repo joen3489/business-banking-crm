@@ -201,7 +201,7 @@ Principles:
 | P9 Self-hosting kit | Hosting checklist for IT that settles the target (internal Linux or Windows VM expected); install guide; nightly backups with a restore drill; health check and log shipping | IT stands up the CRM on an internal VM from the guide alone |
 | P10 Redesign | Two-column record layout, key-facts strip, Today as a work queue, quick log with follow-up, underwriting hand-off checklist, meeting-prep strip, tablet layout | Bankers log a call and set the follow-up in one step |
 
-Landed (December 10, 2026): P0 demo mode, P1 seamless sign-in, P2 choice lists and pipelines, P3 custom fields, P4 prospecting lists, P5 OneDrive files (deal and record folders; the team Library page is still to come), P6 calendar sync, P7 email from the CRM with templates, P8 sequences, P9 self-hosting kit, and the review's record-page, picker, quick-log and polish slices. The rollout plan is in [implementation-plan](implementation-plan.md).
+Landed (December 10, 2026): P0 demo mode, P1 seamless sign-in, P2 choice lists and pipelines, P3 custom fields, P4 prospecting lists, P5 OneDrive files (deal and record folders), P6 calendar sync, P7 email from the CRM with templates, P8 sequences, P9 self-hosting kit, and the review's record-page, picker, quick-log and polish slices. The rollout plan is in [implementation-plan](implementation-plan.md).
 
 Settled with the owner (December 10, 2026):
 - Documents live in OneDrive; the CRM keeps links only. The rule against storing mail with account or Social Security numbers is unchanged.
@@ -211,25 +211,24 @@ Settled with the owner (December 10, 2026):
 - Custom fields and choice lists are admin-managed. New record types are out of scope for now.
 
 Open questions:
-- Information security approval for Files.ReadWrite (browse, upload, sharing links), Sites.Selected if deal folders live in a SharePoint library, Calendars.Read and Mail.Send.
+- Information security approval for Files.ReadWrite (browse, upload, sharing links), Sites.Selected for the shared team library (or if deal folders move to SharePoint), Calendars.Read and Mail.Send.
 - Hosting target, expected to be an internal VM; P9's checklist settles it.
 
 ## Next briefs
 
 Collected from the slices' `NEEDS BRIEF` lines, roughly in priority order:
 
-Phase 2 follow-ups, from the slices' NEEDS BRIEF lines:
+Wave 3 landed (December 10, 2026): Team Library, share links, file timeline entries and folder hand-off; sequence holidays, bounces and out-of-office replies; custom fields on new-record forms, list filters and columns, and the missing-fields report; vendors; prospecting restore, company-only entries and Today counts; header search and mail staff controls; record gaps (first referral source, Activities list, contact role edits, stage unarchive, branch archive); report builder polish and branch-wide activity report; dark mode, `/healthz` and its monitor, the Litestream Azure sidecar; import of changed rows, lost reasons, products, owners and all deal contacts.
 
-- Team Library page for the shared SharePoint library; share-with-borrower OneDrive links; timeline entries for file changes; folder hand-off when a deal changes owner.
-- Sequences: bounce detection, a holiday calendar for business days, out-of-office replies not counting as replies, company-only prospect entries.
-- Custom fields on new-record forms and concept intake, as list filters and columns, and a "missing required fields" report.
-- Restore archived prospect lists; prospecting counts on Today; vendor relationships on companies.
-- Docker image support for Litestream to Azure Blob; a tested Windows and IIS install; a `/healthz` monitor.
-- Dark mode (the tokens are ready).
+Phase 2 follow-ups, from wave 3's NEEDS BRIEF lines:
 
-- Import: apply changed source rows, lost HubSpot deals with a reason mapping, a product column for deals and loans, HubSpot owners as users, contact associations beyond the first.
-- `deal.create` and `deal.update` set the company's first referral source; concept and import paths that create won deals open the referral thank-you task.
-- Activities list page, `companyContact.update` form, contacts CSV, loan auto-link to the borrower company.
-- Unarchiving stages, branch archive.
-- Report builder: switch objects without Preview, pickers for vocabulary and user filters, record links in results.
-- Activity report visibility for bankers (today they see only their own row).
+- Microsoft: the shared library needs `Sites.Selected` (preferred) or `Files.ReadWrite.All`, behind its own flag; confirm Graph delta returns `internetMessageHeaders` in a live tenant; a library site picker; share company and contact folders; share the old owner's folder with the new owner at reassignment; timeline entries for file changes made outside the CRM; read-only library access for analysts.
+- Mail privacy: decide whether timeline excerpts of logged email follow the private-mailbox rule; unlinking a contact also offers to unlink the company and deal; email unlink on loans (loans have no owner).
+- Loans: make `borrower_company_id` nullable so unmatched loans can be linked later; custom loan fields on the booking form.
+- Custom fields on referral sources (needs a table rebuild); custom columns in deals and loans CSV.
+- Sequences: clear a bounce flag by hand.
+- Prospecting: CSV import into a prospect list.
+- Vendors: contact picker limited to the vendor's people; scorecards; review-due reminders; CSV; do-not-use warning in import.
+- Reports: vocabularies for text-typed builder fields; a "Mine" option; a user search picker past 200 users; a membership record page.
+- Import: re-import of owners, stages, won/lost, links and contact methods; association labels to roles; a referral-source column.
+- Ops: test the Azure sidecar and the Windows checklist on real hosts; theme choice per account rather than per browser.

@@ -13,6 +13,7 @@ The CRM is built in house and runs on the credit union's own server. It needs no
 | Data | Fictional companies, contacts, deals, loans, mail and meetings; the database is rebuilt on every start | Real records imported from today's spreadsheets and HubSpot exports ([import](import.md)); never rebuilt |
 | Outlook mail logging | Built-in fictional mailboxes | Each banker connects their own mailbox (Mail.Read) |
 | OneDrive files | A fictional in-memory OneDrive | The banker's own OneDrive, turned on with `CRM_MS_FILES=1` after Files.ReadWrite is approved |
+| Team library | A fictional library with Marketing and Collateral folders | The shared SharePoint library an admin pastes in Settings, read with each person's own permissions once Sites.Selected (or Files.ReadWrite.All) is approved |
 | Calendar | Fictional meetings | The banker's calendar, turned on with `CRM_MS_CALENDAR=1` after Calendars.Read is approved |
 | Sending email and sequences | Sends go to a fictional outbox and never leave the machine | Sent from the banker's own mailbox, turned on with `CRM_MS_SEND=1` after Mail.Send is approved |
 | Backups | None (data is throwaway) | Nightly checked backups to a file share, 14 daily and 8 weekly copies, plus a quarterly restore drill |
@@ -51,7 +52,7 @@ This is a planning estimate in weeks from the sponsor's go-ahead. Approvals usua
 | Weeks | Phase | Work | Done when |
 | --- | --- | --- | --- |
 | 0 | Demo and decision | Leadership demo with the [demo script](guides/demo-script.md); sponsor and product owner named | Go-ahead to start approvals |
-| 1–4 | Approvals | Information security review of the design and the Mail.Read permission; hosting decision; retention policy; the other permissions (Files.ReadWrite, Calendars.Read, Mail.Send) submitted for review | Written approval to pilot with mail logging on an internal VM |
+| 1–4 | Approvals | Information security review of the design and the Mail.Read permission; hosting decision; retention policy; the other permissions (Files.ReadWrite, Sites.Selected for the team library, Calendars.Read, Mail.Send) submitted for review | Written approval to pilot with mail logging on an internal VM |
 | 3–6 | Infrastructure | VM built; practice install from the guide; HTTPS through the proxy; Entra app registered with app roles assigned to groups; backups to the file share; restore drill; monitoring on `/healthz`; security test of the installed app | IT signs off the install, the restore drill and the security test |
 | 5–7 | Configuration and data | Admins set choice lists, pipelines, stages and custom fields in Settings; dry-run import of real spreadsheets and HubSpot exports; fix mapping issues; final import | Imported counts match the sources; the product owner spot-checks 20 records |
 | 7–11 | Pilot | 3 to 5 bankers and one manager use the CRM daily with mail logging; one 60-minute training session using the [user guides](guides/getting-started.md); weekly feedback; fixes shipped weekly | Pilot exit criteria below are met |
