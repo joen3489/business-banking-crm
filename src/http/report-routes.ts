@@ -2,6 +2,7 @@ import { definitionFromQuery, objectChangeQuery } from '../reports/builder-defin
 import { resolveObject } from '../reports/builder-custom.ts';
 import { resolveUserFilters } from '../reports/builder-users.ts';
 import { runBuilder } from '../reports/builder-sql.ts';
+import { sightOf } from '../auth/sight.ts';
 import { AppError } from '../errors.ts';
 import { configuredToday } from '../dates.ts';
 import { reportFilters } from '../reports/filters.ts';
@@ -35,7 +36,16 @@ function reportRoutesFor(report: ReportDefinition): Route[] {
       handler: (context) => {
         const [sections, built] = build(report, context);
         const state = { from: built.filters.from, to: built.filters.to, params: built.params };
-        return page(reportPage(context.db, report, sections, state, context.url.search.slice(1)));
+        return page(
+          reportPage(
+            context.db,
+            sightOf(context.db, context.actor),
+            report,
+            sections,
+            state,
+            context.url.search.slice(1),
+          ),
+        );
       },
     },
     {
@@ -56,7 +66,7 @@ function reportRoutesFor(report: ReportDefinition): Route[] {
 
 function savedSection(context: RouteContext) {
   const report = loadSavedReport(context.db, context.actor, context.params.id ?? '');
-  return { report, section: runBuilder(context.db, report.definition, context.actor.id) };
+  return { report, section: runBuilder(context.db, report.definition, context.actor) };
 }
 
 function definitionOf(form: URLSearchParams): unknown {
@@ -86,7 +96,7 @@ const builderRoutes: Route[] = [
         : { definition: typed, notices: [] };
       const savedId = params.get('saved');
       const saved = savedId ? loadSavedReport(context.db, context.actor, savedId) : null;
-      const preview = notices.length ? null : runBuilder(context.db, definition, context.actor.id);
+      const preview = notices.length ? null : runBuilder(context.db, definition, context.actor);
       return page(builderPage(context.db, definition, preview, context.actor, saved, notices));
     },
   },

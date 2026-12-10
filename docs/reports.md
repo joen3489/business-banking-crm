@@ -13,6 +13,10 @@ Date range filters (`from`, `to`, both inclusive) default to the current quarter
 | Maturities | `/reports/maturities` | Booked, open loans maturing or with an annual review due: past due, within 30, 31 to 60, 61 to 90 and 91 to 180 days, by officer and branch (the borrower's branch, else the officer's). A third table (`loans`) lists the loans behind the counts. The date range does not apply. |
 | Banker activity | `/reports/activity` | Per banker: calls, meetings, emails logged and notes (hidden activities excluded), tasks completed, deals created and deals won in the range. Counts only; no message content. Bankers see their own row and the rows of bankers in the same branch (a banker with no branch sees only their own); admins, managers and analysts see every banker's. The banker filter narrows either view and never widens a banker's. |
 
+## Teams
+
+Every report counts only work the viewer sees (`visibleSql`): totals, CSV rows, stage counts, banker counts and booked-loan figures never include another walled team's deals, loans, activities or tasks. Pipeline, Conversion, Cycle time, Referral sources, Maturities and Banker activity take a `team` control (`?team=<unit id>`): work stamped in that unit or below it. It only narrows what the viewer already sees, and its list offers only units the viewer sees. Branch stays a separate, directory-level filter. Missing required fields lists only visible deals and loans.
+
 Rates show a bar made of CSS classes (`bar-0` to `bar-20`, in 5 percent steps) in `src/http/static/reports.css`.
 
 Code: queries in `src/reports/` (one file per report, `registry.ts` lists them), pages in `src/http/pages/report-shell.ts`, routes in `src/http/report-routes.ts`. Tests: `test/reports-pages.test.ts`, `test/reports-data.test.ts`.
@@ -29,6 +33,7 @@ Code: queries in `src/reports/` (one file per report, `registry.ts` lists them),
 - **Changing object.** The "Change object" button reloads the builder with only the new object, dropping columns, filters, grouping and sort. Preview after switching the object select does the same (the form carries the previous object in `from_object`). The saved report being edited stays.
 - **Record links.** In list reports (not grouped) the name column links to the record page (deal, company, contact, loan number, task title, referral source); with no name column chosen, the first column links. Memberships link to the membership page (`/members/:id`); activities have no record page and show no links. CSV holds plain text.
 - **Grouping.** One group field gives a count and a total for each selected money column. Sorting is by the group, the count or a money total. Rows are limited to 5000 (1000 by default).
+- **Sight.** Deals, loans, activities and tasks rows are limited to the viewer's sight. Joined deals (the loan's deal, the task's deal, the deal names on an activity) show empty when the viewer cannot see them, and counts of deals per referral source count visible deals. Deals, loans, tasks and activities offer a `Team` column to show or group by. A saved report stores only the definition: each viewer, in the CSV too, runs it with their own sight. Code with no viewer (tests, system jobs) sees every unit.
 - **Definition.** JSON with `schemaVersion: 1`, stored in `saved_reports.definition`. A definition naming an unknown object or field is refused with 400.
 
 Commands: `report.save` (every staff role; the owner is the actor), `report.update` and `report.archive` (owner or admin, versioned). Shared reports are visible to all staff; private ones to the owner and admins, and to everyone else they are 404.

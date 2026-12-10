@@ -1,6 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { visibleSql } from '../auth/scope.ts';
+import type { Sight } from '../auth/sight.ts';
 import { addDays } from '../domain/key-dates.ts';
 import { closeWindow } from '../http/pages/board-data.ts';
+import { teamClause } from './team.ts';
 
 export type ReportFilters = {
   from: string;
@@ -11,6 +14,8 @@ export type ReportFilters = {
   /** The user the owner filter names; empty for everyone and for unassigned. */
   ownerId: string;
   branchId: string;
+  /** A unit id: only work stamped in that unit or below it. */
+  teamId: string;
 };
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -52,14 +57,19 @@ export function reportFilters(
     owner,
     ownerId: ownerUserId(owner, actorId),
     branchId: params.get('branch') ?? '',
+    teamId: params.get('team') ?? '',
   };
 }
 
 export type Clauses = { sql: string[]; params: string[] };
 
-/** Pipeline, owner and branch conditions on deals aliased `d`. */
-export function dealClauses(filters: ReportFilters): Clauses {
-  const clauses: Clauses = { sql: [], params: [] };
+/** Sight, team, pipeline, owner and branch conditions on deals aliased `d`. */
+export function dealClauses(db: DatabaseSync, filters: ReportFilters, sight: Sight): Clauses {
+  const clauses: Clauses = { sql: [visibleSql(sight, 'deals', 'd')], params: [] };
+  const team = teamClause(db, filters.teamId, 'd');
+  if (team) {
+    clauses.sql.push(team);
+  }
   if (filters.pipelineId) {
     clauses.sql.push('d.pipeline_id = ?');
     clauses.params.push(filters.pipelineId);

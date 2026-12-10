@@ -1,5 +1,7 @@
+import { sightOf } from '../auth/sight.ts';
 import { REFERRAL_KINDS, labelOf } from '../domain/vocab.ts';
 import { referralSourcePath } from '../http/paths.ts';
+import { visibleSql } from '../auth/scope.ts';
 import { dealClauses } from './filters.ts';
 import type { Cell, ReportContext, Section } from './table.ts';
 
@@ -21,14 +23,16 @@ type SourceTotals = {
  */
 function sourceTotals(context: ReportContext): SourceTotals[] {
   const { db, filters } = context;
-  const clauses = dealClauses(filters);
+  const sight = sightOf(db, context.actor);
+  const clauses = dealClauses(db, filters, sight);
+  const loansSeen = visibleSql(sight, 'loans', 'l');
   return db
     .prepare(
       `WITH facts AS (
          SELECT d.referral_source_id AS source_id, d.status, d.closed_amount_cents,
-                (SELECT count(*) FROM loans l WHERE l.deal_id = d.id AND l.status <> 'pending') AS loans,
+                (SELECT count(*) FROM loans l WHERE l.deal_id = d.id AND l.status <> 'pending' AND ${loansSeen}) AS loans,
                 (SELECT coalesce(sum(l.current_balance_cents), 0) FROM loans l
-                  WHERE l.deal_id = d.id AND l.status <> 'pending') AS balance
+                  WHERE l.deal_id = d.id AND l.status <> 'pending' AND ${loansSeen}) AS balance
          FROM deals d
          WHERE d.referral_source_id IS NOT NULL
            AND coalesce(d.referred_on, substr(d.created_at, 1, 10)) BETWEEN ? AND ?

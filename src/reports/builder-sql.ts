@@ -1,11 +1,15 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { visibleSql } from '../auth/scope.ts';
+import type { Actor } from '../auth/actor.ts';
+import { SYSTEM_SIGHT, sightOf } from '../auth/sight.ts';
+import type { Sight } from '../auth/sight.ts';
 import { labelOf } from '../domain/vocab.ts';
 import { AppError } from '../errors.ts';
 import { parseDollars, parsePercent } from '../money.ts';
 import { COUNT_SORT } from './builder-definition.ts';
 import type { BuilderDefinition, ReportFilter } from './builder-definition.ts';
 import { resolveObject } from './builder-custom.ts';
-import { builderField } from './builder-fields.ts';
+import { bindSight, builderField } from './builder-fields.ts';
 import { withViewer } from './builder-users.ts';
 import type { BuilderField, BuilderObject } from './builder-fields.ts';
 import type { Cell, Section } from './table.ts';
@@ -94,8 +98,12 @@ function whereClause(
   definition: BuilderDefinition,
   object: BuilderObject,
   viewerId: string | undefined,
+  sight: Sight,
 ): Clause {
   const sql: string[] = object.where ? [object.where] : [];
+  if (object.scoped) {
+    sql.push(visibleSql(sight, ...object.scoped));
+  }
   const params: Param[] = [];
   for (const filter of definition.filters) {
     const field = builderField(object, filter.field);
@@ -222,19 +230,25 @@ function rowCells(plan: Plan, row: Record<string, unknown>): Cell[] {
   return [group ? toCell(group, row.c0) : null, count, ...totals];
 }
 
-/** Runs a validated definition and returns one table section. `viewerId` is who "Me" means. */
+/**
+ * Runs a validated definition and returns one table section. `viewer` is who "Me" means and whose
+ * sight limits the rows; with no viewer (tests, system code) "Me" is refused and every unit is seen.
+ */
 export function runBuilder(
   db: DatabaseSync,
   definition: BuilderDefinition,
-  viewerId?: string,
+  viewer?: Actor,
 ): Section {
-  const object = resolveObject(db, definition.object);
-  if (!object) {
+  const sight = viewer ? sightOf(db, viewer) : SYSTEM_SIGHT;
+  const viewerId = viewer?.id;
+  const found = resolveObject(db, definition.object);
+  if (!found) {
     throw new AppError(400, 'Unknown report object.');
   }
+  const object = bindSight(found, sight);
   const grouped = Boolean(definition.groupBy);
   const plan = grouped ? groupedPlan(definition, object) : listPlan(definition, object);
-  const where = whereClause(definition, object, viewerId);
+  const where = whereClause(definition, object, viewerId, sight);
   const sql = `SELECT ${plan.select.join(', ')} FROM ${object.from} ${where.sql}
     ${plan.groupSql} ${plan.order} LIMIT ?`;
   const rows = db.prepare(sql).all(...where.params, definition.limit) as Array<

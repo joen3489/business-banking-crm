@@ -1,3 +1,5 @@
+import { visibleSql } from '../auth/scope.ts';
+import type { Sight } from '../auth/sight.ts';
 import {
   ACTIVITY_DIRECTIONS,
   ACTIVITY_KINDS,
@@ -25,6 +27,9 @@ import {
   taskPath,
 } from '../http/paths.ts';
 
+/** A joined or nested table of work is written `{visible:table:alias}`; `bindSight` fills it in. */
+export const VISIBLE_TOKEN = /\{visible:(\w+):(\w+)\}/g;
+
 export type FieldType = 'money' | 'bps' | 'date' | 'text' | 'number' | 'user' | 'vocab';
 
 /**
@@ -47,6 +52,8 @@ export type BuilderObject = {
   from: string;
   /** A condition always applied (archived or hidden rows stay out). */
   where?: string;
+  /** The row's own table when it is work: `[table, alias]`, limited to what the viewer sees. */
+  scoped?: readonly [string, string];
   idSql: string;
   /** Where a row's record page lives and which column carries its name; absent when there is no page. */
   link?: { path: (id: string) => string; nameField: string };
@@ -67,12 +74,17 @@ function owner(column: string, label = 'Owner'): BuilderField {
   return field('owner', label, 'ou.display_name', 'user', { filterSql: column });
 }
 
+function team(): BuilderField {
+  return field('team', 'Team', 'tu.name', 'text');
+}
+
 const DEALS: BuilderObject = {
   key: 'deals',
   label: 'Deals',
   from: `deals d JOIN companies c ON c.id = d.company_id JOIN pipelines p ON p.id = d.pipeline_id
     JOIN pipeline_stages s ON s.id = d.stage_id LEFT JOIN referral_sources r ON r.id = d.referral_source_id
-    LEFT JOIN users ou ON ou.id = d.owner_id`,
+    LEFT JOIN users ou ON ou.id = d.owner_id LEFT JOIN units tu ON tu.id = d.unit_id`,
+  scoped: ['deals', 'd'],
   idSql: 'd.id',
   link: { path: dealPath, nameField: 'name' },
   fields: [
@@ -97,6 +109,7 @@ const DEALS: BuilderObject = {
     field('created', 'Created', 'substr(d.created_at, 1, 10)', 'date'),
     field('lost_reason', 'Lost reason', 'd.lost_reason', 'vocab', { vocab: LOST_REASONS }),
     owner('d.owner_id'),
+    team(),
     field('referral_source', 'Referral source', 'r.name', 'text'),
     field('referral_kind', 'Referral source kind', 'r.kind', 'vocab', { vocab: REFERRAL_KINDS }),
     field('referred_on', 'Referred on', 'd.referred_on', 'date'),
@@ -148,8 +161,10 @@ const CONTACTS: BuilderObject = {
 const LOANS: BuilderObject = {
   key: 'loans',
   label: 'Loans',
-  from: `loans l LEFT JOIN companies c ON c.id = l.borrower_company_id LEFT JOIN deals d ON d.id = l.deal_id
-    LEFT JOIN referral_sources r ON r.id = d.referral_source_id LEFT JOIN users ou ON ou.id = l.officer_id`,
+  from: `loans l LEFT JOIN companies c ON c.id = l.borrower_company_id LEFT JOIN deals d ON d.id = l.deal_id AND {visible:deals:d}
+    LEFT JOIN referral_sources r ON r.id = d.referral_source_id LEFT JOIN users ou ON ou.id = l.officer_id
+    LEFT JOIN units tu ON tu.id = l.unit_id`,
+  scoped: ['loans', 'l'],
   idSql: 'l.id',
   link: { path: loanPath, nameField: 'loan_number' },
   fields: [
@@ -169,6 +184,7 @@ const LOANS: BuilderObject = {
     field('maturity', 'Maturity', 'l.maturity_on', 'date'),
     field('next_review', 'Next review', 'l.next_review_on', 'date'),
     owner('l.officer_id', 'Officer'),
+    team(),
     field('deal', 'Deal', 'd.name', 'text'),
     field('referral_source', 'Referral source', 'r.name', 'text'),
   ],
@@ -192,15 +208,17 @@ const MEMBERSHIPS: BuilderObject = {
 };
 
 function linkedNames(column: string, table: string, nameSql: string): string {
+  const hidden = table === 'deals' ? ' AND {visible:deals:x}' : '';
   return `(SELECT group_concat(x.${nameSql}, '; ') FROM activity_links al
-    JOIN ${table} x ON x.id = al.${column} WHERE al.activity_id = a.id)`;
+    JOIN ${table} x ON x.id = al.${column}${hidden} WHERE al.activity_id = a.id AND {visible:activity_links:al})`;
 }
 
 /** Activities expose kind, time, origin and linked record names only: never a subject or body. */
 const ACTIVITIES: BuilderObject = {
   key: 'activities',
   label: 'Activities',
-  from: 'activities a LEFT JOIN users ou ON ou.id = a.created_by',
+  from: 'activities a LEFT JOIN users ou ON ou.id = a.created_by LEFT JOIN units tu ON tu.id = a.unit_id',
+  scoped: ['activities', 'a'],
   where: 'a.hidden_at IS NULL',
   idSql: 'a.id',
   fields: [
@@ -211,6 +229,7 @@ const ACTIVITIES: BuilderObject = {
     field('call_outcome', 'Call outcome', 'a.call_outcome', 'vocab', { vocab: CALL_OUTCOMES }),
     field('minutes', 'Minutes', 'a.duration_minutes', 'number'),
     owner('a.created_by', 'Logged by'),
+    team(),
     field('company', 'Companies', linkedNames('company_id', 'companies', 'legal_name'), 'text'),
     field('contact', 'Contacts', linkedNames('contact_id', 'contacts', 'display_name'), 'text'),
     field('deal', 'Deals', linkedNames('deal_id', 'deals', 'name'), 'text'),
@@ -221,7 +240,8 @@ const TASKS: BuilderObject = {
   key: 'tasks',
   label: 'Tasks',
   from: `tasks t JOIN users ou ON ou.id = t.owner_id LEFT JOIN companies c ON c.id = t.company_id
-    LEFT JOIN deals d ON d.id = t.deal_id`,
+    LEFT JOIN deals d ON d.id = t.deal_id AND {visible:deals:d} LEFT JOIN units tu ON tu.id = t.unit_id`,
+  scoped: ['tasks', 't'],
   idSql: 't.id',
   link: { path: taskPath, nameField: 'title' },
   fields: [
@@ -230,6 +250,7 @@ const TASKS: BuilderObject = {
     field('priority', 'Priority', 't.priority', 'vocab', { vocab: TASK_PRIORITIES }),
     field('status', 'Status', 't.status', 'vocab', { vocab: TASK_STATUSES }),
     owner('t.owner_id'),
+    team(),
     field('due_on', 'Due', 't.due_on', 'date'),
     field('completed', 'Completed', 'substr(t.completed_at, 1, 10)', 'date'),
     field('company', 'Company', 'c.legal_name', 'text'),
@@ -253,7 +274,7 @@ const REFERRAL_SOURCES: BuilderObject = {
     field(
       'deals',
       'Deals referred',
-      '(SELECT count(*) FROM deals rd WHERE rd.referral_source_id = r.id)',
+      '(SELECT count(*) FROM deals rd WHERE rd.referral_source_id = r.id AND {visible:deals:rd})',
       'number',
     ),
     field('created', 'Created', 'substr(r.created_at, 1, 10)', 'date'),
@@ -277,4 +298,23 @@ export function builderObject(key: string): BuilderObject | undefined {
 
 export function builderField(object: BuilderObject, key: string): BuilderField | undefined {
   return object.fields.find((item) => item.key === key);
+}
+
+function fill(text: string, sight: Sight): string {
+  return text.replaceAll(VISIBLE_TOKEN, (_match, table: string, alias: string) =>
+    visibleSql(sight, table, alias),
+  );
+}
+
+/** The object with every `{visible:...}` token written out for this viewer's sight. */
+export function bindSight(object: BuilderObject, sight: Sight): BuilderObject {
+  return {
+    ...object,
+    from: fill(object.from, sight),
+    fields: object.fields.map((item) => ({
+      ...item,
+      sql: fill(item.sql, sight),
+      filterSql: item.filterSql === undefined ? undefined : fill(item.filterSql, sight),
+    })),
+  };
 }

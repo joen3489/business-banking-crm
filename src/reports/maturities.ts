@@ -1,6 +1,9 @@
+import { visibleSql } from '../auth/scope.ts';
+import { sightOf } from '../auth/sight.ts';
 import { KEY_DATE_WINDOWS, addDays } from '../domain/key-dates.ts';
 import { loanPath } from '../http/paths.ts';
 import { daysUntil, longDate } from '../http/pages/record-layout.ts';
+import { teamClause } from './team.ts';
 import type { Cell, ReportContext, Section } from './table.ts';
 
 type LoanDates = {
@@ -20,10 +23,15 @@ const BUCKET_HEADERS = ['Past due', '30 days', '31 to 60', '61 to 90', '91 to 18
 
 /** Booked loans with a maturity or review due within the last window (or already past due). */
 function loanDates(context: ReportContext): LoanDates[] {
-  const { db, filters, today } = context;
+  const { db, actor, filters, today } = context;
   const end = addDays(today, LAST_WINDOW);
   const where = ["l.status = 'booked'", 'l.closed_on IS NULL'];
   const params: string[] = [];
+  where.push(visibleSql(sightOf(db, actor), 'loans', 'l'));
+  const team = teamClause(db, filters.teamId, 'l');
+  if (team) {
+    where.push(team);
+  }
   if (filters.owner === 'unassigned') {
     where.push('l.officer_id IS NULL');
   } else if (filters.ownerId) {

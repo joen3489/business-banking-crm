@@ -1,4 +1,8 @@
+import { visibleSql } from '../auth/scope.ts';
+import { sightOf } from '../auth/sight.ts';
+import type { Sight } from '../auth/sight.ts';
 import { addDays } from '../domain/key-dates.ts';
+import { teamClause } from './team.ts';
 import type { Cell, ReportContext, Section } from './table.ts';
 
 type BankerCounts = {
@@ -27,24 +31,37 @@ const MEASURE_COLUMNS = MEASURES.map(
     `coalesce(sum(CASE WHEN c.measure = '${measure}' THEN c.total END), 0) AS ${column}`,
 ).join(',\n    ');
 
+/** What a count covers: work the viewer sees, narrowed to the chosen team. */
+function seen(context: ReportContext, sight: Sight, table: string): string {
+  const team = teamClause(context.db, context.filters.teamId, table);
+  return `${visibleSql(sight, table, table)}${team ? ` AND ${team}` : ''}`;
+}
+
 /** Counts per banker and measure over the half-open range ?1 <= value < ?2, in one pass. */
-const COUNTS_SQL = `WITH counts(user_id, measure, total) AS (
+function countsSql(context: ReportContext, sight: Sight): string {
+  const [activities, tasks, deals] = ['activities', 'tasks', 'deals'].map((table) =>
+    seen(context, sight, table),
+  );
+  return `WITH counts(user_id, measure, total) AS (
     SELECT created_by, kind, count(*) FROM activities
-      WHERE hidden_at IS NULL AND occurred_at >= ?1 AND occurred_at < ?2 GROUP BY created_by, kind
+      WHERE hidden_at IS NULL AND occurred_at >= ?1 AND occurred_at < ?2 AND ${activities}
+      GROUP BY created_by, kind
     UNION ALL
     SELECT owner_id, 'tasks_done', count(*) FROM tasks
-      WHERE status = 'done' AND completed_at >= ?1 AND completed_at < ?2 GROUP BY owner_id
+      WHERE status = 'done' AND completed_at >= ?1 AND completed_at < ?2 AND ${tasks}
+      GROUP BY owner_id
     UNION ALL
     SELECT created_by, 'deals_created', count(*) FROM deals
-      WHERE created_at >= ?1 AND created_at < ?2 GROUP BY created_by
+      WHERE created_at >= ?1 AND created_at < ?2 AND ${deals} GROUP BY created_by
     UNION ALL
     SELECT owner_id, 'deals_won', count(*) FROM deals
-      WHERE status = 'won' AND closed_on >= ?1 AND closed_on < ?2 GROUP BY owner_id
+      WHERE status = 'won' AND closed_on >= ?1 AND closed_on < ?2 AND ${deals} GROUP BY owner_id
   )
   SELECT u.id, u.display_name,
     ${MEASURE_COLUMNS}
   FROM users u LEFT JOIN counts c ON c.user_id = u.id
   WHERE u.status <> 'disabled' AND u.role <> 'analyst'`;
+}
 
 /** A banker's rows: themselves and everyone who shares their branch; a banker with no branch sees only themselves. */
 const BRANCH_SCOPE = `AND (u.id = ?3 OR (u.branch_id IS NOT NULL
@@ -60,7 +77,7 @@ function bankerCounts(context: ReportContext): BankerCounts[] {
   const until = addDays(filters.to, 1);
   const scoped = actor.role === 'banker';
   const picked = params.get('banker') ?? '';
-  const sql = `${COUNTS_SQL} ${scoped ? BRANCH_SCOPE : ''} ${picked ? 'AND u.id = ?4' : ''}
+  const sql = `${countsSql(context, sightOf(db, actor))} ${scoped ? BRANCH_SCOPE : ''} ${picked ? 'AND u.id = ?4' : ''}
     GROUP BY u.id ORDER BY u.display_name COLLATE NOCASE, u.id`;
   const bound = [filters.from, until, scoped ? actor.id : null, picked || null];
   const used = sql.includes('?4') ? bound : bound.slice(0, scoped ? 3 : 2);

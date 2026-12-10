@@ -1,3 +1,5 @@
+import { sightOf } from '../auth/sight.ts';
+import { visibleSql } from '../auth/scope.ts';
 import { dealClauses, openStages } from './filters.ts';
 import type { Cell, ReportContext, Section } from './table.ts';
 
@@ -9,7 +11,8 @@ type StageTime = { stage_id: string; entries: number; average_days: number };
  */
 function stageTimes(context: ReportContext): Map<string, StageTime> {
   const { db, filters, today } = context;
-  const clauses = dealClauses(filters);
+  const sight = sightOf(db, context.actor);
+  const clauses = dealClauses(db, filters, sight);
   const rows = db
     .prepare(
       `WITH steps AS (
@@ -17,6 +20,7 @@ function stageTimes(context: ReportContext): Map<string, StageTime> {
                 LEAD(e.at) OVER (PARTITION BY e.deal_id ORDER BY e.id) AS left_at
          FROM deal_events e
          WHERE e.kind IN ('created', 'stage', 'reopened') AND e.to_stage_id IS NOT NULL
+           AND ${visibleSql(sight, 'deal_events', 'e')}
        )
        SELECT steps.stage_id, count(*) AS entries,
               avg(max(0, julianday(coalesce(steps.left_at, ?)) - julianday(steps.at))) AS average_days

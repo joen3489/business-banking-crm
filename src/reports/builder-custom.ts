@@ -23,7 +23,7 @@ export function isCustomKey(key: string): boolean {
 
 /** The field's value for the row being reported on. The id is checked to be a UUID before it enters SQL. */
 function valueSql(field: CustomField, idSql: string): string {
-  return `(SELECT cv.value FROM custom_values cv WHERE cv.field_id = '${field.id}' AND cv.record_id = ${idSql})`;
+  return `(SELECT cv.value FROM custom_values cv WHERE cv.field_id = '${field.id}' AND cv.record_id = ${idSql} AND {visible:custom_values:cv})`;
 }
 
 function reportField(field: CustomField, idSql: string): BuilderField {

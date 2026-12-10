@@ -1,3 +1,4 @@
+import { sightOf } from '../auth/sight.ts';
 import { LOST_REASONS, labelOf } from '../domain/vocab.ts';
 import { dealClauses, reportPipelines } from './filters.ts';
 import { average, median, rateBps } from './table.ts';
@@ -12,7 +13,7 @@ type ClosedDeal = {
 
 function createdCounts(context: ReportContext): Map<string, number> {
   const { db, filters } = context;
-  const clauses = dealClauses(filters);
+  const clauses = dealClauses(db, filters, sightOf(db, context.actor));
   const rows = db
     .prepare(
       `SELECT d.pipeline_id, count(*) AS n FROM deals d
@@ -26,7 +27,7 @@ function createdCounts(context: ReportContext): Map<string, number> {
 
 function closedDeals(context: ReportContext): ClosedDeal[] {
   const { db, filters } = context;
-  const clauses = dealClauses(filters);
+  const clauses = dealClauses(db, filters, sightOf(db, context.actor));
   return db
     .prepare(
       `SELECT d.pipeline_id, d.status, d.lost_reason,

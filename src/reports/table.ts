@@ -24,7 +24,8 @@ export type ReportContext = {
   filters: ReportFilters;
 };
 
-export type Control = 'range' | 'pipeline' | 'owner' | 'banker' | 'branch' | 'product' | 'close';
+export type Control =
+  'range' | 'pipeline' | 'owner' | 'banker' | 'branch' | 'team' | 'product' | 'close';
 
 export type ReportDefinition = {
   slug: string;

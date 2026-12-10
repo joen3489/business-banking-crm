@@ -1,4 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { visibleSql } from '../auth/scope.ts';
+import { sightOf } from '../auth/sight.ts';
 import type { Actor } from '../auth/actor.ts';
 import { CUSTOM_OBJECTS, OBJECT_TITLES, customFields } from '../domain/custom-fields.ts';
 import type { CustomObject } from '../domain/custom-fields.ts';
@@ -58,7 +60,11 @@ const SOURCES: Record<CustomObject, Source> = {
 function openRecords(db: DatabaseSync, actor: Actor, object: CustomObject): OpenRecord[] {
   const source = SOURCES[object];
   const own = actor.role === 'banker';
-  const scope = own ? `AND ${source.ownerColumn} = ?` : '';
+  const sight = sightOf(db, actor);
+  const seen = ['deal', 'loan'].includes(object)
+    ? ` AND ${visibleSql(sight, `${object}s`, 't')}`
+    : '';
+  const scope = `${seen}${own ? ` AND ${source.ownerColumn} = ?` : ''}`;
   return db
     .prepare(
       `SELECT t.id, ${source.name} AS name, u.display_name AS owner
@@ -69,9 +75,16 @@ function openRecords(db: DatabaseSync, actor: Actor, object: CustomObject): Open
     .all(...(own ? [actor.id] : [])) as OpenRecord[];
 }
 
-function heldFields(db: DatabaseSync, object: CustomObject): Map<string, Set<string>> {
+function heldFields(
+  db: DatabaseSync,
+  actor: Actor,
+  object: CustomObject,
+): Map<string, Set<string>> {
   const rows = db
-    .prepare('SELECT record_id, field_id FROM custom_values WHERE object = ?')
+    .prepare(
+      `SELECT record_id, field_id FROM custom_values
+       WHERE object = ? AND ${visibleSql(sightOf(db, actor), 'custom_values', 'custom_values')}`,
+    )
     .all(object) as { record_id: string; field_id: string }[];
   const held = new Map<string, Set<string>>();
   for (const row of rows) {
@@ -82,7 +95,7 @@ function heldFields(db: DatabaseSync, object: CustomObject): Map<string, Set<str
 
 function sectionFor(db: DatabaseSync, actor: Actor, object: CustomObject): Section {
   const required = customFields(db, object).filter((field) => field.required === 1);
-  const held = heldFields(db, object);
+  const held = heldFields(db, actor, object);
   const rows: Cell[][] = [];
   for (const record of required.length ? openRecords(db, actor, object) : []) {
     const missing = required.filter((field) => !held.get(record.id)?.has(field.id));

@@ -4,6 +4,8 @@ import { formatCents, formatRate } from '../../money.ts';
 import type { Cell, Control, ReportDefinition, Section } from '../../reports/table.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
+import { teamOptions } from '../../reports/team.ts';
+import type { Sight } from '../../auth/sight.ts';
 import { pipelineOptions } from './deal-data.ts';
 import { card, csvButton, listCard, pageHeader } from './layout-widgets.ts';
 import {
@@ -30,7 +32,12 @@ function branchOptions(db: DatabaseSync): Option[] {
 
 type FormState = { from: string; to: string; params: URLSearchParams };
 
-function controlField(db: DatabaseSync, control: Control, state: FormState): SafeHtml[] {
+function controlField(
+  db: DatabaseSync,
+  sight: Sight,
+  control: Control,
+  state: FormState,
+): SafeHtml[] {
   const value = (name: string) => state.params.get(name) ?? '';
   switch (control) {
     case 'range':
@@ -43,6 +50,8 @@ function controlField(db: DatabaseSync, control: Control, state: FormState): Saf
     }
     case 'banker':
       return [selectField('Banker', 'banker', userOptions(db), value('banker'), 'Everyone')];
+    case 'team':
+      return [selectField('Team', 'team', teamOptions(db, sight), value('team'), 'All teams')];
     case 'branch':
       return [selectField('Branch', 'branch', branchOptions(db), value('branch'), 'All')];
     case 'product':
@@ -54,8 +63,13 @@ function controlField(db: DatabaseSync, control: Control, state: FormState): Saf
   }
 }
 
-function filterForm(db: DatabaseSync, report: ReportDefinition, state: FormState): SafeHtml {
-  const fields = report.controls.flatMap((control) => controlField(db, control, state));
+function filterForm(
+  db: DatabaseSync,
+  sight: Sight,
+  report: ReportDefinition,
+  state: FormState,
+): SafeHtml {
+  const fields = report.controls.flatMap((control) => controlField(db, sight, control, state));
   return html`<form class="filters" method="get" action="/reports/${report.slug}">
     ${fields} ${filterActions()}
   </form>`;
@@ -110,6 +124,7 @@ function csvLink(report: ReportDefinition, section: Section, first: boolean, que
 /** One report: its filter form, then each section as a table with a CSV link. */
 export function reportPage(
   db: DatabaseSync,
+  sight: Sight,
   report: ReportDefinition,
   sections: Section[],
   state: FormState,
@@ -122,7 +137,7 @@ export function reportPage(
   const header = pageHeader(report.title, report.summary, [html`${csv}`, allReports]);
   const body = sections.map((section) => {
     if (single) {
-      return listCard(sectionTable(section), filterForm(db, report, state));
+      return listCard(sectionTable(section), filterForm(db, sight, report, state));
     }
     const download = csvLink(report, section, section === firstSection, query);
     return card(
@@ -131,7 +146,7 @@ export function reportPage(
         ${sectionTable(section)}`,
     );
   });
-  const separate = sections.length === 1 ? '' : filterForm(db, report, state);
+  const separate = sections.length === 1 ? '' : filterForm(db, sight, report, state);
   return layout(report.title, html`${header}${separate}${body}`);
 }
 
