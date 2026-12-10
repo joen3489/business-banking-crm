@@ -12,6 +12,7 @@ The credit union's internal CRM for business banking: companies, contacts and th
 
 - [foundation](docs/foundation.md): migrations, the command gateway, the page shell.
 - [deploy](docs/deploy.md): the Railway service and backups.
+- [self-hosting](docs/self-hosting.md): running the CRM on an internal VM with Docker or Node, Entra setup, backups, upgrades and monitoring.
 - [auth](docs/auth.md): Microsoft Entra ID sign-in, roles and user administration.
 - [mail](docs/mail.md): the Outlook connection, sealed tokens and the access-token helper.
 - [files](docs/files.md): OneDrive folders on deals, companies and contacts, the checklist and uploads.

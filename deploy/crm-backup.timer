@@ -1,0 +1,10 @@
+# Runs crm-backup.service every night at 02:15 server time. Install next to crm-backup.service.
+[Unit]
+Description=CRM nightly database backup
+
+[Timer]
+OnCalendar=*-*-* 02:15:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

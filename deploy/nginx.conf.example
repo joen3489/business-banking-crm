@@ -1,0 +1,30 @@
+# nginx in front of the CRM. Save as /etc/nginx/conf.d/crm.conf and replace crm.example.org.
+# The CRM listens on 127.0.0.1:4410 (CRM_HOST and CRM_PORT) and speaks plain http to this proxy.
+# It does not read X-Forwarded-* headers: https is decided by CRM_PUBLIC_ORIGIN, so nothing here
+# changes how the CRM sees the connection.
+server {
+  listen 80;
+  server_name crm.example.org;
+  return 301 https://$host$request_uri;
+}
+
+server {
+  listen 443 ssl;
+  http2 on;
+  server_name crm.example.org;
+
+  ssl_certificate     /etc/ssl/crm/fullchain.pem;
+  ssl_certificate_key /etc/ssl/crm/privkey.pem;
+  ssl_protocols       TLSv1.2 TLSv1.3;
+
+  # CSV imports are the largest uploads.
+  client_max_body_size 20m;
+  add_header Strict-Transport-Security "max-age=31536000" always;
+
+  location / {
+    proxy_pass http://127.0.0.1:4410;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_read_timeout 60s;
+  }
+}

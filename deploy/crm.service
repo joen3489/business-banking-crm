@@ -1,0 +1,40 @@
+# systemd unit for the CRM on Linux. Install as /etc/systemd/system/crm.service.
+# Assumes: code in /opt/crm (the crm/ folder, after `npm ci --omit=dev`), data in /var/lib/crm,
+# settings in /etc/crm/crm.env, and Node 24 at /usr/bin/node.
+[Unit]
+Description=Credit union business banking CRM
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=crm
+Group=crm
+WorkingDirectory=/opt/crm
+EnvironmentFile=/etc/crm/crm.env
+ExecStart=/usr/bin/node src/server.ts
+# The CRM finishes open requests and checkpoints the database on SIGTERM; give it time.
+KillSignal=SIGTERM
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=5
+
+# Hardening: the service can write only to its data folder.
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/crm
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictNamespaces=true
+LockPersonality=true
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

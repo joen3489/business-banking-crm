@@ -1,5 +1,7 @@
 # Deploy
 
+To run the CRM on an internal VM, follow [self-hosting.md](self-hosting.md). This page describes the Railway pilot and the settings both setups share.
+
 The pilot runs as its own Railway service (root directory `crm`, separate from the concept's service) built from `deploy/Dockerfile` (`deploy/railway.json`), on a volume at `/data`, with Litestream streaming the SQLite database to an S3-compatible bucket. It holds fictional data only until the credit union's vendor and security review approves real member data and a hosting decision is made.
 
 ## Build and start
@@ -27,8 +29,11 @@ The pilot runs as its own Railway service (root directory `crm`, separate from t
 | `CRM_CONCEPT_SECRET` | for intake | At least 32 bytes; shared with the concept app as its `CRM_INTAKE_SECRET`. Without it `/api/intake/concept` answers 503. |
 | `CRM_CONCEPT_SECRET_PREVIOUS` | no | The previous secret, accepted during rotation. |
 | `CRM_CONCEPT_ORIGIN` | for intake | The concept app's https origin; room and memo links are built on it. |
+| `CRM_HOST`, `CRM_PORT` | no | Address and port the server listens on; default `127.0.0.1` and `4410` (the image sets `0.0.0.0`). |
+| `LITESTREAM_DISABLED` | no | `1` lets the image start in production without Litestream, for a host that relies on local backups (`npm run backup`). |
+| `CRM_BACKUP_DIR` | no | Folder `deploy/backup.sh` writes to when no folder is given. |
 | `CRM_DB_PATH` | no | `/data/workspace.db` (set by the image). |
-| `LITESTREAM_BUCKET`, `LITESTREAM_ENDPOINT`, `LITESTREAM_ACCESS_KEY_ID`, `LITESTREAM_SECRET_ACCESS_KEY` | yes | The backup bucket and an API token for it. `LITESTREAM_PATH` defaults to `workspace`. |
+| `LITESTREAM_BUCKET`, `LITESTREAM_ENDPOINT`, `LITESTREAM_ACCESS_KEY_ID`, `LITESTREAM_SECRET_ACCESS_KEY` | yes, unless `LITESTREAM_DISABLED=1` | The backup bucket and an API token for it. `LITESTREAM_PATH` defaults to `workspace`. |
 
 ## Runtime
 
@@ -37,6 +42,7 @@ The pilot runs as its own Railway service (root directory `crm`, separate from t
 - Shutdown: on SIGTERM the server stops its timers and mail sync, finishes open requests, checkpoints the WAL and closes the database before exiting.
 - Idempotency receipts are kept for 7 days and skipped-mail counts for 14; a daily job prunes both.
 
-## Restore drill
+## Backups and restore drill
 
-`npm run restore-drill` (inside the container) restores the latest replica to a temporary file and runs `deploy/check-db.mjs` on it: integrity check, foreign key check, and the latest migration applied.
+- `npm run backup -- <folder>` (or `sh deploy/backup.sh <folder>`) writes an online copy of the database, checks it with `PRAGMA integrity_check` and `foreign_key_check`, and keeps 14 daily and 8 weekly copies (`src/ops/backup.ts`). A copy that fails its check is deleted and the command exits 1. Scheduling is in `docs/self-hosting.md`.
+- `npm run restore-drill` restores the latest Litestream replica to a temporary file; `npm run restore-drill -- <file>` checks a local backup copy instead. Both run `deploy/check-db.mjs`: integrity check, foreign key check, the schema version against the migrations in this release, and row counts of the main tables.

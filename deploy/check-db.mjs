@@ -1,6 +1,7 @@
 // Checks a SQLite file: integrity, foreign keys, user_version and key table counts.
 // Usage: node deploy/check-db.mjs <path>. Exits 1 on any problem.
-/* global console, process */
+/* global console, process, URL */
+import { readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 
 const path = process.argv[2];
@@ -27,7 +28,16 @@ const version = db.prepare('PRAGMA user_version').get().user_version;
 console.log(`user_version: ${version}`);
 failed ||= version < 1;
 
-for (const table of ['parties', 'properties', 'leases']) {
+// A copy from an older release is fine (the CRM migrates it at start); a newer one is not.
+const migrationsDir = new URL('../src/db/migrations/', import.meta.url);
+const known = readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).length;
+console.log(`migrations known to this release: ${known}`);
+if (version > known) {
+  console.log('this copy is newer than the release you are running');
+  failed = true;
+}
+
+for (const table of ['users', 'companies', 'contacts', 'deals']) {
   try {
     const { n } = db.prepare(`SELECT count(*) AS n FROM ${table}`).get();
     console.log(`${table}: ${n} rows`);

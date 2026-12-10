@@ -10,6 +10,8 @@ RUN_AS=${CRM_RUN_AS:-node}
 # Railway mounts volumes owned by root. Fix ownership of /data, then drop to the non-root user.
 if [ "$(id -u)" = "0" ] && [ -d /data ]; then
   chown -R "$RUN_AS:$RUN_AS" /data
+  # Local backup folder (docker-compose.yml mounts it), if present.
+  if [ -d /backups ]; then chown "$RUN_AS:$RUN_AS" /backups; fi
   exec setpriv --reuid="$RUN_AS" --regid="$RUN_AS" --init-groups sh "$0" "$@"
 fi
 
@@ -29,12 +31,13 @@ if [ -n "${LITESTREAM_BUCKET:-}" ] && [ -n "${LITESTREAM_ENDPOINT:-}" ] &&
   exec litestream replicate -config "$CONFIG" -exec "node src/server.ts"
 fi
 
-if [ "${NODE_ENV:-}" = "production" ]; then
+if [ "${NODE_ENV:-}" = "production" ] && [ "${LITESTREAM_DISABLED:-}" != "1" ]; then
   echo "refusing to start: NODE_ENV=production but the Litestream variables are not all set" >&2
   echo "(LITESTREAM_BUCKET, LITESTREAM_ENDPOINT, LITESTREAM_ACCESS_KEY_ID, LITESTREAM_SECRET_ACCESS_KEY)." >&2
-  echo "Production must not run without off-site backups." >&2
+  echo "Production must not run without off-site backups. To rely on local backups (npm run backup)" >&2
+  echo "instead, set LITESTREAM_DISABLED=1." >&2
   exit 1
 fi
 
-echo "Litestream variables unset and NODE_ENV is not production: starting without replication." >&2
+echo "Starting without Litestream replication (variables unset outside production, or LITESTREAM_DISABLED=1)." >&2
 exec node src/server.ts

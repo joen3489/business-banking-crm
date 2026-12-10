@@ -1,0 +1,14 @@
+# One nightly backup run. Install as /etc/systemd/system/crm-backup.service next to crm-backup.timer.
+# The backup folder comes from CRM_BACKUP_DIR in /etc/crm/crm.env. The crm user must be able to
+# write there, so a file share is usually mounted with uid=crm,gid=crm.
+[Unit]
+Description=CRM nightly database backup
+RequiresMountsFor=/mnt/crm-backups
+
+[Service]
+Type=oneshot
+User=crm
+Group=crm
+WorkingDirectory=/opt/crm
+EnvironmentFile=/etc/crm/crm.env
+ExecStart=/bin/sh /opt/crm/deploy/backup.sh

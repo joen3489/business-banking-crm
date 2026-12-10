@@ -1,0 +1,16 @@
+# Litestream to Azure Blob Storage, for the plain Node install (docs/self-hosting.md, "Backups").
+# Install as /etc/litestream.yml. ${VAR} values come from the environment of the litestream
+# service (put them in /etc/crm/crm.env and use EnvironmentFile there too).
+snapshot:
+  interval: 6h
+  retention: 720h
+
+dbs:
+  - path: /var/lib/crm/workspace.db
+    replica:
+      type: abs
+      account-name: ${LITESTREAM_AZURE_ACCOUNT_NAME}
+      account-key: ${LITESTREAM_AZURE_ACCOUNT_KEY}
+      bucket: ${LITESTREAM_AZURE_CONTAINER}
+      path: workspace
+      sync-interval: 1s
