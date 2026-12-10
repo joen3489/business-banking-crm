@@ -106,7 +106,7 @@ Journeys:
 1. Open the deal. Just under the summary is the action bar: **Move to <next stage>**, **Win**, **Lose** and **Other stage**.
 2. When the deal advances, click **Move to <next stage>**. One click moves it, resets the days in stage and updates the probability.
 3. To jump to any open stage, click **Other stage**, choose the stage and click **Move**.
-4. When the member signs, click **Win**. The closed amount defaults to the deal amount and the closed date to today. The deal shows "Won on" and its Loans section offers **Book a loan**.
+4. Keep the deal's rate, term, amortization, purpose, collateral and property address under **Loan terms** (edit details), and set the **Next step** and its date; the board card shows both and flags an overdue step. When the member signs, click **Win**. The closed amount defaults to the deal amount and the closed date to today. The deal shows "Won on" and its Loans section offers **Book a loan**.
 5. If it does not go ahead, click **Lose**. Choose the **Reason**, add a Detail if useful, check Closed on and click **Mark lost**.
 6. The **Changes** card and the timeline's **Deal history** record each step.
 
@@ -241,7 +241,7 @@ Every activity from every record is listed at `/activities`, newest first, with 
 
 **Steps.**
 
-1. After you win a deal, click **Book a loan** in the deal's Loans section. The borrower, product and original amount are filled in; enter the loan number and terms and save.
+1. After you win a deal, click **Book a loan** in the deal's Loans section. The borrower, product, original amount, rate and collateral are filled in from the deal; enter the loan number and the rest and save.
 2. Open **Loans** to see every loan with balance, rate, maturity, officer and status. Filter by status, product, officer or maturing within 30 to 365 days. Filter **Borrower: Not linked** finds loans imported before their company existed; open one and use **Link borrower company**. Click a loan for its page: update the balance, add guarantors, or close it as paid off or charged off.
 3. Open **Key dates** for upcoming loan maturities, annual reviews and membership anniversaries. Choose the Window (30 to 180 days), the Kind and Responsible (Mine). Overdue dates come first.
 4. Today shows your next 30 days of key dates.

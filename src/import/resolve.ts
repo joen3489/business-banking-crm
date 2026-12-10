@@ -175,6 +175,22 @@ function stageOf(db: DatabaseSync, pipelineName: string, stageName: string) {
   return { pipelineId: pipeline.id, stageId: stage.id, stageKind: stage.kind };
 }
 
+const TERM_KEYS = [
+  'rateBasisPoints',
+  'termMonths',
+  'amortizationMonths',
+  'purpose',
+  'collateral',
+  'propertyAddress',
+  'nextStep',
+  'nextStepOn',
+];
+
+/** The loan terms of a deal row; blank cells stay null. */
+function dealTerms(values: Values): Values {
+  return Object.fromEntries(TERM_KEYS.map((key) => [key, values[key] ?? null]));
+}
+
 function dealData(context: ResolveContext, values: Values): Resolved {
   const { db } = context;
   const warnings: string[] = [];
@@ -201,6 +217,7 @@ function dealData(context: ResolveContext, values: Values): Resolved {
       closeDate: values.closeDate,
       ownerId: userId(context, values.ownerEmail, warnings),
       product: productOf(db, values.productText),
+      ...dealTerms(values),
       ...lostOutcome(db, stage.stageKind, values),
     },
     warnings,

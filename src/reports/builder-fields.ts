@@ -113,6 +113,14 @@ const DEALS: BuilderObject = {
     field('referral_source', 'Referral source', 'r.name', 'text'),
     field('referral_kind', 'Referral source kind', 'r.kind', 'vocab', { vocab: REFERRAL_KINDS }),
     field('referred_on', 'Referred on', 'd.referred_on', 'date'),
+    field('rate', 'Rate', 'd.rate_bps', 'bps'),
+    field('term_months', 'Term (months)', 'd.term_months', 'number'),
+    field('amortization_months', 'Amortization (months)', 'd.amortization_months', 'number'),
+    field('purpose', 'Purpose', 'd.purpose', 'text'),
+    field('collateral', 'Collateral', 'd.collateral', 'text'),
+    field('property_address', 'Property address', 'd.property_address', 'text'),
+    field('next_step', 'Next step', 'd.next_step', 'text'),
+    field('next_step_on', 'Next step on', 'd.next_step_on', 'date'),
   ],
 };
 

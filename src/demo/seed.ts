@@ -2,6 +2,7 @@
  * Builds the demo database through the real commands, so the audit log, versions and receipts are
  * genuine. Dates come from `today`, so the demo always looks current.
  */
+import { demoDealTerms } from './seed-terms.ts';
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../auth/actor.ts';
@@ -131,8 +132,9 @@ function pipelineIds(db: DatabaseSync, key: string) {
 function seedDeals(seeder: Seeder, seed: DemoSeed): void {
   const { today, db } = seeder;
   const pipelines = { commercial: pipelineIds(db, 'commercial'), sba: pipelineIds(db, 'sba') };
-  for (const entry of SEED_DEALS) {
+  for (const [index, entry] of SEED_DEALS.entries()) {
     const actor = person(seeder, entry.owner);
+    const open = entry.stage !== 'won' && entry.stage !== 'lost';
     const pipeline = pipelines[entry.pipeline];
     const referral = entry.referral === null ? null : (seed.referrals[entry.referral] ?? null);
     const created = exec(seeder, actor, 'deal.create', {
@@ -144,6 +146,7 @@ function seedDeals(seeder: Seeder, seed: DemoSeed): void {
       primaryContactId: seed.contacts[entry.company]?.[0],
       referralSourceId: referral,
       referredOn: referral ? addDays(today, entry.closeInDays - 60) : null,
+      ...(open ? demoDealTerms(index, entry.product, today) : {}),
     });
     seed.deals.push(created.id);
     advanceDeal(seeder, actor, created.id, entry, pipeline.stages);

@@ -45,6 +45,17 @@ function membershipSteps(data: Data, run: Run): string {
   return opened.id;
 }
 
+const DEAL_TERM_KEYS = [
+  'rateBasisPoints',
+  'termMonths',
+  'amortizationMonths',
+  'purpose',
+  'collateral',
+  'propertyAddress',
+  'nextStep',
+  'nextStepOn',
+];
+
 function dealSteps(data: Data, run: Run): string {
   const created = run('deal.create', {
     companyId: data.companyId,
@@ -56,6 +67,7 @@ function dealSteps(data: Data, run: Run): string {
     ownerId: data.ownerId ?? null,
     primaryContactId: data.primaryContactId,
     referralSourceId: data.referralSourceId ?? null,
+    ...Object.fromEntries(DEAL_TERM_KEYS.map((key) => [key, data[key] ?? null])),
   });
   // Every associated contact goes on the deal; the first is also its primary contact.
   const roles = (data.contactRoles ?? {}) as Record<string, string>;

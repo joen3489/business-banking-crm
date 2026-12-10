@@ -18,6 +18,8 @@ export type BoardDeal = {
   owner_name: string | null;
   stage_entered_at: string;
   expected_close_on: string | null;
+  next_step: string | null;
+  next_step_on: string | null;
 };
 
 export type BoardPipeline = { id: string; key: string; name: string };
@@ -81,7 +83,7 @@ export function openBoardDeals(
     .prepare(
       `SELECT d.id, d.name, d.stage_id, d.version, d.company_id, c.legal_name AS company_name,
               d.amount_cents, d.probability_bps, u.display_name AS owner_name,
-              d.stage_entered_at, d.expected_close_on
+              d.stage_entered_at, d.expected_close_on, d.next_step, d.next_step_on
        FROM deals d JOIN companies c ON c.id = d.company_id
        LEFT JOIN users u ON u.id = d.owner_id
        WHERE d.status = 'open' AND ${sql.join(' AND ')}

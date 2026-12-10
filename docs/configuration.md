@@ -74,3 +74,7 @@ CSV import: a column whose header matches an active field's label or key (case-i
 ## Email templates
 
 Settings, Email templates (admins and managers) lists the shared templates used on the compose page: name, subject and message, with Edit, Archive and Restore, and an Add form. Merge fields such as `{{contact.first_name}}` are filled when a banker applies a template; the page lists them. Bankers keep their own on My email templates. Storage is `email_templates` (migration 0018); commands `emailTemplate.create`, `emailTemplate.update`, `emailTemplate.archive` and `emailTemplate.restore`, all audited and versioned. Archiving a template keeps the row. See `docs/email.md`.
+
+## Custom fields for some products
+
+On a deal field, an admin can choose "Show for products" when adding or renaming it (several products; none chosen means all). Deal forms and the deal page then show the field only when the deal's product is one of them, so "Appraised value" can be limited to commercial real estate. The new-deal form shows every field, marking limited ones with their products, because the product is chosen on the same form; values for fields that do not apply to the chosen product are not saved, and such fields are not required. Values already stored stay when a deal changes to another product and show again if it changes back. The limit is stored in `custom_fields.products` and applies to deals only.

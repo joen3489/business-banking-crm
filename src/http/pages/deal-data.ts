@@ -11,9 +11,20 @@ export const CONTACT_DEALS_SQL = `SELECT id FROM deals WHERE primary_contact_id 
 /** Contacts on a deal: its primary contact and its people. Takes the deal id twice. */
 export const DEAL_CONTACTS_SQL = `SELECT primary_contact_id AS id FROM deals WHERE id = ? AND primary_contact_id IS NOT NULL
   UNION SELECT contact_id FROM deal_contacts WHERE deal_id = ?`;
+import type { DealTerms } from './deal-terms.ts';
 import type { Option } from './widgets.ts';
 
-export type DealListRow = {
+export type DealListRow = Pick<
+  DealTerms,
+  | 'rate_bps'
+  | 'term_months'
+  | 'amortization_months'
+  | 'purpose'
+  | 'collateral'
+  | 'property_address'
+  | 'next_step'
+  | 'next_step_on'
+> & {
   id: string;
   name: string;
   company_id: string;
@@ -83,7 +94,9 @@ export function listDeals(
     .prepare(
       `SELECT d.id, d.name, d.company_id, c.legal_name AS company_name, p.name AS pipeline_name,
               s.name AS stage_name, d.status, ${SHOWN_AMOUNT} AS amount_cents, d.owner_id,
-              u.display_name AS owner_name, d.expected_close_on
+              u.display_name AS owner_name, d.expected_close_on, d.rate_bps, d.term_months,
+              d.amortization_months, d.purpose, d.collateral, d.property_address, d.next_step,
+              d.next_step_on
        FROM deals d
        JOIN companies c ON c.id = d.company_id
        JOIN pipelines p ON p.id = d.pipeline_id
@@ -95,7 +108,7 @@ export function listDeals(
     .all(...params) as DealListRow[];
 }
 
-export type DealDetail = {
+export type DealDetail = DealTerms & {
   id: string;
   version: number;
   name: string;

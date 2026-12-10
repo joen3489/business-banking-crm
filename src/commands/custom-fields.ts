@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { CUSTOM_KINDS, CUSTOM_OBJECTS, customFields } from '../domain/custom-fields.ts';
 import type { CustomField } from '../domain/custom-fields.ts';
 import { AppError } from '../errors.ts';
+import { PRODUCTS, vocabField } from '../domain/vocab.ts';
 import { slugOf } from './choices.ts';
 import { defineCommand } from './gateway.ts';
 import type { CommandRegistry } from './gateway.ts';
@@ -18,6 +19,7 @@ import {
 } from './shared.ts';
 
 const labelField = z.string().trim().min(1).max(60);
+const productsField = z.array(vocabField(PRODUCTS)).max(50).optional();
 const kindField = z.enum(CUSTOM_KINDS.map(([kind]) => kind) as [string, ...string[]]);
 
 function requireField(db: DatabaseSync, id: string): CustomField {
@@ -26,6 +28,17 @@ function requireField(db: DatabaseSync, id: string): CustomField {
 
 function finish(db: DatabaseSync, id: string, before: CustomField | null) {
   return reload(db, 'custom_fields', 'custom_field', id, before);
+}
+
+/** Products a field is limited to, stored as comma-separated keys; none means every product. */
+function productsValue(object: string, products: string[] | undefined): string | null | undefined {
+  if (products === undefined) {
+    return undefined;
+  }
+  if (products.length > 0 && object !== 'deal') {
+    throw new AppError(400, 'Only deal fields can be limited to some products');
+  }
+  return products.length > 0 ? [...new Set(products)].join(',') : null;
 }
 
 function nextPosition(db: DatabaseSync, object: string): number {
@@ -44,6 +57,7 @@ const createField = defineCommand({
     required: z.boolean().default(false),
     filterable: z.boolean().default(false),
     showInList: z.boolean().default(false),
+    products: productsField,
   }),
   roles: ADMIN_ONLY,
   handler: ({ db, input, now }) => {
@@ -69,6 +83,7 @@ const createField = defineCommand({
       show_in_list: input.showInList ? 1 : 0,
       position: nextPosition(db, input.object),
       help_text: input.helpText,
+      products: productsValue(input.object, input.products) ?? null,
     });
     return finish(db, id, null);
   },
@@ -87,12 +102,15 @@ const relabelField = defineCommand({
     required: z.boolean().optional(),
     filterable: z.boolean().optional(),
     showInList: z.boolean().optional(),
+    products: productsField,
   }),
   roles: ADMIN_ONLY,
   currentVersion: versionOf('custom_fields'),
   handler: ({ db, input, now }) => {
     const before = requireField(db, input.id);
+    const products = productsValue(before.object, input.products);
     updateRow(db, 'custom_fields', input.id, now, {
+      ...(products === undefined ? {} : { products }),
       label: input.label,
       help_text: input.helpText,
       required: flagOf(input.required, before.required),

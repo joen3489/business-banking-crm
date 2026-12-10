@@ -20,6 +20,10 @@ All run by admin, manager and banker; analysts read only.
 - `loan.create` accepts no borrower (import uses this). `loan.bookFromDeal` also takes custom loan fields, like `loan.create`.
 - `loanGuarantor.add`, `loanGuarantor.remove` (versioned).
 
+## Booking from a deal
+
+The booking form copies the deal's company, product and closed amount. It prefills the rate and collateral from the deal's loan terms and shows the deal's term, amortization and purpose beside them (the loan has no columns for those).
+
 ## Pages
 
 - `/loans`: loan number, borrower, product, balance (the original amount until a balance is entered), rate, maturity, officer and status. Filters: status (default active, pending and booked), product, officer (including mine) and maturing within 30, 60, 90, 180 or 365 days. Tiles total the loans shown. `/loans.csv` exports the same filtered list.

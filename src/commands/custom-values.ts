@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { activeChoices, isArchivedChoice } from '../domain/choices.ts';
 import {
   OBJECT_TABLES,
+  appliesToProduct,
   CUSTOM_OBJECTS,
   auditKey,
   customFields,
@@ -256,7 +257,12 @@ export const customOnCreate = z
 
 type CreateEntry = { fieldId: string; value?: RawValue };
 
-function requireFilled(db: DatabaseSync, object: CustomObject, entries: CreateEntry[]): void {
+function requireFilled(
+  db: DatabaseSync,
+  object: CustomObject,
+  entries: CreateEntry[],
+  product?: string,
+): void {
   const filled = new Set<string>();
   for (const entry of entries) {
     const field = requireActiveField(db, entry.fieldId, object);
@@ -264,7 +270,7 @@ function requireFilled(db: DatabaseSync, object: CustomObject, entries: CreateEn
       filled.add(field.id);
     }
   }
-  const missing = customFields(db, object).filter(
+  const missing = customFields(db, object, false, product).filter(
     (field) => field.required && !filled.has(field.id),
   );
   if (missing.length > 0) {
@@ -283,14 +289,18 @@ export function withCustomValues(
   object: CustomObject,
   entries: CreateEntry[] | undefined,
   now: string,
+  product?: string,
 ): HandlerOutcome {
   if (!entries) {
     return outcome;
   }
-  requireFilled(db, object, entries);
+  requireFilled(db, object, entries, product);
   const changes: Change[] = [];
   for (const entry of entries) {
     const field = requireActiveField(db, entry.fieldId, object);
+    if (product !== undefined && !appliesToProduct(field, product)) {
+      continue;
+    }
     const change = writeValue(db, field, outcome.recordId, entry.value, now);
     if (change) {
       changes.push(change);

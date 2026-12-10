@@ -8,6 +8,7 @@ import { filesExtras } from './files-routes.ts';
 import { csvResult } from './pages/widgets.ts';
 import { dealPage } from './pages/deal-record.ts';
 import { newDealPage } from './pages/deal-forms.ts';
+import { TERMS_SPEC } from './pages/deal-terms.ts';
 import { dealsCsvRows, dealsPage } from './pages/deals.ts';
 import { dealPath } from './paths.ts';
 import type { Route, RouteContext } from './router.ts';
@@ -62,6 +63,7 @@ const CREATE_FIELDS: FieldSpec = {
   primaryContactId: 'text',
   referralSourceId: 'text',
   referredOn: 'text',
+  ...TERMS_SPEC,
 };
 
 const UPDATE_FIELDS: FieldSpec = {
@@ -72,6 +74,7 @@ const UPDATE_FIELDS: FieldSpec = {
   referralSourceId: 'text',
   referredOn: 'text',
   amountCents: 'dollars',
+  ...TERMS_SPEC,
 };
 
 export const dealRoutes: Route[] = [

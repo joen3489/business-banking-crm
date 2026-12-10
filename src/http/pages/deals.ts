@@ -6,6 +6,7 @@ import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath, dealPath } from '../paths.ts';
 import { applyCustomFilters } from '../../domain/custom-filters.ts';
+import { percentText } from './deal-terms.ts';
 import { listDeals, pipelineOptions } from './deal-data.ts';
 import {
   customFilterInputs,
@@ -21,6 +22,7 @@ import type { Tone } from './layout-widgets.ts';
 import { pageOf, pager, csvQuery } from './paging.ts';
 import { recordIdentity, subline } from './record-layout.ts';
 import {
+  checkboxField,
   filterActions,
   stageOptions,
   selectField,
@@ -65,11 +67,21 @@ function filterForm(db: DatabaseSync, filters: DealFilters, params: URLSearchPar
     ${selectField('Stage', 'stageId', stageOptions(db), filters.stageId, 'All stages')}
     ${selectField('Owner', 'owner', ownerOptions(db), filters.owner, 'Anyone')}
     ${selectField('Status', 'status', STATUS_OPTIONS, filters.status)}
+    ${checkboxField('Show loan terms', 'terms', params.get('terms') === '1')}
     ${customFilterInputs(db, 'deal', params)} ${filterActions()}
   </form>`;
 }
 
-function dealRowHtml(deal: DealListRow, extra: string[]): SafeHtml {
+const TERM_HEADERS = ['Rate', 'Term', 'Next step', 'Next step on'];
+
+/** The optional loan-terms columns of the list, in the same order as TERM_HEADERS. */
+function termTexts(deal: DealListRow): string[] {
+  const rate = deal.rate_bps === null ? '' : `${percentText(deal.rate_bps)}%`;
+  const term = deal.term_months === null ? '' : `${deal.term_months} mo`;
+  return [rate, term, deal.next_step ?? '', deal.next_step_on ?? ''];
+}
+
+function dealRowHtml(deal: DealListRow, extra: string[], withTerms: boolean): SafeHtml {
   return html`<tr>
     <td>${recordIdentity(dealPath(deal.id), deal.name)}</td>
     <td><a href="${companyPath(deal.company_id)}">${deal.company_name}</a></td>
@@ -78,7 +90,7 @@ function dealRowHtml(deal: DealListRow, extra: string[]): SafeHtml {
     <td>${deal.owner_name ?? 'Unassigned'}</td>
     <td>${deal.expected_close_on ?? ''}</td>
     <td>${statusPill(deal.status)}</td>
-    ${listColumnCells(extra)}
+    ${withTerms ? listColumnCells(termTexts(deal)) : ''} ${listColumnCells(extra)}
   </tr>`;
 }
 
@@ -97,7 +109,8 @@ export function dealsPage(db: DatabaseSync, actor: Actor, params: URLSearchParam
   const slice = pageOf(deals, params);
   const columns = listColumnFields(db, 'deal');
   const columnTexts = listColumnValues(db, columns);
-  const rows = slice.rows.map((deal) => dealRowHtml(deal, columnTexts(deal.id)));
+  const withTerms = params.get('terms') === '1';
+  const rows = slice.rows.map((deal) => dealRowHtml(deal, columnTexts(deal.id), withTerms));
   const totals = html`<tr class="total">
     <td><strong>Total (${deals.length})</strong></td>
     <td></td>
@@ -106,6 +119,7 @@ export function dealsPage(db: DatabaseSync, actor: Actor, params: URLSearchParam
     <td></td>
     <td></td>
     <td></td>
+    ${withTerms ? TERM_HEADERS.map(() => html`<td></td>`) : ''}
     ${columns.map(() => html`<td></td>`)}
   </tr>`;
   const headers = [
@@ -116,6 +130,7 @@ export function dealsPage(db: DatabaseSync, actor: Actor, params: URLSearchParam
     'Owner',
     'Expected close',
     'Status',
+    ...(withTerms ? TERM_HEADERS : []),
     ...listColumnHeaders(columns),
   ];
   const canWrite = actor.role !== 'analyst';
@@ -154,6 +169,14 @@ export function dealsCsvRows(
     'Amount',
     'Owner',
     'Expected close',
+    'Rate (%)',
+    'Term (months)',
+    'Amortization (months)',
+    'Purpose',
+    'Collateral',
+    'Property address',
+    'Next step',
+    'Next step on',
     ...listColumnHeaders(columns),
   ];
   const body = deals.map((deal) => [
@@ -165,6 +188,14 @@ export function dealsCsvRows(
     deal.amount_cents === null ? null : (deal.amount_cents / 100).toFixed(2),
     deal.owner_name ?? 'Unassigned',
     deal.expected_close_on,
+    percentText(deal.rate_bps),
+    deal.term_months,
+    deal.amortization_months,
+    deal.purpose,
+    deal.collateral,
+    deal.property_address,
+    deal.next_step,
+    deal.next_step_on,
     ...columnTexts(deal.id),
   ]);
   return [header, ...body];

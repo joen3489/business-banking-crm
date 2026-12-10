@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { SIGHT_CHECKED, requireManages, unitOfUser } from '../auth/scope.ts';
 import { AppError } from '../errors.ts';
 import { PRODUCTS, labelOf, vocabField } from '../domain/vocab.ts';
+import { dealTermFields, termColumns } from './deal-terms.ts';
 import { dealCloseCommands } from './deal-close.ts';
 import { firstStageOf, openStageOf, recordDealEvent, requireOpenDeal } from './deal-support.ts';
 import type { DealRow } from './deal-support.ts';
@@ -60,6 +61,7 @@ const create = defineCommand({
     primaryContactId: optionalId,
     referralSourceId: optionalId,
     referredOn: optionalDate,
+    ...dealTermFields,
     custom: customOnCreate,
   }),
   roles: WRITERS,
@@ -105,6 +107,7 @@ const create = defineCommand({
       primary_contact_id: input.primaryContactId,
       referral_source_id: input.referralSourceId,
       referred_on: input.referredOn,
+      ...termColumns(input),
       origin: 'manual',
       created_by: actor.id,
     });
@@ -119,7 +122,7 @@ const create = defineCommand({
     const adopted = adoptFirstReferral(db, now, company.id, input.referralSourceId);
     const created = reload(db, 'deals', 'deal', id, null);
     const withReferral = adopted ? { ...created, related: [adopted] } : created;
-    return withCustomValues(db, withReferral, 'deal', input.custom, now);
+    return withCustomValues(db, withReferral, 'deal', input.custom, now, input.product);
   },
 });
 
@@ -133,6 +136,7 @@ const update = defineCommand({
     referralSourceId: optionalId,
     referredOn: optionalDate,
     amountCents: optionalCount,
+    ...dealTermFields,
   }),
   roles: WRITERS,
   currentVersion: versionOf('deals'),
@@ -155,6 +159,7 @@ const update = defineCommand({
       referral_source_id: input.referralSourceId,
       referred_on: input.referredOn,
       amount_cents: input.amountCents,
+      ...termColumns(input),
     });
     if (amountChanged) {
       recordDealEvent(db, {

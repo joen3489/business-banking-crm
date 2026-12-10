@@ -9,6 +9,7 @@ import { dealPath } from '../paths.ts';
 import { activeStages, pipelineOptions } from './deal-data.ts';
 import type { DealDetail, StageInfo } from './deal-data.ts';
 import { newRecordInputs } from './custom-details.ts';
+import { nextStepInputs, termInputs } from './deal-terms.ts';
 import { pageHeader, card } from './layout-widgets.ts';
 import { addDetails, breadcrumb, longDate } from './record-layout.ts';
 import {
@@ -47,6 +48,10 @@ function ownerChoices(db: DatabaseSync, actor: Actor): Option[] {
   return userOptions(db).filter(([id]) => allowed.has(id));
 }
 
+function groupLabel(text: string): SafeHtml {
+  return html`<h3>${text}</h3>`;
+}
+
 export function newDealPage(db: DatabaseSync, actor: Actor, companyId: string): SafeHtml {
   const pipelines = pipelineOptions(db);
   const form = postForm('/deals', 'Create deal', [
@@ -60,6 +65,9 @@ export function newDealPage(db: DatabaseSync, actor: Actor, companyId: string): 
     selectField('Primary contact', 'primaryContactId', contactOptions(db), '', 'None'),
     selectField('Referral source', 'referralSourceId', referralSourceOptions(db), '', 'None'),
     dateField('Referred on', 'referredOn'),
+    ...nextStepInputs(),
+    groupLabel('Loan terms'),
+    ...termInputs(),
     ...newRecordInputs(db, 'deal'),
   ]);
   return layout(
@@ -108,6 +116,9 @@ export function editForm(db: DatabaseSync, deal: DealDetail): SafeHtml {
       'None',
     ),
     dateField('Referred on', 'referredOn', deal.referred_on),
+    ...nextStepInputs(deal),
+    groupLabel('Loan terms'),
+    ...termInputs(deal),
   ];
   // A closed deal keeps its amount; reopen it to change the expected amount.
   const kept = deal.amount_cents === null ? '' : (deal.amount_cents / 100).toFixed(2);

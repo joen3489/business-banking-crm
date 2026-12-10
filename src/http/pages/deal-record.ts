@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { sightOf } from '../../auth/sight.ts';
+import { configuredToday } from '../../dates.ts';
 import { LOST_REASONS, PRODUCTS, labelOf } from '../../domain/vocab.ts';
 import { AppError } from '../../errors.ts';
 import { html, layout } from '../html.ts';
@@ -8,6 +9,7 @@ import type { SafeHtml } from '../html.ts';
 import { companyPath, contactPath, referralSourcePath } from '../paths.ts';
 import { activeStages, loadDealDetail } from './deal-data.ts';
 import type { DealDetail } from './deal-data.ts';
+import { nextStepItems, termItems } from './deal-terms.ts';
 import { editForm, ownerForm, stageActions } from './deal-forms.ts';
 import { statusPill } from './deals.ts';
 import { card } from './layout-widgets.ts';
@@ -33,8 +35,18 @@ function weightedCents(deal: DealDetail): number | null {
     : Math.round((deal.amount_cents * deal.probability_bps) / 10_000);
 }
 
+/** The next step and its date; an open deal's date in the past reads as overdue. */
+function nextStepRows(deal: DealDetail): SummaryItem[] {
+  const overdue =
+    deal.status === 'open' && deal.next_step_on !== null && deal.next_step_on < configuredToday();
+  return nextStepItems(deal).map((item) =>
+    overdue && item.label === 'Next step on' ? { ...item, value: `${item.value} (overdue)` } : item,
+  );
+}
+
 function summaryItems(db: DatabaseSync, deal: DealDetail): SummaryItem[] {
   const items: SummaryItem[] = [
+    ...nextStepRows(deal),
     { label: 'Team', value: deal.unit_name },
     { label: 'Pipeline', value: deal.pipeline_name },
     { label: 'Stage', value: stagePosition(db, deal), strong: true },
@@ -45,6 +57,7 @@ function summaryItems(db: DatabaseSync, deal: DealDetail): SummaryItem[] {
     { label: 'Weighted amount', value: money(weightedCents(deal)) },
     { label: 'Expected close', value: longDate(deal.expected_close_on) },
   ];
+  items.push(...termItems(deal));
   if (deal.status === 'won') {
     items.push({ label: 'Closed amount', value: money(deal.closed_amount_cents) });
   }

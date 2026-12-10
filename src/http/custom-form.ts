@@ -25,7 +25,8 @@ export async function customCreateInput(
   object: CustomObject,
 ): Promise<{ custom: { fieldId: string; value: string }[] }> {
   const form = await readForm(context);
-  const custom = customFields(context.db, object).map((field) => ({
+  const product = object === 'deal' ? (form.get('product') ?? undefined) : undefined;
+  const custom = customFields(context.db, object, false, product).map((field) => ({
     fieldId: field.id,
     value: postedValue(field, form),
   }));

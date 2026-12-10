@@ -4,13 +4,15 @@ import {
   CUSTOM_OBJECTS,
   OBJECT_TITLES,
   customFields,
+  productNames,
 } from '../../domain/custom-fields.ts';
 import type { CustomField, CustomObject } from '../../domain/custom-fields.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { card, pageHeader, pill } from './layout-widgets.ts';
 import { addDetails } from './record-layout.ts';
-import { checkboxField, postForm, selectField, table, textField } from './widgets.ts';
+import { PRODUCTS } from '../../domain/vocab.ts';
+import { checkboxField, vocabOptions, postForm, selectField, table, textField } from './widgets.ts';
 
 const BASE = '/admin/custom-fields';
 
@@ -34,12 +36,31 @@ function listFlagFields(field?: CustomField): SafeHtml[] {
   ];
 }
 
+/** The product limit of a deal field: a multi-select; nothing chosen means every product. */
+function productFields(object: CustomObject, field?: CustomField): SafeHtml[] {
+  if (object !== 'deal') {
+    return [];
+  }
+  const chosen = field?.products?.split(',') ?? [];
+  return [
+    selectField(
+      'Show for products (none chosen: all)',
+      'products',
+      vocabOptions(PRODUCTS),
+      chosen,
+      undefined,
+      true,
+    ),
+  ];
+}
+
 function editFields(field: CustomField): SafeHtml[] {
   return [
     textField('Label', 'label', field.label, { required: true, max: 60 }),
     textField('Help text', 'helpText', field.help_text ?? '', { max: 300 }),
     checkboxField('Flag as required', 'required', field.required === 1),
     ...listFlagFields(field),
+    ...productFields(field.object, field),
   ];
 }
 
@@ -70,6 +91,7 @@ function fieldRow(field: CustomField): SafeHtml {
     field.required ? pill('Required', 'info') : '',
     field.filterable ? pill('Filter', 'neutral') : '',
     field.show_in_list ? pill('Column', 'neutral') : '',
+    field.products ? pill(`Products: ${productNames(field.products)}`, 'neutral') : '',
     field.archived_at ? pill('Archived', 'neutral') : '',
   ];
   const choices = field.choice_list
@@ -98,6 +120,7 @@ function addForm(object: CustomObject): SafeHtml {
       textField('Help text', 'helpText', '', { max: 300 }),
       checkboxField('Flag as required', 'required', false),
       ...listFlagFields(),
+      ...productFields(object),
     ]),
   });
 }

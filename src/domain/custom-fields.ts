@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { SIGHT_CHECKED } from '../auth/scope.ts';
 import { defineList } from './choices.ts';
 import type { Vocabulary } from './choices.ts';
+import { PRODUCTS, labelOf } from './vocab.ts';
 
 export const CUSTOM_OBJECTS = ['contact', 'company', 'deal', 'loan', 'referral_source'] as const;
 export type CustomObject = (typeof CUSTOM_OBJECTS)[number];
@@ -47,6 +48,7 @@ export type CustomField = {
   help_text: string | null;
   filterable: number;
   show_in_list: number;
+  products: string | null;
   version: number;
 };
 
@@ -64,16 +66,41 @@ export function isCustomObject(value: string): value is CustomObject {
   return (CUSTOM_OBJECTS as readonly string[]).includes(value);
 }
 
-/** Fields of an object in position order; archived ones only on request. */
+/** Whether a field applies to a product; a field with no product list applies to all. */
+export function appliesToProduct(field: Pick<CustomField, 'products'>, product: string): boolean {
+  return field.products === null || field.products.split(',').includes(product);
+}
+
+/**
+ * Fields of an object in position order; archived ones only on request. With a product, fields
+ * that apply to other products only are left out (their values stay stored).
+ */
 export function customFields(
   db: DatabaseSync,
   object: CustomObject,
   includeArchived = false,
+  product?: string,
 ): CustomField[] {
   const filter = includeArchived ? '' : 'AND archived_at IS NULL';
-  return db
+  const rows = db
     .prepare(`SELECT * FROM custom_fields WHERE object = ? ${filter} ORDER BY position, key`)
     .all(object) as CustomField[];
+  return product === undefined ? rows : rows.filter((field) => appliesToProduct(field, product));
+}
+
+/** The product names a field is limited to, as people read them. */
+export function productNames(products: string): string {
+  return products
+    .split(',')
+    .map((key) => labelOf(PRODUCTS, key))
+    .join(', ');
+}
+
+/** The product of a deal, for the pages and forms that hide fields not meant for it. */
+export function dealProduct(db: DatabaseSync, dealId: string): string | undefined {
+  const row = db.prepare(`SELECT ${SIGHT_CHECKED} product FROM deals WHERE id = ?`).get(dealId) as
+    { product: string } | undefined;
+  return row?.product;
 }
 
 export function customFieldById(db: DatabaseSync, id: string): CustomField | undefined {

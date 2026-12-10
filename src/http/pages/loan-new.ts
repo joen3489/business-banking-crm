@@ -7,6 +7,7 @@ import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath, dealPath } from '../paths.ts';
 import { newRecordInputs } from './custom-details.ts';
+import { termItems } from './deal-terms.ts';
 import { loanFormFields, termFields } from './loan-forms.ts';
 import { card, pageHeader } from './layout-widgets.ts';
 import { breadcrumb, money, summaryList } from './record-layout.ts';
@@ -20,6 +21,11 @@ type DealRow = {
   product: string;
   status: string;
   closed_amount_cents: number | null;
+  rate_bps: number | null;
+  term_months: number | null;
+  amortization_months: number | null;
+  purpose: string | null;
+  collateral: string | null;
 };
 
 function findDeal(db: DatabaseSync, actor: Actor, id: string | null): DealRow | undefined {
@@ -28,7 +34,8 @@ function findDeal(db: DatabaseSync, actor: Actor, id: string | null): DealRow | 
   }
   return db
     .prepare(
-      `SELECT d.id, d.name, d.company_id, c.legal_name, d.product, d.status, d.closed_amount_cents
+      `SELECT d.id, d.name, d.company_id, c.legal_name, d.product, d.status, d.closed_amount_cents,
+              d.rate_bps, d.term_months, d.amortization_months, d.purpose, d.collateral
        FROM deals d JOIN companies c ON c.id = d.company_id
        WHERE d.id = ? AND ${visibleSql(sightOf(db, actor), 'deals', 'd')}`,
     )
@@ -41,9 +48,12 @@ function bookForm(db: DatabaseSync, actor: Actor, deal: DealRow): SafeHtml {
     { label: 'Borrower', value: deal.legal_name },
     { label: 'Product', value: labelOf(PRODUCTS, deal.product) },
     { label: 'Original amount', value: money(deal.closed_amount_cents) },
+    ...termItems({ ...deal, property_address: null, next_step: null, next_step_on: null }).filter(
+      (item) => ['Term', 'Amortization', 'Purpose'].includes(item.label),
+    ),
   ]);
   const form = postForm(`/loans/book/${encodeURIComponent(deal.id)}`, 'Book loan', [
-    ...termFields(db, {}, actor.id),
+    ...termFields(db, { rate_bps: deal.rate_bps, collateral: deal.collateral }, actor.id),
     ...newRecordInputs(db, 'loan'),
   ]);
   const links = html`<p>

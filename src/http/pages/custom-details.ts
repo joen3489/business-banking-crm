@@ -1,7 +1,13 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { pickerChoices } from '../../domain/choices.ts';
-import { customFields, customValues, fieldVocabulary } from '../../domain/custom-fields.ts';
+import {
+  customFields,
+  customValues,
+  dealProduct,
+  fieldVocabulary,
+  productNames,
+} from '../../domain/custom-fields.ts';
 import type { CustomField, CustomObject, StoredValue } from '../../domain/custom-fields.ts';
 import { labelOf } from '../../domain/vocab.ts';
 import { formatCents } from '../../money.ts';
@@ -92,7 +98,8 @@ function typedInput(field: CustomField, name: string, label: string, held?: Stor
 
 function inputFor(db: DatabaseSync, field: CustomField, held: StoredValue | undefined) {
   const name = valueFieldName(field);
-  const label = field.required ? `${field.label} (required)` : field.label;
+  const only = field.products ? ` (${productNames(field.products)} only)` : '';
+  const label = `${field.label}${field.required ? ' (required)' : ''}${only}`;
   if (!PICKED_KINDS.includes(field.kind)) {
     return typedInput(field, name, label, held);
   }
@@ -151,7 +158,8 @@ export function customDetailsCard(
   object: CustomObject,
   recordId: string,
 ): SafeHtml {
-  const fields = customFields(db, object);
+  const product = object === 'deal' ? dealProduct(db, recordId) : undefined;
+  const fields = customFields(db, object, false, product);
   if (fields.length === 0) {
     return html``;
   }

@@ -75,6 +75,18 @@ function stageAge(days: number): SafeHtml {
 
 type BoardContext = { today: string; writable: boolean; stages: StageInfo[]; returnPath: string };
 
+function nextStepLine(deal: BoardDeal, today: string): SafeHtml {
+  if (!deal.next_step && !deal.next_step_on) {
+    return html``;
+  }
+  const overdue = deal.next_step_on !== null && deal.next_step_on < today;
+  const when = deal.next_step_on ? html`<span>${longDate(deal.next_step_on)}</span>` : '';
+  return html`<div class="board-card-line">
+    <span>Next: ${deal.next_step ?? 'follow up'}</span> ${when}
+    ${overdue ? pill('Overdue', 'warn') : ''}
+  </div>`;
+}
+
 function card(deal: BoardDeal, context: BoardContext): SafeHtml {
   const days = daysUntil(deal.stage_entered_at.slice(0, 10), context.today);
   const pastClose = deal.expected_close_on !== null && deal.expected_close_on < context.today;
@@ -90,6 +102,7 @@ function card(deal: BoardDeal, context: BoardContext): SafeHtml {
       ${deal.expected_close_on ? html`<span>Close ${longDate(deal.expected_close_on)}</span>` : ''}
       ${pastClose ? pill('Past due', 'warn') : ''}
     </div>
+    ${nextStepLine(deal, context.today)}
     ${context.writable ? moveForm(deal, context.stages, context.returnPath) : ''}
   </article>`;
 }
