@@ -201,6 +201,8 @@ Principles:
 | P9 Self-hosting kit | Hosting checklist for IT that settles the target (internal Linux or Windows VM expected); install guide; nightly backups with a restore drill; health check and log shipping | IT stands up the CRM on an internal VM from the guide alone |
 | P10 Redesign | Two-column record layout, key-facts strip, Today as a work queue, quick log with follow-up, underwriting hand-off checklist, meeting-prep strip, tablet layout | Bankers log a call and set the follow-up in one step |
 
+Landed (December 10, 2026): P0 demo mode, P1 seamless sign-in, P2 choice lists and pipelines, P3 custom fields, P4 prospecting lists, P5 OneDrive files (deal and record folders; the team Library page is still to come), P6 calendar sync, P7 email from the CRM with templates, P8 sequences, P9 self-hosting kit, and the review's record-page, picker, quick-log and polish slices. The rollout plan is in [implementation-plan](implementation-plan.md).
+
 Settled with the owner (December 10, 2026):
 - Documents live in OneDrive; the CRM keeps links only. The rule against storing mail with account or Social Security numbers is unchanged.
 - Microsoft integrations are built against Graph now; permissions are requested in parallel. Demo mode covers showing the product before they are granted.
@@ -215,6 +217,15 @@ Open questions:
 ## Next briefs
 
 Collected from the slices' `NEEDS BRIEF` lines, roughly in priority order:
+
+Phase 2 follow-ups, from the slices' NEEDS BRIEF lines:
+
+- Team Library page for the shared SharePoint library; share-with-borrower OneDrive links; timeline entries for file changes; folder hand-off when a deal changes owner.
+- Sequences: bounce detection, a holiday calendar for business days, out-of-office replies not counting as replies, company-only prospect entries.
+- Custom fields on new-record forms and concept intake, as list filters and columns, and a "missing required fields" report.
+- Restore archived prospect lists; prospecting counts on Today; vendor relationships on companies.
+- Docker image support for Litestream to Azure Blob; a tested Windows and IIS install; a `/healthz` monitor.
+- Dark mode (the tokens are ready).
 
 - Search box in the page header; register `/companies/duplicates` in `directory-routes.ts` and drop the splice in `search-routes.ts`.
 - Staff controls to unlink a logged email from a record and to view a stored message; prune `mail_skip_counts` older than 14 days; show the paused reason in the sync notice.
