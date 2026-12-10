@@ -321,8 +321,13 @@ test('every skip reason is counted and nothing else is kept', async () => {
   run(env.db, BANKER, 'mailExclusion.add', { value: '@Blocked.example' });
   addContact(env.db, 'Pat Four', 'four@blocked.example');
   const tag = 'UNIQUE-SUBJECT';
+  let subjectIndex = 0; // letters, not random ids: a digit run can trip the number filter
   const base = (extra: Record<string, unknown>) =>
-    graphMessage({ ...from('one@acme.example'), subject: `${tag} ${randomUUID()}`, ...extra });
+    graphMessage({
+      ...from('one@acme.example'),
+      subject: `${tag} ${'abcdefghij'[subjectIndex++]}`,
+      ...extra,
+    });
   await sync(env, [
     base({ isDraft: true }),
     base({ '@odata.type': '#microsoft.graph.eventMessageRequest' }),

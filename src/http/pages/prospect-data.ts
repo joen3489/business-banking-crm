@@ -1,0 +1,189 @@
+import type { DatabaseSync } from 'node:sqlite';
+import type { Actor } from '../../auth/actor.ts';
+import { addDays } from '../../domain/key-dates.ts';
+import { contactCutoff, contactDaysFrom, lastContactSql } from '../../domain/last-contact.ts';
+import { isManager } from './directory-widgets.ts';
+
+export type ProspectListSummary = {
+  id: string;
+  name: string;
+  description: string | null;
+  owner_user_id: string;
+  owner_name: string;
+  archived_at: string | null;
+  version: number;
+  total: number;
+};
+
+/** A banker sees their own lists; managers, admins and analysts see every list. */
+export function mayViewLists(actor: Actor): boolean {
+  return actor.role !== 'banker';
+}
+
+export function listsFor(db: DatabaseSync, actor: Actor, archived: boolean): ProspectListSummary[] {
+  const rows = db
+    .prepare(
+      `SELECT l.id, l.name, l.description, l.owner_user_id, u.display_name AS owner_name,
+         l.archived_at, l.version,
+         (SELECT count(*) FROM prospect_entries e WHERE e.list_id = l.id) AS total
+       FROM prospect_lists l JOIN users u ON u.id = l.owner_user_id
+       WHERE (l.archived_at IS NULL OR ?) ORDER BY l.name COLLATE NOCASE, l.id`,
+    )
+    .all(archived ? 1 : 0) as ProspectListSummary[];
+  return rows.filter((row) => mayViewLists(actor) || row.owner_user_id === actor.id);
+}
+
+/** Active lists the actor can add to: their own, or every list for a manager. */
+export function addableLists(db: DatabaseSync, actor: Actor): [string, string][] {
+  const rows = db
+    .prepare(
+      `SELECT l.id, l.name, l.owner_user_id, u.display_name AS owner_name FROM prospect_lists l
+       JOIN users u ON u.id = l.owner_user_id WHERE l.archived_at IS NULL
+       ORDER BY l.name COLLATE NOCASE, l.id`,
+    )
+    .all() as { id: string; name: string; owner_user_id: string; owner_name: string }[];
+  return rows
+    .filter((row) => isManager(actor) || row.owner_user_id === actor.id)
+    .map((row) => [row.id, isManager(actor) ? `${row.name} (${row.owner_name})` : row.name]);
+}
+
+export function statusCounts(db: DatabaseSync): Map<string, Map<string, number>> {
+  const rows = db
+    .prepare('SELECT list_id, status, count(*) AS n FROM prospect_entries GROUP BY list_id, status')
+    .all() as { list_id: string; status: string; n: number }[];
+  const byList = new Map<string, Map<string, number>>();
+  for (const row of rows) {
+    const counts = byList.get(row.list_id) ?? new Map<string, number>();
+    counts.set(row.status, row.n);
+    byList.set(row.list_id, counts);
+  }
+  return byList;
+}
+
+export type EntryFilters = {
+  status: string;
+  days: number;
+  due: string;
+  role: string;
+  type: string;
+  sort: string;
+};
+
+export function entryFilters(params: URLSearchParams): EntryFilters {
+  const get = (name: string) => params.get(name)?.trim() ?? '';
+  const sort = get('sort');
+  return {
+    status: get('status'),
+    days: contactDaysFrom(get('days')),
+    due: ['overdue', 'week'].includes(get('due')) ? get('due') : '',
+    role: get('role'),
+    type: get('type'),
+    sort: ['last', 'follow-up'].includes(sort) ? sort : 'name',
+  };
+}
+
+export type EntryRow = {
+  id: string;
+  list_id: string;
+  contact_id: string | null;
+  company_id: string | null;
+  name: string;
+  roles: string | null;
+  entity_type: string | null;
+  status: string;
+  next_follow_up: string | null;
+  note: string | null;
+  version: number;
+  last_contact: string | null;
+};
+
+const LAST = `CASE WHEN e.contact_id IS NOT NULL THEN ${lastContactSql('contact', 'e.contact_id')}
+  ELSE ${lastContactSql('company', 'e.company_id')} END`;
+
+const ORDER: Record<string, string> = {
+  name: 'name COLLATE NOCASE',
+  last: 'last_contact IS NOT NULL, last_contact',
+  'follow-up': 'next_follow_up IS NULL, next_follow_up',
+};
+
+type Where = { clauses: string[]; params: string[] };
+
+function addFilters(where: Where, filters: EntryFilters, today: string): void {
+  const add = (sql: string, ...params: string[]) => {
+    where.clauses.push(sql);
+    where.params.push(...params);
+  };
+  if (filters.status) {
+    add('e.status = ?', filters.status);
+  }
+  if (filters.days) {
+    add(`(${LAST} IS NULL OR ${LAST} < ?)`, contactCutoff(filters.days, today));
+  }
+  if (filters.due === 'overdue') {
+    add('e.next_follow_up < ?', today);
+  }
+  if (filters.due === 'week') {
+    add('e.next_follow_up BETWEEN ? AND ?', today, addDays(today, 7));
+  }
+  if (filters.role) {
+    add(
+      `EXISTS (SELECT 1 FROM company_contacts r WHERE r.contact_id = e.contact_id
+        AND r.ended_on IS NULL AND r.role = ?)`,
+      filters.role,
+    );
+  }
+  if (filters.type) {
+    add('co.entity_type = ?', filters.type);
+  }
+}
+
+/** The entries of a list with the filters applied; last contact is computed in SQL. */
+export function listEntries(
+  db: DatabaseSync,
+  listId: string,
+  filters: EntryFilters,
+  today: string,
+): EntryRow[] {
+  const where: Where = { clauses: ['e.list_id = ?'], params: [listId] };
+  addFilters(where, filters, today);
+  return db
+    .prepare(
+      `SELECT e.id, e.list_id, e.contact_id, e.company_id, e.status, e.next_follow_up, e.note,
+         e.version, co.entity_type,
+         coalesce(c.display_name, co.legal_name) AS name,
+         (SELECT group_concat(DISTINCT r.role) FROM company_contacts r
+           WHERE r.contact_id = e.contact_id AND r.ended_on IS NULL) AS roles,
+         ${LAST} AS last_contact
+       FROM prospect_entries e LEFT JOIN contacts c ON c.id = e.contact_id
+       LEFT JOIN companies co ON co.id = e.company_id
+       WHERE ${where.clauses.join(' AND ')}
+       ORDER BY ${ORDER[filters.sort] ?? ORDER.name}, name COLLATE NOCASE, e.id`,
+    )
+    .all(...where.params) as EntryRow[];
+}
+
+export type MembershipRow = {
+  entry_id: string;
+  list_id: string;
+  list_name: string;
+  status: string;
+  next_follow_up: string | null;
+};
+
+/** The lists a contact or company is on, for its record page. */
+export function listsOfRecord(
+  db: DatabaseSync,
+  actor: Actor,
+  column: 'contact_id' | 'company_id',
+  id: string,
+): MembershipRow[] {
+  const rows = db
+    .prepare(
+      `SELECT e.id AS entry_id, e.list_id, l.name AS list_name, l.owner_user_id, e.status,
+         e.next_follow_up
+       FROM prospect_entries e JOIN prospect_lists l ON l.id = e.list_id
+       WHERE e.${column} = ? AND l.archived_at IS NULL ORDER BY l.name COLLATE NOCASE`,
+    )
+    .all(id) as (MembershipRow & { owner_user_id: string })[];
+  return rows.filter((row) => mayViewLists(actor) || row.owner_user_id === actor.id);
+}

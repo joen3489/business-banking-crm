@@ -10,6 +10,7 @@ import { configuredToday } from '../dates.ts';
 import { DEMO_DEAL_FOLDERS } from './drive-data.ts';
 import { demoDealFolder } from './drive.ts';
 import { ensureDemoUsers } from './runtime.ts';
+import { seedProspecting } from './seed-prospects.ts';
 import { SEED_COMPANIES, SEED_REFERRAL_SOURCES, demoContactEmail } from './seed-data.ts';
 import type { DemoUserKey } from './seed-data.ts';
 import {
@@ -284,5 +285,6 @@ export function seedDemo(db: DatabaseSync, today: string = configuredToday()): D
   seedFolders(seeder, seed);
   seedLoans(seeder, seed);
   seedWork(seeder, seed);
+  seedProspecting(db, person(seeder, 'priya'), today, seed.companies.slice(14, 19));
   return seed;
 }

@@ -1,0 +1,96 @@
+import { runCommand } from '../commands/index.ts';
+import { AppError } from '../errors.ts';
+import { page, readForm, redirect, runForm } from './forms.ts';
+import type { FieldSpec } from './forms.ts';
+import { listPath, prospectListCsv, prospectListPage } from './pages/prospect-list.ts';
+import { prospectingPage } from './pages/prospect-index.ts';
+import type { Route, RouteContext } from './router.ts';
+
+const RETURN_TO = /^\/(contacts|companies)\/[^/?#\\]+$/;
+
+/** Adds the checked contacts and companies, or the one on a record page, to a list. */
+async function addEntries(context: RouteContext) {
+  const form = await readForm(context);
+  const listId = form.get('listId') ?? '';
+  if (!listId) {
+    throw new AppError(400, 'Choose a list');
+  }
+  runCommand(context.db, context.actor, {
+    command: 'prospectEntry.add',
+    idempotencyKey: form.get('idempotencyKey') ?? '',
+    input: { listId, contactIds: form.getAll('contactId'), companyIds: form.getAll('companyId') },
+  });
+  const back = form.get('returnTo') ?? '';
+  return redirect(RETURN_TO.test(back) ? back : listPath(listId));
+}
+
+/** A POST on one entry of the list in the path; 404 when the entry is on another list. */
+function entryAction(verb: string, command: string, spec: FieldSpec): Route {
+  return {
+    method: 'POST',
+    pattern: `/prospecting/:id/entries/:entry/${verb}`,
+    access: 'writer',
+    handler: async (context) => {
+      const listId = context.params.id ?? '';
+      const found = context.db
+        .prepare('SELECT 1 FROM prospect_entries WHERE id = ? AND list_id = ?')
+        .get(context.params.entry ?? '', listId);
+      if (!found) {
+        throw new AppError(404, 'Not found');
+      }
+      await runForm(context, command, spec, { id: context.params.entry });
+      return redirect(listPath(listId));
+    },
+  };
+}
+
+function listAction(verb: string, command: string, spec: FieldSpec): Route {
+  return {
+    method: 'POST',
+    pattern: `/prospecting/:id/${verb}`,
+    access: 'writer',
+    handler: async (context) => {
+      const id = context.params.id ?? '';
+      await runForm(context, command, spec, { id });
+      return redirect(command.endsWith('archive') ? '/prospecting' : listPath(id));
+    },
+  };
+}
+
+const CREATE_LIST: FieldSpec = { name: 'text', description: 'text', ownerId: 'text' };
+
+export const prospectingRoutes: Route[] = [
+  {
+    method: 'GET',
+    pattern: '/prospecting',
+    handler: (context) => page(prospectingPage(context.db, context.actor, context.url)),
+  },
+  {
+    method: 'POST',
+    pattern: '/prospecting',
+    access: 'writer',
+    handler: async (context) => {
+      const created = await runForm(context, 'prospectList.create', CREATE_LIST);
+      return redirect(listPath(created.id));
+    },
+  },
+  { method: 'POST', pattern: '/prospecting/add', access: 'writer', handler: addEntries },
+  {
+    method: 'GET',
+    pattern: '/prospecting/:id/csv',
+    handler: (context) =>
+      prospectListCsv(context.db, context.actor, context.params.id ?? '', context.url),
+  },
+  {
+    method: 'GET',
+    pattern: '/prospecting/:id',
+    handler: (context) =>
+      page(prospectListPage(context.db, context.actor, context.params.id ?? '', context.url)),
+  },
+  listAction('rename', 'prospectList.rename', { name: 'text', description: 'text' }),
+  listAction('archive', 'prospectList.archive', {}),
+  entryAction('status', 'prospectEntry.setStatus', { status: 'text' }),
+  entryAction('follow-up', 'prospectEntry.setFollowUp', { date: 'text' }),
+  entryAction('note', 'prospectEntry.note', { note: 'text' }),
+  entryAction('remove', 'prospectEntry.remove', {}),
+];

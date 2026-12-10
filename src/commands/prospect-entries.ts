@@ -1,0 +1,168 @@
+import type { DatabaseSync } from 'node:sqlite';
+import { z } from 'zod';
+import { AppError } from '../errors.ts';
+import { PROSPECT_STATUSES, vocabField } from '../domain/vocab.ts';
+import { defineCommand } from './gateway.ts';
+import type { AuditEntry, CommandRegistry, HandlerContext } from './gateway.ts';
+import { syncFollowUpTask } from './prospect-follow-up.ts';
+import type { EntryRow } from './prospect-follow-up.ts';
+import { requireChangeableList } from './prospect-lists.ts';
+import {
+  WRITERS,
+  idField,
+  insertRow,
+  optionalDate,
+  optionalText,
+  outcome,
+  reload,
+  requireRow,
+  updateRow,
+  versionOf,
+} from './shared.ts';
+
+const idList = z
+  .array(idField)
+  .max(500)
+  .nullish()
+  .transform((value) => [...new Set(value ?? [])]);
+
+function requireEntry(db: DatabaseSync, id: string): EntryRow {
+  return requireRow<EntryRow>(db, 'prospect_entries', id, 'Prospect entry');
+}
+
+/** The entry and its list, after checking the actor may change that list. */
+function changeable(context: HandlerContext<{ id: string }>) {
+  const entry = requireEntry(context.db, context.input.id);
+  const list = requireChangeableList(context.db, context.actor, entry.list_id);
+  return { entry, list };
+}
+
+function requireActive(db: DatabaseSync, table: string, id: string, label: string): void {
+  const row = requireRow<{ archived_at: string | null }>(db, table, id, label);
+  if (row.archived_at) {
+    throw new AppError(409, `That ${label.toLowerCase()} is archived`);
+  }
+}
+
+function isOnList(db: DatabaseSync, listId: string, column: string, id: string): boolean {
+  return Boolean(
+    db
+      .prepare(`SELECT 1 FROM prospect_entries WHERE list_id = ? AND ${column} = ?`)
+      .get(listId, id),
+  );
+}
+
+type Target = { column: 'contact_id' | 'company_id'; id: string };
+
+const add = defineCommand({
+  schema: z.strictObject({ listId: idField, contactIds: idList, companyIds: idList }),
+  roles: WRITERS,
+  handler: ({ db, actor, input, now }) => {
+    const list = requireChangeableList(db, actor, input.listId);
+    const wanted: Target[] = [
+      ...input.contactIds.map((id) => ({ column: 'contact_id' as const, id })),
+      ...input.companyIds.map((id) => ({ column: 'company_id' as const, id })),
+    ];
+    if (wanted.length === 0) {
+      throw new AppError(400, 'Choose at least one contact or company');
+    }
+    for (const target of wanted) {
+      const contact = target.column === 'contact_id';
+      requireActive(
+        db,
+        contact ? 'contacts' : 'companies',
+        target.id,
+        contact ? 'Contact' : 'Company',
+      );
+    }
+    const fresh = wanted.filter((target) => !isOnList(db, list.id, target.column, target.id));
+    if (fresh.length === 0) {
+      throw new AppError(409, 'Already on this list');
+    }
+    const ids = fresh.map((target) =>
+      insertRow(db, 'prospect_entries', now, {
+        list_id: list.id,
+        [target.column]: target.id,
+        added_by: actor.id,
+      }),
+    );
+    const entries = ids.map((id) => requireEntry(db, id));
+    const [first, ...rest] = entries as [EntryRow, ...EntryRow[]];
+    const related: AuditEntry[] = rest.map((entry) => ({
+      recordType: 'prospect_entry',
+      recordId: entry.id,
+      before: null,
+      after: entry,
+    }));
+    const skipped = wanted.length - fresh.length;
+    const done = outcome('prospect_entry', first.id, null, first);
+    return {
+      ...done,
+      related,
+      result: { id: first.id, version: 1, ids, added: ids.length, skipped },
+    };
+  },
+});
+
+const setStatus = defineCommand({
+  schema: z.strictObject({ id: idField, status: vocabField(PROSPECT_STATUSES) }),
+  roles: WRITERS,
+  currentVersion: versionOf('prospect_entries'),
+  handler: (context) => {
+    const { entry } = changeable(context);
+    updateRow(context.db, 'prospect_entries', entry.id, context.now, {
+      status: context.input.status,
+    });
+    return reload(context.db, 'prospect_entries', 'prospect_entry', entry.id, entry);
+  },
+});
+
+const setFollowUp = defineCommand({
+  schema: z.strictObject({ id: idField, date: optionalDate }),
+  roles: WRITERS,
+  currentVersion: versionOf('prospect_entries'),
+  handler: (context) => {
+    const { db, input, now } = context;
+    const { entry, list } = changeable(context);
+    const synced = syncFollowUpTask(context, list, entry, input.date);
+    updateRow(db, 'prospect_entries', entry.id, now, {
+      next_follow_up: input.date,
+      follow_up_task_id: synced.taskId,
+    });
+    const done = reload(db, 'prospect_entries', 'prospect_entry', entry.id, entry);
+    return { ...done, related: synced.entries };
+  },
+});
+
+const note = defineCommand({
+  schema: z.strictObject({ id: idField, note: optionalText(2000) }),
+  roles: WRITERS,
+  currentVersion: versionOf('prospect_entries'),
+  handler: (context) => {
+    const { entry } = changeable(context);
+    updateRow(context.db, 'prospect_entries', entry.id, context.now, { note: context.input.note });
+    return reload(context.db, 'prospect_entries', 'prospect_entry', entry.id, entry);
+  },
+});
+
+const remove = defineCommand({
+  schema: z.strictObject({ id: idField }),
+  roles: WRITERS,
+  currentVersion: versionOf('prospect_entries'),
+  handler: (context) => {
+    const { db } = context;
+    const { entry, list } = changeable(context);
+    const synced = syncFollowUpTask(context, list, entry, null);
+    db.prepare('DELETE FROM prospect_entries WHERE id = ?').run(entry.id);
+    const done = outcome('prospect_entry', entry.id, entry, null);
+    return { ...done, related: synced.entries };
+  },
+});
+
+export const prospectEntryCommands: CommandRegistry = {
+  'prospectEntry.add': add,
+  'prospectEntry.setStatus': setStatus,
+  'prospectEntry.setFollowUp': setFollowUp,
+  'prospectEntry.note': note,
+  'prospectEntry.remove': remove,
+};

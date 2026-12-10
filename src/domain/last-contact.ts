@@ -1,0 +1,58 @@
+import { configuredDateOf } from '../dates.ts';
+import { localInputToUtc } from './time-zone.ts';
+import { addDays } from './key-dates.ts';
+
+/** The "not contacted in N days" choices every list offers. */
+export const CONTACT_DAY_CHOICES = [7, 14, 30, 60, 90] as const;
+
+export type RecordKind = 'contact' | 'company';
+
+/** A call, a meeting or an email counts as contact; a note does not. */
+const CONTACT_KINDS = "('email', 'call', 'meeting')";
+
+/**
+ * SQL for the time of the latest visible call, meeting or email linked to the record whose id is
+ * `idColumn` (for example `t.id`). It is null when there is none.
+ */
+export function lastContactSql(kind: RecordKind, idColumn: string): string {
+  const link = kind === 'contact' ? 'contact_id' : 'company_id';
+  return `(SELECT max(a.occurred_at) FROM activity_links l JOIN activities a ON a.id = l.activity_id
+    WHERE l.${link} = ${idColumn} AND a.hidden_at IS NULL AND a.kind IN ${CONTACT_KINDS})`;
+}
+
+/** The number of days from `last` to `today` in the configured time zone; null when never contacted. */
+export function daysSinceContact(last: string | null, today: string): number | null {
+  if (!last) {
+    return null;
+  }
+  const from = Date.parse(`${configuredDateOf(last)}T00:00:00Z`);
+  return Math.round((Date.parse(`${today}T00:00:00Z`) - from) / 86_400_000);
+}
+
+/** Reads the filter value: one of the offered day counts, or 0 for no filter. */
+export function contactDaysFrom(raw: string | null | undefined): number {
+  const days = Number(raw);
+  return (CONTACT_DAY_CHOICES as readonly number[]).includes(days) ? days : 0;
+}
+
+/**
+ * The instant before which a last contact counts as "N or more days ago" on `today`: the start of
+ * the local day after that date, so stored UTC times compare directly without a zone conversion.
+ */
+export function contactCutoff(days: number, today: string): string {
+  return localInputToUtc(`${addDays(today, 1 - days)}T00:00`);
+}
+
+/** The WHERE clause for "not contacted in N days": never contacted, or contacted N or more days ago. */
+export function notContactedClause(
+  kind: RecordKind,
+  idColumn: string,
+  days: number,
+  today: string,
+): { sql: string; params: string[] } | null {
+  if (days <= 0) {
+    return null;
+  }
+  const last = lastContactSql(kind, idColumn);
+  return { sql: `(${last} IS NULL OR ${last} < ?)`, params: [contactCutoff(days, today)] };
+}

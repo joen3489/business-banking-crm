@@ -7,6 +7,7 @@ import { contactDealsPanel, dealContactsPanel } from './deal-contacts.ts';
 import { companyDealsPanel } from './deal-panels.ts';
 import { companyMembershipPanel, contactMembershipPanel } from './membership-panel.ts';
 import { keyDatesSection } from './key-dates.ts';
+import { companyProspectPanel, contactProspectPanel } from './prospect-panel.ts';
 import { companyReferralPanel, dealReferralPanel } from './referral-panels.ts';
 import { dealsAttentionSection, teamPipelineSection } from './today-deals.ts';
 import {
@@ -48,6 +49,7 @@ export const companyPanels: RecordPanel[] = [
   companyLoansPanel,
   companyReferralPanel,
   companyTasksPanel,
+  companyProspectPanel,
   companyChangesPanel,
 ];
 export const contactPanels: RecordPanel[] = [
@@ -57,6 +59,7 @@ export const contactPanels: RecordPanel[] = [
   filesPanel,
   contactLoansPanel,
   contactTasksPanel,
+  contactProspectPanel,
   contactChangesPanel,
 ];
 export const dealPanels: RecordPanel[] = [

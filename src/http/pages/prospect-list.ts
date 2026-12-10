@@ -1,0 +1,190 @@
+import type { DatabaseSync } from 'node:sqlite';
+import type { Actor } from '../../auth/actor.ts';
+import { mayChangeList, requireProspectList } from '../../commands/prospect-lists.ts';
+import type { ProspectListRow } from '../../commands/prospect-lists.ts';
+import { configuredDateOf, configuredToday } from '../../dates.ts';
+import { CONTACT_DAY_CHOICES, daysSinceContact } from '../../domain/last-contact.ts';
+import { COMPANY_ROLES, ENTITY_TYPES, PROSPECT_STATUSES, labelOf } from '../../domain/vocab.ts';
+import { AppError } from '../../errors.ts';
+import { html, layout } from '../html.ts';
+import type { SafeHtml } from '../html.ts';
+import { companyPath, contactPath } from '../paths.ts';
+import { card, csvButton, listCard, pageHeader, pill } from './layout-widgets.ts';
+import { entryFilters, listEntries, mayViewLists } from './prospect-data.ts';
+import type { EntryFilters, EntryRow } from './prospect-data.ts';
+import { prospectActions } from './prospect-actions.ts';
+import { csvQuery, pageOf, pager } from './paging.ts';
+import { addDetails, longDate, recordIdentity } from './record-layout.ts';
+import {
+  csvResult,
+  filterActions,
+  postForm,
+  selectField,
+  table,
+  textAreaField,
+  textField,
+  vocabOptions,
+} from './widgets.ts';
+import type { Option } from './widgets.ts';
+
+const DUE: Option[] = [
+  ['overdue', 'Overdue'],
+  ['week', 'Due in the next 7 days'],
+];
+const SORTS: Option[] = [
+  ['name', 'Name'],
+  ['last', 'Last contacted (longest ago first)'],
+  ['follow-up', 'Next follow-up'],
+];
+
+export function listPath(id: string, suffix = ''): string {
+  return `/prospecting/${encodeURIComponent(id)}${suffix}`;
+}
+
+/** The list a request names, refused to a banker who does not own it. */
+export function viewableList(db: DatabaseSync, actor: Actor, id: string): ProspectListRow {
+  const list = requireProspectList(db, id);
+  if (!mayViewLists(actor) && list.owner_user_id !== actor.id) {
+    throw new AppError(403, 'This list belongs to another banker');
+  }
+  return list;
+}
+
+function filterForm(filters: EntryFilters): SafeHtml {
+  const days: Option[] = CONTACT_DAY_CHOICES.map((n) => [String(n), `${n} days`]);
+  return html`<form class="filters" method="get">
+    ${selectField('Status', 'status', vocabOptions(PROSPECT_STATUSES), filters.status, 'Any')}
+    ${selectField('Not contacted in', 'days', days, String(filters.days || ''), 'Any')}
+    ${selectField('Follow-up', 'due', DUE, filters.due, 'Any')}
+    ${selectField('Contact role', 'role', vocabOptions(COMPANY_ROLES), filters.role, 'Any')}
+    ${selectField('Company type', 'type', vocabOptions(ENTITY_TYPES), filters.type, 'Any')}
+    ${selectField('Sort by', 'sort', SORTS, filters.sort)} ${filterActions()}
+  </form>`;
+}
+
+function typeCell(entry: EntryRow): SafeHtml {
+  if (entry.contact_id) {
+    const roles = (entry.roles ?? '')
+      .split(',')
+      .filter(Boolean)
+      .map((role) => labelOf(COMPANY_ROLES, role))
+      .join(', ');
+    return html`Contact ${roles ? html`<span class="sub">${roles}</span>` : ''}`;
+  }
+  return html`Company
+  ${entry.entity_type ? html`<span class="sub">${labelOf(ENTITY_TYPES, entry.entity_type)}</span>` : ''}`;
+}
+
+function followUpCell(entry: EntryRow, today: string): SafeHtml {
+  if (!entry.next_follow_up) {
+    return html``;
+  }
+  const overdue = entry.next_follow_up < today ? pill('Overdue', 'bad') : '';
+  return html`${longDate(entry.next_follow_up)} ${overdue}`;
+}
+
+function lastCell(entry: EntryRow): SafeHtml {
+  return entry.last_contact ? html`${longDate(configuredDateOf(entry.last_contact))}` : html`Never`;
+}
+
+function dealLink(entry: EntryRow): SafeHtml {
+  if (entry.status !== 'converted' || !entry.company_id) {
+    return html``;
+  }
+  return html`<a
+    class="button small"
+    href="/deals/new?companyId=${encodeURIComponent(entry.company_id)}"
+    >Create a deal</a
+  >`;
+}
+
+function statusCell(list: ProspectListRow, entry: EntryRow, writable: boolean): SafeHtml {
+  if (!writable) {
+    return html`${labelOf(PROSPECT_STATUSES, entry.status)}`;
+  }
+  const action = listPath(list.id, `/entries/${encodeURIComponent(entry.id)}/status`);
+  const field = selectField(
+    'Status',
+    'status',
+    vocabOptions(PROSPECT_STATUSES, entry.status),
+    entry.status,
+  );
+  return html`${postForm(action, 'Save', [field], entry.version, { small: true })}${dealLink(entry)}`;
+}
+
+function entryRow(list: ProspectListRow, entry: EntryRow, writable: boolean, today: string) {
+  const path = entry.contact_id ? contactPath(entry.contact_id) : companyPath(entry.company_id!);
+  const days = daysSinceContact(entry.last_contact, today);
+  return html`<tr>
+    <td>${recordIdentity(path, entry.name)}</td>
+    <td>${typeCell(entry)}</td>
+    <td>${statusCell(list, entry, writable)}</td>
+    <td>${followUpCell(entry, today)}</td>
+    <td>${lastCell(entry)}</td>
+    <td>${days ?? ''}</td>
+    <td>${entry.note ?? ''}</td>
+    ${writable ? html`<td>${prospectActions(list, entry)}</td>` : ''}
+  </tr>`;
+}
+
+const HEADERS = ['Name', 'Type', 'Status', 'Next follow-up', 'Last contacted', 'Days', 'Note'];
+
+function manageCard(list: ProspectListRow): SafeHtml {
+  const rename = addDetails({
+    id: 'rename-list',
+    summary: 'Rename or describe',
+    formAction: listPath(list.id, '/rename'),
+    body: html`${postForm(
+      listPath(list.id, '/rename'),
+      'Save',
+      [
+        textField('Name', 'name', list.name, { required: true, max: 120 }),
+        textAreaField('Description', 'description', list.description ?? '', 1000),
+      ],
+      list.version,
+    )}`,
+  });
+  return card(
+    'This list',
+    html`${rename}${postForm(listPath(list.id, '/archive'), 'Archive', [], list.version)}`,
+  );
+}
+
+export function prospectListPage(db: DatabaseSync, actor: Actor, id: string, url: URL): SafeHtml {
+  const list = viewableList(db, actor, id);
+  const today = configuredToday();
+  const filters = entryFilters(url.searchParams);
+  const writable = mayChangeList(actor, list) && !list.archived_at;
+  const slice = pageOf(listEntries(db, list.id, filters, today), url.searchParams);
+  const rows = slice.rows.map((entry) => entryRow(list, entry, writable, today));
+  const headers = writable ? [...HEADERS, ''] : HEADERS;
+  const csv = csvButton(`${listPath(list.id, '/csv')}${csvQuery(url.searchParams)}`);
+  const owner = db.prepare('SELECT display_name FROM users WHERE id = ?').get(list.owner_user_id);
+  const subtitle = `${(owner as { display_name: string }).display_name}${list.description ? `. ${list.description}` : ''}`;
+  const archivedPill = list.archived_at ? pill('Archived', 'warn') : undefined;
+  return layout(
+    list.name,
+    html`${pageHeader(list.name, subtitle, [csv], archivedPill)}
+    ${listCard(
+      html`${table(headers, rows, 'No entries match.')}${pager(slice, url.searchParams)}`,
+      filterForm(filters),
+    )}
+    ${writable ? manageCard(list) : ''}`,
+  );
+}
+
+export function prospectListCsv(db: DatabaseSync, actor: Actor, id: string, url: URL) {
+  const list = viewableList(db, actor, id);
+  const today = configuredToday();
+  const rows = listEntries(db, list.id, entryFilters(url.searchParams), today).map((entry) => [
+    entry.name,
+    entry.contact_id ? 'Contact' : 'Company',
+    labelOf(PROSPECT_STATUSES, entry.status),
+    entry.next_follow_up,
+    entry.last_contact ? configuredDateOf(entry.last_contact) : null,
+    daysSinceContact(entry.last_contact, today),
+    entry.note,
+  ]);
+  const header = ['Name', 'Type', 'Status', 'Next follow-up', 'Last contacted', 'Days', 'Note'];
+  return csvResult(`${list.name}.csv`, [header, ...rows]);
+}

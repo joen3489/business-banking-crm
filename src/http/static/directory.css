@@ -85,3 +85,31 @@
 .file-picks {
   padding-left: var(--space-4);
 }
+
+/* Prospecting lists: counts by status, the bulk-add bar and its checkbox column. */
+.status-count {
+  display: inline-block;
+  margin-right: var(--space-3);
+  color: var(--muted);
+}
+
+.status-count strong {
+  color: inherit;
+  font-weight: 600;
+}
+
+.bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-4);
+}
+
+.bulk-hint {
+  padding: var(--space-2) var(--space-4);
+}
+
+td.pick {
+  width: 2rem;
+}

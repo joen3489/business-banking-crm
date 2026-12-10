@@ -28,3 +28,4 @@ The credit union's internal CRM for business banking: companies, contacts and th
 - [reports](docs/reports.md): the built-in reports, saved reports and the report builder.
 - [demo](docs/demo.md): demo mode, `npm run demo`, the sample users and the demo Microsoft provider.
 - [configuration](docs/configuration.md): admin-managed choice lists, custom fields and pipelines.
+- [prospecting](docs/prospecting.md): prospect lists, follow-up tasks, last contacted and the not-contacted filter.

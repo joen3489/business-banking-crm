@@ -156,6 +156,17 @@ export const DEAL_FOLDER_SUBFOLDERS: Vocabulary = defineList('deal_folder_subfol
   ['correspondence', 'Correspondence'],
 ]);
 
+/** Where a prospect stands. Not now and Converted are named by the code (locked). */
+export const PROSPECT_STATUSES: Vocabulary = defineList('prospect_status', [
+  ['new', 'New'],
+  ['researching', 'Researching'],
+  ['contacted', 'Contacted'],
+  ['responded', 'Responded'],
+  ['meeting_set', 'Meeting set'],
+  ['not_now', 'Not now'],
+  ['converted', 'Converted'],
+]);
+
 /** The lists admins manage, in the order the Choice lists page shows them. */
 export const CHOICE_LISTS: readonly { name: string; title: string; vocabulary: Vocabulary }[] = [
   { name: 'entity_type', title: 'Company types', vocabulary: ENTITY_TYPES },
@@ -172,4 +183,5 @@ export const CHOICE_LISTS: readonly { name: string; title: string; vocabulary: V
     title: 'Deal folder subfolders',
     vocabulary: DEAL_FOLDER_SUBFOLDERS,
   },
+  { name: 'prospect_status', title: 'Prospect statuses', vocabulary: PROSPECT_STATUSES },
 ];

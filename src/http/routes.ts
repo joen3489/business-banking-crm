@@ -21,6 +21,7 @@ import { reportRoutes } from './report-routes.ts';
 import { importRoutes } from './import-routes.ts';
 import { authRoutes } from './auth-routes.ts';
 import { filesRoutes } from './files-routes.ts';
+import { prospectingRoutes } from './prospecting-routes.ts';
 import type { Route, RouteContext, RouteResult } from './router.ts';
 import { hashedStylesheet, isStylesheetFile, plainStylesheet } from './static-assets.ts';
 
@@ -106,6 +107,7 @@ export const routes: Route[] = [
   ...conceptRoutes,
   ...reportRoutes,
   ...importRoutes,
+  ...prospectingRoutes,
   ...authRoutes,
   ...filesRoutes,
 ];

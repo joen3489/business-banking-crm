@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import type { Vocabulary } from '../../domain/vocab.ts';
+import { CONTACT_DAY_CHOICES } from '../../domain/last-contact.ts';
 import { labelOf } from '../../domain/vocab.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
@@ -112,4 +113,10 @@ export function archiveForm(
 export function createAnywayField(action: string): SafeHtml[] {
   const refused = submittedForm(action)?.message.includes(CREATE_ANYWAY);
   return refused ? [checkboxField('Create anyway', 'confirmDuplicate', false)] : [];
+}
+
+/** "Not contacted in N days", shared by the contacts and companies lists. */
+export function notContactedFilter(filters: ListFilters): SafeHtml {
+  const days: Option[] = CONTACT_DAY_CHOICES.map((count) => [String(count), `${count} days`]);
+  return selectField('Not contacted in', 'days', days, String(filters.days || ''), 'Any');
 }

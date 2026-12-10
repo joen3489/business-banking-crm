@@ -1,6 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { likePattern, ownerFilter } from './filters.ts';
 import type { Actor } from '../../auth/actor.ts';
+import { configuredToday } from '../../dates.ts';
+import { contactDaysFrom, notContactedClause } from '../../domain/last-contact.ts';
+import type { RecordKind } from '../../domain/last-contact.ts';
 import { normalizeName } from '../../domain/normalize.ts';
 
 export type CompanyListRow = {
@@ -33,6 +36,8 @@ export type ListFilters = {
   owner: string;
   lifecycle: string;
   branch: string;
+  /** Not contacted in this many days; 0 for no filter. */
+  days: number;
   archived: boolean;
 };
 
@@ -43,6 +48,7 @@ export function readFilters(url: URL): ListFilters {
     owner: get('owner'),
     lifecycle: get('lifecycle'),
     branch: get('branch'),
+    days: contactDaysFrom(get('days')),
     archived: get('archived') === '1',
   };
 }
@@ -57,12 +63,17 @@ function ownerClause(where: Where, owner: string, actor: Actor): void {
   }
 }
 
-function sharedClauses(filters: ListFilters, actor: Actor): Where {
+function sharedClauses(filters: ListFilters, actor: Actor, kind: RecordKind): Where {
   const where: Where = { clauses: [], params: [] };
   if (!filters.archived) {
     where.clauses.push('t.archived_at IS NULL');
   }
   ownerClause(where, filters.owner, actor);
+  const contacted = notContactedClause(kind, 't.id', filters.days, configuredToday());
+  if (contacted) {
+    where.clauses.push(contacted.sql);
+    where.params.push(...contacted.params);
+  }
   return where;
 }
 
@@ -71,7 +82,7 @@ export function listCompanies(
   actor: Actor,
   filters: ListFilters,
 ): CompanyListRow[] {
-  const where = sharedClauses(filters, actor);
+  const where = sharedClauses(filters, actor, 'company');
   if (filters.q) {
     where.clauses.push(
       `(t.name_normalized LIKE ? ESCAPE '\\' OR lower(t.dba_name) LIKE ? ESCAPE '\\'
@@ -108,7 +119,7 @@ export function listContacts(
   actor: Actor,
   filters: ListFilters,
 ): ContactListRow[] {
-  const where = sharedClauses(filters, actor);
+  const where = sharedClauses(filters, actor, 'contact');
   if (filters.q) {
     where.clauses.push(
       `(t.name_normalized LIKE ? ESCAPE '\\' OR EXISTS (SELECT 1 FROM contact_methods m

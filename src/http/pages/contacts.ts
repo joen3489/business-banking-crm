@@ -10,6 +10,7 @@ import { companyPath, contactPath } from '../paths.ts';
 import { customDetailsCard } from './custom-details.ts';
 import { contactPanels } from './panels.ts';
 import type { PanelExtras } from './panels.ts';
+import { bulkAddForm, bulkEnabled, pickBox } from './prospect-panel.ts';
 import { pageOf, pager } from './paging.ts';
 import { card, csvButton, listCard, pageHeader, pill } from './layout-widgets.ts';
 import {
@@ -45,6 +46,7 @@ import {
   filterForm,
   filterQuery,
   lifecyclePill,
+  notContactedFilter,
   ownerForm,
 } from './directory-widgets.ts';
 
@@ -86,9 +88,10 @@ function contactFields(contact?: ContactRow): SafeHtml[] {
   ];
 }
 
-function contactRow(contact: ContactListRow): SafeHtml {
+function contactRow(contact: ContactListRow, pick: boolean): SafeHtml {
   const archived = contact.archived_at ? pill('Archived', 'warn') : '';
   return html`<tr>
+    ${pick ? pickBox('contactId', contact.id, contact.display_name) : ''}
     <td>
       ${recordIdentity(contactPath(contact.id), contact.display_name, contact.title ?? '')}
       ${archived}
@@ -103,7 +106,9 @@ function contactRow(contact: ContactListRow): SafeHtml {
 export function contactsPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtml {
   const filters = readFilters(url);
   const slice = pageOf(listContacts(db, actor, filters), url.searchParams);
-  const rows = slice.rows.map(contactRow);
+  const pick = bulkEnabled(db, actor);
+  const rows = slice.rows.map((contact) => contactRow(contact, pick));
+  const headers = ['Contact', 'Company', 'Email', 'Phone', 'Owner'];
   const add = canWrite(actor)
     ? html`<a class="button primary" href="/contacts/new">New contact</a>`
     : html``;
@@ -111,8 +116,8 @@ export function contactsPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtml
     'Contacts',
     html`${pageHeader('Contacts', undefined, [csvButton(`/contacts.csv?${filterQuery(filters)}`), add])}
     ${listCard(
-      html`${table(['Contact', 'Company', 'Email', 'Phone', 'Owner'], rows, 'No contacts match.')}${pager(slice, url.searchParams)}`,
-      filterForm(db, filters, []),
+      html`${bulkAddForm(db, actor, table(pick ? ['', ...headers] : headers, rows, 'No contacts match.'))}${pager(slice, url.searchParams)}`,
+      filterForm(db, filters, [notContactedFilter(filters)]),
     )}`,
   );
 }

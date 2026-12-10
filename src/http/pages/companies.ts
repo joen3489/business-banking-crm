@@ -10,6 +10,7 @@ import { companyPath, contactPath } from '../paths.ts';
 import { customDetailsCard } from './custom-details.ts';
 import { companyPanels } from './panels.ts';
 import type { PanelExtras } from './panels.ts';
+import { bulkAddForm, bulkEnabled, pickBox } from './prospect-panel.ts';
 import { card, csvButton, listCard, pageHeader, pill } from './layout-widgets.ts';
 import {
   addDetails,
@@ -44,6 +45,7 @@ import {
   filterForm,
   filterQuery,
   lifecycleFilter,
+  notContactedFilter,
   lifecyclePill,
   ownerForm,
 } from './directory-widgets.ts';
@@ -127,9 +129,10 @@ function companyFields(db: DatabaseSync, existing?: CompanyRow): SafeHtml[] {
   ];
 }
 
-function companyRow(company: CompanyListRow): SafeHtml {
+function companyRow(company: CompanyListRow, pick: boolean): SafeHtml {
   const archived = company.archived_at ? pill('Archived', 'warn') : '';
   return html`<tr>
+    ${pick ? pickBox('companyId', company.id, company.legal_name) : ''}
     <td>
       ${recordIdentity(companyPath(company.id), company.legal_name, company.dba_name ?? '')}
       ${archived}
@@ -145,7 +148,9 @@ export function companiesPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtm
   const filters = readFilters(url);
   const branch = selectField('Branch', 'branch', branchOptions(db), filters.branch, 'Any');
   const slice = pageOf(listCompanies(db, actor, filters), url.searchParams);
-  const rows = slice.rows.map(companyRow);
+  const pick = bulkEnabled(db, actor);
+  const rows = slice.rows.map((company) => companyRow(company, pick));
+  const headers = ['Company', 'Lifecycle', 'Owner', 'Branch', 'City'];
   const add = canWrite(actor)
     ? html`<a class="button primary" href="/companies/new">New company</a>`
     : html``;
@@ -153,8 +158,8 @@ export function companiesPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtm
     'Companies',
     html`${pageHeader('Companies', undefined, [csvButton(`/companies.csv?${filterQuery(filters)}`), add])}
     ${listCard(
-      html`${table(['Company', 'Lifecycle', 'Owner', 'Branch', 'City'], rows, 'No companies match.')}${pager(slice, url.searchParams)}`,
-      filterForm(db, filters, [lifecycleFilter(filters), branch]),
+      html`${bulkAddForm(db, actor, table(pick ? ['', ...headers] : headers, rows, 'No companies match.'))}${pager(slice, url.searchParams)}`,
+      filterForm(db, filters, [lifecycleFilter(filters), branch, notContactedFilter(filters)]),
     )}`,
   );
 }
