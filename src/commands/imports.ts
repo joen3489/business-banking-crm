@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { SIGHT_CHECKED } from '../auth/scope.ts';
 import { z } from 'zod';
 import { AppError } from '../errors.ts';
 import { KINDS } from '../import/mappings.ts';
@@ -122,7 +123,7 @@ const STEPS: Record<Kind, (data: Data, run: Run) => string> = {
 function linkSource(db: DatabaseSync, kind: Kind, sourceRecordId: string, id: string): void {
   const table = TABLES[kind];
   const extra = kind === 'deals' ? ", origin = 'import'" : '';
-  db.prepare(`UPDATE ${table} SET source_record_id = ?${extra} WHERE id = ?`).run(
+  db.prepare(`UPDATE ${table} ${SIGHT_CHECKED} SET source_record_id = ?${extra} WHERE id = ?`).run(
     sourceRecordId,
     id,
   );

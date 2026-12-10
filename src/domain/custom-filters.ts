@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { SIGHT_CHECKED } from '../auth/scope.ts';
 import { AppError } from '../errors.ts';
 import { parseDollars } from '../money.ts';
 import { customFieldById, customFields } from './custom-fields.ts';
@@ -114,7 +115,7 @@ export function matchingRecordIds(db: DatabaseSync, filters: CustomFilter[]): Se
       continue;
     }
     const rows = db
-      .prepare(`SELECT record_id FROM custom_values WHERE field_id = ? AND ${sql}`)
+      .prepare(`SELECT ${SIGHT_CHECKED} record_id FROM custom_values WHERE field_id = ? AND ${sql}`)
       .all(filter.field.id, ...params) as { record_id: string }[];
     const these = new Set(rows.map((row) => row.record_id));
     ids = ids ? new Set([...ids].filter((id) => these.has(id))) : these;

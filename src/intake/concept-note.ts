@@ -1,4 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { visibleSql } from '../auth/scope.ts';
+import { SYSTEM_SIGHT } from '../auth/sight.ts';
 import type { Actor } from '../auth/actor.ts';
 import { insertActivity, linkAudit } from '../commands/activity-store.ts';
 import type { AuditEntry } from '../commands/gateway.ts';
@@ -40,7 +42,10 @@ export function writeNote(
   extra: string[],
 ): AuditEntry[] {
   const existing = db
-    .prepare('SELECT id FROM activities WHERE concept_deal_id = ?')
+    .prepare(
+      `SELECT a.id FROM activities a
+       WHERE a.concept_deal_id = ? AND ${visibleSql(SYSTEM_SIGHT, 'activities', 'a')}`,
+    )
     .get(targets.dealId) as { id: string } | undefined;
   const body = noteBody(input, extra);
   if (existing) {

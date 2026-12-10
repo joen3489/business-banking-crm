@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { findRow } from './shared.ts';
 import { z } from 'zod';
 import { normalizeEmail, normalizePhone } from '../domain/normalize.ts';
 import { idField } from './shared.ts';
@@ -31,7 +32,7 @@ export type ExtrasRun = (
 ) => { id: string; version: number };
 
 function versionNow(db: DatabaseSync, table: string, id: string): number {
-  const row = db.prepare(`SELECT version FROM ${table} WHERE id = ?`).get(id) as {
+  const row = findRow(db, table, id) as {
     version: number;
   };
   return row.version;

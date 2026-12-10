@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { findRow } from '../commands/shared.ts';
 import { CellError, MAPPINGS, mapRow } from './mappings.ts';
 import type { Kind } from './mappings.ts';
 import { resolveRow } from './resolve.ts';
@@ -103,8 +104,7 @@ export function planUpdate(
   const oldValues = mapRow(MAPPINGS[kind], JSON.parse(previous.payload)).values;
   const oldData = resolveRow(context, kind, key, oldValues).data;
   const current = table
-    ? (context.db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(previous.record_id) as
-        Record<string, unknown> | undefined)
+    ? (findRow(context.db, table, previous.record_id) as Record<string, unknown> | undefined)
     : undefined;
   const plan: UpdatePlan = {
     recordId: previous.record_id,

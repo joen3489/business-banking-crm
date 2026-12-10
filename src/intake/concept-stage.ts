@@ -1,4 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { SIGHT_CHECKED, visibleSql } from '../auth/scope.ts';
+import { SYSTEM_SIGHT } from '../auth/sight.ts';
 import type { Actor } from '../auth/actor.ts';
 import { configuredToday } from '../dates.ts';
 import { recordDealEvent } from '../commands/deal-support.ts';
@@ -73,7 +75,9 @@ export function onConceptStage(db: DatabaseSync, deal: DealRow): boolean {
 export function movedByPerson(db: DatabaseSync, dealId: string): boolean {
   const row = db
     .prepare(
-      `SELECT 1 FROM deal_events WHERE deal_id = ? AND human = 1 AND kind IN ('stage', 'reopened')`,
+      `SELECT 1 FROM deal_events e
+       WHERE e.deal_id = ? AND e.human = 1 AND e.kind IN ('stage', 'reopened')
+         AND ${visibleSql(SYSTEM_SIGHT, 'deal_events', 'e')}`,
     )
     .get(dealId);
   return row !== undefined;
@@ -125,7 +129,7 @@ export function openDeadTask(
   const id = crypto.randomUUID();
   const inserted = db
     .prepare(
-      `INSERT OR IGNORE INTO tasks
+      `INSERT OR IGNORE INTO tasks ${SIGHT_CHECKED}
          (id, title, type, owner_id, due_on, company_id, deal_id, system_key, created_by,
           version, created_at, updated_at)
        VALUES (?, ?, 'follow_up', ?, ?, ?, ?, ?, ?, 1, ?, ?)`,

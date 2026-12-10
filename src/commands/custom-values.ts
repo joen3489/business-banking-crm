@@ -1,4 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { SIGHT_CHECKED, ambientSight, visibleSql } from '../auth/scope.ts';
+import { SYSTEM_SIGHT } from '../auth/sight.ts';
 import { z } from 'zod';
 import { activeChoices, isArchivedChoice } from '../domain/choices.ts';
 import {
@@ -13,7 +15,7 @@ import type { CustomField, CustomObject } from '../domain/custom-fields.ts';
 import { AppError } from '../errors.ts';
 import { defineCommand } from './gateway.ts';
 import type { CommandRegistry, HandlerOutcome } from './gateway.ts';
-import { WRITERS, idField, isoDate, nonNegativeCents } from './shared.ts';
+import { WRITERS, idField, isoDate, nonNegativeCents, requireRow } from './shared.ts';
 
 type RawValue = string | number | boolean | null | undefined;
 type Held = string | null;
@@ -108,16 +110,23 @@ export function canonicalValue(
   }
 }
 
+/** The running command's sight; code outside a command is system code and sees every unit. */
+function currentSight() {
+  return ambientSight() ?? SYSTEM_SIGHT;
+}
+
 function heldValue(db: DatabaseSync, fieldId: string, recordId: string) {
+  const sight = currentSight();
   return db
-    .prepare('SELECT value, version FROM custom_values WHERE field_id = ? AND record_id = ?')
+    .prepare(
+      `SELECT cv.value, cv.version FROM custom_values cv
+       WHERE cv.field_id = ? AND cv.record_id = ? AND ${visibleSql(sight, 'custom_values', 'cv')}`,
+    )
     .get(fieldId, recordId) as { value: string; version: number } | undefined;
 }
 
 function requireRecord(db: DatabaseSync, object: CustomObject, recordId: string): void {
-  if (!db.prepare(`SELECT 1 FROM ${OBJECT_TABLES[object]} WHERE id = ?`).get(recordId)) {
-    throw new AppError(404, `${object} not found`);
-  }
+  requireRow(db, OBJECT_TABLES[object], recordId, object);
 }
 
 function requireActiveField(db: DatabaseSync, id: string, object?: CustomObject): CustomField {
@@ -141,24 +150,25 @@ function writeValue(
   raw: RawValue,
   now: string,
 ): Change | null {
+  const visible = visibleSql(currentSight(), 'custom_values', 'custom_values');
   const current = heldValue(db, field.id, recordId);
   const next = canonicalValue(db, field, raw, current?.value ?? null);
   if ((current?.value ?? null) === next) {
     return null;
   }
   if (next === null) {
-    db.prepare('DELETE FROM custom_values WHERE field_id = ? AND record_id = ?').run(
+    db.prepare(`DELETE FROM custom_values WHERE field_id = ? AND record_id = ? AND ${visible}`).run(
       field.id,
       recordId,
     );
   } else if (current) {
     db.prepare(
       `UPDATE custom_values SET value = ?, version = version + 1, updated_at = ?
-       WHERE field_id = ? AND record_id = ?`,
+       WHERE field_id = ? AND record_id = ? AND ${visible}`,
     ).run(next, now, field.id, recordId);
   } else {
     db.prepare(
-      `INSERT INTO custom_values (object, record_id, field_id, value, updated_at, version)
+      `INSERT INTO custom_values ${SIGHT_CHECKED} (object, record_id, field_id, value, updated_at, version)
        VALUES (?, ?, ?, ?, ?, 1)`,
     ).run(field.object, recordId, field.id, next, now);
   }

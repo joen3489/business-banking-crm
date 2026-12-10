@@ -1,4 +1,6 @@
 import { activeChoices } from '../domain/choices.ts';
+import { SIGHT_CHECKED, visibleSql } from '../auth/scope.ts';
+import { SYSTEM_SIGHT } from '../auth/sight.ts';
 import { z } from 'zod';
 import type { Actor } from '../auth/actor.ts';
 import { AppError } from '../errors.ts';
@@ -92,7 +94,7 @@ function createDeal(context: Context, parties: ConceptParties): string {
     created_by: CONCEPT_ACTOR_ID,
   });
   db.prepare(
-    `INSERT INTO deal_contacts (deal_id, contact_id, role, created_by, created_at)
+    `INSERT INTO deal_contacts ${SIGHT_CHECKED} (deal_id, contact_id, role, created_by, created_at)
      VALUES (?, ?, 'decision_maker', ?, ?)`,
   ).run(id, parties.contact.id, CONCEPT_ACTOR_ID, now);
   recordDealEvent(db, {
@@ -156,7 +158,10 @@ function updateExisting(context: Context, existing: DealRow): string {
 
 function existingDeal(context: Context): ConceptDeal | undefined {
   return context.db
-    .prepare('SELECT * FROM deals WHERE concept_case_id = ?')
+    .prepare(
+      `SELECT d.* FROM deals d
+       WHERE d.concept_case_id = ? AND ${visibleSql(SYSTEM_SIGHT, 'deals', 'd')}`,
+    )
     .get(context.input.caseId) as ConceptDeal | undefined;
 }
 

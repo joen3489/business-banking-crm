@@ -1,4 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { visibleSql } from '../auth/scope.ts';
+import { SYSTEM_SIGHT } from '../auth/sight.ts';
+import { findRow } from '../commands/shared.ts';
 import { normalizePhone } from '../domain/normalize.ts';
 import { methodValueIssue } from '../commands/directory-links.ts';
 import type { Extras } from '../commands/import-extras.ts';
@@ -125,7 +128,11 @@ function planDealContacts(db: DatabaseSync, plan: ExtrasPlan, sides: Sides) {
   const roles = (sides.newData.contactRoles ?? {}) as Record<string, string>;
   const onDeal = (id: string) =>
     db
-      .prepare('SELECT 1 FROM deal_contacts WHERE deal_id = ? AND contact_id = ?')
+      .prepare(
+        `SELECT 1 FROM deal_contacts dc
+         WHERE dc.deal_id = ? AND dc.contact_id = ?
+           AND ${visibleSql(SYSTEM_SIGHT, 'deal_contacts', 'dc')}`,
+      )
       .get(sides.recordId, id) !== undefined;
   const added = wanted.filter((id) => !had.includes(id) && !onDeal(id));
   if (added.length === 0) {
@@ -210,8 +217,7 @@ export function planExtras(
   const { db } = context;
   const table = kind === 'companies' ? 'companies' : kind === 'deals' ? 'deals' : null;
   const crm = table
-    ? (db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(sides.recordId) as
-        (DealNow & { owner_id: string | null }) | undefined)
+    ? (findRow(db, table, sides.recordId) as (DealNow & { owner_id: string | null }) | undefined)
     : undefined;
   if (crm) {
     planOwner(context, plan, sides, crm.owner_id ?? '');

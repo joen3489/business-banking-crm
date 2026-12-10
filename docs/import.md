@@ -75,3 +75,7 @@ A quote opens a quoted field only at the start of a field; elsewhere it is liter
 ## Admin pages
 
 `/admin/imports` (admin only) lists batches with status, counts and who ran them. `/admin/imports/:id` shows the summary as tables: counts, changed rows, kept CRM edits, unmapped values, duplicates, errors, warnings and dropped columns. The page also holds the mapping lists. There is no upload form.
+
+## Teams
+
+An import runs as an `import:` actor with every unit in sight, so a row for a deal in any team is found and updated. Created work is placed by the stamping triggers: a deal with an owner in the file takes that owner's unit, one without lands in the root. Custom values written for a deal or loan follow it; saving a value for a record the actor cannot see is refused like a missing record (404). See `docs/teams.md`.

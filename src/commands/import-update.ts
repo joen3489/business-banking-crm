@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SIGHT_CHECKED } from '../auth/scope.ts';
 import { AppError } from '../errors.ts';
 import { KINDS } from '../import/mappings.ts';
 import type { Kind } from '../import/mappings.ts';
@@ -140,7 +141,7 @@ function importUpdate({ db, actor, input, now, registry }: HandlerContext<Input>
   };
   applyChanges(input, row, run);
   applyExtras(db, input.kind, input.recordId, input.extras ?? {}, run);
-  db.prepare(`UPDATE ${table} SET source_record_id = ? WHERE id = ?`).run(
+  db.prepare(`UPDATE ${table} ${SIGHT_CHECKED} SET source_record_id = ? WHERE id = ?`).run(
     input.sourceRecordId,
     input.recordId,
   );
