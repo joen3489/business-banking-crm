@@ -62,3 +62,7 @@ History: a value change is audited on the record (`contact`, `company`, `deal` o
 Reports: for contacts, companies, deals and loans the report builder lists each custom field as a column, filter, sort and grouping. Choice, yes or no and person fields filter by equals, number, money and date fields by range, and text fields by the new "contains" operator, which also works on built-in text fields.
 
 CSV import: a column whose header matches an active field's label or key (case-insensitive, and not a built-in column) fills that field on the new record for company, contact, deal and loan files. Money reads as dollars, choices by label or key, people by email or name. A bad value makes the row an error.
+
+## Email templates
+
+Settings, Email templates (admins and managers) lists the shared templates used on the compose page: name, subject and message, with Edit, Archive and Restore, and an Add form. Merge fields such as `{{contact.first_name}}` are filled when a banker applies a template; the page lists them. Bankers keep their own on My email templates. Storage is `email_templates` (migration 0018); commands `emailTemplate.create`, `emailTemplate.update`, `emailTemplate.archive` and `emailTemplate.restore`, all audited and versioned. Archiving a template keeps the row. See `docs/email.md`.

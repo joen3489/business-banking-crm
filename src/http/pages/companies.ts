@@ -313,6 +313,7 @@ export function companyPage(
       subtitle: company.dba_name ?? undefined,
       badge: badges,
       symbol: 'building',
+      actions: extras.email,
     })}
     ${recordColumns(
       [

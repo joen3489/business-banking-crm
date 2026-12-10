@@ -41,3 +41,49 @@
   margin-left: auto;
   white-space: nowrap;
 }
+
+/* Compose and email templates. */
+.compose {
+  max-width: 760px;
+}
+
+.compose input:not([type]),
+.compose input[type='text'] {
+  width: 100%;
+}
+
+.compose-body {
+  width: 100%;
+  min-height: 260px;
+  font: inherit;
+}
+
+.compose-tools {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-3);
+}
+
+.compose-warnings {
+  margin: var(--space-3) 0;
+  padding: var(--space-3) var(--space-4) var(--space-3) var(--space-5);
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-line);
+  border-radius: var(--radius);
+  color: var(--warn-ink);
+}
+
+.template-body {
+  white-space: pre-wrap;
+  font: inherit;
+  margin: 0 0 var(--space-3);
+  color: var(--muted);
+}
+
+.merge-fields {
+  columns: 2;
+  margin: 0;
+  padding-left: var(--space-5);
+}

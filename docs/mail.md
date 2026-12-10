@@ -6,7 +6,7 @@ Each banker connects their own mailbox once (calendar sync uses the same connect
 
 `CRM_MAIL_KEY` is base64 of exactly 32 bytes. In entra mode it is checked at startup (`loadMailKey` in `src/mail/seal.ts`): a key of the wrong length or not base64 stops the server, and a missing key stops it when `NODE_ENV=production` or when `CRM_PUBLIC_ORIGIN` is not localhost. On a localhost origin outside production a missing key leaves the Outlook page saying the connection is not available on this server, and connect is refused with 404. In local auth mode the connection is always unavailable.
 
-The Entra app registration needs the redirect URI `https://<host>/me/outlook/callback` (besides `/auth/callback`) and delegated permissions `User.Read` and `Mail.Read`. No send permission is requested.
+The Entra app registration needs the redirect URI `https://<host>/me/outlook/callback` (besides `/auth/callback`) and delegated permissions `User.Read` and `Mail.Read`. `Mail.Send` is requested only when `CRM_MS_SEND=1` (`docs/email.md`).
 
 ## Consent flow
 

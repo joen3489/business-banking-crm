@@ -23,6 +23,7 @@ The pilot runs as its own Railway service (root directory `crm`, separate from t
 | `CRM_MS_FILES` | no | `1` turns on OneDrive files: consent also asks for `Files.ReadWrite` (see `docs/files.md`). |
 | `CRM_MS_CALENDAR` | no | `1` turns on calendar sync: consent also asks for `Calendars.Read` (see `docs/calendar.md`). |
 | `CRM_MS_FILES_PARENT` | no | The OneDrive path new record folders go under; default `CRM Deals`. |
+| `CRM_MS_SEND` | no | `1` turns on sending email from the CRM: consent also asks for `Mail.Send` (see `docs/email.md`). |
 | `CRM_CONCEPT_SECRET` | for intake | At least 32 bytes; shared with the concept app as its `CRM_INTAKE_SECRET`. Without it `/api/intake/concept` answers 503. |
 | `CRM_CONCEPT_SECRET_PREVIOUS` | no | The previous secret, accepted during rotation. |
 | `CRM_CONCEPT_ORIGIN` | for intake | The concept app's https origin; room and memo links are built on it. |

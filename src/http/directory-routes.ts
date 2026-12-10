@@ -1,3 +1,4 @@
+import { emailExtras } from './email-routes.ts';
 import { filesExtras } from './files-routes.ts';
 import type { FieldSpec } from './forms.ts';
 import { page, redirect, runForm } from './forms.ts';
@@ -95,7 +96,12 @@ export const directoryRoutes: Route[] = [
   get('/companies/new', (c) => page(newCompanyPage(c.db)), 'writer'),
   get('/companies/:id', async (c) => {
     const id = c.params.id ?? '';
-    return page(companyPage(c.db, c.actor, id, await filesExtras(c, 'company', id)));
+    return page(
+      companyPage(c.db, c.actor, id, {
+        ...(await filesExtras(c, 'company', id)),
+        ...emailExtras(c, 'company', id),
+      }),
+    );
   }),
   post(
     '/companies',
@@ -114,7 +120,12 @@ export const directoryRoutes: Route[] = [
   get('/contacts/new', (c) => page(newContactPage(c.db, c.url)), 'writer'),
   get('/contacts/:id', async (c) => {
     const id = c.params.id ?? '';
-    return page(contactPage(c.db, c.actor, id, await filesExtras(c, 'contact', id)));
+    return page(
+      contactPage(c.db, c.actor, id, {
+        ...(await filesExtras(c, 'contact', id)),
+        ...emailExtras(c, 'contact', id),
+      }),
+    );
   }),
   post('/contacts', createAction('contact.create', NEW_CONTACT_SPEC, contactPath)),
   post('/contacts/:id/update', recordAction('contact.update', CONTACT_SPEC, contactPath)),

@@ -11,9 +11,10 @@ import { MAIL_CONNECT_ACTOR } from '../commands/mail.ts';
 import { AppError } from '../errors.ts';
 import { mailAad, sealSecret } from './seal.ts';
 
-/** Read-only mail, and nothing that sends. */
+/** Read-only mail; sending is a separate permission, asked for only when `CRM_MS_SEND=1`. */
 export const OUTLOOK_SCOPES = 'openid profile offline_access User.Read Mail.Read';
 export const FILES_SCOPE = 'Files.ReadWrite';
+export const SEND_SCOPE = 'Mail.Send';
 
 /** True when OneDrive files are on: `CRM_MS_FILES=1`, or always in demo mode. */
 export function filesEnabled(
@@ -29,6 +30,7 @@ export const CALENDAR_SCOPE = 'Calendars.Read';
 const OPTIONAL_SCOPES: readonly (readonly [flag: string, scope: string])[] = [
   ['CRM_MS_FILES', FILES_SCOPE],
   ['CRM_MS_CALENDAR', CALENDAR_SCOPE],
+  ['CRM_MS_SEND', SEND_SCOPE],
 ];
 
 /** True when calendar sync is on: `CRM_MS_CALENDAR=1`, or always in demo mode. */
@@ -37,6 +39,14 @@ export function calendarEnabled(
   env: Record<string, string | undefined> = process.env,
 ): boolean {
   return auth.mode === 'demo' || env.CRM_MS_CALENDAR === '1';
+}
+
+/** True when sending from the CRM is on: `CRM_MS_SEND=1`, or always in demo mode. */
+export function sendEnabled(
+  auth: { mode: string },
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return auth.mode === 'demo' || env.CRM_MS_SEND === '1';
 }
 
 /** What consent asks for: the mail scopes, plus each optional scope whose flag is on. */

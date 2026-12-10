@@ -6,8 +6,43 @@
 import { GRAPH_ROOT } from '../mail/graph.ts';
 import { DEMO_MAILBOXES, counterpartAddress } from './mailboxes.ts';
 import type { DemoMessage } from './mailboxes.ts';
+import type { SentMessage } from './send.ts';
 
 export type Clock = () => Date;
+
+/** The messages a mailbox sent through the demo, which its Sent Items then holds. */
+export type SentLookup = (mailbox: string) => SentMessage[];
+
+/** Plain text of an HTML body, as Outlook returns it when asked for text. */
+export function plainText(htmlBody: string): string {
+  return htmlBody
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/p>/gi, '\n\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&')
+    .trim();
+}
+
+function sentItem(mailbox: string, message: SentMessage) {
+  return {
+    id: message.sentGraphId,
+    internetMessageId: message.internetMessageId,
+    conversationId: `demo-thread-${message.sentGraphId}`,
+    subject: message.subject,
+    from: person(mailbox, mailbox.split('@')[0] ?? mailbox),
+    toRecipients: message.to,
+    ccRecipients: message.cc,
+    sentDateTime: message.sentAt,
+    receivedDateTime: message.sentAt,
+    body: { contentType: 'text', content: plainText(message.html) },
+    categories: [],
+    isDraft: false,
+  };
+}
 
 /** The access token carries the mailbox it was issued for. */
 export const ACCESS_PREFIX = 'demo-access:';
@@ -52,13 +87,18 @@ function toGraphItem(mailbox: string, index: number, message: DemoMessage, now: 
   };
 }
 
-function deltaLink(folder: string): string {
-  return `${GRAPH_ROOT}/me/mailFolders/${folder}/messages/delta?$deltatoken=demo`;
+/** The token says how many sent messages the caller has already been given. */
+function deltaLink(folder: string, given: number): string {
+  return `${GRAPH_ROOT}/me/mailFolders/${folder}/messages/delta?$deltatoken=demo-${given}`;
+}
+
+function givenCount(url: string): number {
+  return Number(/\$deltatoken=demo-(\d+)/.exec(url)?.[1] ?? 0);
 }
 
 const FOLDER_URL = /\/me\/mailFolders\/(inbox|sentitems)\/messages\/delta/;
 
-function deltaResponse(mailbox: string, url: string, now: Date): Response {
+function deltaResponse(mailbox: string, url: string, now: Date, sentOf: SentLookup): Response {
   const folder = FOLDER_URL.exec(url)?.[1] ?? 'inbox';
   const again = url.includes('$deltatoken=');
   const messages = DEMO_MAILBOXES.find((box) => box.mailbox === mailbox)?.messages ?? [];
@@ -67,11 +107,23 @@ function deltaResponse(mailbox: string, url: string, now: Date): Response {
     : messages.flatMap((message, index) =>
         message.folder === folder ? [toGraphItem(mailbox, index, message, now)] : [],
       );
-  return Response.json({ value, '@odata.deltaLink': deltaLink(folder) });
+  const sent = folder === 'sentitems' ? sentOf(mailbox) : [];
+  const fresh = sent
+    .slice(again ? givenCount(url) : 0)
+    .map((message) => sentItem(mailbox, message));
+  return Response.json({
+    value: [...value, ...fresh],
+    '@odata.deltaLink': deltaLink(folder, sent.length),
+  });
 }
 
 /** Answers a Graph URL, or null when it is not one the demo knows. */
-export function demoGraphResponse(url: string, init: RequestInit | undefined, now: Date) {
+export function demoGraphResponse(
+  url: string,
+  init: RequestInit | undefined,
+  now: Date,
+  sentOf: SentLookup = () => [],
+) {
   if (!url.startsWith(`${GRAPH_ROOT}/`)) {
     return null;
   }
@@ -83,6 +135,6 @@ export function demoGraphResponse(url: string, init: RequestInit | undefined, no
     return Response.json({ mail: mailbox, userPrincipalName: mailbox });
   }
   return FOLDER_URL.test(url)
-    ? deltaResponse(mailbox, url, now)
+    ? deltaResponse(mailbox, url, now, sentOf)
     : new Response('', { status: 404 });
 }

@@ -8,6 +8,7 @@ import { ACCESS_PREFIX, demoGraphResponse } from './graph.ts';
 import type { Clock } from './graph.ts';
 import { DemoCalendar } from './calendar.ts';
 import { DemoDrives } from './drive.ts';
+import { DemoSend } from './send.ts';
 
 /** A made-up tenant; it only has to be well formed. */
 export const DEMO_ENTRA: EntraConfig = {
@@ -40,11 +41,15 @@ function tokenResponse(url: string, init: RequestInit | undefined): Response | n
 export type DemoMicrosoft = { fetch: typeof fetch };
 
 export function createDemoMicrosoft(clock: Clock = () => new Date()): DemoMicrosoft {
+  const sends = new DemoSend();
+  const mail: Handler = (url, init, now) =>
+    demoGraphResponse(url, init, now, (mailbox) => sends.sentFor(mailbox));
   const handlers: Handler[] = [
     tokenResponse,
     new DemoDrives().respond,
     new DemoCalendar().respond,
-    demoGraphResponse,
+    sends.respond,
+    mail,
   ];
   const demoFetch = (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const url = String(input);

@@ -15,7 +15,7 @@ import type { FilesClient } from './files.ts';
 export type ViewerFiles =
   { status: 'ok'; client: FilesClient } | { status: 'not-connected' | 'reconnect' | 'unavailable' };
 
-function depsFor(auth: AuthRuntime): MailDeps | null {
+export function depsFor(auth: AuthRuntime): MailDeps | null {
   if (auth.mode === 'demo') {
     return {
       entra: DEMO_ENTRA,

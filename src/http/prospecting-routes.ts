@@ -1,3 +1,4 @@
+import { sendEnabled } from '../mail/consent.ts';
 import { runCommand } from '../commands/index.ts';
 import { AppError } from '../errors.ts';
 import { page, readForm, redirect, runForm } from './forms.ts';
@@ -85,7 +86,15 @@ export const prospectingRoutes: Route[] = [
     method: 'GET',
     pattern: '/prospecting/:id',
     handler: (context) =>
-      page(prospectListPage(context.db, context.actor, context.params.id ?? '', context.url)),
+      page(
+        prospectListPage(
+          context.db,
+          context.actor,
+          context.params.id ?? '',
+          context.url,
+          sendEnabled(context.auth),
+        ),
+      ),
   },
   listAction('rename', 'prospectList.rename', { name: 'text', description: 'text' }),
   listAction('archive', 'prospectList.archive', {}),

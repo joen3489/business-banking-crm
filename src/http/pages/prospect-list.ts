@@ -112,7 +112,13 @@ function statusCell(list: ProspectListRow, entry: EntryRow, writable: boolean): 
   return html`${postForm(action, 'Save', [field], entry.version, { small: true })}${dealLink(entry)}`;
 }
 
-function entryRow(list: ProspectListRow, entry: EntryRow, writable: boolean, today: string) {
+function entryRow(
+  list: ProspectListRow,
+  entry: EntryRow,
+  writable: boolean,
+  today: string,
+  canEmail: boolean,
+) {
   const path = entry.contact_id ? contactPath(entry.contact_id) : companyPath(entry.company_id!);
   const days = daysSinceContact(entry.last_contact, today);
   return html`<tr>
@@ -123,7 +129,7 @@ function entryRow(list: ProspectListRow, entry: EntryRow, writable: boolean, tod
     <td>${lastCell(entry)}</td>
     <td>${days ?? ''}</td>
     <td>${entry.note ?? ''}</td>
-    ${writable ? html`<td>${prospectActions(list, entry)}</td>` : ''}
+    ${writable ? html`<td>${prospectActions(list, entry, canEmail)}</td>` : ''}
   </tr>`;
 }
 
@@ -150,13 +156,19 @@ function manageCard(list: ProspectListRow): SafeHtml {
   );
 }
 
-export function prospectListPage(db: DatabaseSync, actor: Actor, id: string, url: URL): SafeHtml {
+export function prospectListPage(
+  db: DatabaseSync,
+  actor: Actor,
+  id: string,
+  url: URL,
+  canEmail = false,
+): SafeHtml {
   const list = viewableList(db, actor, id);
   const today = configuredToday();
   const filters = entryFilters(url.searchParams);
   const writable = mayChangeList(actor, list) && !list.archived_at;
   const slice = pageOf(listEntries(db, list.id, filters, today), url.searchParams);
-  const rows = slice.rows.map((entry) => entryRow(list, entry, writable, today));
+  const rows = slice.rows.map((entry) => entryRow(list, entry, writable, today, canEmail));
   const headers = writable ? [...HEADERS, ''] : HEADERS;
   const csv = csvButton(`${listPath(list.id, '/csv')}${csvQuery(url.searchParams)}`);
   const owner = db.prepare('SELECT display_name FROM users WHERE id = ?').get(list.owner_user_id);

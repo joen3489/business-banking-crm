@@ -1,5 +1,6 @@
 import { page, readForm, redirect, runForm } from './forms.ts';
 import type { FieldSpec } from './forms.ts';
+import { emailExtras } from './email-routes.ts';
 import { filesExtras } from './files-routes.ts';
 import { csvResult } from './pages/widgets.ts';
 import { dealPage } from './pages/deal-record.ts';
@@ -103,7 +104,10 @@ export const dealRoutes: Route[] = [
     pattern: '/deals/:id',
     handler: async (context) => {
       const id = context.params.id ?? '';
-      const extras = await filesExtras(context, 'deal', id);
+      const extras = {
+        ...(await filesExtras(context, 'deal', id)),
+        ...emailExtras(context, 'deal', id),
+      };
       return page(dealPage(context.db, context.actor, id, extras));
     },
   },

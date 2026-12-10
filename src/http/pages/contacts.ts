@@ -306,6 +306,7 @@ export function contactPage(
       subtitle: contact.title ?? undefined,
       badge: badges,
       symbol: 'people',
+      actions: extras.email,
     })}
     ${recordColumns(
       [

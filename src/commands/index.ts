@@ -19,6 +19,8 @@ import { customFieldCommands } from './custom-fields.ts';
 import { customValueCommands } from './custom-values.ts';
 import { recordFolderCommands } from './record-folders.ts';
 import { userCommands } from './users.ts';
+import { emailLogCommands } from './email-log.ts';
+import { emailTemplateCommands } from './email-templates.ts';
 import { prospectListCommands } from './prospect-lists.ts';
 import { prospectEntryCommands } from './prospect-entries.ts';
 import { dryRun, execute, executeWithin } from './gateway.ts';
@@ -48,6 +50,8 @@ export const commandRegistry: CommandRegistry = {
   ...recordFolderCommands,
   ...prospectListCommands,
   ...prospectEntryCommands,
+  ...emailLogCommands,
+  ...emailTemplateCommands,
 };
 
 export function runCommand(db: DatabaseSync, actor: Actor, request: unknown): unknown {

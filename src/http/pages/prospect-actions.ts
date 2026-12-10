@@ -10,7 +10,11 @@ function entryPath(list: ProspectListRow, entry: EntryRow, verb: string): string
 }
 
 /** Follow-up date, note and Remove for one entry, folded behind one summary. */
-export function prospectActions(list: ProspectListRow, entry: EntryRow): SafeHtml {
+export function prospectActions(
+  list: ProspectListRow,
+  entry: EntryRow,
+  canEmail = false,
+): SafeHtml {
   const followUp = entryPath(list, entry, 'follow-up');
   const note = entryPath(list, entry, 'note');
   const forms = html`${postForm(
@@ -31,5 +35,8 @@ export function prospectActions(list: ProspectListRow, entry: EntryRow): SafeHtm
     formAction: followUp,
     body: forms,
   });
-  return html`${edit}${postForm(entryPath(list, entry, 'remove'), 'Remove', [], entry.version)}`;
+  const email = canEmail
+    ? html`<a class="button secondary small" href="${entryPath(list, entry, 'email')}">Email</a>`
+    : '';
+  return html`${email}${edit}${postForm(entryPath(list, entry, 'remove'), 'Remove', [], entry.version)}`;
 }

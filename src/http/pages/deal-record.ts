@@ -124,6 +124,7 @@ export function dealPage(
       subtitle: deal.company_name,
       badge: statusPill(deal.status),
       symbol: 'briefcase',
+      actions: extras.email,
     })}
     ${recordColumns(main, side)}`,
   );
