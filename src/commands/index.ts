@@ -31,6 +31,7 @@ import { relationshipCommands } from './relationship.ts';
 import { vendorCommands } from './vendors.ts';
 import { userPreferenceCommands } from './user-preferences.ts';
 import { redactionCommands } from './redact.ts';
+import { goalCommands } from './goals.ts';
 import { dryRun, execute, executeWithin } from './gateway.ts';
 import type { CommandRegistry, DryRun } from './gateway.ts';
 
@@ -68,6 +69,7 @@ export const commandRegistry: CommandRegistry = {
   ...relationshipCommands,
   ...userPreferenceCommands,
   ...redactionCommands,
+  ...goalCommands,
 };
 
 export function runCommand(db: DatabaseSync, actor: Actor, request: unknown): unknown {

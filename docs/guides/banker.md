@@ -298,3 +298,17 @@ Every activity from every record is listed at `/activities`, newest first, with 
 - Search takes words in any order, each the start of a word: "dental term" finds "Larkspur Dental Group Term loan". It also searches trade names, emails, phones and the text of notes and calls you can see, and suggests a spelling ("Did you mean Harrow?") when nothing matches. Click the search box to pick one of your last ten records.
 - Deals, Boards, Loans and Key dates open on your own work. Change the owner filter once and the page remembers it.
 - After you click **Done** on Today, the page shows an **Undo** link for that one view.
+## 14. Forecast category and your goals
+
+**Goal.** Say how sure you are of each open deal, and see your progress against your targets.
+
+**Steps.**
+
+1. On a deal, click **Edit details** and set **Forecast** to pipeline, best case, commit or omitted. On a pipeline board, each card has a **Forecast** list and a **Set** button.
+2. Open **Goals** under Insights to see the targets your manager set for you and how far you are.
+3. On **Today**, the goal tiles show booked this month and quarter against your goal, and calls and meetings this week against the weekly pace.
+
+**Tips.**
+
+- Commit means you expect it to close in its period. Omitted deals count nowhere in the forecast.
+- Won deals count as closed whatever their forecast was.

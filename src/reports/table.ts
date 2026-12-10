@@ -25,7 +25,16 @@ export type ReportContext = {
 };
 
 export type Control =
-  'range' | 'pipeline' | 'owner' | 'banker' | 'branch' | 'team' | 'product' | 'close';
+  | 'range'
+  | 'pipeline'
+  | 'owner'
+  | 'banker'
+  | 'branch'
+  | 'team'
+  | 'product'
+  | 'close'
+  | 'period'
+  | 'compare';
 
 export type ReportDefinition = {
   slug: string;

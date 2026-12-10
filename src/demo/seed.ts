@@ -12,6 +12,7 @@ import { DEMO_DEAL_FOLDERS } from './drive-data.ts';
 import { demoDealFolder, demoDriveId } from './drive.ts';
 import { LIBRARY_EMAIL, libraryWebUrl } from './library.ts';
 import { ensureDemoUsers } from './runtime.ts';
+import { seedGoals } from './seed-goals.ts';
 import { seedImportMappings } from './seed-import-mappings.ts';
 import { seedProspecting } from './seed-prospects.ts';
 import { seedSpecialAssets, seedTeams } from './seed-teams.ts';
@@ -338,5 +339,6 @@ export function seedDemo(db: DatabaseSync, today: string = configuredToday()): D
   const brokers = [11, 14, 17].map((index) => seed.contacts[index]![0]!);
   seedSequences(db, person(seeder, 'marcus'), person(seeder, 'priya'), brokers);
   seedSpecialAssets(db, seeder.people, today, seed);
+  seedGoals(db, person(seeder, 'dana'), seeder.people, today);
   return seed;
 }

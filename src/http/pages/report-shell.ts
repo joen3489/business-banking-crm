@@ -5,6 +5,9 @@ import type { Cell, Control, ReportDefinition, Section } from '../../reports/tab
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { teamOptions } from '../../reports/team.ts';
+import { snapshotWeeks } from '../../reports/forecast-compare.ts';
+import { configuredToday } from '../../dates.ts';
+import { forecastBuckets } from '../../domain/forecast.ts';
 import type { Sight } from '../../auth/sight.ts';
 import { pipelineOptions } from './deal-data.ts';
 import { card, csvButton, listCard, pageHeader } from './layout-widgets.ts';
@@ -22,6 +25,18 @@ const CLOSE_OPTIONS: Option[] = [
   ['month', 'This month'],
   ['quarter', 'This quarter'],
 ];
+
+function periodOptions(): Option[] {
+  return forecastBuckets(configuredToday()).map((bucket) => [bucket.key, bucket.label] as const);
+}
+
+function forecastControl(db: DatabaseSync, sight: Sight, control: Control, chosen: string) {
+  if (control === 'period') {
+    return [selectField('Period', 'period', periodOptions(), chosen || 'q0')];
+  }
+  const weeks = snapshotWeeks(db, sight).map((week) => [week, week] as const);
+  return [selectField('Compare with week of', 'compare', weeks, chosen, 'No comparison')];
+}
 
 function branchOptions(db: DatabaseSync): Option[] {
   const rows = db
@@ -60,6 +75,8 @@ function controlField(
       ];
     case 'close':
       return [selectField('Expected close', 'close', CLOSE_OPTIONS, value('close'), 'Any time')];
+    default:
+      return forecastControl(db, sight, control, value(control));
   }
 }
 

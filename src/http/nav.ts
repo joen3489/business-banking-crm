@@ -66,7 +66,14 @@ const GROUPS: NavGroup[] = [
       link('/library', 'Team library', 'folder'),
     ],
   },
-  { label: 'Insights', links: [link('/reports', 'Reports', 'chart')] },
+  {
+    label: 'Insights',
+    links: [
+      link('/reports', 'Reports', 'chart'),
+      link('/reports/forecast', 'Forecast', 'chart'),
+      link('/goals', 'Goals', 'chart'),
+    ],
+  },
   {
     label: 'Settings',
     managersOnly: true,

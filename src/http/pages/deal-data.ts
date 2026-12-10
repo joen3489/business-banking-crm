@@ -194,6 +194,7 @@ export type DealDetail = DealTerms & {
   concept_memo_url: string | null;
   unit_id: string;
   unit_name: string;
+  forecast_category: string;
 };
 
 /** One deal for its page, or undefined when it is missing or in a team the viewer cannot see. */

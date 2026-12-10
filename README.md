@@ -46,6 +46,7 @@ The credit union's internal CRM for business banking: companies, contacts and th
 - [directory](docs/directory.md): companies, contacts, emails and phones, and roles at companies.
 - [members](docs/members.md): memberships and lifecycle, the Members list, search and duplicates.
 - [teams](docs/teams.md): units, walls and links, and the `Sight`, `visibleSql` and `requireVisible` helpers every read of work goes through.
+- [goals](docs/goals.md): goals by banker and team, the forecast category, the forecast report and weekly snapshots.
 - [deals](docs/deals.md): pipelines, stages, deals and deal history.
 - [loans](docs/loans.md): loans, guarantors, booking from a won deal and key dates.
 - [referral-sources](docs/referral-sources.md): referral sources, attribution on deals and companies, and the thank-you task.

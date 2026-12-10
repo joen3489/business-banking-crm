@@ -177,3 +177,19 @@ Journeys:
 
 - A shared company or contact shows everyone's notes field, but its deals, loans, timeline and tasks show only your sight. Two managers can see different pictures of the same company.
 - If a deal you expect is missing, ask an admin which team it is in under **Settings**, **Teams**.
+
+## 10. Set goals and read the forecast
+
+**Goal.** Give bankers and teams targets, and see closed plus forecast against them.
+
+**Steps.**
+
+1. Open **Goals** under Insights. Choose month or quarter, then **Set a target**: pick a banker or team, a metric, the period and the target (dollars for amounts, a count for the rest). Saving again for the same banker, period and metric changes the target. **Remove a target** deletes one.
+2. Ask bankers to set the **Forecast** on each open deal (pipeline, best case, commit or omitted) on the deal's edit form or the board card.
+3. Open **Forecast**. The first table shows this month, the next three, this quarter and the next three, and the year: closed won, commit, best case, pipeline, goal, gap to goal and coverage. Pick a period to see it by banker and by team.
+4. Under **Compare with week of**, choose an earlier Monday to list the deals that are new, won, lost, moved in or out of the period, or changed in amount or category since then.
+
+**Tips.**
+
+- You set goals only for people and teams in your line. Today shows your team's booked amount against its goal.
+- Snapshots are saved automatically once a week; the first appears after the first Monday run.

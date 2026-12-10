@@ -1,0 +1,81 @@
+import type { Actor } from '../../auth/actor.ts';
+import type { DatabaseSync } from 'node:sqlite';
+import { homeUnitOf, sightOf } from '../../auth/sight.ts';
+import { METRIC_LABELS, mondayOf, periodEndOf, periodStartOf } from '../../domain/forecast.ts';
+import type { GoalMetric } from '../../domain/forecast.ts';
+import { addDays } from '../../domain/key-dates.ts';
+import { actualOf, measure, visibleGoals } from '../../goals/progress.ts';
+import type { GoalRow, Owner } from '../../goals/progress.ts';
+import { formatCents } from '../../money.ts';
+import type { SafeHtml } from '../html.ts';
+import { statTiles } from './layout-widgets.ts';
+import type { StatTile } from './layout-widgets.ts';
+
+const DAY_MS = 86_400_000;
+
+function percent(actual: number, target: number): string {
+  return target === 0 ? '' : ` (${Math.round((actual * 100) / target)}%)`;
+}
+
+function bookedTile(db: DatabaseSync, goal: GoalRow, sight: ReturnType<typeof sightOf>): StatTile {
+  const actual = actualOf(db, sight, goal);
+  const label = goal.period === 'month' ? 'Booked this month' : 'Booked this quarter';
+  return {
+    label,
+    value: formatCents(actual),
+    note: `of ${formatCents(goal.target)} goal${percent(actual, goal.target)}`,
+    href: '/goals',
+  };
+}
+
+/** A calls or meetings target spread evenly over its period, as a count per week. */
+function weeklyPace(goal: GoalRow): number {
+  const end = periodEndOf(goal.period, goal.period_start);
+  const days = Math.round((Date.parse(end) - Date.parse(goal.period_start)) / DAY_MS);
+  return Math.ceil((goal.target * 7) / days);
+}
+
+function activityTile(
+  db: DatabaseSync,
+  goal: GoalRow,
+  owner: Owner,
+  today: string,
+  sight: ReturnType<typeof sightOf>,
+): StatTile {
+  const monday = mondayOf(today);
+  const done = measure(db, sight, owner, goal, { from: monday, to: addDays(monday, 7) });
+  const label = METRIC_LABELS[goal.metric as GoalMetric];
+  return {
+    label: `${label} this week`,
+    value: done,
+    note: `weekly pace ${weeklyPace(goal)}`,
+    href: '/goals',
+  };
+}
+
+/** The viewer's own targets (a banker's) or their team's (a manager's): booked so far and activity this week. */
+export function goalsTodaySection(db: DatabaseSync, actor: Actor, today: string): SafeHtml | '' {
+  const sight = sightOf(db, actor);
+  const manager = actor.role === 'manager' || actor.role === 'admin';
+  const owner: Owner = manager
+    ? { type: 'unit', id: homeUnitOf(db, actor.id) }
+    : { type: 'user', id: actor.id };
+  const month = periodStartOf('month', today);
+  const quarter = periodStartOf('quarter', today);
+  const mine = visibleGoals(db, sight).filter(
+    (goal) =>
+      goal.owner_type === owner.type &&
+      goal.owner_id === owner.id &&
+      goal.product === null &&
+      (goal.period === 'month' ? goal.period_start === month : goal.period_start === quarter),
+  );
+  const tiles = [
+    ...mine
+      .filter((goal) => goal.metric === 'booked_amount')
+      .map((goal) => bookedTile(db, goal, sight)),
+    ...mine
+      .filter((goal) => goal.metric === 'calls' || goal.metric === 'meetings')
+      .map((goal) => activityTile(db, goal, owner, today, sight)),
+  ];
+  return tiles.length === 0 ? '' : statTiles(tiles);
+}

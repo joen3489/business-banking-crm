@@ -13,6 +13,7 @@ import { activeStages } from './deal-data.ts';
 import type { StageInfo } from './deal-data.ts';
 import { activePipelines, boardFilters, closedSummary, openBoardDeals } from './board-data.ts';
 import type { BoardDeal, BoardFilters, BoardPipeline } from './board-data.ts';
+import { forecastOptions } from './deal-forms.ts';
 import { pageHeader, pill } from './layout-widgets.ts';
 import { daysUntil, longDate } from './record-layout.ts';
 import { filterActions, postForm, selectField, userOptions, vocabOptions } from './widgets.ts';
@@ -75,6 +76,20 @@ function closeLinks(deal: BoardDeal, returnPath: string): SafeHtml {
   </div>`;
 }
 
+function forecastForm(deal: BoardDeal, returnPath: string): SafeHtml {
+  const returnTo = html`<input type="hidden" name="returnTo" value="${returnPath}" />`;
+  return postForm(
+    dealPath(deal.id, '/forecast'),
+    'Set',
+    [
+      selectField('Forecast', 'forecastCategory', forecastOptions(), deal.forecast_category),
+      returnTo,
+    ],
+    deal.version,
+    { variant: 'secondary', small: true },
+  );
+}
+
 function stageAge(days: number): SafeHtml {
   if (days <= 0) {
     return html`<span>New in stage</span>`;
@@ -115,6 +130,7 @@ function card(deal: BoardDeal, context: BoardContext): SafeHtml {
     ${nextStepLine(deal, context.today)}
     ${context.writable ? moveForm(deal, context.stages, context.returnPath) : ''}
     ${context.writable ? closeLinks(deal, context.returnPath) : ''}
+    ${context.writable ? forecastForm(deal, context.returnPath) : ''}
   </article>`;
 }
 

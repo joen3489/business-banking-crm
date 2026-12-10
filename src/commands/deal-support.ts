@@ -16,6 +16,7 @@ export type DealRow = Row & {
   probability_bps: number;
   owner_id: string | null;
   unit_id: string;
+  forecast_category: string;
 };
 
 export type StageRow = Row & {

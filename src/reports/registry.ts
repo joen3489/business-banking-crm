@@ -1,6 +1,7 @@
 import { activitySections } from './activity.ts';
 import { conversionSections } from './conversion.ts';
 import { cycleTimeSections } from './cycle-time.ts';
+import { forecastSections } from './forecast.ts';
 import { maturitySections } from './maturities.ts';
 import { missingFieldSections } from './missing-fields.ts';
 import { pipelineSections } from './pipeline.ts';
@@ -50,6 +51,14 @@ export const REPORTS: readonly ReportDefinition[] = [
     summary: 'Calls, meetings, emails logged and notes, tasks completed, deals created and won.',
     controls: ['range', 'banker', 'team'],
     build: activitySections,
+  },
+  {
+    slug: 'forecast',
+    title: 'Forecast',
+    summary:
+      'Closed won, commit, best case and pipeline against goal by month and quarter, and changes since an earlier week.',
+    controls: ['period', 'team', 'compare'],
+    build: forecastSections,
   },
   {
     slug: 'missing-fields',

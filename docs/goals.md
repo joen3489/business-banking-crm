@@ -1,0 +1,34 @@
+# Goals and forecast
+
+Targets for bankers and teams, a forecast call on every open deal, and the weekly snapshots that show how the forecast moved.
+
+## Goals
+
+- **Table `goals`.** One target per owner, period, metric and product. The owner is a user or a team (`owner_type`, `owner_id`); `unit_id` is the owner's team, stamped when the goal is set (a user's home team, or the team itself). The period is a month or a quarter, stored by its first day. Metrics: booked amount and new pipeline amount (integer cents), deals won, calls and meetings (counts). A product narrows booked amount, deals won and new pipeline amount; calls and meetings refuse one.
+- **Commands.** `goal.set` is an upsert on owner, period, metric and product (a second call changes the target and bumps `version`; any date inside the period names it). `goal.remove` deletes a goal. Both are for admins and managers, and a manager can act only on users and teams in their own line (403 otherwise; a goal in a team the manager cannot see is 404). Bankers and analysts read.
+- **What counts.** Booked amount and deals won count won deals by `closed_on` (closed amount); new pipeline amount counts deals by creation date (requested amount, else amount); calls and meetings count visible, unhidden activities by day. A banker's figures are the deals they own and the activities they logged; a team's include its sub-teams. Everything is read through the viewer's sight.
+- **Page `/goals`.** A grid of the chosen period (`?period=month|quarter&start=<date>`): one row per banker or team (and product), one column per metric, each cell "actual of target". Goals in a team the viewer cannot see are not listed. Managers get **Set a target** and **Remove a target**. CSV at `/goals.csv` with the same query.
+
+## Forecast category
+
+Open deals carry `forecast_category`: `pipeline` (the default), `best_case`, `commit` or `omitted`. A won deal counts as closed, a lost deal counts nowhere. The deal's edit form and the board card's quick form set it: `deal.update` takes an optional `forecastCategory`, and `deal.setForecast` (open deals only) takes just the category. Writers only.
+
+## Forecast report
+
+`/reports/forecast` (controls: Period, Team, Compare with week of). Month buckets (this month and the next three), quarter buckets (this quarter and the next three) and this calendar year. An open deal falls in the bucket holding its expected close; a won deal in the bucket holding its close date. Columns: closed won, commit, best case, pipeline (category `pipeline`, unweighted), weighted pipeline (amount times probability, rounded per deal), goal, gap to goal (goal minus closed won) and coverage (commit, best case and pipeline over what is left of the goal, as "2.5x"; empty with no goal or none left). Omitted deals count nowhere.
+
+Tables: **By period** for everything the viewer sees (or the chosen team); **By banker** and **By team** for the chosen period (default this quarter). A goal for a bucket is the booked-amount goal (all products) of its kind: a month bucket uses month goals; a quarter or the year uses quarter goals, else the months inside. The whole-credit-union row uses the top team's goal. A fourth table appears when a week is chosen, listing the changes since that week's snapshot among deals in the period: new, won, lost, moved in or out (by expected close or by being omitted), amount and category. CSV with `?section=forecast-periods|forecast-bankers|forecast-teams|forecast-changes`.
+
+## Snapshots
+
+`forecast.snapshot` (system actor `system:forecast` only) saves one `deal_snapshots` row per open deal for the week holding `today` (`week_of` is the Monday): amount, stage, probability, forecast category, expected close, owner and the deal's `unit_id`. The daily housekeeping run (`src/forecast/snapshot-runner.ts`, started with the mail runner) calls it when the current week has no rows, so the first run of each week takes the snapshot and later runs change nothing. The comparison reads snapshots joined to deals the viewer sees, so a hidden team's deals never appear.
+
+## Today
+
+A tile row for the viewer: a banker's own booked-amount goals for this month and quarter, and calls and meetings this week against the weekly pace (the period target spread over its weeks); a manager or admin sees the same for their home team. Nothing shows without a matching goal.
+
+## Demo
+
+The demo seed gives open deals a rotation of categories, sets goals for three bankers and two teams, and saves four weeks of snapshots that differ from today's deals.
+
+Code: `src/commands/goals.ts`, `src/commands/forecast-snapshots.ts`, `src/goals/`, `src/reports/forecast*.ts`, `src/http/goal-routes.ts`, `src/http/pages/goals*.ts`. Tests: `test/goals-forecast.test.ts`.

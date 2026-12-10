@@ -93,6 +93,7 @@ const UPDATE_FIELDS: FieldSpec = {
   referredOn: 'text',
   amountCents: 'dollars',
   ...TERMS_SPEC,
+  forecastCategory: 'text',
 };
 
 export const dealRoutes: Route[] = [
@@ -147,6 +148,7 @@ export const dealRoutes: Route[] = [
   dealAction('deal.move', 'move', { stageId: 'text' }),
   closeConfirmation('win'),
   closeConfirmation('lose'),
+  dealAction('deal.setForecast', 'forecast', { forecastCategory: 'text' }),
   dealAction('deal.win', 'win', { closedAmountCents: 'dollars', closedOn: 'text' }),
   dealAction('deal.lose', 'lose', { lostReason: 'text', lostDetail: 'text', closedOn: 'text' }),
   dealAction('deal.reopen', 'reopen', { stageId: 'text' }, 'manager'),

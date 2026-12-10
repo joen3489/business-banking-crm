@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { SIGHT_CHECKED, requireManages, unitOfUser } from '../auth/scope.ts';
 import { AppError } from '../errors.ts';
+import { FORECAST_CATEGORIES } from '../domain/forecast.ts';
 import { PRODUCTS, labelOf, vocabField } from '../domain/vocab.ts';
 import { dealTermFields, termColumns } from './deal-terms.ts';
 import { dealCloseCommands } from './deal-close.ts';
@@ -137,6 +138,8 @@ const update = defineCommand({
     referredOn: optionalDate,
     amountCents: optionalCount,
     ...dealTermFields,
+    // Left out or empty: the category stays as it is.
+    forecastCategory: z.enum(FORECAST_CATEGORIES).nullish(),
   }),
   roles: WRITERS,
   currentVersion: versionOf('deals'),
@@ -160,6 +163,7 @@ const update = defineCommand({
       referred_on: input.referredOn,
       amount_cents: input.amountCents,
       ...termColumns(input),
+      forecast_category: input.forecastCategory ?? before.forecast_category,
     });
     if (amountChanged) {
       recordDealEvent(db, {
@@ -252,12 +256,25 @@ const move = defineCommand({
   },
 });
 
+const setForecast = defineCommand({
+  schema: z.strictObject({ id: idField, forecastCategory: z.enum(FORECAST_CATEGORIES) }),
+  roles: WRITERS,
+  currentVersion: versionOf('deals'),
+  handler: ({ db, input, now }) => {
+    const before = requireRow<DealRow>(db, 'deals', input.id, 'Deal');
+    requireOpenDeal(before);
+    updateRow(db, 'deals', input.id, now, { forecast_category: input.forecastCategory });
+    return reload(db, 'deals', 'deal', input.id, before);
+  },
+});
+
 /** B3a: this module's commands, spread into the registry in index.ts. */
 export const dealCommands: CommandRegistry = {
   'deal.create': create,
   'deal.update': update,
   'deal.setOwner': setOwner,
   'deal.move': move,
+  'deal.setForecast': setForecast,
   ...dealCloseCommands,
 };
 

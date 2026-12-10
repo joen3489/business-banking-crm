@@ -11,6 +11,7 @@ import { keyDatesSection } from './key-dates.ts';
 import { companyProspectPanel, contactProspectPanel } from './prospect-panel.ts';
 import { prospectingTodaySection } from './prospect-today.ts';
 import { companyReferralPanel, dealReferralPanel } from './referral-panels.ts';
+import { goalsTodaySection } from './goals-today.ts';
 import { dealsAttentionSection, teamPipelineSection } from './today-deals.ts';
 import {
   dueTodaySection,
@@ -92,6 +93,7 @@ export type TodaySection = (db: DatabaseSync, actor: Actor, today: string) => Sa
 
 export const todaySections: TodaySection[] = [
   statTilesSection,
+  goalsTodaySection,
   overdueSection,
   dueTodaySection,
   upcomingMeetingsSection,

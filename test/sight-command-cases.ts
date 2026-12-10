@@ -44,6 +44,10 @@ export const SCOPED_COMMANDS: Record<string, Make> = {
     input: { id: east(w).deal, ownerId: w.actors.northBanker.id },
     version: 1,
   }),
+  'deal.setForecast': (w) => ({
+    input: { id: east(w).deal, forecastCategory: 'commit' },
+    version: 1,
+  }),
   'deal.move': (w, x) => ({ input: { id: east(w).deal, stageId: x.stageId }, version: 1 }),
   'deal.win': (w) => ({ input: { id: east(w).deal }, version: 1 }),
   'deal.lose': (w) => ({ input: { id: east(w).deal, lostReason: 'withdrew' }, version: 1 }),
@@ -317,4 +321,7 @@ export const UNSCOPED_COMMANDS: Record<string, string> = {
   'vendor.update': 'vendor directory',
   'vendor.setStatus': 'vendor directory',
   'vendor.reviewSweep': `vendor review ${runner}`,
+  'goal.set': 'goals are not work rows; the handler refuses a team outside the manager line',
+  'goal.remove': 'goals are not work rows; the handler refuses a team outside the manager line',
+  'forecast.snapshot': `forecast snapshot ${runner}`,
 };

@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { sightOf, unitVisible } from '../../auth/sight.ts';
+import { FORECAST_CATEGORIES, FORECAST_LABELS } from '../../domain/forecast.ts';
 import { PRODUCTS } from '../../domain/vocab.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
@@ -94,6 +95,11 @@ function action(deal: DealDetail, verb: string): string {
   return dealPath(deal.id, `/${verb}`);
 }
 
+/** The forecast call a banker makes on an open deal. */
+export function forecastOptions(): Option[] {
+  return FORECAST_CATEGORIES.map((key) => [key, FORECAST_LABELS[key]] as const);
+}
+
 export function editForm(db: DatabaseSync, deal: DealDetail): SafeHtml {
   const open = deal.status === 'open';
   const fields = [
@@ -119,6 +125,7 @@ export function editForm(db: DatabaseSync, deal: DealDetail): SafeHtml {
     ...nextStepInputs(deal),
     groupLabel('Loan terms'),
     ...termInputs(deal),
+    selectField('Forecast', 'forecastCategory', forecastOptions(), deal.forecast_category),
   ];
   // A closed deal keeps its amount; reopen it to change the expected amount.
   const kept = deal.amount_cents === null ? '' : (deal.amount_cents / 100).toFixed(2);
