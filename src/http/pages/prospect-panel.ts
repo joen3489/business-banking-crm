@@ -71,23 +71,28 @@ export const companyProspectPanel = panelFor('company_id');
  * Wraps a list's table in the bulk-add form: a list to choose, a button and the checkboxes the
  * rows carry. It posts without script. Analysts, who cannot write, get the table as it is.
  */
-export function bulkAddForm(db: DatabaseSync, actor: Actor, body: SafeHtml): SafeHtml {
+export function bulkAddForm(
+  db: DatabaseSync,
+  actor: Actor,
+  body: SafeHtml,
+  enroll: SafeHtml | '' = '',
+): SafeHtml {
   if (!canWrite(actor)) {
     return body;
   }
   const lists = addableLists(db, actor);
-  if (lists.length === 0) {
+  if (lists.length === 0 && enroll === '') {
     return html`<p class="sub bulk-hint">
         To work a prospecting list, <a href="/prospecting">make a list</a> first.
       </p>
       ${body}`;
   }
-  const parts = formParts(ADD_ACTION, [
-    selectField('Add the checked rows to', 'listId', lists, '', 'Choose a list'),
-  ]);
+  const choose = selectField('Add the checked rows to', 'listId', lists, '', 'Choose a list');
+  const parts = formParts(ADD_ACTION, lists.length > 0 ? [choose] : []);
+  const add = lists.length > 0 ? html`<button type="submit">Add to prospect list</button>` : '';
   return html`<form method="post" action="${ADD_ACTION}" class="bulk-add">
     ${parts.hidden}
-    <div class="bulk-bar">${parts.fields}<button type="submit">Add to prospect list</button></div>
+    <div class="bulk-bar">${parts.fields}${add}${enroll}</div>
     ${body}
   </form>`;
 }
@@ -100,6 +105,6 @@ export function pickBox(name: 'contactId' | 'companyId', id: string, label: stri
 }
 
 /** Whether list pages draw the checkbox column: the actor can write and has a list to add to. */
-export function bulkEnabled(db: DatabaseSync, actor: Actor): boolean {
-  return canWrite(actor) && addableLists(db, actor).length > 0;
+export function bulkEnabled(db: DatabaseSync, actor: Actor, enroll = false): boolean {
+  return canWrite(actor) && (enroll || addableLists(db, actor).length > 0);
 }

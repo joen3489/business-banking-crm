@@ -21,11 +21,11 @@ The pilot runs as its own Railway service (root directory `crm`, separate from t
 | `CRM_STAFF_EMAIL_DOMAINS` | yes | Comma-separated credit union email domains; mail only among these is internal and never logged. The service refuses to start in Entra mode without it. |
 | `CRM_TIME_ZONE` | no | IANA time zone for form times, timelines and "today"; default `America/New_York`. An unknown name stops the service at startup. |
 | `CRM_ALLOW_DEMO` | no | `1` lets `CRM_AUTH_MODE=demo` run when `NODE_ENV=production`, for a demo VM only; refused whenever `ENTRA_CLIENT_SECRET` is set (see `docs/demo.md`). |
-| `CRM_MAIL_SYNC` | no | `1` starts the five-minute Outlook sync. |
+| `CRM_MAIL_SYNC` | no | `1` starts the five-minute Outlook sync. Also runs the sequence runner (`docs/sequences.md`). |
 | `CRM_MS_FILES` | no | `1` turns on OneDrive files: consent also asks for `Files.ReadWrite` (see `docs/files.md`). |
 | `CRM_MS_CALENDAR` | no | `1` turns on calendar sync: consent also asks for `Calendars.Read` (see `docs/calendar.md`). |
 | `CRM_MS_FILES_PARENT` | no | The OneDrive path new record folders go under; default `CRM Deals`. |
-| `CRM_MS_SEND` | no | `1` turns on sending email from the CRM: consent also asks for `Mail.Send` (see `docs/email.md`). |
+| `CRM_MS_SEND` | no | `1` turns on sending email from the CRM: consent also asks for `Mail.Send` (see `docs/email.md`). Also required for sequences. |
 | `CRM_CONCEPT_SECRET` | for intake | At least 32 bytes; shared with the concept app as its `CRM_INTAKE_SECRET`. Without it `/api/intake/concept` answers 503. |
 | `CRM_CONCEPT_SECRET_PREVIOUS` | no | The previous secret, accepted during rotation. |
 | `CRM_CONCEPT_ORIGIN` | for intake | The concept app's https origin; room and memo links are built on it. |

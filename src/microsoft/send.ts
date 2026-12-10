@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor, AuthRuntime } from '../auth/actor.ts';
 import type { Fetcher } from '../auth/jwks.ts';
+import type { MailDeps } from '../mail/access-token.ts';
 import {
   AccessTokenUnavailableError,
   ReconnectNeededError,
@@ -127,18 +128,17 @@ export function mailSender(fetcher: Fetcher, token: string): MailSender {
 export type ViewerSender =
   { status: 'ok'; sender: MailSender } | { status: 'not-connected' | 'reconnect' | 'unavailable' };
 
-/** A sender for the signed-in person's own mailbox. A connection without Mail.Send answers `reconnect`; mail keeps running. */
-export async function viewerSender(
+/** A sender for one user's own mailbox. A connection without Mail.Send answers `reconnect`; mail keeps running. */
+export async function userSender(
   db: DatabaseSync,
-  auth: AuthRuntime,
-  actor: Actor,
+  deps: MailDeps | null,
+  userId: string,
 ): Promise<ViewerSender> {
   const connection = db
     .prepare(
       "SELECT id, status FROM mail_connections WHERE user_id = ? AND status <> 'disconnected'",
     )
-    .get(actor.id) as { id: string; status: string } | undefined;
-  const deps = depsFor(auth);
+    .get(userId) as { id: string; status: string } | undefined;
   if (!connection || !deps) {
     return { status: 'not-connected' };
   }
@@ -160,6 +160,15 @@ export async function viewerSender(
     }
     throw error;
   }
+}
+
+/** A sender for the signed-in person's own mailbox. */
+export function viewerSender(
+  db: DatabaseSync,
+  auth: AuthRuntime,
+  actor: Actor,
+): Promise<ViewerSender> {
+  return userSender(db, depsFor(auth), actor.id);
 }
 
 export const SENDER_MESSAGES: Record<string, string> = {

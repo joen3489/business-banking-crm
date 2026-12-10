@@ -1,4 +1,5 @@
 import { emailExtras } from './email-routes.ts';
+import { sendEnabled } from '../mail/consent.ts';
 import { filesExtras } from './files-routes.ts';
 import type { FieldSpec } from './forms.ts';
 import { page, redirect, runForm } from './forms.ts';
@@ -116,7 +117,7 @@ export const directoryRoutes: Route[] = [
     addChild('companyContact.add', PERSON_ADD, 'companyId', companyPath),
   ),
   post('/companies/:id/people/:child/end', childAction('companyContact.end', {}, COMPANY_LINK)),
-  get('/contacts', (c) => page(contactsPage(c.db, c.actor, c.url))),
+  get('/contacts', (c) => page(contactsPage(c.db, c.actor, c.url, sendEnabled(c.auth)))),
   get('/contacts/new', (c) => page(newContactPage(c.db, c.url)), 'writer'),
   get('/contacts/:id', async (c) => {
     const id = c.params.id ?? '';

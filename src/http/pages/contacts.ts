@@ -10,6 +10,7 @@ import { companyPath, contactPath } from '../paths.ts';
 import { customDetailsCard } from './custom-details.ts';
 import { contactPanels } from './panels.ts';
 import type { PanelExtras } from './panels.ts';
+import { bulkEnrollControls } from './sequence-enroll.ts';
 import { bulkAddForm, bulkEnabled, pickBox } from './prospect-panel.ts';
 import { pageOf, pager } from './paging.ts';
 import { card, csvButton, listCard, pageHeader, pill } from './layout-widgets.ts';
@@ -103,10 +104,16 @@ function contactRow(contact: ContactListRow, pick: boolean): SafeHtml {
   </tr>`;
 }
 
-export function contactsPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtml {
+export function contactsPage(
+  db: DatabaseSync,
+  actor: Actor,
+  url: URL,
+  canEnroll = false,
+): SafeHtml {
   const filters = readFilters(url);
   const slice = pageOf(listContacts(db, actor, filters), url.searchParams);
-  const pick = bulkEnabled(db, actor);
+  const enroll = canEnroll && canWrite(actor) ? bulkEnrollControls(db, actor) : '';
+  const pick = bulkEnabled(db, actor, enroll !== '');
   const rows = slice.rows.map((contact) => contactRow(contact, pick));
   const headers = ['Contact', 'Company', 'Email', 'Phone', 'Owner'];
   const add = canWrite(actor)
@@ -116,7 +123,7 @@ export function contactsPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtml
     'Contacts',
     html`${pageHeader('Contacts', undefined, [csvButton(`/contacts.csv?${filterQuery(filters)}`), add])}
     ${listCard(
-      html`${bulkAddForm(db, actor, table(pick ? ['', ...headers] : headers, rows, 'No contacts match.'))}${pager(slice, url.searchParams)}`,
+      html`${bulkAddForm(db, actor, table(pick ? ['', ...headers] : headers, rows, 'No contacts match.'), enroll)}${pager(slice, url.searchParams)}`,
       filterForm(db, filters, [notContactedFilter(filters)]),
     )}`,
   );

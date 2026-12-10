@@ -23,6 +23,11 @@ import {
   dealTasksPanel,
   loanTasksPanel,
 } from './task-panels.ts';
+import {
+  contactSequencePanel,
+  dealSequencePanel,
+  sequencesTodaySection,
+} from './sequence-panels.ts';
 import { companyLoansPanel, contactLoansPanel, dealLoansPanel } from './loan-panels.ts';
 
 /**
@@ -37,7 +42,7 @@ export type RecordPanel = (
 ) => SafeHtml | '';
 
 /** Sections that need a call to Microsoft are drawn before the page, then handed to their panel here. */
-export type PanelExtras = { files?: SafeHtml; email?: SafeHtml };
+export type PanelExtras = { files?: SafeHtml; email?: SafeHtml; sequencesOn?: boolean };
 
 const filesPanel: RecordPanel = (_db, _actor, _id, extras) => extras?.files ?? '';
 
@@ -60,6 +65,7 @@ export const contactPanels: RecordPanel[] = [
   filesPanel,
   contactLoansPanel,
   contactTasksPanel,
+  contactSequencePanel,
   contactProspectPanel,
   contactChangesPanel,
 ];
@@ -69,6 +75,7 @@ export const dealPanels: RecordPanel[] = [
   filesPanel,
   dealLoansPanel,
   dealTasksPanel,
+  dealSequencePanel,
   dealReferralPanel,
   dealChangesPanel,
 ];
@@ -85,5 +92,6 @@ export const todaySections: TodaySection[] = [
   dealsAttentionSection,
   upcomingSection,
   keyDatesSection,
+  sequencesTodaySection,
   teamPipelineSection,
 ];

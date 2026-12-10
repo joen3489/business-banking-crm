@@ -27,6 +27,24 @@ const SHARED: readonly Template[] = [
       'Thank you,\n{{banker.name}}',
     ].join('\n\n'),
   },
+  {
+    name: 'Follow-up after intro',
+    subject: 'Following up, {{contact.first_name}}',
+    body: [
+      'Hi {{contact.first_name}},',
+      'I wrote a few days ago about how the business banking team can work with {{company.name}}. If it helps, I can send a one-page overview of our lending and treasury options.',
+      'Thank you,\n{{banker.name}}',
+    ].join('\n\n'),
+  },
+  {
+    name: 'Closing the loop',
+    subject: 'Should I close the loop, {{contact.first_name}}?',
+    body: [
+      'Hi {{contact.first_name}},',
+      'I have not heard back, so I will stop writing. If business banking becomes useful for {{company.name}}, reply here and I will pick it up.',
+      'Thank you,\n{{banker.name}}\n{{banker.email}}',
+    ].join('\n\n'),
+  },
 ];
 
 const PERSONAL: Template = {

@@ -13,6 +13,7 @@ import { card, csvButton, listCard, pageHeader, pill } from './layout-widgets.ts
 import { entryFilters, listEntries, mayViewLists } from './prospect-data.ts';
 import type { EntryFilters, EntryRow } from './prospect-data.ts';
 import { prospectActions } from './prospect-actions.ts';
+import { entryEnrollForm, entryPickBox } from './sequence-enroll.ts';
 import { csvQuery, pageOf, pager } from './paging.ts';
 import { addDetails, longDate, recordIdentity } from './record-layout.ts';
 import {
@@ -130,10 +131,12 @@ function entryRow(
   writable: boolean,
   today: string,
   canEmail: boolean,
+  pick = false,
 ) {
   const path = entry.contact_id ? contactPath(entry.contact_id) : companyPath(entry.company_id!);
   const days = daysSinceContact(entry.last_contact, today);
   return html`<tr>
+    ${pick ? entryPickBox(entry.id, entry.name) : ''}
     <td class="prospect-name">${recordIdentity(path, entry.name)}</td>
     <td>${typeCell(entry)}</td>
     <td class="prospect-status">${statusCell(list, entry, writable)}</td>
@@ -179,9 +182,15 @@ export function prospectListPage(
   const today = configuredToday();
   const filters = entryFilters(url.searchParams);
   const writable = mayChangeList(actor, list) && !list.archived_at;
-  const slice = pageOf(listEntries(db, list.id, filters, today), url.searchParams);
-  const rows = slice.rows.map((entry) => entryRow(list, entry, writable, today, canEmail));
-  const headers = writable ? [...HEADERS, ''] : HEADERS;
+  const all = listEntries(db, list.id, filters, today);
+  const slice = pageOf(all, url.searchParams);
+  const enroll =
+    canEmail && writable ? entryEnrollForm(db, actor, list.id, url.searchParams, all.length) : '';
+  const rows = slice.rows.map((entry) =>
+    entryRow(list, entry, writable, today, canEmail, enroll !== ''),
+  );
+  const base = writable ? [...HEADERS, ''] : HEADERS;
+  const headers = enroll !== '' ? ['', ...base] : base;
   const csv = csvButton(`${listPath(list.id, '/csv')}${csvQuery(url.searchParams)}`);
   const owner = db.prepare('SELECT display_name FROM users WHERE id = ?').get(list.owner_user_id);
   const subtitle = `${(owner as { display_name: string }).display_name}${list.description ? `. ${list.description}` : ''}`;
@@ -190,7 +199,7 @@ export function prospectListPage(
     list.name,
     html`${pageHeader(list.name, subtitle, [csv], archivedPill)}
     ${listCard(
-      html`${table(headers, rows, 'No entries match.')}${pager(slice, url.searchParams)}`,
+      html`${enroll}${table(headers, rows, 'No entries match.')}${pager(slice, url.searchParams)}`,
       filterForm(filters),
     )}
     ${writable ? manageCard(list) : ''}`,

@@ -38,6 +38,7 @@ The credit union's internal CRM for business banking: companies, contacts and th
 - [calendar](docs/calendar.md): calendar sync, meetings on timelines and Upcoming meetings on Today.
 - [files](docs/files.md): OneDrive folders on deals, companies and contacts, the checklist and uploads.
 - [email](docs/email.md): sending from a record through the banker's mailbox, merge fields and templates.
+- [sequences](docs/sequences.md): email sequences, enrollment, send rules and stop rules.
 - [activities](docs/activities.md): the timeline of calls, meetings and notes.
 - [tasks](docs/tasks.md): tasks, the task queue and the Today page.
 - [directory](docs/directory.md): companies, contacts, emails and phones, and roles at companies.

@@ -69,6 +69,7 @@ export function demoSyncDeps(auth: AuthRuntime): SyncDeps {
     mailKey: auth.mailKey ?? DEMO_MAIL_KEY,
     staffDomains: auth.staffDomains ?? [DEMO_STAFF_DOMAIN],
     calendar: true,
+    send: true,
   };
 }
 

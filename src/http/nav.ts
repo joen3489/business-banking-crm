@@ -47,6 +47,7 @@ const GROUPS: NavGroup[] = [
       link('/prospecting', 'Prospecting', 'people'),
       link('/referral-sources', 'Referral sources', 'handshake'),
       link('/email/templates', 'My email templates', 'list'),
+      link('/sequences', 'My sequences', 'list'),
     ],
   },
   {
@@ -70,6 +71,7 @@ const GROUPS: NavGroup[] = [
       link('/admin/choices', 'Choice lists', 'sliders'),
       link('/admin/custom-fields', 'Custom fields', 'sliders'),
       link('/admin/email-templates', 'Email templates', 'sliders'),
+      link('/admin/sequences', 'Sequences', 'sliders'),
       link('/admin/imports', 'Imports', 'archive'),
     ],
   },

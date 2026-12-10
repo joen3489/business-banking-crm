@@ -35,7 +35,10 @@ export function emailExtras(context: RouteContext, object: ComposeObject, id: st
     return {};
   }
   const href = composePath(object, id);
-  return { email: html`<a class="button secondary small" href="${href}">Email</a>` };
+  return {
+    email: html`<a class="button secondary small" href="${href}">Email</a>`,
+    sequencesOn: true,
+  };
 }
 
 type Target = { context: ComposeContext; action: string; back: { label: string; href: string } };

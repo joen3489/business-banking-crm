@@ -7,6 +7,7 @@ import type { StoredMessageInput } from '../commands/mail-sync.ts';
 import { saveCursor } from '../commands/mail-store.ts';
 import { ReconnectNeededError, accessTokenFor } from './access-token.ts';
 import type { MailDeps } from './access-token.ts';
+import { runSequences } from '../sequences/runner.ts';
 import { calendarOn, syncCalendar } from '../calendar/sync.ts';
 import { FOLDERS, GraphGoneError, GraphThrottledError, firstDeltaUrl, readDelta } from './graph.ts';
 import type { DeltaPage, Folder, GraphAuth } from './graph.ts';
@@ -19,6 +20,8 @@ export type SyncDeps = MailDeps & {
   staffDomains: string[];
   /** Calendar sync on; absent means `CRM_MS_CALENDAR=1` decides. */
   calendar?: boolean;
+  /** Sending on, for sequences; absent means `CRM_MS_SEND=1` decides. */
+  send?: boolean;
   /** Tests set the clock. */
   clock?: () => Date;
 };
@@ -308,6 +311,8 @@ export function startMailSync(db: DatabaseSync, deps: SyncDeps): () => Promise<v
       return;
     }
     running = syncAllDue(db, deps)
+      .then(() => runSequences(db, deps))
+      .then(() => undefined)
       .catch((error: unknown) => {
         console.error('Outlook sync failed', error);
       })
