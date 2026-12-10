@@ -137,18 +137,26 @@ test('confirming the preview enrolls the contacts and the contact page lists the
 
 test('the contacts bulk bar, a prospect list and a deal each offer enrolling', async () => {
   const harness = await start();
+  try {
+    await bulkBarListAndDeal(harness);
+  } finally {
+    await close(harness);
+  }
+});
+
+async function bulkBarListAndDeal(harness: Awaited<ReturnType<typeof start>>) {
   const priya = await signIn(harness, 'priya');
   const contacts = await (await get(harness, priya, '/contacts')).text();
   assert.match(contacts, /formaction="\/sequences\/enroll\/preview"/);
-  const list = harness.db.prepare('SELECT list_id AS id FROM prospect_entries LIMIT 1').get() as {
-    id: string;
-  };
-  const owner = harness.db
+  // Priya's own list: the demo also holds a walled Special Assets list she must not open.
+  const list = harness.db
     .prepare(
-      'SELECT u.email FROM prospect_lists l JOIN users u ON u.id = l.owner_user_id WHERE l.id = ?',
+      `SELECT l.id FROM prospect_lists l JOIN users u ON u.id = l.owner_user_id
+        WHERE u.email LIKE 'priya%' AND EXISTS (SELECT 1 FROM prospect_entries e WHERE e.list_id = l.id)
+        ORDER BY l.name LIMIT 1`,
     )
-    .get(list.id) as { email: string };
-  const lister = owner.email.startsWith('priya') ? priya : await signIn(harness, 'tom');
+    .get() as { id: string };
+  const lister = priya;
   const prospects = await (await get(harness, lister, `/prospecting/${list.id}`)).text();
   assert.match(prospects, /Preview all \d+ shown by the filters/);
   assert.match(prospects, /form="enroll-entries"/);
@@ -163,8 +171,7 @@ test('the contacts bulk bar, a prospect list and a deal each offer enrolling', a
   const dealPage = await (await get(harness, priya, `/deals/${deal}`)).text();
   assert.match(dealPage, /name="contactId"/);
   assert.match(dealPage, /Preview enrollment/);
-  await close(harness);
-});
+}
 
 test('a banker sees only their own personal sequence; managers cannot open it', async () => {
   const harness = await start();

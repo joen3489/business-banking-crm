@@ -98,7 +98,7 @@ test('the deals list shows pace columns, filters and CSV columns', async () => {
   );
   assert.match(
     csv,
-    /North deal,Shared Co,.*,2020-01-01,10\.00,10000\.00,\d+,,Chase the appraisal,2026-12-31/,
+    /North deal,Shared Co,.*,2020-01-01,(?:[^,]*,){8}10\.00,10000\.00,\d+,,Chase the appraisal,2026-12-31/,
   );
   assert.doesNotMatch(csv, /East deal/);
   assert.doesNotMatch(body('/deals.csv?attention=1&owner=unassigned'), /deal,/);
