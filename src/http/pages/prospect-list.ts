@@ -96,12 +96,12 @@ function lastCell(entry: EntryRow): SafeHtml {
 }
 
 function dealLink(entry: EntryRow): SafeHtml {
-  if (entry.status !== 'converted' || !entry.company_id) {
+  if (entry.status !== 'converted' || !entry.deal_company_id) {
     return html``;
   }
   return html`<a
     class="button small"
-    href="/deals/new?companyId=${encodeURIComponent(entry.company_id)}"
+    href="/deals/new?companyId=${encodeURIComponent(entry.deal_company_id)}"
     >Create a deal</a
   >`;
 }

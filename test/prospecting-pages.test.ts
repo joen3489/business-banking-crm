@@ -190,6 +190,30 @@ test('a converted company entry offers a deal; removing and wrong lists are hand
   }
 });
 
+test('a converted contact entry offers a deal for the contact current company', async () => {
+  const harness = await start();
+  try {
+    const { list, people, entries, company } = setup(harness);
+    const now = new Date().toISOString();
+    harness.db
+      .prepare(
+        `INSERT INTO company_contacts (id, company_id, contact_id, role, created_at, updated_at)
+         VALUES (?, ?, ?, 'owner', ?, ?)`,
+      )
+      .run(crypto.randomUUID(), company, people[0], now, now);
+    const banker = client(harness, BANKER);
+    const page = async () => (await banker.get(`/prospecting/${list.id}`)).text();
+    assert.doesNotMatch(await page(), /Create a deal/);
+    await banker.post(`/prospecting/${list.id}/entries/${entries[0]}/status`, [
+      ['status', 'converted'],
+      ['expectedVersion', '1'],
+    ]);
+    assert.match(await page(), new RegExp(`/deals/new\\?companyId=${company}`));
+  } finally {
+    harness.server.close();
+  }
+});
+
 test('bulk add from the contacts and companies lists, and from a record page', async () => {
   const harness = await start();
   try {

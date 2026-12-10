@@ -1,0 +1,30 @@
+# End-to-end journeys
+
+`npm run e2e` drives the real pages in headless Chromium, the way the guides describe them. It is not part of `npm run verify`.
+
+## Run it
+
+```
+npm run e2e
+```
+
+Each journey builds a fresh demo database in a temporary folder (the same build `npm run demo` uses), starts the server on a free port in demo mode, signs in as a sample user and walks the pages. The server, browser and temporary files are removed when the journey ends.
+
+Playwright and Chromium are not project dependencies. They must be installed on the machine so that `require('playwright')` works. When it cannot be loaded, every journey is skipped with the message "Playwright cannot be loaded; install it to run the e2e journeys".
+
+Every journey fails if any page answers 4xx or 5xx, or logs a console or page error. The one exception is the analyst's deliberate refused POST.
+
+## Journeys
+
+| File | Signed in as | What it covers |
+| --- | --- | --- |
+| `banker-morning.test.ts` | Priya (banker) | Today; a deal; logging a call with a follow-up; adding a task; moving the stage twice; Connect Outlook; mail logged from Outlook on the timeline; a template email sent and shown as "Sent from the CRM"; previewing and confirming a sequence enrollment |
+| `banker-files.test.ts` | Priya | Deal files checklist; opening a subfolder; uploading a file; the share link and its timeline note; browsing the Team library |
+| `prospecting.test.ts` | Priya | A new list; adding a company-only entry from Companies; adding its contact; marking it Converted; creating the deal |
+| `vendors.test.ts` | Priya | Adding a vendor to a deal; marking the report received; the vendor list's counts and average turnaround |
+| `manager.test.ts` | Marcus (manager) | Reassigning a deal and its Changes line; boards; the Pipeline and Banker activity reports; building and saving a shared report; Missing required fields |
+| `admin.test.ts` | Dana (admin) | A new product choice; a required, filterable custom field on the new-deal form, the deal list filter and the Missing required fields report; federal holidays; a branch assigned to a user |
+| `analyst.test.ts` | Lena (analyst) | Reports readable; no write buttons on a deal; a hand-made POST refused with 403 |
+| `dark-mode.test.ts` | Priya, then Marcus | Dark theme repaints, survives another page, a reload and a new sign-in in the same browser |
+
+`e2e/support.ts` holds the harness: `journey` (fresh server and browser per journey), `signInAs`, `expect` and `openFolded`.

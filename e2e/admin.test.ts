@@ -1,0 +1,58 @@
+/** Admin: a choice, a required filterable custom field, federal holidays, users and branches. */
+import { expect, journey } from './support.ts';
+
+journey('Admin (Dana)', async (env) => {
+  const { page, assertClean } = await env.signInAs('Dana Whitlock');
+
+  await page.goto(`${env.origin}/admin/choices`);
+  await expect(page.getByRole('heading', { name: 'Choice lists', level: 1 })).toBeVisible();
+  await page.locator('#add-product > summary').click();
+  const addChoice = page.locator('form[action="/admin/choices"]:has(input[value="product"])');
+  await addChoice.locator('input[name="label"]').fill('Merchant services');
+  await addChoice.getByRole('button', { name: 'Add choice' }).click();
+  await expect(page.getByText('Merchant services')).toBeVisible();
+
+  await page.goto(`${env.origin}/admin/custom-fields`);
+  await expect(page.getByRole('heading', { name: 'Custom fields', level: 1 })).toBeVisible();
+  await page.locator('#add-deal > summary').click();
+  const addField = page.locator('form[action="/admin/custom-fields"]:has(input[value="deal"])');
+  await addField.locator('input[name="label"]').fill('Fiscal review quarter');
+  await addField.locator('select[name="kind"]').selectOption({ label: 'Text' });
+  await addField.locator('input[name="required"]').check();
+  await addField.locator('input[name="filterable"]').check();
+  await addField.getByRole('button', { name: 'Add field' }).click();
+  await expect(page.getByText('Fiscal review quarter')).toBeVisible();
+
+  await page.goto(`${env.origin}/deals/new`);
+  await expect(page.getByLabel('Fiscal review quarter')).toBeVisible();
+  await page.locator('select[name="product"]').selectOption({ label: 'Merchant services' });
+
+  await page.goto(`${env.origin}/deals`);
+  await expect(
+    page.locator('form[method="get"]').getByLabel('Fiscal review quarter'),
+  ).toBeVisible();
+
+  await page.goto(`${env.origin}/reports/missing-fields`);
+  await expect(page.getByText('Foxglove Landscaping Line of credit')).toBeVisible();
+
+  await page.goto(`${env.origin}/admin/holidays`);
+  await expect(page.getByRole('heading', { name: 'Holidays', level: 1 })).toBeVisible();
+  const year = String(new Date().getFullYear());
+  await page.getByRole('button', { name: `Add US Federal Reserve holidays for ${year}` }).click();
+  await expect(page.getByText(`${year}-12-25`)).toBeVisible();
+  await expect(page.getByText('Christmas Day')).toBeVisible();
+
+  await page.goto(`${env.origin}/admin/branches`);
+  await page.locator('input[name="name"]').first().fill('Downtown');
+  await page.getByRole('button', { name: 'Add branch' }).click();
+  await expect(page.getByText('Downtown')).toBeVisible();
+
+  await page.goto(`${env.origin}/admin/users`);
+  const priya = page.locator('tr', { hasText: 'priya.nair@cu-demo.test' });
+  await priya.locator('select').selectOption({ label: 'Downtown' });
+  await priya.getByRole('button', { name: 'Set branch' }).click();
+  await expect(
+    page.locator('tr', { hasText: 'priya.nair@cu-demo.test' }).getByText('Downtown').first(),
+  ).toBeVisible();
+  assertClean();
+});

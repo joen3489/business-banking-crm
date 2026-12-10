@@ -51,4 +51,5 @@ The credit union's internal CRM for business banking: companies, contacts and th
 - [reports](docs/reports.md): the built-in reports, saved reports and the report builder.
 - [configuration](docs/configuration.md): admin-managed choice lists, custom fields, pipelines and email templates.
 - [import](docs/import.md): CSV import with dry run, source records and duplicate listing.
+- [e2e](docs/e2e.md): scripted browser journeys that click through the demo the way a person does.
 - [concept-intake](docs/concept-intake.md): the signed endpoint the Business Banking Concept posts conversations to.

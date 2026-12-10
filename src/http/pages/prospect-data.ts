@@ -90,6 +90,8 @@ export type EntryRow = {
   list_id: string;
   contact_id: string | null;
   company_id: string | null;
+  /** The company a deal would be for: the entry's company, or its contact's current company. */
+  deal_company_id: string | null;
   name: string;
   roles: string | null;
   entity_type: string | null;
@@ -163,6 +165,9 @@ export function listEntries(
       `SELECT e.id, e.list_id, e.contact_id, e.company_id, e.status, e.next_follow_up, e.note,
          e.version, co.entity_type,
          coalesce(c.display_name, co.legal_name) AS name,
+         coalesce(e.company_id, (SELECT r.company_id FROM company_contacts r
+           WHERE r.contact_id = e.contact_id AND r.ended_on IS NULL
+           ORDER BY r.created_at, r.id LIMIT 1)) AS deal_company_id,
          (SELECT group_concat(DISTINCT r.role) FROM company_contacts r
            WHERE r.contact_id = e.contact_id AND r.ended_on IS NULL) AS roles,
          ${LAST} AS last_contact

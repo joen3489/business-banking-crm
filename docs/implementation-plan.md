@@ -25,7 +25,7 @@ The two modes run the same code. Demo mode only swaps sign-in and the Microsoft 
 
 - Every feature in the [spine](spine.md) Phase 2 table except the shared team Library page: Today work queue, deals and pipelines, contacts and companies with roles on deals, loans and key dates, referral sources, prospecting lists, reports and the report builder, admin-managed choice lists and custom fields, Outlook mail logging, OneDrive files, calendar, email from the CRM with templates, sequences, CSV import, seamless Entra sign-in and the self-hosting kit.
 - About 500 automated tests run on every change: formatting, lint, type check and behaviour, including the privacy rules (another banker's mailbox is always refused, and mail with account, routing or Social Security numbers is never stored).
-- Demo mode has been exercised end to end in a browser.
+- Demo mode has been exercised end to end in a browser, and eight scripted browser journeys (banker, files, prospecting, vendors, manager, admin, analyst and dark mode) now repeat that walk-through on demand with `npm run e2e`; see [e2e](e2e.md).
 
 ## What production still needs
 

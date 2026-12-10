@@ -15,6 +15,7 @@
     "backup": "node src/ops/backup-cli.ts",
     "restore-drill": "sh deploy/restore-drill.sh",
     "test": "node --test \"test/**/*.test.ts\"",
+    "e2e": "node --test --test-concurrency=1 \"e2e/**/*.test.ts\"",
     "verify": "prettier --check . && eslint . && tsc --noEmit && npm test"
   },
   "devDependencies": {
