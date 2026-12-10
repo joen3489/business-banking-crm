@@ -142,6 +142,10 @@ A raw `SELECT ... FROM deals WHERE id = ?` inside a command bypasses step 2; rep
 
 Mail sync, calendar sync, the sequence runner, vendor review runner, concept intake and imports run as `system:` or `import:` actors and get `SYSTEM_SIGHT`: they see and write every unit. Stamping still places what they create: the owner's unit, else the creator's, else the root.
 
+Shared helpers that both pages and system code call take the sight explicitly: `loadComposeContext`, `onlyOpenDeal`, `listEntries` and `mergeTemplate`. Pages pass `sightOf(db, actor)`; the runner passes `SYSTEM_SIGHT`.
+
+The gateway's after-handler backstop accepts a row the command itself deleted (for example the email activity removed with its last link): the handler read it through `requireRow` under the actor's sight first.
+
 ## Tests and the harness
 
 - `test/sight.test.ts`: the rule as a table (open tree, wall, nested wall, manager line, share, block, block beats share, a link not reaching through a wall, archived units).
@@ -197,12 +201,19 @@ Sight hides work; a few shared rules can still tell a person that something exis
 - **Concept intake deals are unowned.** They sit in the open root until assigned, so they are visible to everyone who sees the root and move into the new owner's team on assignment.
 - **Shared fields on shared records.** A company's or contact's notes and custom fields, memberships, owner and referral source are visible to every team. Only timeline notes are private to a team.
 - **A folder per team.** A company or contact can have one linked folder per team, so a viewer's Files panel shows only their own team's.
+- **Archiving a stage or pipeline.** Archiving answers 409 while any team has open deals in it, so a manager can learn that some team does.
+- **Saved reports are per person, not per team.** Changing or archiving another person's private report answers 403 by the owner rule; running a shared report applies the runner's own sight.
 - **Audit log.** Admins read all of it. A record's Changes panel shows only the record being viewed.
 
 ## Guards
 
-- `test/sight-harness.ts` and the per-module `test/sight-*.test.ts` files: a viewer's pages are fetched, another team adds work, and the pages must be byte-identical.
-- The all-routes crawl, the SQL auditor (every statement on a scoped table carries a `/*sight:` marker), the command matrix (every command is classified) and the static scan (a file that names a scoped table imports `scope.ts` or is allowlisted with a reason).
+All three run on `test/sight-world.ts`: open teams North and South, walled team East, and one record of every kind of work per team, built through the real commands.
+
+- `test/sight-all-routes.test.ts` requests every entry of `routes`, GET and POST, with no exemptions, as a North banker, manager and analyst and a South banker. A request with East's ids must answer exactly like one with random ids, no East name may appear, and no scoped row may change. North's pages must be byte-identical before and after East works, while a South change must show. The SQL auditor runs over the whole crawl: every statement on a scoped table carries a `/*sight:` marker.
+- `test/sight-commands.test.ts` aims every scoped command (listed in `test/sight-command-cases.ts`) at East's records as each role that may run it: 404, no audit row, nothing changed. Every other command is in `UNSCOPED_COMMANDS` with a reason, so a new command fails until it is classified.
+- `test/sight-static.test.ts`: a `src/` file that names a scoped table in SQL imports `scope.ts` or is allowlisted with a reason; a stale allowlist entry fails too.
+- The per-module `test/sight-*.test.ts` files and `test/sight-harness.ts`: the same byte-identity and auditor checks per module.
+- `test/backend-speed.test.ts` loads the deals list, a company timeline, Today and the pipeline report over 3 teams of 2,000 deals each within 1,500 ms a page.
 - `test/sight.test.ts` (the rule as a table) and `test/gateway-sight.test.ts` (writes by another team answer 404 with no audit row).
 
 ## Demo teams

@@ -251,6 +251,15 @@ export const RECORD_TYPES: Record<string, string | null> = {
 
 type Snapshot = Record<string, unknown> | null | undefined;
 
+/**
+ * A row this command deleted cannot be looked up afterwards. Its handler read it through `findRow`
+ * or `requireRow` under the ambient sight before deleting it, so the backstop accepts it.
+ */
+function canSeeOrGone(db: DatabaseSync, sight: Sight, table: string, id: string): boolean {
+  const present = db.prepare(`SELECT ${SIGHT_CHECKED} 1 FROM ${table} WHERE id = ?`).get(id);
+  return present === undefined || canSee(db, sight, table, id);
+}
+
 function visibleSnapshot(
   db: DatabaseSync,
   sight: Sight,
@@ -265,11 +274,13 @@ function visibleSnapshot(
   if (scope.kind === 'stamped') {
     return typeof row.unit_id === 'string'
       ? unitVisible(sight, row.unit_id)
-      : canSee(db, sight, table, id);
+      : canSeeOrGone(db, sight, table, id);
   }
   const parent = scope.parents[0];
   const parentId = parent ? row[parent.column] : undefined;
-  return parent && typeof parentId === 'string' ? canSee(db, sight, parent.table, parentId) : true;
+  return parent && typeof parentId === 'string'
+    ? canSeeOrGone(db, sight, parent.table, parentId)
+    : true;
 }
 
 type Audited = { recordType: string; recordId: string; before: unknown; after: unknown };
