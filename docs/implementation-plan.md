@@ -23,8 +23,9 @@ The two modes run the same code. Demo mode only swaps sign-in and the Microsoft 
 
 ## What is built and verified today
 
-- Every feature in the [spine](spine.md) Phase 2 table except the shared team Library page: Today work queue, deals and pipelines, contacts and companies with roles on deals, loans and key dates, referral sources, prospecting lists, reports and the report builder, admin-managed choice lists and custom fields, Outlook mail logging, OneDrive files, calendar, email from the CRM with templates, sequences, CSV import, seamless Entra sign-in and the self-hosting kit.
-- About 500 automated tests run on every change: formatting, lint, type check and behaviour, including the privacy rules (another banker's mailbox is always refused, and mail with account, routing or Social Security numbers is never stored).
+- Every feature in the [spine](spine.md) Phase 2 table: Today work queue, deals and pipelines, contacts and companies with roles on deals, loans and key dates, referral sources, prospecting lists, reports and the report builder, admin-managed choice lists and custom fields, Outlook mail logging, OneDrive files, calendar, email from the CRM with templates, sequences, CSV import, seamless Entra sign-in and the self-hosting kit, and the shared team Library page.
+- Teams and data segregation: admins build a team tree in the CRM, wall a team off when its work must stay private, and link teams that should or should not see each other; managers see down their own line. Companies, contacts and referral sources stay shared.
+- About 920 automated tests run on every change: formatting, lint, type check and behaviour, including the privacy rules (another banker's mailbox is always refused, and mail with account, routing or Social Security numbers is never stored), and team guards that visit every page and run every command as each role to prove a walled team's work never shows.
 - Demo mode has been exercised end to end in a browser, and eight scripted browser journeys (banker, files, prospecting, vendors, manager, admin, analyst and dark mode) now repeat that walk-through on demand with `npm run e2e`; see [e2e](e2e.md).
 
 ## What production still needs

@@ -140,7 +140,7 @@ The concept stops writing to HubSpot and posts each consented, non-sample conver
 | Tasks and queues | Tasks linked to any record, Today queue per banker |
 | Reports and dashboards | Built-in banking reports, saved reports and CSV export |
 | Import and export | CSV import with source records and dry run; CSV export |
-| Teams and permissions | Entra app roles and branches |
+| Teams and permissions | Entra app roles for what a person may do; a team tree in the CRM for whose work they see, with walls, share and block links and managers seeing down their line (`docs/teams.md`) |
 | Record history | Every write audited with before and after |
 
 Beyond HubSpot for a credit union: membership and booked loans on the record, loan maturities and annual reviews as key dates, referral source attribution to booked volume, refusal to log email carrying account or identity numbers, and concept conversations arriving with their banker room.
@@ -221,6 +221,9 @@ Collected from the slices' `NEEDS BRIEF` lines, roughly in priority order:
 Wave 3 landed (December 10, 2026): Team Library, share links, file timeline entries and folder hand-off; sequence holidays, bounces and out-of-office replies; custom fields on new-record forms, list filters and columns, and the missing-fields report; vendors; prospecting restore, company-only entries and Today counts; header search and mail staff controls; record gaps (first referral source, Activities list, contact role edits, stage unarchive, branch archive); report builder polish and branch-wide activity report; dark mode, `/healthz` and its monitor, the Litestream Azure sidecar; import of changed rows, lost reasons, products, owners and all deal contacts.
 
 Wave 4 landed (December 10, 2026): the team library behind `CRM_MS_LIBRARY` (Sites.Selected) with a site picker, folder sharing with a new owner, and share links for company and contact folders; loans that can wait for a borrower and custom loan fields on booking; custom fields on referral sources and custom CSV columns; vendor contact picker, review tasks, scorecards and CSV; report vocabularies, a "Me" filter, user lookup past 200 users and membership pages; import of changed owners, stages, contact methods and links, association labels, referral sources and prospect lists; a manual bounce clear, unlink cascade and theme per account; the fixes from the wave 3 review (bounce and out-of-office matching, lost-reason text, re-linking, trusted Microsoft addresses); and eight end-to-end browser journeys (`npm run e2e`).
+
+
+Teams landed (December 10, 2026): an admin-managed team tree (Settings, Teams) with walled teams, share and block links between teams, and managers who see down their own line even through a wall; every list, page, CSV, count, report, search, timeline, file panel, sequence and command follows it, while companies, contacts and referral sources stay one shared directory. New users start in the open top team. Three guards keep it whole: a crawl of every route as each role, every command aimed at hidden work, and a static scan. Demo mode seeds a walled Special Assets team to show it. Do not wall a real team off without re-running those guards on the release being deployed.
 
 Phase 2 follow-ups, from wave 4's NEEDS BRIEF lines:
 
