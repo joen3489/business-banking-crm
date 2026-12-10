@@ -18,7 +18,7 @@ import { configuredToday } from '../dates.ts';
 import { assertCsrf, fillPage } from './csrf.ts';
 import { navCounts } from './nav.ts';
 import { rerenderForm } from './form-errors.ts';
-import { csvDenial, logExport, withCsvPolicyFor } from './export-log.ts';
+import { gateExport, withCsvPolicyFor } from './export-log.ts';
 import { withScope } from './form-state.ts';
 import { redirect } from './forms.ts';
 import { errorPage, forbiddenPage } from './pages.ts';
@@ -130,11 +130,7 @@ async function guardPost(route: Route, post: PostRequest): Promise<void> {
 function runRoute(route: Route, context: RouteContext): Promise<RouteResult> {
   const { url } = context;
   if (route.method !== 'POST' || isApiPath(url.pathname)) {
-    const denied = csvDenial(route, context);
-    if (denied) {
-      return Promise.resolve(denied);
-    }
-    const scoped = async () => logExport(route, context, await route.handler(context));
+    const scoped = async () => gateExport(route, context, await route.handler(context));
     return Promise.resolve(withScope(`${url.pathname}${url.search}`, undefined, scoped));
   }
   return Promise.resolve(route.handler(context)).catch((error: unknown) =>

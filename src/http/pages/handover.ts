@@ -2,7 +2,12 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { requireManages } from '../../auth/scope.ts';
 import { sightOf, unitVisible } from '../../auth/sight.ts';
-import { HANDOVER_LABELS, HANDOVER_TYPES, handoverItems } from '../../commands/handover-items.ts';
+import {
+  HANDOVER_LABELS,
+  HANDOVER_TYPES,
+  handoverItems,
+  leftWithLeaver,
+} from '../../commands/handover-items.ts';
 import type { HandoverItems } from '../../commands/handover-items.ts';
 import { AppError } from '../../errors.ts';
 import { html, layout } from '../html.ts';
@@ -62,7 +67,7 @@ function previewForm(actor: Actor, leaving: Leaving, toId: string, items: Handov
         ${itemList(items, type)}`,
   );
   const deactivate =
-    actor.role === 'admin' && leaving.status === 'active'
+    actor.role === 'admin' && leaving.status === 'active' && leaving.id !== actor.id
       ? checkboxField('Deactivate this user in the same step', 'deactivate', false)
       : html``;
   const hidden = html`<input type="hidden" name="toId" value="${toId}" />`;
@@ -92,10 +97,20 @@ export function handoverPage(
   const done = params.get('done')
     ? html`<p class="notice" role="status">Handover complete.</p>`
     : '';
+  const left = leftWithLeaver(db, sightOf(db, actor), id);
+  const leftNote =
+    left > 0
+      ? html`<p class="sub">
+          ${left} deal, prospect list, sequence or enrollment ${left === 1 ? 'stays' : 'stay'} with
+          ${leaving.display_name}: it belongs to a team you do not manage, and only that team's
+          manager or an admin can move it.
+        </p>`
+      : html``;
   const body = toId
     ? total > 0
-      ? previewForm(actor, leaving, toId, items)
-      : html`<p>Nothing is left to hand over.</p>`
+      ? html`${previewForm(actor, leaving, toId, items)}${leftNote}`
+      : html`<p>Nothing is left to hand over.</p>
+          ${leftNote}`
     : html`<p>Choose who receives the work to see what will move.</p>`;
   return layout(
     'Hand over work',

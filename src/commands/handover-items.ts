@@ -63,9 +63,35 @@ function queries(sight: Sight): Record<HandoverType, string> {
   };
 }
 
+/** Work a manager moves only from a team in their own line (admins: every team). */
+const LINE_TYPES: readonly HandoverType[] = [
+  'deals',
+  'loans',
+  'prospectLists',
+  'sequences',
+  'enrollments',
+];
+
+function inLine(sight: Sight, unitId: string | null): boolean {
+  return sight.manages === 'all' || !unitId || sight.manages.includes(unitId);
+}
+
+/**
+ * How many deals, loans, prospect lists, sequences and enrollments the person holds that the viewer sees
+ * but does not manage: they stay with the person, because the viewer may not move them.
+ */
+export function leftWithLeaver(db: DatabaseSync, sight: Sight, fromId: string): number {
+  const sql = queries(sight);
+  return LINE_TYPES.reduce((sum, type) => {
+    const rows = db.prepare(sql[type]).all(fromId) as HandoverItem[];
+    return sum + rows.filter((row) => !inLine(sight, row.unitId)).length;
+  }, 0);
+}
+
 /**
  * What one person holds that the viewer can see. With `toId`, work the receiver could not open
- * (a task in a team they do not see) is left out: it cannot move to them.
+ * (a task in a team they do not see) is left out: it cannot move to them. Deals, prospect lists, sequences and enrollments
+ * outside the viewer's managed line are left out too: only their own team's manager moves them.
  */
 export function handoverItems(
   db: DatabaseSync,
@@ -80,7 +106,8 @@ export function handoverItems(
   for (const type of only) {
     const rows = db.prepare(sql[type]).all(fromId) as HandoverItem[];
     const reachable = (row: HandoverItem) =>
-      type !== 'tasks' || !receiver || !row.unitId || unitVisible(receiver, row.unitId);
+      (type !== 'tasks' || !receiver || !row.unitId || unitVisible(receiver, row.unitId)) &&
+      (!LINE_TYPES.includes(type) || inLine(sight, row.unitId));
     items[type] = rows.filter(reachable);
   }
   return items as HandoverItems;

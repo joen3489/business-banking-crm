@@ -89,3 +89,13 @@ export function runCommandWithin(db: DatabaseSync, actor: Actor, request: unknow
 export function dryRunCommand(db: DatabaseSync, actor: Actor, request: unknown): DryRun {
   return dryRun(db, actor, request, commandRegistry);
 }
+
+/** Whether a request names a command the server runs itself, which the JSON command API refuses. */
+export function isInternalCommand(request: unknown): boolean {
+  const name = (request as { command?: unknown } | null)?.command;
+  return (
+    typeof name === 'string' &&
+    Object.hasOwn(commandRegistry, name) &&
+    !!commandRegistry[name]?.internal
+  );
+}

@@ -107,8 +107,8 @@ function entryRow(entry: AuditEntry, found: Described | undefined): SafeHtml {
   </tr>`;
 }
 
-function filterForm(db: DatabaseSync, filters: AuditFilters): SafeHtml {
-  const choices = auditFilterChoices(db);
+function filterForm(db: DatabaseSync, actor: Actor, filters: AuditFilters): SafeHtml {
+  const choices = auditFilterChoices(db, actor);
   const fields: Option[] = Object.entries(FIELD_CHOICES).map(([key, { label }]) => [key, label]);
   const text = (values: string[]): Option[] => values.map((value) => [value, value]);
   return html`<form class="filters" method="get" action="/admin/audit">
@@ -148,7 +148,7 @@ export function auditPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtml {
     ])}
     ${listCard(
       html`${table(headers, rows, 'No entries match.')}${pager(slice, params)}`,
-      filterForm(db, filters),
+      filterForm(db, actor, filters),
     )}`,
   );
 }

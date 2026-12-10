@@ -209,7 +209,9 @@ Sight hides work; a few shared rules can still tell a person that something exis
 - **A folder per team.** A company or contact can have one linked folder per team, so a viewer's Files panel shows only their own team's.
 - **Archiving a stage or pipeline.** Archiving answers 409 while any team has open deals in it, so a manager can learn that some team does.
 - **Saved reports are per person, not per team.** Changing or archiving another person's private report answers 403 by the owner rule; running a shared report applies the runner's own sight.
-- **Audit log.** Admins read all of it. A record's Changes panel shows only the record being viewed.
+- **Audit log.** Admins read all of it. Analysts get no entry made by a person in a team they cannot see, and those people are not listed in the User filter.
+- **Handover.** A manager moves deals, loans, prospect lists, sequences and enrollments only from teams in their own line; a loan follows its deal's team, else the new officer's.
+- **Changes panel.** A record's Changes panel shows only the record being viewed.
 
 ## Guards
 

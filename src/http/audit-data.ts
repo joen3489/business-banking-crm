@@ -2,6 +2,8 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../auth/actor.ts';
 import { RECORD_TYPES, SCOPED, visibleSql } from '../auth/scope.ts';
 import { sightOf } from '../auth/sight.ts';
+import type { Sight } from '../auth/sight.ts';
+import { seenUserIds } from './pages/user-pickers.ts';
 import { localInputToUtc } from '../domain/time-zone.ts';
 import type { AuditRow } from './pages/record-changes.ts';
 import { likePattern } from './pages/filters.ts';
@@ -127,7 +129,22 @@ function matchClauses(filters: AuditFilters, found: Clauses): void {
 }
 
 function quoted(values: string[]): string {
-  return values.map((value) => `'${value}'`).join(', ');
+  return values.map((value) => `'${value.replaceAll("'", "''")}'`).join(', ');
+}
+
+/** Users whose home team the viewer cannot see; none when the viewer sees every team. */
+function hiddenUserIds(db: DatabaseSync, sight: Sight): string[] {
+  if (sight.all) {
+    return [];
+  }
+  const seen = seenUserIds(db, sight);
+  const everyone = db.prepare('SELECT id FROM users').all() as { id: string }[];
+  return everyone.map((user) => user.id).filter((id) => !seen.has(id));
+}
+
+/** Names and activity of people in walled teams stay out of the report, whatever the record type. */
+function actorClause(hidden: string[]): string {
+  return hidden.length > 0 ? `l.actor_id NOT IN (${quoted(hidden)})` : '1 = 1';
 }
 
 /**
@@ -153,7 +170,7 @@ function sightClause(db: DatabaseSync, actor: Actor): string {
         (SELECT sx.id FROM ${table} sx WHERE ${visibleSql(sight, table, 'sx')}))`,
   );
   const open = `l.record_type NOT IN (${quoted([...scoped.map(([type]) => type), ...PRIVATE_TYPES])})`;
-  return `(${[open, ...visible].join(' OR ')})`;
+  return `(${[open, ...visible].join(' OR ')}) AND ${actorClause(hiddenUserIds(db, sight))}`;
 }
 
 function build(db: DatabaseSync, actor: Actor, filters: AuditFilters): Clauses {
@@ -183,7 +200,10 @@ export function queryAudit(
   return { rows, total };
 }
 
-export function auditFilterChoices(db: DatabaseSync): {
+export function auditFilterChoices(
+  db: DatabaseSync,
+  actor: Actor,
+): {
   types: string[];
   commands: string[];
   users: [id: string, name: string][];
@@ -200,9 +220,10 @@ export function auditFilterChoices(db: DatabaseSync): {
        FROM audit_log l LEFT JOIN users u ON u.id = l.actor_id ORDER BY name COLLATE NOCASE`,
     )
     .all() as { id: string; name: string }[];
+  const hidden = new Set(actor.role === 'admin' ? [] : hiddenUserIds(db, sightOf(db, actor)));
   return {
     types: column('record_type'),
     commands: column('command'),
-    users: users.map((row) => [row.id, row.name]),
+    users: users.filter((row) => !hidden.has(row.id)).map((row) => [row.id, row.name]),
   };
 }

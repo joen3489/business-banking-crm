@@ -70,6 +70,8 @@ export type CommandDefinition<Input = never> = {
    * `after` rows need not be visible to the actor. Its `before` rows still must be.
    */
   handsOff?: boolean;
+  /** Written only by the server itself: the JSON command API refuses it (403), whatever the role. */
+  internal?: true;
   handler: (context: HandlerContext<Input>) => HandlerOutcome;
 };
 

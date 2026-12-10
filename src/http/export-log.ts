@@ -6,9 +6,11 @@ import { withCsvPolicy } from './export-policy.ts';
 import { htmlResult } from './router.ts';
 import type { Route, RouteContext, RouteResult } from './router.ts';
 import { forbiddenPage } from './pages.ts';
+import { sensitiveReason } from '../domain/sensitive.ts';
 
-function isCsvRoute(route: Route): boolean {
-  return route.method === 'GET' && route.pattern.endsWith('.csv') && route.access !== 'public';
+/** A CSV download is whatever a signed-in route answers with a CSV body, whatever the route is called. */
+function isCsvDownload(route: Route, result: RouteResult): boolean {
+  return route.access !== 'public' && (result.type ?? '').startsWith('text/csv');
 }
 
 /** Whether the signed-in role may download CSV; pages hide the links when it may not. */
@@ -16,23 +18,46 @@ export function csvAllowedFor(context: RouteContext): boolean {
   return mayDownloadCsv(context.db, context.actor.role);
 }
 
-/** A plain 403 page for a CSV route when the role may not download. */
-export function csvDenial(route: Route, context: RouteContext): RouteResult | null {
-  return isCsvRoute(route) && !csvAllowedFor(context) ? htmlResult(403, forbiddenPage()) : null;
+const NUMBER_RUN = /\d(?:[ -]?\d){3,}/g;
+
+/**
+ * The query string as the audit log may keep it: decoded, with any run of four or more digits
+ * replaced by `[number]`, and the whole text withheld if it still looks like account, routing or
+ * Social Security wording. Search text must never stop a download or put such a number in the log.
+ */
+export function recordableFilters(search: string): string {
+  const raw = search.replace(/^\?/, '');
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(raw.replaceAll('+', ' '));
+  } catch {
+    decoded = raw;
+  }
+  if (!sensitiveReason(decoded)) {
+    return raw.slice(0, 1000);
+  }
+  const masked = decoded.replace(NUMBER_RUN, '[number]');
+  return (sensitiveReason(masked) ? '[withheld]' : masked).slice(0, 1000);
 }
 
-/** Records a finished download as the `export.csv` command (one audit row), then returns the result. */
-export function logExport(route: Route, context: RouteContext, result: RouteResult): RouteResult {
-  if (!isCsvRoute(route) || result.rowCount === undefined) {
+/**
+ * Applies the download rules to what a route answered: a CSV body for a role that may not download is
+ * a 403 page, and a finished download is recorded as the `export.csv` command (one audit row).
+ */
+export function gateExport(route: Route, context: RouteContext, result: RouteResult): RouteResult {
+  if (!isCsvDownload(route, result)) {
     return result;
+  }
+  if (!csvAllowedFor(context)) {
+    return htmlResult(403, forbiddenPage());
   }
   runCommand(context.db, context.actor, {
     command: 'export.csv',
     idempotencyKey: randomUUID(),
     input: {
       route: context.url.pathname,
-      filters: context.url.search.replace(/^\?/, '').slice(0, 1000),
-      rowCount: result.rowCount,
+      filters: recordableFilters(context.url.search),
+      rowCount: result.rowCount ?? 0,
     },
   });
   return result;

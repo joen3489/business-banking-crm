@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { runCommand } from '../commands/index.ts';
+import { isInternalCommand, runCommand } from '../commands/index.ts';
 import { configuredToday } from '../dates.ts';
 import { AppError } from '../errors.ts';
 import { healthReport } from '../ops/health.ts';
@@ -51,6 +51,9 @@ async function apiCommand(context: RouteContext): Promise<RouteResult> {
     parsed = JSON.parse(text);
   } catch {
     throw new AppError(400, 'Body must be JSON');
+  }
+  if (isInternalCommand(parsed)) {
+    throw new AppError(403, 'This command is run by the server, not through the API');
   }
   const result = runCommand(context.db, context.actor, parsed);
   return json(200, { result });

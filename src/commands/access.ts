@@ -41,6 +41,7 @@ export const exportCsv = defineCommand({
     rowCount: z.number().int().min(0),
   }),
   roles: ALL_STAFF,
+  internal: true,
   handler: ({ db, actor, input }) => {
     if (!mayDownloadCsv(db, actor.role)) {
       throw new AppError(403, 'Your role may not download CSV files');

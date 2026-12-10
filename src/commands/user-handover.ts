@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import type { Actor } from '../auth/actor.ts';
 import { requireManages } from '../auth/scope.ts';
-import { unitVisible } from '../auth/sight.ts';
+import { loadSight, unitVisible } from '../auth/sight.ts';
 import type { Sight } from '../auth/sight.ts';
 import { AppError } from '../errors.ts';
 import { reassignDeal } from './deal-owner.ts';
@@ -26,11 +26,12 @@ function requireSeen(db: DatabaseSync, sight: Sight, id: string): UserRow {
   return user;
 }
 
-type Moved = { table: string; type: string; column: string; unit: boolean; extra?: string };
+/** `unit`: the team follows the new owner; `loan`: it follows the loan's deal, else the new officer. */
+type Moved = { table: string; type: string; column: string; unit: boolean | 'loan' };
 
 /** The plain reassignments: table, audit type, the owner column, and whether the team follows. */
 const SIMPLE: Partial<Record<HandoverType, Moved>> = {
-  loans: { table: 'loans', type: 'loan', column: 'officer_id', unit: false },
+  loans: { table: 'loans', type: 'loan', column: 'officer_id', unit: 'loan' },
   companies: { table: 'companies', type: 'company', column: 'owner_id', unit: false },
   referralSources: {
     table: 'referral_sources',
@@ -53,6 +54,23 @@ const SIMPLE: Partial<Record<HandoverType, Moved>> = {
   },
 };
 
+/**
+ * A loan follows its deal's (already moved) team; when the deal stays in a team the new officer
+ * cannot see, or there is no deal, it follows the new officer, so they can open it.
+ */
+function loanUnit(
+  db: DatabaseSync,
+  loan: Row & { deal_id?: string | null },
+  receiver: UserRow,
+): string {
+  const deal = loan.deal_id
+    ? (db.prepare('SELECT unit_id FROM deals WHERE id = ?').get(loan.deal_id) as
+        { unit_id: string } | undefined)
+    : undefined;
+  const seen = loadSight(db, { id: receiver.id, name: '', role: receiver.role as Actor['role'] });
+  return deal && unitVisible(seen, deal.unit_id) ? deal.unit_id : receiver.unit_id;
+}
+
 function reassignRows(
   db: DatabaseSync,
   how: Moved,
@@ -64,7 +82,9 @@ function reassignRows(
     const before = requireRow<Row>(db, how.table, id, how.type);
     const values: Record<string, string> = { [how.column]: receiver.id };
     // A personal row follows its owner's team; a task or enrollment on a deal keeps the deal's.
-    if (
+    if (how.unit === 'loan') {
+      values.unit_id = loanUnit(db, before, receiver);
+    } else if (
       how.unit &&
       !(how.table === 'sequence_enrollments' && 'deal_id' in before && before.deal_id)
     ) {
@@ -118,6 +138,9 @@ function requirePair(
   sight: Sight,
   input: { fromId: string; toId: string; deactivate: boolean },
 ) {
+  if (input.deactivate && input.fromId === actor.id) {
+    throw new AppError(409, 'You cannot disable your own account');
+  }
   if (input.fromId === input.toId) {
     throw new AppError(400, 'Choose someone other than the person leaving');
   }
