@@ -7,7 +7,16 @@ import { defineCommand } from './gateway.ts';
 import type { AuditEntry } from './gateway.ts';
 import { ownEnrollment, stopEnrollment } from './sequence-store.ts';
 import { usableSequence } from './sequences.ts';
-import { WRITERS, idField, insertRow, optionalId, reload, updateRow, versionOf } from './shared.ts';
+import {
+  WRITERS,
+  idField,
+  insertRow,
+  optionalId,
+  reload,
+  requireRow,
+  updateRow,
+  versionOf,
+} from './shared.ts';
 
 const TABLE = 'sequence_enrollments';
 
@@ -44,6 +53,9 @@ export const sequenceEnroll = defineCommand({
       throw new AppError(400, notReady);
     }
     requireConnection(db, actor);
+    if (input.dealId) {
+      requireRow(db, 'deals', input.dealId, 'Deal');
+    }
     const plan = planEnrollment(db, sequence.id, actor, input.contactIds);
     const related: AuditEntry[] = [];
     for (const entry of plan.filter((candidate) => candidate.skip === null)) {

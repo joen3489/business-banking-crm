@@ -1,4 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
+import type { Actor } from '../auth/actor.ts';
+import { SIGHT_CHECKED, visibleSql } from '../auth/scope.ts';
+import { SYSTEM_SIGHT, loadSight } from '../auth/sight.ts';
+import type { Sight } from '../auth/sight.ts';
 import type { Row } from '../commands/shared.ts';
 import { loadExclusions, isExcluded } from '../mail/match.ts';
 
@@ -73,25 +77,35 @@ function isBouncing(db: DatabaseSync, enrollment: EnrollmentRow): boolean {
 
 /** A stored message from the contact's address after the enrollment began; unlinking its activity does not hide it. */
 function hasReplied(db: DatabaseSync, enrollment: EnrollmentRow): boolean {
+  // Mail from the contact counts whichever team's activity it became.
+  const anyTeam = visibleSql(SYSTEM_SIGHT, 'activities', 'a');
   return (
     db
       .prepare(
         `SELECT 1 FROM mail_messages m
          WHERE lower(m.from_address) = ? AND m.sent_at > ? AND m.auto_reply = 0
            AND (EXISTS (SELECT 1 FROM mail_sightings s WHERE s.message_id = m.id)
-                OR EXISTS (SELECT 1 FROM activities a WHERE a.mail_message_id = m.id))`,
+                OR EXISTS (SELECT 1 FROM activities a WHERE ${anyTeam} AND a.mail_message_id = m.id))`,
       )
       .get(enrollment.email, enrollment.started_at) !== undefined
   );
 }
 
-/** A meeting activity with the contact made after the enrollment began. */
+/** What the sender sees: another team's meeting with the same contact never ends their enrollment. */
+function senderSight(db: DatabaseSync, userId: string): Sight {
+  const row = db.prepare('SELECT role FROM users WHERE id = ?').get(userId) as
+    { role: Actor['role'] } | undefined;
+  return loadSight(db, { id: userId, name: '', role: row?.role ?? 'analyst' });
+}
+
+/** A meeting activity with the contact, in the sender's sight, made after the enrollment began. */
 function hasMeeting(db: DatabaseSync, enrollment: EnrollmentRow): boolean {
+  const seen = visibleSql(senderSight(db, enrollment.enrolled_by), 'activities', 'a');
   return (
     db
       .prepare(
         `SELECT 1 FROM activities a JOIN activity_links l ON l.activity_id = a.id
-         WHERE l.contact_id = ? AND a.kind = 'meeting' AND a.hidden_at IS NULL
+         WHERE ${seen} AND l.contact_id = ? AND a.kind = 'meeting' AND a.hidden_at IS NULL
            AND a.created_at > ?`,
       )
       .get(enrollment.contact_id, enrollment.started_at) !== undefined
@@ -132,6 +146,6 @@ export function stopReasonFor(
 /** The step an enrollment sends next, or undefined once the sequence is finished. */
 export function nextStepOf(db: DatabaseSync, enrollment: EnrollmentRow): StepRow | undefined {
   return db
-    .prepare('SELECT * FROM sequence_steps WHERE sequence_id = ? AND position = ?')
+    .prepare(`SELECT ${SIGHT_CHECKED} * FROM sequence_steps WHERE sequence_id = ? AND position = ?`)
     .get(enrollment.sequence_id, enrollment.current_step) as StepRow | undefined;
 }

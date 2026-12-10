@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../auth/actor.ts';
+import { SIGHT_CHECKED, visibleSql } from '../auth/scope.ts';
+import { SYSTEM_SIGHT } from '../auth/sight.ts';
 import { runCommand } from '../commands/index.ts';
 import { SEQUENCE_ACTOR } from '../commands/sequence-store.ts';
 import type { SequenceRow } from '../commands/sequences.ts';
@@ -24,6 +26,9 @@ export type SequenceDeps = MailDeps & {
 };
 
 export type RunSummary = { sent: number; stopped: number; held: number };
+
+/** The runner works for the credit union: every team's enrollments are due, each from its sender. */
+const EVERY_ENROLLMENT = visibleSql(SYSTEM_SIGHT, 'sequence_enrollments', 'e');
 
 /** An intent younger than this may still be in flight in another run, so it is left alone. */
 const STALE_INTENT_MS = 2 * 60 * 1000;
@@ -59,7 +64,10 @@ function hold(context: Base, id: string, reason: string, extra: Record<string, u
 export function sweepStops(db: DatabaseSync, now: Date = new Date()): number {
   const context: Base = { db, now, summary: { sent: 0, stopped: 0, held: 0 } };
   const open = db
-    .prepare("SELECT * FROM sequence_enrollments WHERE status IN ('active', 'paused') ORDER BY id")
+    .prepare(
+      `SELECT * FROM sequence_enrollments e
+       WHERE ${EVERY_ENROLLMENT} AND status IN ('active', 'paused') ORDER BY id`,
+    )
     .all() as EnrollmentRow[];
   for (const enrollment of open) {
     const step = nextStepOf(db, enrollment);
@@ -77,7 +85,7 @@ function sendersToday(context: Context, userId: string): number {
   const since = new Date(now.getTime() - DAY_LOOKBACK_MS).toISOString();
   const rows = db
     .prepare(
-      `SELECT s.intent_at FROM sequence_sends s
+      `SELECT ${SIGHT_CHECKED} s.intent_at FROM sequence_sends s
        JOIN sequence_enrollments e ON e.id = s.enrollment_id
        WHERE e.enrolled_by = ? AND s.intent_at >= ?`,
     )
@@ -206,7 +214,7 @@ function loadDue(context: Context, enrollment: EnrollmentRow): Due | null {
   const { db } = context;
   const step = nextStepOf(db, enrollment);
   const sequence = db
-    .prepare('SELECT * FROM sequences WHERE id = ?')
+    .prepare(`SELECT ${SIGHT_CHECKED} * FROM sequences WHERE id = ?`)
     .get(enrollment.sequence_id) as SequenceRow;
   const sender = activeSender(db, enrollment.enrolled_by);
   if (!step || sequence.archived_at) {
@@ -235,7 +243,9 @@ async function processOne(context: Context, enrollment: EnrollmentRow): Promise<
     return;
   }
   const existing = context.db
-    .prepare('SELECT state, intent_at FROM sequence_sends WHERE enrollment_id = ? AND step_id = ?')
+    .prepare(
+      `SELECT ${SIGHT_CHECKED} state, intent_at FROM sequence_sends WHERE enrollment_id = ? AND step_id = ?`,
+    )
     .get(enrollment.id, due.step.id) as { state: string; intent_at: string } | undefined;
   if (existing) {
     settleUnknown(context, due, existing.intent_at);
@@ -264,7 +274,7 @@ export async function runSequences(db: DatabaseSync, deps: SequenceDeps): Promis
   const due = db
     .prepare(
       `SELECT e.* FROM sequence_enrollments e
-       WHERE e.status = 'active' AND e.next_send_at <= ? ORDER BY e.next_send_at, e.id`,
+       WHERE ${EVERY_ENROLLMENT} AND e.status = 'active' AND e.next_send_at <= ? ORDER BY e.next_send_at, e.id`,
     )
     .all(now.toISOString()) as EnrollmentRow[];
   for (const enrollment of due) {

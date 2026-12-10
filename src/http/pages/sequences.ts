@@ -1,5 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { SIGHT_CHECKED, visibleSql } from '../../auth/scope.ts';
+import { sightOf } from '../../auth/sight.ts';
 import { isManager } from '../../commands/sequences.ts';
 import type { SequenceRow } from '../../commands/sequences.ts';
 import { notReadyReason, stepsWithTemplates } from '../../sequences/plan.ts';
@@ -50,7 +52,7 @@ function summaryCard(db: DatabaseSync, row: SequenceRow): SafeHtml {
   const archived = row.archived_at ? pill('Archived', 'warn') : '';
   const problem = notReadyReason(db, row.id);
   const steps = db
-    .prepare('SELECT count(*) AS n FROM sequence_steps WHERE sequence_id = ?')
+    .prepare(`SELECT ${SIGHT_CHECKED} count(*) AS n FROM sequence_steps WHERE sequence_id = ?`)
     .get(row.id) as { n: number };
   return html`<tr>
     <td><a href="${sequencePath(row.id)}">${row.name}</a> ${archived}</td>
@@ -196,13 +198,27 @@ function stepsCard(db: DatabaseSync, actor: Actor, editing: Editing): SafeHtml {
   return card('Steps', html`${rows.length > 0 ? table : html`<p>No steps yet.</p>`}${add}`);
 }
 
-function openCount(db: DatabaseSync, id: string): number {
+const OPEN = "status IN ('active', 'paused')";
+
+/** People in the sequence whom the viewer may see; another team's are not counted. */
+function openCount(db: DatabaseSync, actor: Actor, id: string): number {
+  const seen = visibleSql(sightOf(db, actor), 'sequence_enrollments', 'sequence_enrollments');
   const row = db
     .prepare(
-      "SELECT count(*) AS n FROM sequence_enrollments WHERE sequence_id = ? AND status IN ('active', 'paused')",
+      `SELECT count(*) AS n FROM sequence_enrollments WHERE ${seen} AND sequence_id = ? AND ${OPEN}`,
     )
     .get(id) as { n: number };
   return row.n;
+}
+
+/** Whether anyone at all is in the sequence: the steps stay locked for people the viewer cannot see. */
+function anyoneOpen(db: DatabaseSync, id: string): boolean {
+  const row = db
+    .prepare(
+      `SELECT ${SIGHT_CHECKED} 1 FROM sequence_enrollments WHERE sequence_id = ? AND ${OPEN} LIMIT 1`,
+    )
+    .get(id);
+  return row !== undefined;
 }
 
 const STATUSES: Option[] = [
@@ -232,16 +248,19 @@ function enrollmentsCard(db: DatabaseSync, actor: Actor, id: string, status: str
   );
 }
 
-function notices(db: DatabaseSync, row: SequenceRow, open: number, writable: boolean): SafeHtml {
+type Locked = { open: number; locked: boolean };
+
+function notices(db: DatabaseSync, row: SequenceRow, lock: Locked, writable: boolean): SafeHtml {
   const problem = notReadyReason(db, row.id);
   const notReady = problem
     ? card('Not ready', html`<p>${problem} Nobody can be enrolled until this is fixed.</p>`)
     : '';
-  const lock =
-    open > 0 && writable
-      ? html`<p class="muted">Steps cannot change while ${open} people are in this sequence.</p>`
+  const people = lock.open > 0 ? `${lock.open} people are` : 'people are';
+  const note =
+    lock.locked && writable
+      ? html`<p class="muted">Steps cannot change while ${people} in this sequence.</p>`
       : '';
-  return html`${notReady}${lock}`;
+  return html`${notReady}${note}`;
 }
 
 function mayChange(actor: Actor, row: SequenceRow): boolean {
@@ -268,14 +287,14 @@ export function sequencePage(
   sendOn: boolean,
 ): SafeHtml {
   const writable = mayChange(actor, row);
-  const open = openCount(db, row.id);
-  const canEdit = writable && !row.archived_at && open === 0;
+  const lock = { open: openCount(db, actor, row.id), locked: anyoneOpen(db, row.id) };
+  const canEdit = writable && !row.archived_at && !lock.locked;
   const back = sequenceBase(row.scope);
   const sample = url.searchParams.get('sample') ?? '';
   return layout(
     row.name,
     html`${breadcrumb('Sequences', back, row.name)} ${headerFor(row, sendOn)}
-    ${notices(db, row, open, writable)}${stepsCard(db, actor, { row, canEdit })}
+    ${notices(db, row, lock, writable)}${stepsCard(db, actor, { row, canEdit })}
     ${previewCard(db, actor, row.id, sample)}${writable ? settingsCard(row) : ''}
     ${enrollmentsCard(db, actor, row.id, url.searchParams.get('status') ?? '')}`,
   );

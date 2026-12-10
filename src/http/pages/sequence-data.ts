@@ -1,5 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { visibleSql } from '../../auth/scope.ts';
+import { sightOf } from '../../auth/sight.ts';
 import { isManager } from '../../commands/sequences.ts';
 import type { SequenceRow } from '../../commands/sequences.ts';
 import { notReadyReason } from '../../sequences/plan.ts';
@@ -8,7 +10,7 @@ import { localInputToUtc } from '../../domain/time-zone.ts';
 import { addDays } from '../../domain/key-dates.ts';
 import type { Option } from './widgets.ts';
 
-/** Shared sequences, and the viewer's own personal ones; another banker's never appear. */
+/** Shared sequences in the viewer's sight, and their own personal ones; another banker's never appear. */
 export function visibleSequences(
   db: DatabaseSync,
   actor: Actor,
@@ -16,7 +18,9 @@ export function visibleSequences(
 ): SequenceRow[] {
   const where =
     scope === 'shared' ? "scope = 'shared'" : "scope = 'personal' AND owner_user_id = ?";
-  const sql = `SELECT * FROM sequences WHERE ${where} ORDER BY archived_at IS NOT NULL, name COLLATE NOCASE`;
+  const seen = visibleSql(sightOf(db, actor), 'sequences', 'sequences');
+  const sql = `SELECT * FROM sequences WHERE ${where} AND ${seen}
+    ORDER BY archived_at IS NOT NULL, name COLLATE NOCASE`;
   const rows = db.prepare(sql);
   return (scope === 'shared' ? rows.all() : rows.all(actor.id)) as SequenceRow[];
 }
@@ -40,13 +44,20 @@ export type EnrollmentView = EnrollmentRow & {
   email_bounced: number;
 };
 
-const VIEW_SELECT = `SELECT e.*, c.display_name AS contact_name, u.display_name AS sender_name,
-    s.name AS sequence_name,
+/** Enrollments whose own row and whose sequence the viewer may see; hidden ones never appear. */
+function viewSelect(actor: Actor, db: DatabaseSync): string {
+  const sight = sightOf(db, actor);
+  return `SELECT e.*, c.display_name AS contact_name, u.display_name AS sender_name,
+    s.name AS sequence_name, s.scope AS sequence_scope, s.owner_user_id AS sequence_owner,
     EXISTS (SELECT 1 FROM contact_methods m WHERE m.contact_id = e.contact_id AND m.kind = 'email'
       AND m.value_normalized = e.email AND m.bounced_at IS NOT NULL) AS email_bounced,
-    (SELECT count(*) FROM sequence_steps t WHERE t.sequence_id = e.sequence_id) AS steps_total
+    (SELECT count(*) FROM sequence_steps t WHERE t.sequence_id = e.sequence_id
+      AND ${visibleSql(sight, 'sequence_steps', 't')}) AS steps_total
   FROM sequence_enrollments e JOIN contacts c ON c.id = e.contact_id
-  JOIN users u ON u.id = e.enrolled_by JOIN sequences s ON s.id = e.sequence_id`;
+  JOIN users u ON u.id = e.enrolled_by
+  JOIN sequences s ON s.id = e.sequence_id AND ${visibleSql(sight, 'sequences', 's')}
+  WHERE ${visibleSql(sight, 'sequence_enrollments', 'e')}`;
+}
 
 /** Bankers see only the enrollments they made; managers, admins and analysts see all. */
 function ownOnly(actor: Actor): boolean {
@@ -69,7 +80,8 @@ export function enrollmentsOfSequence(
     clauses.push('e.enrolled_by = ?');
     params.push(actor.id);
   }
-  const sql = `${VIEW_SELECT} WHERE ${clauses.join(' AND ')} ORDER BY e.started_at DESC, e.id`;
+  const sql = `${viewSelect(actor, db)} AND ${clauses.join(' AND ')}
+    ORDER BY e.started_at DESC, e.id`;
   return db.prepare(sql).all(...params) as EnrollmentView[];
 }
 
@@ -80,16 +92,13 @@ export function enrollmentsOfContact(
   contactId: string,
 ): EnrollmentView[] {
   const rows = db
-    .prepare(`${VIEW_SELECT} WHERE e.contact_id = ? ORDER BY e.started_at DESC, e.id`)
-    .all(contactId) as (EnrollmentView & { scope: string })[];
-  const sequences = new Map(
-    (db.prepare('SELECT id, scope, owner_user_id FROM sequences').all() as SequenceRow[]).map(
-      (row) => [row.id, row],
-    ),
-  );
+    .prepare(`${viewSelect(actor, db)} AND e.contact_id = ? ORDER BY e.started_at DESC, e.id`)
+    .all(contactId) as (EnrollmentView & {
+    sequence_scope: string;
+    sequence_owner: string | null;
+  })[];
   return rows.filter((row) => {
-    const sequence = sequences.get(row.sequence_id)!;
-    const hidden = sequence.scope === 'personal' && sequence.owner_user_id !== actor.id;
+    const hidden = row.sequence_scope === 'personal' && row.sequence_owner !== actor.id;
     return !hidden && (!ownOnly(actor) || row.enrolled_by === actor.id || isManager(actor));
   });
 }
@@ -100,7 +109,8 @@ export function dueTodayCount(db: DatabaseSync, actor: Actor, today: string): nu
   const row = db
     .prepare(
       `SELECT count(*) AS n FROM sequence_enrollments
-       WHERE enrolled_by = ? AND status = 'active' AND next_send_at < ?`,
+       WHERE enrolled_by = ? AND status = 'active' AND next_send_at < ?
+         AND ${visibleSql(sightOf(db, actor), 'sequence_enrollments', 'sequence_enrollments')}`,
     )
     .get(actor.id, end) as { n: number };
   return row.n;

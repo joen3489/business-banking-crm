@@ -1,5 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../auth/actor.ts';
+import { SIGHT_CHECKED, visibleSql } from '../auth/scope.ts';
+import { SYSTEM_SIGHT } from '../auth/sight.ts';
 import type { TemplateRow } from '../commands/email-templates.ts';
 import { MERGE_FIELDS, fillMergeFields } from '../domain/email-merge.ts';
 import type { MergeValues } from '../domain/email-merge.ts';
@@ -38,7 +40,9 @@ export type SequenceStepTemplate = StepRow & { template: TemplateRow };
 
 export function stepsWithTemplates(db: DatabaseSync, sequenceId: string): SequenceStepTemplate[] {
   const steps = db
-    .prepare('SELECT * FROM sequence_steps WHERE sequence_id = ? ORDER BY position')
+    .prepare(
+      `SELECT ${SIGHT_CHECKED} * FROM sequence_steps WHERE sequence_id = ? ORDER BY position`,
+    )
     .all(sequenceId) as StepRow[];
   const lookup = db.prepare('SELECT * FROM email_templates WHERE id = ?');
   return steps.map((step) => ({ ...step, template: lookup.get(step.template_id) as TemplateRow }));
@@ -114,10 +118,12 @@ function skipReason(
   if (isExcluded(loadExclusions(db, sender.id), [email])) {
     return 'Address is on your exclusion list';
   }
+  // Deliberately every team's: one contact is in a sequence once, and the unique index says so too.
+  const everyTeam = visibleSql(SYSTEM_SIGHT, 'sequence_enrollments', 'sequence_enrollments');
   const open = db
     .prepare(
       `SELECT 1 FROM sequence_enrollments
-       WHERE sequence_id = ? AND contact_id = ? AND status IN ('active', 'paused')`,
+       WHERE ${everyTeam} AND sequence_id = ? AND contact_id = ? AND status IN ('active', 'paused')`,
     )
     .get(sequenceId, contact.id);
   return open ? 'Already in this sequence' : null;

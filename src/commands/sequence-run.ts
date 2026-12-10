@@ -5,6 +5,7 @@ import { AppError } from '../errors.ts';
 import { nextSendAt, sendRuleOf } from '../sequences/schedule.ts';
 import { nextStepOf, stopReasonFor } from '../sequences/rules.ts';
 import type { EnrollmentRow, StepRow } from '../sequences/rules.ts';
+import { SIGHT_CHECKED } from '../auth/scope.ts';
 import { defineCommand, runNested } from './gateway.ts';
 import type { AuditEntry, CommandRegistry } from './gateway.ts';
 import { SEQUENCE_ACTOR, ownEnrollment, stopEnrollment } from './sequence-store.ts';
@@ -73,7 +74,7 @@ function advance(
   step: StepRow,
 ) {
   const following = db
-    .prepare('SELECT * FROM sequence_steps WHERE sequence_id = ? AND position = ?')
+    .prepare(`SELECT ${SIGHT_CHECKED} * FROM sequence_steps WHERE sequence_id = ? AND position = ?`)
     .get(step.sequence_id, step.position + 1) as StepRow | undefined;
   if (!following) {
     updateRow(db, TABLE, enrollment.id, now, {
@@ -148,7 +149,7 @@ export const sequenceStepRecord = defineCommand({
   handler: (context) => {
     const { db, input, now } = context;
     const send = db
-      .prepare(`SELECT * FROM ${SENDS} WHERE enrollment_id = ? AND step_id = ?`)
+      .prepare(`SELECT ${SIGHT_CHECKED} * FROM ${SENDS} WHERE enrollment_id = ? AND step_id = ?`)
       .get(input.enrollmentId, input.stepId) as (Row & { state: string }) | undefined;
     if (send?.state !== 'intent') {
       throw new AppError(409, 'There is no send waiting to be recorded');
@@ -186,9 +187,9 @@ export const sequenceEnrollmentHold = defineCommand({
       throw new AppError(409, 'Only an active enrollment can be held');
     }
     if (input.releaseIntent) {
-      db.prepare(`DELETE FROM ${SENDS} WHERE enrollment_id = ? AND state = 'intent'`).run(
-        before.id,
-      );
+      db.prepare(
+        `DELETE ${SIGHT_CHECKED} FROM ${SENDS} WHERE enrollment_id = ? AND state = 'intent'`,
+      ).run(before.id);
     }
     if (input.reason === 'retry') {
       updateRow(db, TABLE, before.id, now, { next_send_at: input.retryAt ?? now });
@@ -220,7 +221,7 @@ export const sequenceEnrollmentResolve = defineCommand({
     const send = step
       ? (db
           .prepare(
-            `SELECT id FROM ${SENDS} WHERE enrollment_id = ? AND step_id = ? AND state = 'intent'`,
+            `SELECT ${SIGHT_CHECKED} id FROM ${SENDS} WHERE enrollment_id = ? AND step_id = ? AND state = 'intent'`,
           )
           .get(before.id, step.id) as { id: string } | undefined)
       : undefined;
@@ -238,7 +239,7 @@ export const sequenceEnrollmentResolve = defineCommand({
       updateRow(db, TABLE, before.id, now, { status: 'active', pause_reason: null });
       advance(db, now, at, { ...before, status: 'active' }, step);
     } else {
-      db.prepare(`DELETE FROM ${SENDS} WHERE id = ?`).run(send.id);
+      db.prepare(`DELETE ${SIGHT_CHECKED} FROM ${SENDS} WHERE id = ?`).run(send.id);
       updateRow(db, TABLE, before.id, now, {
         status: 'active',
         pause_reason: null,

@@ -1,6 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import type { Actor } from '../auth/actor.ts';
+import { SIGHT_CHECKED, requireVisible, visibleSql } from '../auth/scope.ts';
+import { sightOf } from '../auth/sight.ts';
+import type { Sight } from '../auth/sight.ts';
 import { AppError } from '../errors.ts';
 import type { StepRow } from '../sequences/rules.ts';
 import type { TemplateRow } from './email-templates.ts';
@@ -44,9 +47,12 @@ const settings = {
 
 export const isManager = (actor: Actor) => actor.role === 'admin' || actor.role === 'manager';
 
-/** A personal sequence is private: another user's reads as missing. A shared one needs a manager to change. */
+/**
+ * A sequence outside the actor's sight, or another user's personal one, reads as missing. A shared
+ * one needs a manager to change.
+ */
 export function ownSequence(db: DatabaseSync, actor: Actor, id: string): SequenceRow {
-  const row = requireRow<SequenceRow>(db, TABLE, id, 'Sequence');
+  const row = requireVisible<SequenceRow>(db, sightOf(db, actor), TABLE, id, 'Sequence');
   if (row.scope === 'personal' && row.owner_user_id !== actor.id) {
     throw new AppError(404, 'Sequence not found');
   }
@@ -58,18 +64,26 @@ export function ownSequence(db: DatabaseSync, actor: Actor, id: string): Sequenc
 
 /** Any signed-in writer may enroll in a shared sequence or their own; another banker's reads as missing. */
 export function usableSequence(db: DatabaseSync, actor: Actor, id: string): SequenceRow {
-  const row = requireRow<SequenceRow>(db, TABLE, id, 'Sequence');
+  const row = requireVisible<SequenceRow>(db, sightOf(db, actor), TABLE, id, 'Sequence');
   if (row.scope === 'personal' && row.owner_user_id !== actor.id) {
     throw new AppError(404, 'Sequence not found');
   }
   return row;
 }
 
-function requireFreeName(db: DatabaseSync, owner: string | null, name: string, exceptId = '') {
+/** Names are unique among the sequences the actor can see, so another team's names stay unseen. */
+function requireFreeName(
+  db: DatabaseSync,
+  sight: Sight,
+  owner: string | null,
+  name: string,
+  exceptId = '',
+) {
   refuseIf(
     db,
     `SELECT 1 FROM sequences
-     WHERE lower(name) = lower(?) AND coalesce(owner_user_id, '') = ? AND archived_at IS NULL AND id <> ?`,
+     WHERE lower(name) = lower(?) AND coalesce(owner_user_id, '') = ? AND archived_at IS NULL AND id <> ?
+       AND ${visibleSql(sight, 'sequences', 'sequences')}`,
     [name, owner ?? '', exceptId],
     409,
     'A sequence with that name already exists.',
@@ -92,12 +106,12 @@ function values(input: z.infer<z.ZodObject<typeof settings>>) {
 export const sequenceCreate = defineCommand({
   schema: z.strictObject({ ...settings, scope: z.enum(['shared', 'personal']) }),
   roles: WRITERS,
-  handler: ({ db, actor, input, now }) => {
+  handler: ({ db, actor, input, now, sight }) => {
     if (input.scope === 'shared' && !isManager(actor)) {
       throw new AppError(403, 'Only admins and managers create shared sequences');
     }
     const owner = input.scope === 'personal' ? actor.id : null;
-    requireFreeName(db, owner, input.name);
+    requireFreeName(db, sight, owner, input.name);
     const id = insertRow(db, TABLE, now, {
       ...values(input),
       scope: input.scope,
@@ -108,11 +122,15 @@ export const sequenceCreate = defineCommand({
   },
 });
 
-/** Steps cannot change while anyone is in the sequence: what was promised to them stays true. */
+/**
+ * Steps cannot change while anyone is in the sequence: what was promised to them stays true. This
+ * counts every enrollment, including another team's (the sequence itself was already checked), and
+ * the refusal names no one.
+ */
 function requireNoOpenEnrollments(db: DatabaseSync, sequenceId: string): void {
   refuseIf(
     db,
-    `SELECT 1 FROM sequence_enrollments WHERE sequence_id = ? AND status IN ('active', 'paused')`,
+    `SELECT ${SIGHT_CHECKED} 1 FROM sequence_enrollments WHERE sequence_id = ? AND status IN ('active', 'paused')`,
     [sequenceId],
     409,
     'People are still in this sequence. Unenroll them or archive the sequence first.',
@@ -123,9 +141,9 @@ export const sequenceUpdate = defineCommand({
   schema: z.strictObject({ id: idField, ...settings }),
   roles: WRITERS,
   currentVersion: versionOf(TABLE),
-  handler: ({ db, actor, input, now }) => {
+  handler: ({ db, actor, input, now, sight }) => {
     const before = ownSequence(db, actor, input.id);
-    requireFreeName(db, before.owner_user_id, input.name, input.id);
+    requireFreeName(db, sight, before.owner_user_id, input.name, input.id);
     updateRow(db, TABLE, input.id, now, values(input));
     return reload(db, TABLE, 'sequence', input.id, before);
   },
@@ -180,7 +198,9 @@ export const sequenceStepAdd = defineCommand({
     requireNoOpenEnrollments(db, sequence.id);
     requireUsableTemplate(db, sequence, input.templateId);
     const last = db
-      .prepare('SELECT coalesce(max(position), 0) AS n FROM sequence_steps WHERE sequence_id = ?')
+      .prepare(
+        `SELECT ${SIGHT_CHECKED} coalesce(max(position), 0) AS n FROM sequence_steps WHERE sequence_id = ?`,
+      )
       .get(sequence.id) as { n: number };
     requireDelay(last.n + 1, input.delayBusinessDays);
     const id = insertRow(db, STEPS, now, {
@@ -226,7 +246,7 @@ export const sequenceStepMove = defineCommand({
     const { step } = ownStep(db, actor, input.id);
     const other = db
       .prepare(
-        `SELECT * FROM sequence_steps WHERE sequence_id = ? AND position ${input.direction === 'up' ? '<' : '>'} ?
+        `SELECT ${SIGHT_CHECKED} * FROM sequence_steps WHERE sequence_id = ? AND position ${input.direction === 'up' ? '<' : '>'} ?
          ORDER BY position ${input.direction === 'up' ? 'DESC' : 'ASC'} LIMIT 1`,
       )
       .get(step.sequence_id, step.position) as StepRow | undefined;
@@ -249,14 +269,14 @@ export const sequenceStepRemove = defineCommand({
     const { step } = ownStep(db, actor, input.id);
     refuseIf(
       db,
-      'SELECT 1 FROM sequence_sends WHERE step_id = ?',
+      `SELECT ${SIGHT_CHECKED} 1 FROM sequence_sends WHERE step_id = ?`,
       [step.id],
       409,
       'This step has been sent to someone. Archive the sequence and make a new one.',
     );
-    db.prepare('DELETE FROM sequence_steps WHERE id = ?').run(step.id);
+    db.prepare(`DELETE ${SIGHT_CHECKED} FROM sequence_steps WHERE id = ?`).run(step.id);
     db.prepare(
-      'UPDATE sequence_steps SET position = position - 1 WHERE sequence_id = ? AND position > ?',
+      `UPDATE ${SIGHT_CHECKED} sequence_steps SET position = position - 1 WHERE sequence_id = ? AND position > ?`,
     ).run(step.sequence_id, step.position);
     return {
       recordType: 'sequence_step',

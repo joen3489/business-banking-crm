@@ -1,4 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { visibleSql } from '../auth/scope.ts';
+import { SYSTEM_SIGHT } from '../auth/sight.ts';
 
 /** What a stored message needs for the checks: its sender, subject, body and the few headers kept. */
 export type InboundMessage = {
@@ -104,7 +106,7 @@ function byReference(db: DatabaseSync, userId: string, ids: string[]): BouncedSe
     .prepare(
       `SELECT e.id, e.contact_id, e.email, e.status FROM sequence_sends s
        JOIN sequence_enrollments e ON e.id = s.enrollment_id
-       WHERE e.enrolled_by = ? AND s.internet_message_id IN (${marks})
+       WHERE ${visibleSql(SYSTEM_SIGHT, 'sequence_sends', 's')} AND e.enrolled_by = ? AND s.internet_message_id IN (${marks})
        ORDER BY s.sent_at DESC LIMIT 1`,
     )
     .get(userId, ...ids) as EnrollmentHit | undefined;
@@ -129,7 +131,8 @@ function byRecipient(
   const open = db
     .prepare(
       `SELECT id, contact_id, email, status FROM sequence_enrollments
-       WHERE enrolled_by = ? AND status IN ('active', 'paused') ORDER BY started_at, id`,
+       WHERE ${visibleSql(SYSTEM_SIGHT, 'sequence_enrollments', 'sequence_enrollments')}
+         AND enrolled_by = ? AND status IN ('active', 'paused') ORDER BY started_at, id`,
     )
     .all(userId) as EnrollmentHit[];
   const hits = open.filter((row) => found.has(row.email.toLowerCase()));

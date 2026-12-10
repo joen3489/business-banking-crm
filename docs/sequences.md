@@ -64,6 +64,17 @@ During mail sync, inbox messages are checked before they are stored, with determ
 
 Messages with account, routing or Social Security numbers follow the usual rule: automatic replies are skipped; a report is never stored.
 
+## Teams
+
+Sequences and enrollments carry a team (`unit_id`): a sequence takes its owner's (else its creator's), an enrollment its deal's (else the enrolling banker's). Sequences, steps, enrollments and sends follow the rules in `docs/teams.md`.
+
+- A shared sequence appears in lists, pickers, the contact panel and Today counts only for viewers who see its team. Another team's sequence is a 404 on its page and in every command; commands on it leave no audit row.
+- Enrollments listed on a sequence or on a contact, the "people in this sequence" count and "Sequences sending today" count only enrollments the viewer sees; an enrollment whose sequence is hidden does not appear.
+- Enrolling against a deal the banker cannot see is a 404.
+- Sequence names are unique among the sequences the creator can see, so two teams may use the same name.
+- Two things are deliberately wider than sight: a contact can be in a sequence once (the "Already in this sequence" skip counts every team), and steps stay locked while anyone is enrolled, including people in a team the viewer cannot see (the page says only that people are enrolled).
+- The runner, the stop sweep and the bounce matcher are system code that sees every team: they send, advance and stop enrollments for senders in any team, from the sender's own mailbox. A meeting with the contact ends an enrollment only when the sender can see that meeting, so another team's meeting never stops it.
+
 ## Commands
 
 `holiday.add`, `holiday.remove`, `holiday.addFederal` (admins).

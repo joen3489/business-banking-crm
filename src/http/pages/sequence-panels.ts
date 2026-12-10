@@ -1,3 +1,4 @@
+import { SIGHT_CHECKED } from '../../auth/scope.ts';
 import { localTimeText } from '../../domain/time-zone.ts';
 import { html } from '../html.ts';
 import { card } from './layout-widgets.ts';
@@ -37,7 +38,7 @@ export const dealSequencePanel: RecordPanel = (db, actor, id, extras) => {
   }
   const people = db
     .prepare(
-      `SELECT DISTINCT c.id, c.display_name AS name FROM contacts c
+      `SELECT ${SIGHT_CHECKED} DISTINCT c.id, c.display_name AS name FROM contacts c
        WHERE c.archived_at IS NULL AND (c.id = (SELECT primary_contact_id FROM deals WHERE id = ?)
          OR c.id IN (SELECT contact_id FROM deal_contacts WHERE deal_id = ?))
        ORDER BY c.display_name COLLATE NOCASE`,

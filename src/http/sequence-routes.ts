@@ -1,3 +1,5 @@
+import { SIGHT_CHECKED, requireVisible } from '../auth/scope.ts';
+import { sightOf } from '../auth/sight.ts';
 import { runCommand } from '../commands/index.ts';
 import { usableSequence } from '../commands/sequences.ts';
 import { configuredToday } from '../dates.ts';
@@ -50,12 +52,13 @@ function stepAction(verb: string, command: string, spec: FieldSpec): Route {
 function enrollmentAction(verb: string, command: string): Route {
   return post(`/sequences/enrollments/:id/${verb}`, async (context) => {
     const id = context.params.id ?? '';
-    const row = context.db
-      .prepare('SELECT sequence_id FROM sequence_enrollments WHERE id = ?')
-      .get(id) as { sequence_id: string } | undefined;
-    if (!row) {
-      throw new AppError(404, 'Enrollment not found');
-    }
+    const row = requireVisible<{ sequence_id: string }>(
+      context.db,
+      sightOf(context.db, context.actor),
+      'sequence_enrollments',
+      id,
+      'Enrollment',
+    );
     const form = await readForm(context);
     const extra = verb === 'resolve' ? { sent: form.get('sent') === 'true' } : {};
     const reason = form.get('reason');
@@ -77,10 +80,10 @@ function pickedEntries(context: RouteContext, form: URLSearchParams, listId: str
   const { db } = context;
   if (form.get('which') === 'filtered') {
     const filters = entryFilters(new URLSearchParams(form.get('filters') ?? ''));
-    return listEntries(db, listId, filters, configuredToday());
+    return listEntries(db, listId, filters, configuredToday(), sightOf(db, context.actor));
   }
   const lookup = db.prepare(
-    `SELECT e.contact_id, e.company_id, coalesce(c.display_name, co.legal_name) AS name
+    `SELECT ${SIGHT_CHECKED} e.contact_id, e.company_id, coalesce(c.display_name, co.legal_name) AS name
      FROM prospect_entries e LEFT JOIN contacts c ON c.id = e.contact_id
      LEFT JOIN companies co ON co.id = e.company_id WHERE e.id = ? AND e.list_id = ?`,
   );
@@ -98,6 +101,7 @@ function chosenContacts(context: RouteContext, form: URLSearchParams): Chosen {
     return { contactIds, noContact: [] };
   }
   const list = viewableList(context.db, context.actor, listId);
+  requireVisible(context.db, sightOf(context.db, context.actor), 'prospect_lists', list.id, 'List');
   const entries = pickedEntries(context, form, list.id);
   const people = entries.flatMap((entry) => (entry.contact_id ? [entry.contact_id] : []));
   const noContact = entries.flatMap((entry) =>
