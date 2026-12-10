@@ -1,6 +1,7 @@
 import { MANAGERS } from '../commands/shared.ts';
 import { page, readForm, redirect, runForm } from './forms.ts';
 import type { FieldSpec } from './forms.ts';
+import { storedMessagePage } from './pages/mail-message.ts';
 import { activityPage } from './pages/activity.ts';
 import { activityPath, linkedRecords } from './pages/timeline.ts';
 import type { Route, RouteContext } from './router.ts';
@@ -59,11 +60,26 @@ async function hideActivity(context: RouteContext) {
   return redirect(isManager || !first ? activityPath(id) : first.path);
 }
 
+/** Takes a logged email off the record whose timeline the button was on, then returns to it. */
+async function unlinkEmail(context: RouteContext) {
+  const id = context.params.id!;
+  const back = linkedRecords(context.db, [id]).find(
+    (link) => link.linkId === context.params.linkId,
+  );
+  await runForm(context, 'mail.unlinkMessage', {}, { id, linkId: context.params.linkId });
+  return redirect(back ? `${back.path}#timeline` : '/');
+}
+
 export const activityRoutes: Route[] = [
   {
     method: 'GET',
     pattern: '/activities/:id',
     handler: (context) => page(activityPage(context.db, context.actor, context.params.id!)),
+  },
+  {
+    method: 'GET',
+    pattern: '/activities/:id/message',
+    handler: (context) => page(storedMessagePage(context.db, context.actor, context.params.id!)),
   },
   { method: 'POST', pattern: '/activities/log/:kind', access: 'writer', handler: logActivity },
   {
@@ -85,6 +101,12 @@ export const activityRoutes: Route[] = [
     handler: activityAction('activity.unlink', {}, (context) => ({
       linkId: context.params.linkId,
     })),
+  },
+  {
+    method: 'POST',
+    pattern: '/activities/:id/links/:linkId/unlink-email',
+    access: 'writer',
+    handler: unlinkEmail,
   },
   { method: 'POST', pattern: '/activities/:id/hide', access: 'writer', handler: hideActivity },
   {

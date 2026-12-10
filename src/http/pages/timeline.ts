@@ -18,7 +18,8 @@ import { subline } from './record-layout.ts';
 import type { RecordPanel } from './panels.ts';
 import { logForms } from './timeline-forms.ts';
 import { CANCELLED_COLUMN, isUpcomingMeeting, timelineList } from './calendar-timeline.ts';
-import { CRM_SENT_COLUMN, sourceLabel } from './timeline-source.ts';
+import { emailControls } from './mail-message.ts';
+import { CRM_SENT_COLUMN, bodyBlock, sourceLabel } from './timeline-source.ts';
 
 export type TimelineTarget = Partial<Record<LinkKey, string>>;
 export type TimelineOptions = {
@@ -62,7 +63,6 @@ export type LinkedRecord = {
 };
 
 const PAGE_SIZE = 50;
-const EXCERPT_LENGTH = 240;
 const KIND_ICONS: Record<string, string> = {
   call: 'people',
   meeting: 'calendar',
@@ -210,20 +210,6 @@ export function linkedRecords(db: DatabaseSync, activityIds: string[]): LinkedRe
   });
 }
 
-function bodyBlock(body: string | null): SafeHtml | '' {
-  if (!body) {
-    return '';
-  }
-  if (body.length <= EXCERPT_LENGTH) {
-    return html`<p class="timeline-body">${body}</p>`;
-  }
-  return html`<p class="timeline-body">${body.slice(0, EXCERPT_LENGTH)}…</p>
-    <details class="timeline-more">
-      <summary>more</summary>
-      <p class="timeline-body">${body}</p>
-    </details>`;
-}
-
 function metaText(row: TimelineRow): string {
   const parts = [whenText(row.occurred_at), sourceLabel(row) ?? row.author ?? row.created_by];
   if (row.direction) {
@@ -248,13 +234,15 @@ function relatedIds(db: DatabaseSync, key: LinkKey, id: string): Set<string> {
   return new Set(rows.map((row) => row.id));
 }
 
-type ItemContext = { current: string; related: Set<string> };
+type ItemContext = { current: string; related: Set<string>; db: DatabaseSync; actor: Actor };
 
 function itemHtml(row: TimelineRow, links: LinkedRecord[], context: ItemContext): SafeHtml {
   const direct = links.some((link) => link.recordId === context.current);
   const via = direct ? undefined : links.find((link) => context.related.has(link.recordId));
   const others = links.filter((link) => link.recordId !== context.current && link !== via);
   const linkList = others.map((link) => html`<a href="${link.path}">${link.label}</a> `);
+  const directLink = links.find((link) => link.recordId === context.current);
+  const controls = emailControls(context.db, context.actor, row, directLink?.linkId);
   const hidden = row.hidden_at ? pill('Hidden', 'warn') : '';
   const cancelled = row.cancelled ? pill('Cancelled', 'warn') : '';
   return html`<li class="${row.cancelled ? 'timeline-item timeline-cancelled' : 'timeline-item'}">
@@ -267,7 +255,7 @@ function itemHtml(row: TimelineRow, links: LinkedRecord[], context: ItemContext)
         ${pill(words(row.kind))} ${hidden} ${cancelled}
         ${via ? html`<span class="timeline-via">via <a href="${via.path}">${via.name}</a></span>` : ''}
       </div>
-      ${subline(metaText(row))} ${bodyBlock(row.body)}
+      ${subline(metaText(row))} ${bodyBlock(row.body)} ${controls}
       ${others.length ? html`<div class="timeline-links">${linkList}</div>` : ''}
     </div>
   </li>`;
@@ -325,10 +313,16 @@ function viewOf(key: LinkKey, options: TimelineOptions) {
   return { showHidden, hasHistory, mode };
 }
 
-function entryItems(db: DatabaseSync, shown: Entry[], key: LinkKey, id: string): SafeHtml[] {
+function entryItems(
+  options: TimelineOptions,
+  db: DatabaseSync,
+  shown: Entry[],
+  target: [LinkKey, string],
+): SafeHtml[] {
+  const [key, id] = target;
   const activityIds = shown.flatMap((entry) => (entry.row ? [entry.row.id] : []));
   const links = linkedRecords(db, activityIds);
-  const context = { current: id, related: relatedIds(db, key, id) };
+  const context = { current: id, related: relatedIds(db, key, id), db, actor: options.actor };
   return shown.map((entry) => {
     if (entry.event) {
       return eventHtml(entry.event, key === 'contactId', whenText(entry.event.at));
@@ -357,12 +351,12 @@ export function timelineCard(
   const shown = found.slice(0, limit);
   const nowStamp = new Date().toISOString();
   const soon = (entry: Entry) => entry.row !== undefined && isUpcomingMeeting(entry.row, nowStamp);
-  const upcoming = entryItems(db, shown.filter(soon).reverse(), key, id);
+  const upcoming = entryItems(options, db, shown.filter(soon).reverse(), [key, id]);
   const past = entryItems(
+    options,
     db,
     shown.filter((entry) => !soon(entry)),
-    key,
-    id,
+    [key, id],
   );
   const empty = view.showHidden ? 'No hidden activity.' : 'No activity yet.';
   const list = timelineList(upcoming, past, empty);

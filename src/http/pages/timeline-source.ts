@@ -1,3 +1,23 @@
+import { html } from '../html.ts';
+import type { SafeHtml } from '../html.ts';
+
+const EXCERPT_LENGTH = 240;
+
+/** A timeline entry's text: short in full, long cut with a "more" fold. */
+export function bodyBlock(body: string | null): SafeHtml | '' {
+  if (!body) {
+    return '';
+  }
+  if (body.length <= EXCERPT_LENGTH) {
+    return html`<p class="timeline-body">${body}</p>`;
+  }
+  return html`<p class="timeline-body">${body.slice(0, EXCERPT_LENGTH)}…</p>
+    <details class="timeline-more">
+      <summary>more</summary>
+      <p class="timeline-body">${body}</p>
+    </details>`;
+}
+
 /** Email the CRM sent and logged itself, as opposed to mail the Outlook sync logged. */
 export const CRM_SENT_COLUMN = `EXISTS (SELECT 1 FROM audit_log g WHERE g.record_type = 'activity'
   AND g.record_id = a.id AND g.command = 'email.logSent') AS crm_sent`;

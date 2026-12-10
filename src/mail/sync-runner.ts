@@ -284,9 +284,23 @@ async function inPool<Item>(
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, lane));
 }
 
+/** Each sync run drops receipts and skipped-mail counts past their keep time; never stops the run. */
+function pruneOldRows(db: DatabaseSync, asOf: string): void {
+  try {
+    runCommand(db, MAIL_ACTOR, {
+      command: 'mail.prune',
+      idempotencyKey: randomUUID(),
+      input: { asOf },
+    });
+  } catch (error) {
+    console.error('Housekeeping failed', error);
+  }
+}
+
 /** Runs every active, due connection once; one connection's failure never stops the others. */
 export async function syncAllDue(db: DatabaseSync, deps: SyncDeps): Promise<void> {
   const stamp = (deps.clock?.() ?? new Date()).toISOString();
+  pruneOldRows(db, stamp);
   const due = db
     .prepare(
       `SELECT id FROM mail_connections

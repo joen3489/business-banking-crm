@@ -23,6 +23,13 @@ The HTTP client is the one given to `createApp`, so tests use the fake identity 
 
 The refresh token is sealed by `sealSecret` in `src/mail/seal.ts`: `v1:` + base64(12-byte random IV, ciphertext, 16-byte tag), AES-256-GCM, with additional authenticated data `<user id>:<connection id>`. A value opens only for its own user and connection. The sealed token lives only in `mail_tokens`. The consent route seals it before calling the command, so the plain token is never a command input; the handler writes `mail_tokens` in the command's transaction, and the audited outcome is the `mail_connections` row alone. Pages never read `mail_tokens`.
 
+## Staff controls on logged email
+
+- `mail.unlinkMessage` (`id` of the logged email activity, `linkId`; admins, managers, bankers): removes one activity link. Allowed for admins, the banker whose mailbox saw the message (or who sent it from the CRM) and the owner of the linked company, contact or deal; anyone else gets 403 and nothing changes. The message stays in the owner's mailbox and the stored copy stays for retention. If the link was the activity's only one, the logged activity is removed too (409 for a sequence send, which is hidden instead). A later sync, even from another mailbox, does not bring a removed activity back. The audit row holds ids only, never the subject or body. Links that were added for the company are separate; unlink from each record where the email should not show.
+- On a timeline email entry from Outlook, writers see "Unlink from this record" (with a confirmation step) when they may, on the record whose timeline they are looking at, and "View message" when they may open it. `POST /activities/:id/links/:linkId/unlink-email` runs the command and returns to the record.
+- `GET /activities/:id/message`: the stored subject, body text, sender and recipients. Only the mailbox owner and admins can open it; everyone else, including other bankers and analysts, gets 404.
+- The sync notice for a paused connection names the reason in plain words ("Microsoft no longer accepts the saved sign-in, so you need to reconnect"); a reason an admin typed is shown as typed.
+
 ## Commands
 
 - `mail.connect`: only the system actor `system:mail-connect`, run by the consent callback; any other actor, including admins and bankers calling `POST /api/commands`, gets 403. The handler also requires `users.entra_oid` of `userId` to equal `entraOid` for an active user (403 otherwise). Creates the connection or re-activates it, clearing the pause reason and last error, and stores the sealed token. A reconnect after a disconnect resets `backfill_done_at`.
@@ -64,7 +71,7 @@ Skips are kept as counts in `mail_skip_counts` by connection, day and reason: re
 
 ## Commands
 
-- `mail.storeMessages`, `mail.recordSync`, `mail.prune`: `system:mail` only (other actors get 403). They are system heartbeats: the runner sends them under random idempotency keys, so the gateway writes no receipt for them and does not hash their bodies. `mail.recordSync` writes an audit row only when something changed: a failure, a pause, the first success or the end of the backfill, or a recovery from failures; a routine success changes only the lease and is not audited. `mail.prune` deletes receipts older than 7 days and `mail_skip_counts` rows older than 14 days, writes no audit row, and runs at start-up and then daily (`startDailyPrune`, timer unref'd).
+- `mail.storeMessages`, `mail.recordSync`, `mail.prune`: `system:mail` only (other actors get 403). They are system heartbeats: the runner sends them under random idempotency keys, so the gateway writes no receipt for them and does not hash their bodies. `mail.recordSync` writes an audit row only when something changed: a failure, a pause, the first success or the end of the backfill, or a recovery from failures; a routine success changes only the lease and is not audited. `mail.prune` deletes receipts older than 7 days and `mail_skip_counts` rows older than 14 days (counted from `asOf`, default now), writes no audit row, and runs at start-up, daily (`startDailyPrune`, timer unref'd) and at the start of every sync run (`syncAllDue`, using the run's clock).
 - `mailExclusion.add` (`value`: an address or a domain, lowercased, `@` prefix allowed) and `mailExclusion.remove` (`id`): admins, managers and bankers, for their own exclusions only; another banker's row reads as 404.
 
 ## Page and routes

@@ -19,7 +19,7 @@ import {
 } from '../mail/consent.ts';
 import { syncConnection } from '../mail/sync-runner.ts';
 import { page, redirect, runForm } from './forms.ts';
-import { SYNC_NOTICES } from './pages/mail-sync.ts';
+import { syncNotice } from './pages/mail-sync.ts';
 import { adminOutlookPage, connectionFor, outlookPage } from './pages/mail.ts';
 import type { Route, RouteContext } from './router.ts';
 
@@ -95,7 +95,11 @@ export const mailRoutes: Route[] = [
     method: 'GET',
     pattern: '/me/outlook',
     handler: (context) => {
-      const notice = SYNC_NOTICES[context.url.searchParams.get('sync') ?? ''];
+      const mine = connectionFor(context.db, context.actor.id);
+      const notice = syncNotice(
+        context.url.searchParams.get('sync') ?? '',
+        mine?.paused_reason ?? null,
+      );
       return page(
         outlookPage(
           context.db,

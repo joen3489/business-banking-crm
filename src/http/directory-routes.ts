@@ -19,6 +19,7 @@ import {
   NEW_CONTACT_SPEC,
   newContactPage,
 } from './pages/contacts.ts';
+import { duplicatesPage } from './pages/duplicates.ts';
 import { AppError } from '../errors.ts';
 import type { Route, RouteContext } from './router.ts';
 
@@ -95,6 +96,7 @@ export const directoryRoutes: Route[] = [
   get('/companies.csv', (c) => companiesCsv(c.db, c.actor, c.url)),
   get('/contacts.csv', (c) => contactsCsv(c.db, c.actor, c.url)),
   get('/companies/new', (c) => page(newCompanyPage(c.db)), 'writer'),
+  get('/companies/duplicates', (c) => page(duplicatesPage(c.db)), 'manager'),
   get('/companies/:id', async (c) => {
     const id = c.params.id ?? '';
     return page(

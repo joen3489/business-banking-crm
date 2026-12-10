@@ -16,6 +16,6 @@ Every command ends by recomputing the holder's lifecycle in the same transaction
 - `/members`, `/members.csv`: memberships with member number, holder (linked), opened date, branch and owner. Open by default. Filters: text (member number, company name, DBA, person name), status (open, closed, all), kind (company, person), branch, opened between two dates.
 - Company and contact pages start with a Membership panel: the current number and since date, the history, and for writers an open form (no open membership) or a close form. Managers also get reopen and correct.
 - `/search?q=`: literal matching (`%`, `_` and `\` are escaped) across companies (legal name, DBA, normalized name), people (name, email, phone by digits), member numbers, deals, loan numbers and referral sources. At most 15 per kind, grouped and linked. An exact member or loan number that is the only result redirects to the record.
-- `/companies/duplicates` (admin, manager): non-archived companies sharing a normalized name and people sharing an email, listed with links. Nothing is merged. The route is registered ahead of `/companies/:id` by `search-routes.ts`.
+- `/companies/duplicates` (admin, manager): non-archived companies sharing a normalized name and people sharing an email, listed with links. Nothing is merged. The route is registered in `directory-routes.ts`, ahead of `/companies/:id`.
 
 Styles are in `src/http/static/directory.css`.

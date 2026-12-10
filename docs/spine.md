@@ -227,8 +227,6 @@ Phase 2 follow-ups, from the slices' NEEDS BRIEF lines:
 - Docker image support for Litestream to Azure Blob; a tested Windows and IIS install; a `/healthz` monitor.
 - Dark mode (the tokens are ready).
 
-- Search box in the page header; register `/companies/duplicates` in `directory-routes.ts` and drop the splice in `search-routes.ts`.
-- Staff controls to unlink a logged email from a record and to view a stored message; prune `mail_skip_counts` older than 14 days; show the paused reason in the sync notice.
 - Import: apply changed source rows, lost HubSpot deals with a reason mapping, a product column for deals and loans, HubSpot owners as users, contact associations beyond the first.
 - `deal.create` and `deal.update` set the company's first referral source; concept and import paths that create won deals open the referral thank-you task.
 - Activities list page, `companyContact.update` form, contacts CSV, loan auto-link to the borrower company.

@@ -166,6 +166,8 @@ Journeys:
 
 Sequences: see [sequences](../sequences.md).
 
+**Mail logged from Outlook.** The search box at the top of every page finds companies, contacts, deals and loans. On a timeline entry logged from your Outlook you can click **View message** to read the stored subject, text and people on it (only you and administrators can). If it landed on the wrong record, click **Unlink from this record** and confirm; the email stays in your Outlook, and if that was its only record it leaves the CRM timeline entirely. The owner of the record can unlink it too. If your Outlook connection is paused, the notice on **Outlook connection** says why.
+
 ## 8. Prospecting lists and the not-contacted filter
 
 **Goal.** Work a list of people you want to reach, and find those you have not spoken to lately.

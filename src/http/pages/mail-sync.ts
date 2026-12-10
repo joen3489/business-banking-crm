@@ -25,11 +25,28 @@ export const SYNC_NOTICES: Record<string, string> = {
   synced: 'Sync finished.',
   busy: 'A sync is already running. Try again in a minute.',
   'not-due': 'The next sync is not due yet. It will run on its own.',
-  paused: 'Outlook connection is paused: the reason is shown below. Reconnect to resume.',
+  paused: 'Outlook connection is paused.',
   throttled: 'Microsoft asked us to slow down. Sync will resume on its own.',
   reconnect: 'Reconnect your Outlook mailbox to continue.',
   failed: 'The sync did not finish. The last error is shown below.',
 };
+
+/** The stored pause reasons, in words a banker can act on. Other reasons (an admin's) show as typed. */
+const PAUSE_REASONS: Record<string, string> = {
+  'Reconnect needed': 'Microsoft no longer accepts the saved sign-in, so you need to reconnect',
+  'Stored token unreadable': 'the saved sign-in could not be read, so you need to reconnect',
+  'User disabled': 'your CRM account was disabled',
+};
+
+/** The notice for a sync outcome; a paused one names why, so nobody has to scroll to find out. */
+export function syncNotice(outcome: string, pausedReason: string | null): string | undefined {
+  const notice = SYNC_NOTICES[outcome];
+  if (outcome !== 'paused' || !pausedReason) {
+    return notice;
+  }
+  const reason = PAUSE_REASONS[pausedReason] ?? pausedReason.replace(/[.\s]+$/, '');
+  return `Outlook connection is paused: ${reason}. Reconnect to resume.`;
+}
 
 const WINDOW_DAYS = 14;
 

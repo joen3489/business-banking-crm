@@ -294,8 +294,11 @@ function storeMatched(state: PageState, message: StoredMessageInput, contacts: s
   if (existing === undefined || sighting.changes === 1) {
     const activity = state.db
       .prepare('SELECT id FROM activities WHERE mail_message_id = ?')
-      .get(messageId) as { id: string };
-    linkContacts(state, activity.id, contacts);
+      .get(messageId) as { id: string } | undefined;
+    // Staff removed the logged activity (unlink): another mailbox seeing it does not bring it back.
+    if (activity) {
+      linkContacts(state, activity.id, contacts);
+    }
   }
   return existing === undefined;
 }

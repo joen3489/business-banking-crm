@@ -184,15 +184,15 @@ function isRoutineSuccess(before: ConnectionRow, input: RecordInput): boolean {
 export const RECEIPT_KEEP_DAYS = 7;
 export const SKIP_COUNT_KEEP_DAYS = 14;
 
-/** The daily housekeeping: deletes old receipts and old skipped-mail counts. Writes no audit row. */
+/** Housekeeping: deletes old receipts and skipped-mail counts, as of `asOf` (default now). No audit row. */
 export const mailPrune = defineCommand({
-  schema: z.strictObject({}),
+  schema: z.strictObject({ asOf: z.iso.datetime().optional() }),
   roles: WRITERS,
-  handler: ({ db, actor, now }) => {
+  handler: ({ db, actor, now, input }) => {
     if (actor.id !== SYSTEM_MAIL) {
       throw new AppError(403, 'Only mail sync prunes');
     }
-    const day = (keep: number) => new Date(Date.parse(now) - keep * 86_400_000);
+    const day = (keep: number) => new Date(Date.parse(input.asOf ?? now) - keep * 86_400_000);
     const receipts = db
       .prepare('DELETE FROM receipts WHERE created_at < ?')
       .run(day(RECEIPT_KEEP_DAYS).toISOString());
