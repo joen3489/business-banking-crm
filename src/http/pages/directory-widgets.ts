@@ -8,7 +8,14 @@ import { pill } from './layout-widgets.ts';
 import type { Tone } from './layout-widgets.ts';
 import { submittedForm } from '../form-state.ts';
 import { CREATE_ANYWAY } from '../../commands/directory.ts';
-import { checkboxField, postForm, selectField, userOptions, vocabOptions } from './widgets.ts';
+import {
+  checkboxField,
+  filterActions,
+  postForm,
+  selectField,
+  userOptions,
+  vocabOptions,
+} from './widgets.ts';
 import type { Option } from './widgets.ts';
 import type { ListFilters } from './directory-data.ts';
 
@@ -18,7 +25,7 @@ export const LIFECYCLES: Vocabulary = [
   ['former_member', 'Former member'],
 ];
 
-const TONES: Record<string, Tone> = { member: 'good', former_member: 'warn' };
+const TONES: Record<string, Tone> = { member: 'good', prospect: 'warn', former_member: 'warn' };
 
 export function lifecyclePill(lifecycle: string): SafeHtml {
   return pill(labelOf(LIFECYCLES, lifecycle), TONES[lifecycle] ?? 'neutral');
@@ -32,14 +39,8 @@ export function canWrite(actor: Actor): boolean {
   return actor.role !== 'analyst';
 }
 
-/** The GET filter row of a list page: text, owner, optional extras, archived toggle. */
-export function filterForm(
-  db: DatabaseSync,
-  filters: ListFilters,
-  extras: SafeHtml[],
-  csvHref?: string,
-): SafeHtml {
-  const owners: Option[] = [['mine', 'Mine'], ['none', 'Unowned'], ...userOptions(db)];
+/** The filters as a query string, for the CSV link beside them. */
+export function filterQuery(filters: ListFilters): string {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(filters)) {
     if (value && key !== 'archived') {
@@ -49,7 +50,12 @@ export function filterForm(
   if (filters.archived) {
     query.set('archived', '1');
   }
-  const csv = csvHref ? html`<a href="${csvHref}?${query.toString()}">Download CSV</a>` : '';
+  return query.toString();
+}
+
+/** The GET filter row of a list page: text, owner, optional extras, archived toggle. */
+export function filterForm(db: DatabaseSync, filters: ListFilters, extras: SafeHtml[]): SafeHtml {
+  const owners: Option[] = [['mine', 'Mine'], ['none', 'Unowned'], ...userOptions(db)];
   return html`<form class="filters" method="get">
     <label
       >Search
@@ -60,7 +66,7 @@ export function filterForm(
       ><input type="checkbox" name="archived" value="1" ${filters.archived ? 'checked' : ''} /> Show
       archived</label
     >
-    <button type="submit">Filter</button> ${csv}
+    ${filterActions()}
   </form>`;
 }
 

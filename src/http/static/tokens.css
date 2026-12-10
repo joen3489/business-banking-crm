@@ -1,27 +1,54 @@
 /* Design tokens. Colors come in sets of ink (text), background and border per meaning. */
 :root {
+  color-scheme: light;
   --font:
     -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', system-ui, Roboto,
     'Helvetica Neue', Arial, sans-serif;
+
+  /* Type scale */
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-md: 14px;
+  --fs-lg: 16px;
+  --fs-xl: 22px;
+
+  /* Spacing scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  /* Controls: inputs and buttons are 36px, small buttons 32px, 44px on touch screens. */
+  --control-h: 36px;
+  --control-h-small: 32px;
+  --control-h-touch: 44px;
+  --radius-sm: 6px;
+  --radius: 8px;
+  --radius-card: 12px;
+  --radius-pill: 999px;
+
   --ground: #f3f6f3;
   --sidebar: #fbfcfa;
-  --accent-line: #c9ddd1;
-  --focus-ring: #23664f;
-  --shadow-card: 0 1px 2px rgb(20 48 35 / 6%);
-  --motion-fast: 150ms;
   --surface: #fff;
   --ink: #17191f;
   --muted: #5c6270;
-  --faint: #6f7684;
+  --faint: #5c6370;
   --nav-ink: #3a3f4b;
   --group-label: #5f6779;
   --line: #dce5de;
   --row-line: #efefeb;
   --head-bg: #f6f8f5;
   --hover-bg: #f7f7f4;
+  --input-line: #8b9189;
   --accent: #1e5b47;
   --accent-hover: #123b2e;
   --accent-soft: #e6efea;
+  --accent-line: #c9ddd1;
+  --on-accent: #fff;
+  --focus-ring: #23664f;
+
   --good-ink: #1d6b45;
   --good-bg: #e7f4ec;
   --warn-ink: #7a4f00;
@@ -33,9 +60,15 @@
   --info-bg: #e8f0fb;
   --neutral-ink: #4a505c;
   --neutral-bg: #f0f0ec;
-  --input-line: #d5d6d0;
   --danger-line: #c0392b;
   --danger-bg: #fdecea;
-  --radius: 8px;
-  --radius-card: 12px;
+
+  /* Bars: dark is spent or in hand, light is committed, the track is what remains. */
+  --bar-fill: #1e5b47;
+  --bar-committed: #8dbfa7;
+  --bar-track: #ecece7;
+
+  --shadow-card: 0 1px 2px rgb(20 48 35 / 6%);
+  --shadow-pop: 0 8px 24px rgb(0 0 0 / 8%);
+  --motion-fast: 150ms;
 }

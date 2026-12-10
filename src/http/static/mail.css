@@ -1,9 +1,9 @@
-/* B7 Outlook connection and logged mail. */
+/* Outlook connection and logged mail. */
 .outlook-facts {
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: 8px 20px;
-  margin: 0 0 16px;
+  gap: var(--space-2) var(--space-5);
+  margin: 0 0 var(--space-4);
 }
 
 .outlook-facts dt {
@@ -16,9 +16,9 @@
 
 .outlook-rules {
   margin: 0;
-  padding-left: 20px;
+  padding-left: var(--space-5);
 }
 
 .outlook-rules li {
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
 }

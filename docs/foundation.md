@@ -52,3 +52,17 @@ A form POST that fails with 400 or 409 answers with the page the form lives on, 
 ## App shell
 
 `layout` opens every page at `SESSION_CONTROLS_MARKER`, which `fillPage` replaces with the sidebar and top bar, and closes after `<main>`. The sidebar groups: Today, Tasks, Key dates; Sales (Deals, Pipeline boards, Referral sources); Relationships (Companies, Contacts, Members, Loans); Insights (Reports); and, for admins and managers, Settings (Users, Branches, Pipelines, Imports), folded. Tasks carries a badge with the user's overdue open tasks once the `tasks` table exists. The top bar has a search box (GET `/search`), a New menu (not for analysts) and an account menu with the Outlook connection, Settings for managers, and Sign out. Helpers: `pageHeader`, `statTiles`, `card`, `pill`, `table` in `pages/layout-widgets.ts`; `breadcrumb`, `recordColumns`, `summaryList`, `panel`, `addDetails` in `pages/record-layout.ts`; form fields and `postForm` in `pages/widgets.ts`.
+
+## Design rules
+
+Stylesheets in `src/http/static/` are served as one file in the order listed in `STYLESHEET` (`src/http/routes.ts`); each part stays under 400 lines. Board styles live only in `deals.css`. No inline styles, no client script.
+
+- **Tokens** (`tokens.css`): type `--fs-xs/sm/md/lg/xl` (12/13/14/16/22px); spacing `--space-1..6` (4/8/12/16/24/32px); `--control-h` 36px, `--control-h-small` 32px, `--control-h-touch` 44px; `--radius-sm`, `--radius`, `--radius-card`, `--radius-pill`; colors in ink/background/line sets, `--on-accent`, and `--bar-fill`, `--bar-committed`, `--bar-track`. Other files use tokens, not hex values or magic numbers. `--faint` is #5c6370 and input borders #8b9189 so text and controls meet contrast minimums. `color-scheme: light`.
+- **Buttons**: a bare `button` or `.button` is secondary. `.primary` is the filled accent button, at most one per card or page (New, Save, Create, Log, Add, Open). `.tertiary` is a text button. `.danger` is red text on a red border, filled on hover (Archive, Remove, End role, Close, Deactivate, Disconnect). `.small` is 32px, for tables, boards and card headers. Controls grow to 44px only under `@media (pointer: coarse)`. Buttons carry no margin; group them in `.actions` (flex with a gap).
+- **`postForm(action, label, fields, version?, options?)`** chooses the variant from the label; `options` is `{ variant, small, confirm }`. Danger buttons are small, and Archive, Remove, End role and Disconnect sit in a `<details class="confirm">` that asks "Are you sure?" before showing the real button ("Yes, archive").
+- **Tables** come from `table()`: `thead`, `th scope="col"`, `tbody`, and `numericColumns` for right-aligned tabular figures. A table inside a card has no border of its own. Rows highlight on hover.
+- **Filter bars** are `form.filters`, a grid of `minmax(170px, 1fr)` columns. End them with `filterActions()`: a secondary Filter button and, once a filter is in the query, a Clear link. CSV export is `csvButton(href)`, a small secondary button in the page header actions.
+- **Boards** use the full page width with 240px columns. A card's stage select and small Move button share one row. Column totals are two lines: count and amount, then the weighted amount, muted.
+- **Stat tiles** show whole dollars, mute a zero figure, and show a `bad` tile in the danger color while it is above zero.
+- **Pills** are tone-coloured: open `info`, won and active `good`, lost and closed `bad`, prospect `warn`.
+- `layout()` puts a skip link to `#main` first on every page.

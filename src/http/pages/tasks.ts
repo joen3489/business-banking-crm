@@ -7,7 +7,7 @@ import { TASK_TABS, groupByDue, listTasks, taskFilters } from './task-data.ts';
 import type { TaskFilters, TaskListRow } from './task-data.ts';
 import { TASK_HEADERS, taskRow, typeLabel } from './task-widgets.ts';
 import { listCard, pageHeader } from './layout-widgets.ts';
-import { selectField, table, userOptions, vocabOptions } from './widgets.ts';
+import { filterActions, selectField, table, userOptions, vocabOptions } from './widgets.ts';
 import type { Option } from './widgets.ts';
 
 const PRIORITY_OPTIONS: Option[] = [
@@ -37,8 +37,7 @@ function filterForm(db: DatabaseSync, filters: TaskFilters): SafeHtml {
     <input type="hidden" name="tab" value="${filters.tab}" />
     ${selectField('Type', 'type', vocabOptions(TASK_TYPES), filters.type, 'All types')}
     ${selectField('Priority', 'priority', PRIORITY_OPTIONS, filters.priority, 'Any priority')}
-    ${selectField('Owner', 'owner', owners, filters.owner, 'Anyone')}
-    <button type="submit">Filter</button>
+    ${selectField('Owner', 'owner', owners, filters.owner, 'Anyone')} ${filterActions()}
   </form>`;
 }
 
@@ -72,7 +71,7 @@ export function tasksPage(
         )
       : groupedTables(tasks, actor, today);
   const csv = `/tasks.csv?${new URLSearchParams({ ...Object.fromEntries(params), tab: filters.tab })}`;
-  const add = html`<a class="button" href="/tasks/new">New task</a>`;
+  const add = html`<a class="button primary" href="/tasks/new">New task</a>`;
   return layout(
     'Tasks',
     html`${pageHeader('Tasks', html`<a href="${csv}">Download CSV</a>`, add)} ${tabLinks(filters)}

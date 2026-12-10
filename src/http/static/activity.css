@@ -1,4 +1,4 @@
-/* B5 timeline, tasks, Today. */
+/* Timeline, tasks, changes. */
 .timeline {
   margin: 0;
   padding: 0;
@@ -7,8 +7,8 @@
 
 .timeline-item {
   display: flex;
-  gap: 12px;
-  padding: 12px 0;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
   border-bottom: 1px solid var(--row-line);
 }
 
@@ -24,7 +24,7 @@
 
 .timeline-body,
 .activity-body {
-  margin: 6px 0;
+  margin: var(--space-2) 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -35,15 +35,15 @@
 }
 
 .timeline-links a {
-  margin-right: 12px;
-  font-size: 13px;
+  margin-right: var(--space-3);
+  font-size: var(--fs-sm);
 }
 
 .timeline-log {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 12px;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
 }
 
 .timeline-log .add {
@@ -56,16 +56,17 @@
 }
 
 .timeline-log .add > summary {
-  display: inline-block;
-  padding: 4px 12px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  min-height: var(--control-h-small);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--input-line);
+  border-radius: var(--radius);
   background: var(--surface);
-  cursor: pointer;
+  color: var(--ink);
+  font-size: var(--fs-sm);
 }
 
 .timeline-via {
-  font-size: 13px;
+  font-size: var(--fs-sm);
 }
 
 .timeline-event .timeline-head {
@@ -74,7 +75,7 @@
 
 .timeline-chips a,
 .timeline-filter a {
-  margin-right: 12px;
+  margin-right: var(--space-3);
 }
 
 .timeline-chips a[aria-current='true'],
@@ -85,8 +86,8 @@
 /* Tasks */
 .task-tabs {
   display: flex;
-  gap: 16px;
-  margin: 0 0 12px;
+  gap: var(--space-4);
+  margin: 0 0 var(--space-3);
 }
 
 .task-tabs a[aria-current='true'] {
@@ -94,8 +95,8 @@
 }
 
 .task-group {
-  margin: 20px 20px 4px;
-  font-size: 15px;
+  margin: var(--space-5) var(--space-5) var(--space-1);
+  font-size: var(--fs-lg);
 }
 
 .task-done form {
@@ -103,12 +104,7 @@
 }
 
 .task-related a {
-  margin-right: 8px;
-}
-
-/* Today */
-.attention .task-done {
-  flex: 0 0 auto;
+  margin-right: var(--space-2);
 }
 
 /* Changes */
@@ -120,11 +116,15 @@
 }
 
 .change-row {
-  padding: 8px 0;
+  padding: var(--space-2) 0;
   border-bottom: 1px solid var(--row-line);
 }
 
 .change-fields {
-  margin-top: 4px;
-  font-size: 13px;
+  margin-top: var(--space-1);
+  font-size: var(--fs-sm);
+}
+
+.task-done form > .actions {
+  margin-top: 0;
 }

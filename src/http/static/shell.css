@@ -1,0 +1,364 @@
+/* Shell: sidebar and content wrap, so the sidebar stacks above the content on a phone. */
+.shell {
+  display: flex;
+  flex-wrap: wrap;
+  min-height: 100vh;
+}
+
+.sidebar {
+  flex: 1 1 232px;
+  padding: var(--space-5) var(--space-3);
+  background: var(--sidebar);
+  border-right: 1px solid var(--line);
+}
+
+.content {
+  flex: 999 1 560px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fs-lg);
+  font-weight: 700;
+}
+
+.sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--space-3) var(--space-4);
+}
+
+.sidebar .nav-toggle,
+.sidebar .nav-toggle-label {
+  display: none;
+}
+
+.mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.mark svg {
+  width: 24px;
+  height: 24px;
+}
+
+nav {
+  display: flex;
+  flex-direction: column;
+}
+
+.nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nav-group + .nav-group {
+  margin-top: var(--space-4);
+}
+
+.nav-label {
+  margin: 0 var(--space-3) var(--space-1);
+  cursor: pointer;
+  list-style: none;
+  color: var(--group-label);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.nav-label::-webkit-details-marker {
+  display: none;
+}
+
+/* Native disclosure keeps the menu usable without JavaScript. */
+.nav-label::after {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin: 0 0 2px 7px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+}
+
+details.nav-group[open] > .nav-label::after {
+  transform: rotate(45deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .nav-label::after {
+    transition: transform var(--motion-fast) ease;
+  }
+
+  details.nav-group[open] > .nav-links {
+    animation: nav-enter var(--motion-fast) ease-out both;
+  }
+
+  @keyframes nav-enter {
+    from {
+      opacity: 0;
+      transform: translateY(-3px);
+    }
+  }
+}
+
+.nav-group a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  color: var(--nav-ink);
+  text-decoration: none;
+}
+
+.nav-group a:hover {
+  background: var(--head-bg);
+}
+
+.icon {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.badge {
+  margin-left: auto;
+  padding: 0 7px;
+  border-radius: var(--radius-pill);
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  font-size: var(--fs-xs);
+  font-weight: 650;
+  line-height: 18px;
+}
+
+.nav-group a[aria-current='page'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--space-6);
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+/* Top bar: search fills the space, then the New and account menus. */
+.topbar .search {
+  flex: 1 1 260px;
+  max-width: 480px;
+}
+
+.search input[type='search'] {
+  width: 100%;
+  margin: 0;
+  background: var(--ground);
+  border-color: var(--line);
+}
+
+.menu {
+  position: relative;
+}
+
+.menu > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* The New menu is the one primary action in the top bar. */
+.topbar .menu > summary.button {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.topbar .menu > summary.button:hover {
+  background: var(--accent-hover);
+}
+
+.menu.account {
+  margin-left: auto;
+}
+
+.menu.account > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.avatar {
+  display: inline-grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.menu-items {
+  position: absolute;
+  right: 0;
+  z-index: 10;
+  display: flex;
+  min-width: 200px;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: var(--space-2);
+  padding: var(--space-2);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-pop);
+}
+
+.menu-items a,
+.menu-items .user-role {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.menu-items a:hover {
+  background: var(--hover-bg);
+}
+
+.user-name {
+  font-weight: 600;
+}
+
+.user-role {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+
+/* A table too wide for the page scrolls inside main, not the whole page. */
+main {
+  width: 100%;
+  overflow-x: auto;
+  max-width: 1180px;
+  padding: var(--space-5) var(--space-6) 48px;
+}
+
+/* A board uses the whole width of the window. */
+main:has(.board-scroll) {
+  max-width: none;
+}
+
+.plain main,
+body > main {
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+@media (max-width: 559px) {
+  .shell {
+    align-content: start;
+  }
+
+  .topbar .account .user-name {
+    display: none;
+  }
+
+  .topbar .menu:not(.account) .menu-items {
+    left: 0;
+    right: auto;
+  }
+
+  main {
+    padding: var(--space-4) var(--space-4) var(--space-6);
+  }
+
+  .topbar {
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .sidebar {
+    padding: var(--space-3);
+  }
+
+  .sidebar-head {
+    padding: 0 var(--space-1);
+  }
+
+  .sidebar .nav-toggle-label {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--control-h-touch);
+    padding: 0 var(--space-4);
+    border: 1px solid var(--input-line);
+    border-radius: var(--radius);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .sidebar .nav-toggle {
+    display: block;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+  }
+
+  .nav-toggle:focus-visible + .sidebar-head .nav-toggle-label {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  .nav-toggle:not(:checked) ~ nav {
+    display: none;
+  }
+
+  .sidebar nav {
+    margin-top: var(--space-3);
+    flex-flow: row wrap;
+    gap: 0 var(--space-3);
+  }
+
+  .nav-group {
+    flex-flow: row wrap;
+    align-items: center;
+  }
+
+  .nav-group + .nav-group {
+    margin-top: 0;
+  }
+
+  .nav-label {
+    width: 100%;
+    margin-top: var(--space-2);
+  }
+}

@@ -31,7 +31,9 @@ function staticFile(name: string): string {
 const STYLESHEET = [
   'tokens.css',
   'base.css',
+  'shell.css',
   'components.css',
+  'forms.css',
   'pages.css',
   'directory.css',
   'deals.css',

@@ -8,7 +8,7 @@ import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath, contactPath } from '../paths.ts';
 import { companyPanels } from './panels.ts';
-import { card, listCard, pageHeader, pill } from './layout-widgets.ts';
+import { card, csvButton, listCard, pageHeader, pill } from './layout-widgets.ts';
 import {
   addDetails,
   money,
@@ -38,6 +38,7 @@ import {
   canWrite,
   createAnywayField,
   filterForm,
+  filterQuery,
   lifecycleFilter,
   lifecyclePill,
   ownerForm,
@@ -141,14 +142,14 @@ export function companiesPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtm
   const branch = selectField('Branch', 'branch', branchOptions(db), filters.branch, 'Any');
   const rows = listCompanies(db, actor, filters).map(companyRow);
   const add = canWrite(actor)
-    ? html`<a class="button" href="/companies/new">New company</a>`
+    ? html`<a class="button primary" href="/companies/new">New company</a>`
     : html``;
   return layout(
     'Companies',
-    html`${pageHeader('Companies', undefined, add)}
+    html`${pageHeader('Companies', undefined, [csvButton(`/companies.csv?${filterQuery(filters)}`), add])}
     ${listCard(
       table(['Company', 'Lifecycle', 'Owner', 'Branch', 'City'], rows, 'No companies match.'),
-      filterForm(db, filters, [lifecycleFilter(filters), branch], '/companies.csv'),
+      filterForm(db, filters, [lifecycleFilter(filters), branch]),
     )}`,
   );
 }

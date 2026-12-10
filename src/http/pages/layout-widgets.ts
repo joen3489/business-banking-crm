@@ -6,6 +6,8 @@ export type StatTile = {
   value: string | number;
   note?: string;
   warn?: boolean;
+  /** Shows the figure in the danger color while it is above zero, e.g. overdue tasks. */
+  bad?: boolean;
   /** A tile that opens a report links to it; `current` marks the open one. */
   href?: string;
   current?: boolean;
@@ -40,6 +42,17 @@ function tileValue(value: string | number): string | number {
   return typeof value === 'string' ? value.replace(/^(-?\$[\d,]+)\.00$/, '$1') : value;
 }
 
+function isZero(value: string | number): boolean {
+  return typeof value === 'number' ? value === 0 : /^\$?0(\.00)?$/.test(value);
+}
+
+function tileClass(tile: StatTile): string {
+  if (isZero(tile.value)) {
+    return 'tile zero';
+  }
+  return tile.bad ? 'tile bad' : 'tile';
+}
+
 export function statTiles(tiles: StatTile[]): SafeHtml {
   const items = tiles.map((tile) => {
     const noteClass = tile.warn ? 'note warn' : 'note';
@@ -48,10 +61,13 @@ export function statTiles(tiles: StatTile[]): SafeHtml {
       <div class="value">${tileValue(tile.value)}</div>
       ${note}`;
     return tile.href
-      ? html`<a class="tile" href="${tile.href}" aria-current="${tile.current ? 'true' : 'false'}"
+      ? html`<a
+          class="${tileClass(tile)}"
+          href="${tile.href}"
+          aria-current="${tile.current ? 'true' : 'false'}"
           >${body}</a
         >`
-      : html`<div class="tile">${body}</div>`;
+      : html`<div class="${tileClass(tile)}">${body}</div>`;
   });
   return html`<div class="tiles">${items}</div>`;
 }
@@ -75,6 +91,11 @@ export function pill(text: string, tone: Tone = 'neutral'): SafeHtml {
   return tone === 'neutral'
     ? html`<span class="pill">${text}</span>`
     : html`<span class="pill ${tone}">${text}</span>`;
+}
+
+/** The CSV export button: always a small secondary button in the page header's actions. */
+export function csvButton(href: string): SafeHtml {
+  return html`<a class="button small" href="${href}">Download CSV</a>`;
 }
 
 /** A list page's card: an optional filter row above the table, both inside one panel. */

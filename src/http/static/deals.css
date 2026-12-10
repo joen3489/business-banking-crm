@@ -1,32 +1,28 @@
-/* B3/B4/B6 deals, boards, referral sources, loans. */
-
-/* Loans */
+/* Deals, boards, referral sources, loans. */
 .loans-note {
   color: var(--muted);
-  font-size: 0.9em;
+  font-size: var(--fs-sm);
 }
 
-/* Boards */
+/* Boards: the page uses the full width; each column is 240px and the row scrolls sideways. */
 .board-scroll {
   overflow-x: auto;
   scroll-snap-type: x proximity;
   scrollbar-gutter: stable;
-  padding-bottom: 8px;
+  padding-bottom: var(--space-2);
 }
 
 .board {
   display: flex;
-  gap: 12px;
+  gap: var(--space-3);
   align-items: flex-start;
   width: max-content;
   min-width: 100%;
 }
 
 .board-column {
-  flex: 1 0 240px;
-  min-width: 240px;
-  max-width: 300px;
-  padding: 10px;
+  flex: 0 0 240px;
+  padding: var(--space-2);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
   background: var(--surface);
@@ -34,24 +30,28 @@
 }
 
 .board-column h2 {
-  margin: 0 0 4px;
-  font-size: 15px;
+  margin: 0 0 var(--space-1);
+  font-size: var(--fs-lg);
 }
 
+/* Two lines: count and amount, then the weighted amount, muted. */
 .board-totals {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
-.board-closed {
-  flex: 0 0 240px;
+.board-totals .sub {
+  display: block;
+  font-weight: 400;
 }
 
 .board-card {
-  margin-bottom: 8px;
-  padding: 8px;
+  margin-bottom: var(--space-2);
+  padding: var(--space-2);
   border: 1px solid var(--row-line);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-sm);
 }
 
 .board-card-name {
@@ -60,21 +60,35 @@
 
 .board-card-line {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   justify-content: space-between;
-  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 
+/* The stage select and a small Move button share one row; the select's label is spoken, not shown. */
 .board-card form {
   display: flex;
-  gap: 6px;
+  gap: var(--space-2);
   align-items: center;
-  margin-top: 6px;
+  margin-top: var(--space-2);
+}
+
+.board-card form label {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: 0;
 }
 
 .board-card form select {
-  flex: 1 1 auto;
-  min-width: 0;
+  width: 100%;
+  min-height: var(--control-h-small);
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+
+.board-card form > .actions {
+  margin: 0;
 }
 
 /* Deal contacts */
@@ -85,18 +99,13 @@
 }
 
 .deal-people li {
-  padding: 8px 0;
+  padding: var(--space-2) 0;
   border-bottom: 1px solid var(--row-line);
 }
 
 .deal-role {
   display: inline-flex;
-  gap: 4px;
+  gap: var(--space-1);
   align-items: center;
-  margin-right: 8px;
-}
-
-/* Referral sources */
-.card .sub {
-  color: var(--muted);
+  margin-right: var(--space-2);
 }

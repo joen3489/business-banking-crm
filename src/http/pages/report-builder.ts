@@ -13,7 +13,7 @@ import type { Section } from '../../reports/table.ts';
 import type { Actor } from '../../auth/actor.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
-import { card, pageHeader, words } from './layout-widgets.ts';
+import { card, csvButton, pageHeader, words } from './layout-widgets.ts';
 import { sectionTable } from './report-shell.ts';
 import { checkboxField, postForm, selectField, textField } from './widgets.ts';
 import type { Option } from './widgets.ts';
@@ -141,11 +141,12 @@ export function savedReportPage(report: SavedReport, section: Section, actor: Ac
   const base = `/reports/saved/${encodeURIComponent(report.id)}`;
   const editQuery = definitionQuery(report.definition);
   editQuery.set('saved', report.id);
-  const actions = html`<a class="button secondary" href="${base}.csv">Download CSV</a> ${
-      mayChange(actor, report)
-        ? html`<a class="button secondary" href="/reports/builder?${editQuery.toString()}">Edit</a>`
-        : ''
-    }`;
+  const actions = html`${csvButton(`${base}.csv`)}
+  ${
+    mayChange(actor, report)
+      ? html`<a class="button small" href="/reports/builder?${editQuery.toString()}">Edit</a>`
+      : ''
+  }`;
   const object = builderObject(report.definition.object);
   const subtitle = `${object?.label ?? ''} · ${report.shared ? 'Shared' : 'Private'} · ${report.ownerName}`;
   return layout(
@@ -178,6 +179,8 @@ export function savedListCard(reports: SavedReport[], actor: Actor): SafeHtml {
   return card(
     'Saved reports',
     html`${list}
-      <p class="card-link"><a class="button secondary" href="/reports/builder">New report</a></p>`,
+      <p class="card-link">
+        <a class="button primary small" href="/reports/builder">New report</a>
+      </p>`,
   );
 }

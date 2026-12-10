@@ -9,9 +9,16 @@ import type { RouteResult } from '../router.ts';
 import { referralSourcePath } from '../paths.ts';
 import { NO_METRICS, listSources, metricsBySource, windowStart } from './referral-data.ts';
 import type { Metrics, SourceRow } from './referral-data.ts';
-import { listCard, pageHeader, pill } from './layout-widgets.ts';
+import { csvButton, listCard, pageHeader, pill } from './layout-widgets.ts';
 import { recordIdentity } from './record-layout.ts';
-import { csvResult, selectField, table, userOptions, vocabOptions } from './widgets.ts';
+import {
+  csvResult,
+  filterActions,
+  selectField,
+  table,
+  userOptions,
+  vocabOptions,
+} from './widgets.ts';
 import type { Option } from './widgets.ts';
 
 type Filters = { kind: string; owner: string; active: string; sort: string };
@@ -85,8 +92,7 @@ function filterForm(db: DatabaseSync, filters: Filters): SafeHtml {
     ${selectField('Kind', 'kind', vocabOptions(REFERRAL_KINDS), filters.kind, 'All kinds')}
     ${selectField('Owner', 'owner', owners, filters.owner, 'Everyone')}
     ${selectField('Show', 'active', ACTIVE_OPTIONS, filters.active)}
-    ${selectField('Sort by', 'sort', SORT_OPTIONS, filters.sort)}
-    <button type="submit">Filter</button>
+    ${selectField('Sort by', 'sort', SORT_OPTIONS, filters.sort)} ${filterActions()}
   </form>`;
 }
 
@@ -110,10 +116,10 @@ export function referralSourcesPage(
   canWrite: boolean,
 ): SafeHtml {
   const sources = sourcesFor(db, actor, url.searchParams);
-  const csv = html`<a class="button secondary" href="/referral-sources.csv${url.search}"
-    >Download CSV</a
-  >`;
-  const add = canWrite ? html`<a class="button" href="/referral-sources/new">New source</a>` : '';
+  const csv = csvButton(`/referral-sources.csv${url.search}`);
+  const add = canWrite
+    ? html`<a class="button primary" href="/referral-sources/new">New source</a>`
+    : '';
   const rows = sources.map(sourceRow);
   return layout(
     'Referral sources',

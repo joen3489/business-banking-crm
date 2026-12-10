@@ -13,7 +13,7 @@ import { activePipelines, boardFilters, closedSummary, openBoardDeals } from './
 import type { BoardDeal, BoardFilters, BoardPipeline } from './board-data.ts';
 import { pageHeader, pill } from './layout-widgets.ts';
 import { daysUntil, longDate } from './record-layout.ts';
-import { postForm, selectField, userOptions, vocabOptions } from './widgets.ts';
+import { filterActions, postForm, selectField, userOptions, vocabOptions } from './widgets.ts';
 import type { Option } from './widgets.ts';
 
 const STALE_DAYS = 30;
@@ -57,6 +57,7 @@ function moveForm(pipeline: BoardPipeline, deal: BoardDeal, stages: StageInfo[])
     'Move',
     [selectField('Stage', 'stageId', options, deal.stage_id), returnTo],
     deal.version,
+    { variant: 'secondary', small: true },
   );
 }
 
@@ -135,7 +136,7 @@ function filterForm(db: DatabaseSync, filters: BoardFilters): SafeHtml {
     ${selectField('Owner', 'owner', owners, filters.owner, 'Anyone')}
     ${selectField('Product', 'product', vocabOptions(PRODUCTS), filters.product, 'All products')}
     ${selectField('Expected close', 'close', CLOSE_OPTIONS, filters.close, 'Any time')}
-    <button type="submit">Filter</button>
+    ${filterActions()}
   </form>`;
 }
 

@@ -1,0 +1,191 @@
+/* Forms */
+label {
+  display: block;
+  margin: var(--space-3) 0 var(--space-1);
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+
+input,
+select,
+textarea {
+  display: block;
+  max-width: 100%;
+  min-height: var(--control-h);
+  margin-top: var(--space-1);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--input-line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+input:not([type='checkbox'], [type='radio'], [type='hidden'], [type='file']):focus,
+select:focus,
+textarea:focus {
+  border-color: var(--focus-ring);
+}
+
+textarea {
+  width: 100%;
+  min-height: 96px;
+  resize: vertical;
+  padding: var(--space-2) var(--space-3);
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  display: inline-block;
+  accent-color: var(--accent);
+  min-height: 0;
+  margin: 0 var(--space-2) 0 0;
+}
+
+input[type='hidden'] {
+  display: none;
+}
+
+/* Buttons. A bare button is secondary; .primary is the one filled button per card or page. */
+button,
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control-h);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--input-line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+button:hover,
+.button:hover {
+  background: var(--head-bg);
+  color: var(--ink);
+}
+
+.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.primary:hover {
+  background: var(--accent-hover);
+  color: var(--on-accent);
+}
+
+.tertiary {
+  border-color: transparent;
+  background: transparent;
+  color: var(--accent);
+}
+
+.tertiary:hover {
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+}
+
+.danger {
+  border-color: var(--danger-line);
+  background: var(--surface);
+  color: var(--bad-ink);
+}
+
+.danger:hover {
+  background: var(--danger-line);
+  color: var(--on-accent);
+}
+
+/* Tables, boards and card headers use the 32px button. */
+.small {
+  min-height: var(--control-h-small);
+  padding: 0 var(--space-3);
+  font-size: var(--fs-sm);
+}
+
+@media (pointer: coarse) {
+  :is(
+    button,
+    .button,
+    input:not([type='checkbox'], [type='radio']),
+    select,
+    details.add > summary
+  ) {
+    min-height: var(--control-h-touch);
+  }
+
+  main :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
+    min-width: 0;
+    font-size: var(--fs-lg);
+  }
+}
+
+.field-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  align-items: start;
+  gap: var(--space-3) var(--space-5);
+  max-width: 46rem;
+}
+
+.field-grid > label {
+  min-width: 0;
+  margin: 0;
+}
+
+.field-grid > label > :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
+  width: 100%;
+}
+
+.field-grid > :is(div, label:has(textarea, [type='checkbox'], [type='radio'])) {
+  grid-column: 1 / -1;
+}
+
+form.inline {
+  display: inline;
+}
+
+/* List pages: a filter bar (form.filters) above the table, inside listCard. */
+.list-card > table,
+.list-card > .scroll-x > table {
+  border: 0;
+}
+
+form.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  align-items: end;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--line);
+}
+
+form.filters label {
+  min-width: 0;
+  margin: 0;
+}
+
+form.filters :is(input:not([type='checkbox'], [type='radio']), select) {
+  width: 100%;
+  max-width: 320px;
+}
+
+.filter-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* A filter bar outside a card (boards, report pages with several sections). */
+main > form.filters {
+  padding: 0 0 var(--space-4);
+  border-bottom: 0;
+}

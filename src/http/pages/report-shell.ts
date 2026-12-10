@@ -5,8 +5,15 @@ import type { Cell, Control, ReportDefinition, Section } from '../../reports/tab
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { pipelineOptions } from './deal-data.ts';
-import { card, listCard, pageHeader } from './layout-widgets.ts';
-import { dateField, selectField, table, userOptions, vocabOptions } from './widgets.ts';
+import { card, csvButton, listCard, pageHeader } from './layout-widgets.ts';
+import {
+  dateField,
+  filterActions,
+  selectField,
+  table,
+  userOptions,
+  vocabOptions,
+} from './widgets.ts';
 import type { Option } from './widgets.ts';
 
 const CLOSE_OPTIONS: Option[] = [
@@ -50,16 +57,17 @@ function controlField(db: DatabaseSync, control: Control, state: FormState): Saf
 function filterForm(db: DatabaseSync, report: ReportDefinition, state: FormState): SafeHtml {
   const fields = report.controls.flatMap((control) => controlField(db, control, state));
   return html`<form class="filters" method="get" action="/reports/${report.slug}">
-    ${fields}
-    <button type="submit">Filter</button>
+    ${fields} ${filterActions()}
   </form>`;
 }
 
 /** Bars grow in 5 percent steps through classes, since inline styles are not allowed. */
 function rateCell(bps: number): SafeHtml {
   const step = Math.min(20, Math.round(bps / 500));
-  return html`<span class="report-rate">${formatRate(bps)}</span
-    ><span class="report-bar"><span class="report-bar-fill bar-${step}"></span></span>`;
+  return html`<span class="report-rate-bar"
+    ><span class="report-rate">${formatRate(bps)}</span
+    ><span class="report-bar"><span class="report-bar-fill bar-${step}"></span></span
+  ></span>`;
 }
 
 function cellHtml(cell: Cell): SafeHtml | string | number {
@@ -96,11 +104,7 @@ function csvLink(report: ReportDefinition, section: Section, first: boolean, que
     params.set('section', section.slug);
   }
   const text = params.toString();
-  return html`<a
-    class="button secondary"
-    href="/reports/${report.slug}.csv${text ? `?${text}` : ''}"
-    >Download CSV</a
-  >`;
+  return csvButton(`/reports/${report.slug}.csv${text ? `?${text}` : ''}`);
 }
 
 /** One report: its filter form, then each section as a table with a CSV link. */
@@ -111,15 +115,21 @@ export function reportPage(
   state: FormState,
   query: string,
 ): SafeHtml {
-  const header = pageHeader(report.title, report.summary, html`<a href="/reports">All reports</a>`);
   const [firstSection] = sections;
+  const single = sections.length === 1 && firstSection;
+  const allReports = html`<a class="button tertiary small" href="/reports">All reports</a>`;
+  const csv = single ? csvLink(report, firstSection, true, query) : '';
+  const header = pageHeader(report.title, report.summary, [html`${csv}`, allReports]);
   const body = sections.map((section) => {
+    if (single) {
+      return listCard(sectionTable(section), filterForm(db, report, state));
+    }
     const download = csvLink(report, section, section === firstSection, query);
-    const content = html`${sectionTable(section)}
-      <p class="card-link">${download}</p>`;
-    return sections.length === 1 && firstSection
-      ? listCard(content, filterForm(db, report, state))
-      : card(section.title, content);
+    return card(
+      section.title,
+      html`<p class="actions">${download}</p>
+        ${sectionTable(section)}`,
+    );
   });
   const separate = sections.length === 1 ? '' : filterForm(db, report, state);
   return layout(report.title, html`${header}${separate}${body}`);

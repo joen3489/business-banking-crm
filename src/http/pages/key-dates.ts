@@ -6,7 +6,7 @@ import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { card, listCard, pageHeader, pill } from './layout-widgets.ts';
 import { daysUntil, longDate } from './record-layout.ts';
-import { selectField, table } from './widgets.ts';
+import { filterActions, selectField, table } from './widgets.ts';
 import type { Option } from './widgets.ts';
 
 const KIND_LABELS: Record<KeyDateKind, string> = {
@@ -62,7 +62,7 @@ function filterForm(query: KeyDateQuery): SafeHtml {
     ${selectField('Window', 'days', windows, String(query.days))}
     ${selectField('Kind', 'kind', KIND_OPTIONS, query.kind, 'All kinds')}
     ${selectField('Responsible', 'owner', owners, query.mine ? 'mine' : '', 'Everyone')}
-    <button type="submit">Filter</button>
+    ${filterActions()}
   </form>`;
 }
 

@@ -14,7 +14,7 @@ import { detailFields } from './task-forms.ts';
 import { relatedLinks, typeLabel } from './task-widgets.ts';
 import { checkboxField, postForm, selectField, userOptions } from './widgets.ts';
 
-const STATUS_TONES: Record<string, Tone> = { open: 'neutral', done: 'good', cancelled: 'warn' };
+const STATUS_TONES: Record<string, Tone> = { open: 'info', done: 'good', cancelled: 'warn' };
 const LOGGABLE_TYPES = ['call', 'email', 'follow_up'];
 
 function summaryCard(task: TaskListRow): SafeHtml {

@@ -140,18 +140,84 @@ export function formParts(action: string, fields: SafeHtml[], version?: number) 
   return { hidden, fields: redrawn.fields };
 }
 
+export type ButtonVariant = 'primary' | 'secondary' | 'tertiary' | 'danger';
+export type FormOptions = {
+  /** Defaults from the label: New, Save, Create, Log, Add and Open are primary; Archive, Remove, End role, Close, Deactivate and Disconnect are danger; anything else is secondary. */
+  variant?: ButtonVariant;
+  /** The 32px button for tables, boards and card headers. Danger buttons are small by default. */
+  small?: boolean;
+  /** Ask "Are you sure?" first. Default for Archive, Remove, End role and Disconnect. */
+  confirm?: boolean;
+};
+
+const PRIMARY_LABEL = /^(New|Save|Create|Log|Add|Open)\b/;
+const DANGER_LABEL = /^(Archive|Remove|End role|Close|Deactivate|Disconnect)\b/;
+const CONFIRM_LABEL = /^(Archive|Remove|End role|Disconnect)\b/;
+
+function labelVariant(label: string): ButtonVariant {
+  if (PRIMARY_LABEL.test(label)) {
+    return 'primary';
+  }
+  return DANGER_LABEL.test(label) ? 'danger' : 'secondary';
+}
+
+/** The class attribute for a button: secondary is the bare button, so it gets none. */
+export function buttonClasses(variant: ButtonVariant, small: boolean): string {
+  return [variant === 'secondary' ? '' : variant, small ? 'small' : ''].filter(Boolean).join(' ');
+}
+
+/** Query parameters that pick a view, not a filter: they survive Clear and do not count as set. */
+const VIEW_PARAMS = ['tab', 'page', 'add'];
+
+/** The Filter button, and a Clear link once the page was reached with any filter in its query. */
+export function filterActions(): SafeHtml {
+  const page = new URL(currentPagePath() ?? '/', 'http://local');
+  const active = [...page.searchParams].some(
+    ([name, value]) => value !== '' && !VIEW_PARAMS.includes(name),
+  );
+  const keep = new URLSearchParams(
+    [...page.searchParams].filter(([name]) => name === 'tab' || name === 'pipeline'),
+  );
+  const href = keep.size > 0 ? `${page.pathname}?${keep.toString()}` : page.pathname;
+  const clear = active ? html`<a class="button tertiary small" href="${href}">Clear</a>` : '';
+  return html`<div class="filter-actions"><button type="submit">Filter</button>${clear}</div>`;
+}
+
+function resolveButton(label: string, options: FormOptions) {
+  const variant = options.variant ?? labelVariant(label);
+  return {
+    classes: buttonClasses(variant, options.small ?? variant === 'danger'),
+    confirm: options.confirm ?? (variant === 'danger' && CONFIRM_LABEL.test(label)),
+  };
+}
+
 export function postForm(
   action: string,
   button: string,
   fields: SafeHtml[],
   version?: number,
+  options: FormOptions = {},
 ): SafeHtml {
   const parts = formParts(action, fields, version);
   const grid = fields.length >= 4 && fields.every((field) => field instanceof FieldHtml);
-  return html`<form method="post" action="${action}" ${grid ? html`class="field-grid"` : ''}>
+  const { classes, confirm } = resolveButton(button, options);
+  const label = confirm ? `Yes, ${button.charAt(0).toLowerCase()}${button.slice(1)}` : button;
+  const form = html`<form method="post" action="${action}" ${grid ? html`class="field-grid"` : ''}>
     ${parts.hidden} ${parts.fields}
-    <div><button type="submit">${button}</button></div>
+    <div class="actions">
+      <button type="submit" ${classes ? html`class="${classes}"` : ''}>${label}</button>
+    </div>
   </form>`;
+  if (!confirm) {
+    return form;
+  }
+  return html`<details class="confirm">
+    <summary class="button ${classes}">${button}</summary>
+    <div class="confirm-body">
+      <p>Are you sure?</p>
+      ${form}
+    </div>
+  </details>`;
 }
 
 /** Turns a list of plain values into select options. */
@@ -242,13 +308,17 @@ export function table(
       <p>${emptyText}</p>
     </div>`;
   }
-  const head = headers.map((header) => html`<th>${header}</th>`);
+  const head = headers.map((header) => html`<th scope="col">${header}</th>`);
   const marks = numericColumns.map((column) => `num-${column}`).join(' ');
   return html`<table class="${marks}">
-    <tr>
-      ${head}
-    </tr>
-    ${rows}
+    <thead>
+      <tr>
+        ${head}
+      </tr>
+    </thead>
+    <tbody>
+      ${rows}
+    </tbody>
   </table>`;
 }
 

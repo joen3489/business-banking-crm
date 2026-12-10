@@ -9,7 +9,14 @@ import type { DealFilters, DealListRow } from './deal-data.ts';
 import { listCard, pageHeader, pill } from './layout-widgets.ts';
 import type { Tone } from './layout-widgets.ts';
 import { recordIdentity, subline } from './record-layout.ts';
-import { stageOptions, selectField, table, textField, userOptions } from './widgets.ts';
+import {
+  filterActions,
+  stageOptions,
+  selectField,
+  table,
+  textField,
+  userOptions,
+} from './widgets.ts';
 import type { Option } from './widgets.ts';
 
 const STATUS_OPTIONS: Option[] = [
@@ -19,7 +26,7 @@ const STATUS_OPTIONS: Option[] = [
   ['all', 'All'],
 ];
 
-const STATUS_TONES: Record<string, Tone> = { open: 'neutral', won: 'good', lost: 'bad' };
+const STATUS_TONES: Record<string, Tone> = { open: 'info', won: 'good', lost: 'bad' };
 
 export function statusPill(status: string): SafeHtml {
   const label = status.charAt(0).toUpperCase() + status.slice(1);
@@ -46,8 +53,7 @@ function filterForm(db: DatabaseSync, filters: DealFilters): SafeHtml {
     ${selectField('Pipeline', 'pipelineId', pipelineOptions(db), filters.pipelineId, 'All pipelines')}
     ${selectField('Stage', 'stageId', stageOptions(db), filters.stageId, 'All stages')}
     ${selectField('Owner', 'owner', ownerOptions(db), filters.owner, 'Anyone')}
-    ${selectField('Status', 'status', STATUS_OPTIONS, filters.status)}
-    <button type="submit">Filter</button>
+    ${selectField('Status', 'status', STATUS_OPTIONS, filters.status)} ${filterActions()}
   </form>`;
 }
 
@@ -82,7 +88,9 @@ export function dealsPage(db: DatabaseSync, actor: Actor, params: URLSearchParam
   </tr>`;
   const headers = ['Deal', 'Company', 'Stage', 'Amount', 'Owner', 'Expected close', 'Status'];
   const canWrite = actor.role !== 'analyst';
-  const actions = canWrite ? html`<a class="button" href="/deals/new">New deal</a>` : undefined;
+  const actions = canWrite
+    ? html`<a class="button primary" href="/deals/new">New deal</a>`
+    : undefined;
   const csv = `/deals.csv?${params.toString()}`;
   return layout(
     'Deals',

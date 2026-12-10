@@ -6,10 +6,17 @@ import { formatCents, formatRate } from '../../money.ts';
 import { companyPath, loanPath } from '../paths.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
-import { listCard, pageHeader, pill, statTiles, words } from './layout-widgets.ts';
+import { csvButton, listCard, pageHeader, pill, statTiles, words } from './layout-widgets.ts';
 import type { Tone } from './layout-widgets.ts';
 import { longDate } from './record-layout.ts';
-import { csvResult, selectField, table, userOptions, vocabOptions } from './widgets.ts';
+import {
+  csvResult,
+  filterActions,
+  selectField,
+  table,
+  userOptions,
+  vocabOptions,
+} from './widgets.ts';
 import type { Option } from './widgets.ts';
 import type { RouteResult } from '../router.ts';
 
@@ -144,7 +151,7 @@ function filterForm(db: DatabaseSync, filters: LoanFilters): SafeHtml {
     ${selectField('Product', 'product', vocabOptions(PRODUCTS), filters.product, 'All products')}
     ${selectField('Officer', 'officer', officerOptions(db), filters.officer, 'Everyone')}
     ${selectField('Maturing', 'maturingWithin', windows, String(filters.maturingWithin ?? ''), 'Any time')}
-    <button type="submit">Filter</button>
+    ${filterActions()}
   </form>`;
 }
 
@@ -165,8 +172,8 @@ export function loansPage(
   const filters = loanFilters(url.searchParams);
   const loans = listLoans(db, filters, actor, today);
   const totals = loanTotals(loans);
-  const csv = html`<a class="button secondary" href="/loans.csv${url.search}">Download CSV</a>`;
-  const add = canWrite ? html`<a class="button" href="/loans/new">New loan</a>` : '';
+  const csv = csvButton(`/loans.csv${url.search}`);
+  const add = canWrite ? html`<a class="button primary" href="/loans/new">New loan</a>` : '';
   const headers = [
     'Loan',
     'Borrower',

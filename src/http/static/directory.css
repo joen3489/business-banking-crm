@@ -1,7 +1,7 @@
-/* B2 companies, contacts, members. */
+/* Companies, contacts, members. */
 .card-body > ul {
   list-style: none;
-  margin: 0 0 12px;
+  margin: 0 0 var(--space-3);
   padding: 0;
 }
 
@@ -9,12 +9,10 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  padding: 6px 0;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
 }
 
-/* Members */
 .card-body .muted {
-  color: var(--muted, #667);
-  margin-left: 8px;
+  margin-left: var(--space-2);
 }

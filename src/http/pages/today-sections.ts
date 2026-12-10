@@ -42,6 +42,7 @@ export function statTilesSection(db: DatabaseSync, actor: Actor, today: string):
       value: tasks.overdue,
       note: tasks.overdue ? 'Needs attention' : undefined,
       warn: tasks.overdue > 0,
+      bad: true,
       href: '/tasks',
     },
     { label: 'Due today', value: tasks.due_today, href: '/tasks' },

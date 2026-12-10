@@ -1,25 +1,4 @@
-/* Today */
-.today {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 24px;
-  align-items: flex-start;
-}
-
-.today-main {
-  flex: 999 1 520px;
-  min-width: 0;
-}
-
-.today-side {
-  flex: 1 1 300px;
-  min-width: 0;
-}
-
-.today .card-body {
-  padding: 0;
-}
-
+/* Today: tasks that need attention. */
 .attention {
   margin: 0;
   padding: 0;
@@ -29,13 +8,18 @@
 .attention li {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 16px;
+  gap: var(--space-1) var(--space-4);
   align-items: center;
-  padding: 14px 20px;
+  padding: var(--space-3) var(--space-5);
   border-bottom: 1px solid var(--row-line);
 }
 
-.attention .pill {
+.attention li:last-child {
+  border-bottom: 0;
+}
+
+.attention .pill,
+.attention .task-done {
   flex: 0 0 auto;
 }
 
@@ -54,78 +38,6 @@
   text-decoration: underline;
 }
 
-.project-strip {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.project-strip li {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 14px 20px;
-  border-bottom: 1px solid var(--row-line);
-}
-
-.project-strip meter {
-  width: 100%;
-  height: 10px;
-}
-
-.activity li {
-  padding: 10px 20px;
-}
-
-.card-link {
-  margin: 0;
-  padding: 12px 20px;
-  font-weight: 500;
-}
-
-.today .empty {
-  margin: 0;
-  padding: 14px 20px;
-  color: var(--muted);
-}
-
-.property-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 20px;
-  border-bottom: 1px solid var(--row-line);
-  color: var(--ink);
-  text-decoration: none;
-}
-
-.property-row:last-child {
-  border-bottom: 0;
-}
-
-.property-row:hover {
-  background: var(--head-bg);
-  color: var(--ink);
-}
-
-.property-row .note,
-.property-count .note {
-  display: block;
-  font-size: 13px;
-}
-
-.tile .note.warn {
-  color: var(--warn-ink);
-  font-weight: 500;
-}
-
-.property-count {
-  flex: 0 0 auto;
-  text-align: right;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
 /* Staff record headers and list identities. */
 .record-header .page-head > div:first-child {
   min-width: 0;
@@ -136,28 +48,25 @@
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+
 .breadcrumb {
   display: block;
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
   color: var(--muted);
-  font-size: 13px;
-}
-
-.card-body > details.add:last-child {
-  margin-bottom: 0;
+  font-size: var(--fs-sm);
 }
 
 .title-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .record {
   display: flex;
   flex-wrap: wrap;
-  gap: 24px;
+  gap: var(--space-5);
   align-items: flex-start;
 }
 
@@ -171,11 +80,6 @@
   min-width: 0;
 }
 
-.sub {
-  color: var(--muted);
-  font-size: 13px;
-}
-
 .record .card-body > h2:first-child {
   margin-top: 0;
 }
@@ -187,15 +91,15 @@
 .summary {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 12px 24px;
+  gap: var(--space-3) var(--space-5);
   margin: 0;
 }
 
 .summary > div {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
-  padding-bottom: 8px;
+  gap: var(--space-3);
+  padding-bottom: var(--space-2);
   border-bottom: 1px solid var(--row-line);
 }
 
@@ -217,280 +121,23 @@
   color: var(--ink);
 }
 
-.record .item {
-  margin-bottom: 16px;
-}
-
-.record .item .summary {
-  grid-template-columns: 1fr;
-  margin-top: 8px;
-}
-
-.person {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--row-line);
-}
-
-.person form button {
-  min-height: 36px;
-  margin-top: 0;
-  border-color: var(--input-line);
-  background: var(--surface);
-  color: var(--ink);
-}
-
-.person form button:hover {
-  background: var(--head-bg);
-  color: var(--ink);
-}
-
-details.breakdown {
-  margin-top: 16px;
-}
-
-details.breakdown > summary {
-  color: var(--accent);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.note-text {
-  white-space: pre-line;
-  overflow-wrap: anywhere;
-}
-
-[data-capture-discard][hidden] {
-  display: none;
-}
-
-.capture-discard {
-  margin: 0 0 12px;
-}
-
-nav.directory-groups {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
-  gap: 8px;
-  margin-bottom: 16px;
-}
-
-.directory-groups a {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--ink);
-  text-decoration: none;
-}
-
-.directory-groups .icon {
-  flex: 0 0 18px;
-  width: 18px;
-  height: 18px;
-  color: var(--accent);
-}
-
-.directory-groups a:is(:hover, [aria-current='page']) {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.directory-contact {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  overflow-wrap: anywhere;
-  font-size: 0.875rem;
-}
-
-.directory-contact:not(:empty) {
-  margin-top: 4px;
-}
-
-@media (max-width: 559px) {
-  nav.directory-groups {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .directory-groups a {
-    padding-inline: 8px;
-  }
-
-  .directory-results td:first-child {
-    min-width: min(230px, 65vw);
-  }
-
-  .directory-results .record-identity,
-  .directory-contact a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-  }
-}
-
-/* A valuation's working: its lists of amounts as small tables between the text. */
-.working-notes {
-  white-space: normal;
-  max-width: 60ch;
-}
-
-.working-notes p {
-  margin: 6px 0;
-}
-
-table.working {
-  width: auto;
-  min-width: 260px;
-  margin: 6px 0;
-  font-size: 13px;
-}
-
-table.working caption {
-  text-align: left;
-  font-weight: 600;
-  padding-bottom: 2px;
-}
-
-table.working td {
-  padding: 2px 12px 2px 0;
-}
-
-table.working .working-total td {
-  font-weight: 650;
-  border-top: 1px solid var(--line);
-}
-
-/* Tasks grouped by due date, project, property, assignee or who they wait on. */
-.group-by a {
-  margin-left: 8px;
-}
-
-.group-by a[aria-current='page'] {
-  font-weight: 650;
-}
-
-.task-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.task-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--row-line);
-}
-
-.task-item:last-child {
-  border-bottom: 0;
-}
-
-.task-text {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.task-title {
-  color: var(--ink);
-  font-weight: 550;
-  text-decoration: none;
-}
-
-.task-item .due {
-  color: var(--muted);
-  font-size: 13px;
-  white-space: nowrap;
-}
-
-.task-item .due.late {
-  color: var(--bad-ink);
-  font-weight: 600;
-}
-
-.check-button {
-  width: 18px;
-  height: 18px;
-  min-height: 0;
-  margin-top: 2px;
-  padding: 0;
-  background: var(--surface);
-  border: 1.5px solid var(--input-line);
-  border-radius: 50%;
-  cursor: pointer;
-}
-
-.check-button:hover {
-  background: var(--good-bg);
-  border-color: var(--good-ink);
-}
-
-/* Mail threads */
-.mail-message {
-  padding: 12px 0;
-  border-bottom: 1px solid var(--row-line);
-}
-
-.mail-message:last-child {
-  border-bottom: 0;
-}
-
-/* Project pipeline board: one column per stage, scrolling sideways on narrow screens. */
-.board {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(210px, 1fr);
-  gap: 12px;
-  overflow-x: auto;
-  padding-bottom: 8px;
-}
-
-.board-col h2 {
-  font-size: 13px;
-  margin: 0 0 8px;
-}
-
-.board-list {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.board-card {
-  padding: 10px 12px;
-  background: var(--surface);
-  border: 1px solid var(--row-line);
-  border-radius: 8px;
-}
-
-/* A record's sections as tabs under its header, e.g. a property's units, money and work. */
+/* A record's sections as tabs under its header, and the board's pipeline tabs. */
 nav.record-tabs {
   display: flex;
   flex-direction: row;
-  gap: 4px;
-  margin: 0 0 20px;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-5);
   overflow-x: auto;
   overflow-y: hidden;
   border-bottom: 1px solid var(--line);
 }
 
 nav.record-tabs a {
-  padding: 10px 14px;
+  padding: var(--space-3) var(--space-4);
   margin-bottom: -1px;
   border-bottom: 2px solid transparent;
   color: var(--muted);
+  text-decoration: none;
   white-space: nowrap;
 }
 
@@ -504,364 +151,16 @@ nav.record-tabs a[aria-current='page'] {
   font-weight: 650;
 }
 
-.request-cards,
-.repair-filter {
-  display: none;
-}
-
 @media (max-width: 559px) {
   nav.record-tabs {
     flex-wrap: wrap;
     overflow: visible;
   }
 
-  nav.record-tabs a,
-  .repair-status a {
+  nav.record-tabs a {
     display: inline-flex;
     align-items: center;
-    min-height: 44px;
-    padding-inline: 8px;
+    min-height: var(--control-h-touch);
+    padding-inline: var(--space-2);
   }
-
-  nav.repair-status {
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: 0 6px;
-    padding-inline: 12px;
-  }
-
-  .repair-status a {
-    margin-left: 0;
-  }
-
-  .request-table,
-  nav.group-by.request-table {
-    display: none;
-  }
-
-  .request-cards {
-    display: block;
-    margin: 0;
-    padding-inline: 16px;
-  }
-
-  .request-cards > li {
-    padding-block: 10px;
-  }
-
-  .request-meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    margin-block: 4px;
-  }
-
-  .repair-filter {
-    display: flex;
-    align-items: end;
-    gap: 8px;
-    margin-top: 8px;
-    padding: 0 16px 12px;
-  }
-
-  .repair-filter label,
-  .repair-filter select {
-    width: 100%;
-    min-width: 0;
-  }
-
-  .search.wide input {
-    flex: 1;
-  }
-
-  .search.wide {
-    align-items: center;
-  }
-}
-
-/* Label and value pairs on a record, two columns. */
-dl.record-facts {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 8px 16px;
-  margin: 0;
-}
-
-dl.record-facts dt {
-  color: var(--muted);
-}
-
-dl.record-facts dd {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-}
-
-/* A property photo fills its card, cropped to a steady shape. */
-img.property-photo {
-  display: block;
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
-  border-radius: 8px;
-  margin-bottom: 12px;
-}
-
-/* Calendar: a month to a table, a week to a row; each day lists its events and due dates. */
-nav.cal-nav {
-  display: flex;
-  flex-direction: row;
-  gap: 16px;
-  margin: 0 0 16px;
-}
-
-table.cal-month {
-  table-layout: fixed;
-  min-width: 720px;
-}
-
-table.cal-month th {
-  text-align: left;
-}
-
-table.cal-month td.cal-day {
-  vertical-align: top;
-  height: 96px;
-  padding: 6px;
-  border: 1px solid var(--line);
-}
-
-td.cal-day.other-month {
-  background: var(--accent-soft);
-  opacity: 0.6;
-}
-
-td.cal-day.today .cal-date {
-  color: var(--accent);
-  font-weight: 700;
-}
-
-td.cal-day ul {
-  margin: 4px 0 0;
-  padding: 0;
-  list-style: none;
-  font-size: 12px;
-}
-
-td.cal-day li {
-  margin-bottom: 3px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Calendar entries: a colored bar and tint, by property (cp-0 to cp-7) or by type (ct-*). */
-li.cal-item {
-  border-left: 3px solid var(--line);
-  padding-left: 4px;
-  border-radius: 2px;
-}
-
-li.cal-item.closed a {
-  text-decoration: line-through;
-  opacity: 0.7;
-}
-
-li.cp-0 {
-  border-left-color: #2f6f9f;
-  background: #e8f1f8;
-}
-
-li.cp-1 {
-  border-left-color: #b5652a;
-  background: #fbefe6;
-}
-
-li.cp-2 {
-  border-left-color: #4f8a3a;
-  background: #edf5e9;
-}
-
-li.cp-3 {
-  border-left-color: #8a3f8f;
-  background: #f5ebf6;
-}
-
-li.cp-4 {
-  border-left-color: #a8862b;
-  background: #f8f2e1;
-}
-
-li.cp-5 {
-  border-left-color: #2f8f87;
-  background: #e6f4f3;
-}
-
-li.cp-6 {
-  border-left-color: #a33a4a;
-  background: #f8e8eb;
-}
-
-li.cp-7 {
-  border-left-color: #55607a;
-  background: #eceef3;
-}
-
-li.cp-none {
-  border-left-color: var(--muted);
-}
-
-li.ct-event {
-  border-left-color: #2f6f9f;
-  background: #e8f1f8;
-}
-
-li.ct-task {
-  border-left-color: #4f8a3a;
-  background: #edf5e9;
-}
-
-li.ct-due {
-  border-left-color: #a33a4a;
-  background: #f8e8eb;
-}
-
-li.ct-lease {
-  border-left-color: #b5652a;
-  background: #fbefe6;
-}
-
-li.ct-loan {
-  border-left-color: #8a3f8f;
-  background: #f5ebf6;
-}
-
-li.ct-policy {
-  border-left-color: #2f8f87;
-  background: #e6f4f3;
-}
-
-li.ct-request {
-  border-left-color: #a8862b;
-  background: #f8f2e1;
-}
-
-ul.cal-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-  margin: 0 0 12px;
-  padding: 0;
-  list-style: none;
-  font-size: 12px;
-}
-
-ul.cal-legend li {
-  padding: 2px 6px;
-}
-
-ul.cal-week {
-  margin: 4px 0 12px;
-  padding: 0;
-  list-style: none;
-}
-
-ul.cal-week li {
-  margin-bottom: 4px;
-}
-
-form.cal-filter {
-  display: flex;
-  flex-direction: row;
-  align-items: flex-end;
-  gap: 8px;
-  margin: 0 0 12px;
-}
-
-form.cal-filter label {
-  width: 240px;
-}
-
-/* A record tab with nothing for the side column uses the full width (a calendar, the units table). */
-.record-wide > * + * {
-  margin-top: 16px;
-}
-
-/* Today: the open tile's report under the tiles, then one column of sections. */
-.today-report {
-  margin: -8px 0 24px;
-}
-
-.today-stack > * + * {
-  margin-top: 16px;
-}
-
-/* Projects and raises: a card each, as many to a row as fit. */
-ul.dash-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-li.dash-card {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-}
-
-a.dash-card-title {
-  font-weight: 650;
-}
-
-/* A folded Today section: the heading and its count on one line; opening shows the list. */
-details.today-fold > summary {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  padding: 14px 16px;
-  cursor: pointer;
-  list-style: none;
-}
-
-details.today-fold > summary h2 {
-  margin: 0;
-}
-
-details.today-fold > summary::after {
-  content: 'Show';
-  margin-left: auto;
-  color: var(--accent);
-  font-size: 13px;
-}
-
-details.today-fold[open] > summary::after {
-  content: 'Hide';
-}
-
-details.today-fold > .card {
-  border: 0;
-}
-
-.party-fold-body {
-  display: grid;
-  gap: 12px;
-}
-
-ul.task-groups {
-  margin: 4px 0 12px;
-  padding-left: 18px;
-}
-
-ul.task-groups li {
-  margin-bottom: 4px;
-}
-
-ul.task-groups .note {
-  margin-left: 6px;
 }

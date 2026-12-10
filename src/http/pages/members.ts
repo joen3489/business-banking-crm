@@ -4,9 +4,9 @@ import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import type { RouteResult } from '../router.ts';
 import { companyPath, contactPath } from '../paths.ts';
-import { listCard, pageHeader, pill } from './layout-widgets.ts';
+import { csvButton, listCard, pageHeader, pill } from './layout-widgets.ts';
 import { longDate, recordIdentity } from './record-layout.ts';
-import { csvResult, dateField, selectField, table } from './widgets.ts';
+import { csvResult, dateField, filterActions, selectField, table } from './widgets.ts';
 import type { Option } from './widgets.ts';
 import { branchOptions } from './companies.ts';
 
@@ -133,7 +133,7 @@ function memberRow(row: MemberRow): SafeHtml {
   </tr>`;
 }
 
-function filterForm(db: DatabaseSync, filters: MemberFilters, csvQuery: string): SafeHtml {
+function filterForm(db: DatabaseSync, filters: MemberFilters): SafeHtml {
   return html`<form class="filters" method="get" action="/members">
     <label
       >Search
@@ -143,8 +143,7 @@ function filterForm(db: DatabaseSync, filters: MemberFilters, csvQuery: string):
     ${selectField('Kind', 'kind', KINDS, filters.kind, 'Any')}
     ${selectField('Branch', 'branch', branchOptions(db), filters.branch, 'Any')}
     ${dateField('Opened from', 'from', filters.from)} ${dateField('Opened to', 'to', filters.to)}
-    <button type="submit">Filter</button>
-    <a href="/members.csv?${csvQuery}">Download CSV</a>
+    ${filterActions()}
   </form>`;
 }
 
@@ -154,11 +153,8 @@ export function membersPage(db: DatabaseSync, url: URL): SafeHtml {
   const headers = ['Member number', 'Member', 'Opened', 'Branch', 'Owner'];
   return layout(
     'Members',
-    html`${pageHeader('Members')}
-    ${listCard(
-      table(headers, rows, 'No memberships match.'),
-      filterForm(db, filters, url.searchParams.toString()),
-    )}`,
+    html`${pageHeader('Members', undefined, csvButton(`/members.csv?${url.searchParams.toString()}`))}
+    ${listCard(table(headers, rows, 'No memberships match.'), filterForm(db, filters))}`,
   );
 }
 

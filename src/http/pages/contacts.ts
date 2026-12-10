@@ -98,7 +98,7 @@ export function contactsPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtml
   const filters = readFilters(url);
   const rows = listContacts(db, actor, filters).map(contactRow);
   const add = canWrite(actor)
-    ? html`<a class="button" href="/contacts/new">New contact</a>`
+    ? html`<a class="button primary" href="/contacts/new">New contact</a>`
     : html``;
   return layout(
     'Contacts',

@@ -51,7 +51,7 @@ export function completeForm(task: TaskListRow, actor: Actor): SafeHtml | '' {
     return '';
   }
   return html`<div class="task-done">
-    ${postForm(taskPath(task.id, '/complete'), 'Done', [], task.version)}
+    ${postForm(taskPath(task.id, '/complete'), 'Done', [], task.version, { small: true })}
   </div>`;
 }
 

@@ -79,8 +79,9 @@ export function layout(title: string, body: SafeHtml): SafeHtml {
         <link rel="stylesheet" href="/static/styles.css" />
       </head>
       <body>
+        <a class="skip-link" href="#main">Skip to main content</a>
         ${new SafeHtml(SESSION_CONTROLS_MARKER)}
-        <main>${formBanner()}${body}</main>
+        <main id="main" tabindex="-1">${formBanner()}${body}</main>
         </div></div>
       </body>
     </html>`;

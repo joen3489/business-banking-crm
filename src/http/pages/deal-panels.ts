@@ -40,7 +40,9 @@ export function companyDealsPanel(db: DatabaseSync, actor: Actor, companyId: str
     actor.role === 'analyst'
       ? ''
       : html`<p>
-          <a class="button" href="/deals/new?companyId=${encodeURIComponent(companyId)}"
+          <a
+            class="button primary small"
+            href="/deals/new?companyId=${encodeURIComponent(companyId)}"
             >New deal</a
           >
         </p>`;

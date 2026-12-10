@@ -4,8 +4,8 @@
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 24px;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
 }
 
 .page-head h1 {
@@ -13,77 +13,31 @@
 }
 
 .subtitle {
-  margin: 4px 0 0;
+  margin: var(--space-1) 0 0;
   color: var(--muted);
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  align-items: center;
+  gap: var(--space-2);
 }
 
-.field-actions {
-  display: none;
-}
-
-.search-hit {
-  display: grid;
-  align-content: center;
-  gap: 2px;
-  min-height: 44px;
-  overflow-wrap: anywhere;
-}
-
-@media (max-width: 559px) {
-  .field-actions {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-bottom: 16px;
-  }
-
-  .field-actions .button,
-  .repair-filter button,
-  .search.wide button {
-    margin-top: 0;
-  }
-
-  main :is(.button, button, .field-actions a) {
-    min-height: 44px;
-  }
-
-  main :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
-    min-width: 0;
-    min-height: 44px;
-    font-size: 1rem;
-  }
-
-  main input[type='date'] {
-    max-width: 100%;
-  }
-
-  main .tiles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-
-  main .tile {
-    padding: 10px 12px;
-  }
+form > .actions {
+  margin-top: var(--space-4);
 }
 
 .tiles {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 12px;
-  margin-bottom: 24px;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
 }
 
 .tile {
   min-width: 0;
-  padding: 14px 16px;
+  padding: var(--space-3) var(--space-4);
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
@@ -97,18 +51,22 @@
 
 .tile .label {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   font-weight: 500;
 }
 
 .tile .note {
-  color: var(--faint);
-  font-size: 12px;
+  font-size: var(--fs-xs);
+}
+
+.tile .note.warn {
+  color: var(--warn-ink);
+  font-weight: 500;
 }
 
 .tile .value {
   margin: 2px 0;
-  font-size: 21px;
+  font-size: var(--fs-xl);
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
@@ -116,8 +74,33 @@
   overflow-wrap: anywhere;
 }
 
+.tile.zero .value {
+  color: var(--faint);
+  font-weight: 500;
+}
+
+.tile.bad .value {
+  color: var(--bad-ink);
+}
+
+/* A tile that opens a report: the whole tile is the link; the open one is marked. */
+a.tile {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+a.tile:hover {
+  border-color: var(--accent);
+}
+
+a.tile[aria-current='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 -3px 0 var(--accent);
+}
+
 .card {
-  margin-bottom: 24px;
+  margin-bottom: var(--space-5);
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
@@ -126,29 +109,32 @@
 
 .card > h2 {
   margin: 0;
-  padding: 14px 20px;
+  padding: var(--space-3) var(--space-5);
   border-bottom: 1px solid var(--line);
-  font-size: 15px;
+  font-size: var(--fs-lg);
 }
 
 .card-body {
-  padding: 16px 20px;
+  padding: var(--space-4) var(--space-5);
   /* A wide table scrolls inside its card instead of running past the edge. */
   overflow-x: auto;
 }
 
-.card table {
-  border: 0;
+.card-link {
+  margin: 0;
+  padding: var(--space-3) var(--space-5);
+  font-weight: 500;
 }
 
+/* Pills carry status: open is info, won and active good, lost and closed bad, prospect warn. */
 .pill {
   display: inline-block;
   margin: 1px 2px 1px 0;
-  padding: 1px 8px;
-  border-radius: 6px;
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-sm);
   background: var(--neutral-bg);
   color: var(--neutral-ink);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   font-weight: 550;
   white-space: nowrap;
 }
@@ -174,16 +160,47 @@
 }
 
 details.add {
-  margin: 0 0 16px;
+  margin: 0 0 var(--space-4);
 }
 
 details.add > summary {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  min-height: var(--control-h);
   color: var(--accent);
   font-weight: 600;
   cursor: pointer;
+}
+
+.card-body > details.add:last-child {
+  margin-bottom: 0;
+}
+
+/* "Are you sure?": a danger button that opens its own confirmation. */
+details.confirm {
+  display: inline-block;
+}
+
+details.confirm > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+details.confirm > summary::-webkit-details-marker {
+  display: none;
+}
+
+details.confirm[open] > summary {
+  display: none;
+}
+
+.confirm-body p {
+  margin: 0 0 var(--space-2);
+  font-weight: 600;
+}
+
+.confirm-body form > .actions {
+  margin-top: var(--space-2);
 }
 
 /* Tables. Wide ones sit in .scroll-x so they scroll instead of widening the page. */
@@ -193,30 +210,34 @@ details.add > summary {
 
 table {
   width: 100%;
-  margin-bottom: 16px;
+  margin-bottom: var(--space-4);
   border-collapse: collapse;
   background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
+}
+
+/* Inside a card the card's border is the only one. */
+.card table {
+  margin: 0;
+  border: 0;
 }
 
 th,
 td {
-  padding: 10px 14px;
+  padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--row-line);
   text-align: left;
   vertical-align: top;
 }
 
 td {
-  font-size: 13.5px;
+  font-size: var(--fs-md);
 }
 
 th {
   background: var(--head-bg);
   border-bottom-color: var(--line);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   font-weight: 550;
   white-space: nowrap;
 }
@@ -225,9 +246,8 @@ tbody tr:hover > td {
   background: var(--hover-bg);
 }
 
-/* A zero in a money table is a muted dash, so the real figures stand out. */
-.zero {
-  color: var(--faint);
+tbody tr:last-child > td {
+  border-bottom: 0;
 }
 
 /* A totals row closes a money table. */
@@ -236,15 +256,7 @@ tr.total > td {
   font-weight: 650;
 }
 
-.over {
-  color: var(--bad-ink);
-}
-
-tr:last-child > td {
-  border-bottom: 0;
-}
-
-.num,
+/* Money and count columns: right-aligned, figures the same width. */
 .num-1 :is(th, td):nth-child(1),
 .num-2 :is(th, td):nth-child(2),
 .num-3 :is(th, td):nth-child(3),
@@ -279,409 +291,11 @@ tr:last-child > td {
 .table-empty {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 16px;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
   color: var(--muted);
 }
 
 .table-empty p {
   margin: 0;
-}
-
-/* Forms */
-label {
-  display: block;
-  margin: 12px 0 4px;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-input,
-select,
-textarea {
-  display: block;
-  max-width: 100%;
-  min-height: 44px;
-  margin-top: 4px;
-  padding: 0 12px;
-  border: 1px solid var(--input-line);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-}
-
-input:not([type='checkbox'], [type='radio'], [type='hidden'], [type='file']):focus,
-select:focus,
-textarea:focus {
-  border-color: var(--focus-ring);
-}
-
-textarea {
-  width: 100%;
-  min-height: 96px;
-  resize: vertical;
-  padding: 10px 12px;
-}
-
-input[type='checkbox'],
-input[type='radio'] {
-  display: inline-block;
-  accent-color: var(--accent);
-  min-height: 0;
-  margin: 0 8px 0 0;
-}
-
-input[type='hidden'] {
-  display: none;
-}
-
-button,
-.button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  margin-top: 16px;
-  padding: 0 16px;
-  border: 1px solid var(--accent);
-  border-radius: var(--radius);
-  background: var(--accent);
-  color: #fff;
-  font: inherit;
-  font-weight: 600;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-button:hover,
-.button:hover {
-  background: var(--accent-hover);
-  color: #fff;
-}
-
-.button.secondary,
-button.secondary {
-  border-color: var(--input-line);
-  background: var(--surface);
-  color: var(--ink);
-}
-
-.button.secondary:hover,
-button.secondary:hover {
-  background: var(--head-bg);
-  color: var(--ink);
-}
-
-.topbar .button,
-.actions .button {
-  margin-top: 0;
-}
-
-.error {
-  padding: 12px 16px;
-  border: 1px solid var(--danger-line);
-  border-radius: var(--radius);
-  background: var(--danger-bg);
-}
-
-[role='alert'].error {
-  margin: 0 0 16px;
-}
-
-.notice {
-  padding: 12px 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-
-.note {
-  color: var(--muted);
-}
-
-.overdue {
-  color: var(--danger-line);
-}
-
-.field-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
-  align-items: start;
-  gap: 12px 20px;
-  max-width: 46rem;
-}
-
-.field-grid > label {
-  min-width: 0;
-  margin: 0;
-}
-
-.field-grid > label > :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
-  width: 100%;
-}
-
-.field-grid > :is(div, label:has(textarea, [type='checkbox'], [type='radio'])) {
-  grid-column: 1 / -1;
-}
-
-form.inline {
-  display: inline;
-}
-
-/* List pages: a filter row (form.filters) above the table, inside listCard */
-.list-card > table,
-.list-card > .scroll-x > table {
-  border: 0;
-}
-
-form.filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--line);
-}
-
-form.filters label {
-  flex: 1 1 180px;
-  margin: 0;
-}
-
-/* Rarely used filters, folded under one line until opened. */
-form.filters details.more-filters {
-  flex: 1 1 100%;
-}
-
-form.filters details.more-filters[open] {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px;
-}
-
-form.filters details.more-filters > summary {
-  flex: 1 1 100%;
-  color: var(--accent);
-  cursor: pointer;
-}
-
-form.filters input,
-form.filters select {
-  width: 100%;
-  margin-top: 4px;
-}
-
-form.filters button {
-  margin-top: 0;
-}
-
-/* Philip S., the workspace assistant: a button at the bottom left of every staff page that opens
-   the asker's own thread and a question box above it. */
-details.philip {
-  position: fixed;
-  left: 16px;
-  bottom: 16px;
-  z-index: 50;
-}
-
-/* Beside the sidebar (232px wide once the content has room for 560px), never over its links. */
-@media (min-width: 800px) {
-  details.philip {
-    left: 252px;
-  }
-}
-
-summary.philip-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 14px 8px 8px;
-  list-style: none;
-  cursor: pointer;
-  color: #fff;
-  background: var(--accent);
-  border-radius: 999px;
-  box-shadow: 0 4px 14px rgb(0 0 0 / 18%);
-  font-weight: 600;
-}
-
-summary.philip-button::-webkit-details-marker {
-  display: none;
-}
-
-summary.philip-button:hover {
-  background: var(--accent-hover);
-}
-
-.philip-avatar {
-  display: inline-grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  color: var(--accent);
-  background: #fff;
-  font-size: 13px;
-}
-
-section.philip-panel {
-  position: absolute;
-  left: 0;
-  bottom: calc(100% + 10px);
-  width: min(400px, calc(100vw - 32px));
-  max-height: 70vh;
-  overflow-y: auto;
-  padding: 14px 16px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  box-shadow: 0 10px 30px rgb(0 0 0 / 18%);
-}
-
-@media (max-width: 559px) {
-  .topbar details.philip {
-    position: relative;
-    inset: auto;
-  }
-
-  .topbar summary.philip-button {
-    min-height: 44px;
-    padding-block: 0;
-    border-radius: var(--radius);
-    box-shadow: none;
-  }
-
-  .topbar section.philip-panel {
-    inset: calc(100% + 8px) 0 auto auto;
-    max-height: 62dvh;
-  }
-}
-
-section.philip-panel header {
-  display: flex;
-  flex-direction: column;
-  margin-bottom: 10px;
-}
-
-ol.philip-thread {
-  margin: 0 0 12px;
-  padding: 0;
-  list-style: none;
-}
-
-ol.philip-thread li {
-  padding: 8px 0;
-  border-top: 1px solid var(--row-line);
-}
-
-.philip-q {
-  font-weight: 600;
-}
-
-.philip-where {
-  margin-left: 6px;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 400;
-}
-
-.philip-a {
-  margin-top: 4px;
-}
-
-.philip-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 8px;
-}
-
-/* A tile that opens a report: the whole tile is the link; the open one is marked. */
-a.tile {
-  display: block;
-  color: inherit;
-  text-decoration: none;
-}
-
-a.tile:hover {
-  border-color: var(--accent);
-}
-
-a.tile[aria-current='true'] {
-  border-color: var(--accent);
-  box-shadow: inset 0 -3px 0 var(--accent);
-}
-
-/* Dashboard bars: dark green is spent or in hand, light green committed, gray what remains. */
-svg.bar {
-  display: block;
-  width: 100%;
-  height: 12px;
-}
-
-.bar-fill,
-.bar-spent {
-  fill: #1e5b47;
-  background: #1e5b47;
-}
-
-.bar-committed {
-  fill: #8dbfa7;
-  background: #8dbfa7;
-}
-
-.bar-track {
-  fill: #ecece7;
-  background: #ecece7;
-}
-
-table.bar-list {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-table.bar-list th {
-  width: 30%;
-  padding: 6px 12px 6px 0;
-  text-align: left;
-  font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-table.bar-list td.bar-cell {
-  width: 50%;
-}
-
-table.bar-list td.bar-value {
-  padding-left: 12px;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-ul.bar-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  margin: 6px 0 0;
-  padding: 0;
-  list-style: none;
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.swatch {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  margin-right: 5px;
-  border-radius: 2px;
-  vertical-align: -1px;
 }
