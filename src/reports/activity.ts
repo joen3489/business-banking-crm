@@ -46,21 +46,25 @@ const COUNTS_SQL = `WITH counts(user_id, measure, total) AS (
   FROM users u LEFT JOIN counts c ON c.user_id = u.id
   WHERE u.status <> 'disabled' AND u.role <> 'analyst'`;
 
+/** A banker's rows: themselves and everyone who shares their branch; a banker with no branch sees only themselves. */
+const BRANCH_SCOPE = `AND (u.id = ?3 OR (u.branch_id IS NOT NULL
+    AND u.branch_id = (SELECT branch_id FROM users WHERE id = ?3)))`;
+
 /**
  * Counts only: how many activities of each kind a banker logged, with no subject, body or
- * recipient. Bankers see their own row; managers, admins and analysts see everyone's.
+ * recipient. Bankers see their own branch's rows; managers, admins and analysts see everyone's.
+ * The `banker` filter narrows either view to one person.
  */
 function bankerCounts(context: ReportContext): BankerCounts[] {
   const { db, actor, filters, params } = context;
   const until = addDays(filters.to, 1);
-  const only = actor.role === 'banker' ? actor.id : (params.get('banker') ?? '');
-  const rows = db
-    .prepare(
-      `${COUNTS_SQL} ${only ? 'AND u.id = ?3' : ''} GROUP BY u.id
-       ORDER BY u.display_name COLLATE NOCASE, u.id`,
-    )
-    .all(...(only ? [filters.from, until, only] : [filters.from, until]));
-  return rows as BankerCounts[];
+  const scoped = actor.role === 'banker';
+  const picked = params.get('banker') ?? '';
+  const sql = `${COUNTS_SQL} ${scoped ? BRANCH_SCOPE : ''} ${picked ? 'AND u.id = ?4' : ''}
+    GROUP BY u.id ORDER BY u.display_name COLLATE NOCASE, u.id`;
+  const bound = [filters.from, until, scoped ? actor.id : null, picked || null];
+  const used = sql.includes('?4') ? bound : bound.slice(0, scoped ? 3 : 2);
+  return db.prepare(sql).all(...(used as string[])) as BankerCounts[];
 }
 
 export function activitySections(context: ReportContext): Section[] {

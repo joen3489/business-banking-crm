@@ -7,6 +7,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { customFields } from '../src/domain/custom-fields.ts';
 import { parseDefinition } from '../src/reports/builder-definition.ts';
 import { runBuilder } from '../src/reports/builder-sql.ts';
+import { csvRows } from '../src/reports/table.ts';
 import { runImport } from '../src/import/run.ts';
 import { addContact } from './deal-helpers.ts';
 import { ADMIN, ANALYST, BANKER, MANAGER, freshDatabase, run, statusOf } from './helpers.ts';
@@ -223,16 +224,20 @@ test('custom fields are report columns and filters (range, contains, equals)', (
   setValue(db, state, sam, 'west');
   const contains = reportOn(db, note, { op: 'contains', value: 'EXPO' });
   assert.deepEqual(
-    contains.rows.map((row) => row[0]),
+    csvRows(contains)
+      .slice(1)
+      .map((row) => row[0]),
     ['Pat'],
   );
   const range = reportOn(db, limit, { op: 'gte', value: '10000' });
   assert.deepEqual(
-    range.rows.map((row) => row[0]),
+    csvRows(range)
+      .slice(1)
+      .map((row) => row[0]),
     ['Sam'],
   );
   const equals = reportOn(db, state, { op: 'eq', value: 'west' });
-  assert.deepEqual(equals.rows, [['Sam', 'West']]);
+  assert.deepEqual(csvRows(equals).slice(1), [['Sam', 'West']]);
   assert.equal(
     statusOf(() => reportOn(db, '00000000-0000-4000-8000-000000000000', { op: 'eq', value: 'x' })),
     400,

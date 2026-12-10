@@ -42,7 +42,7 @@ Journeys:
 **Tips.**
 
 - The Pipeline report's totals match the pipeline board for the same filters.
-- Banker activity shows counts of calls, meetings, emails logged and notes, never message content.
+- Banker activity shows counts of calls, meetings, emails logged and notes, never message content. You see every banker.
 - Maturities and reviews ignore the date range.
 
 ## 3. The report builder
@@ -55,7 +55,8 @@ Journeys:
 2. Under **Report on**, choose deals, companies, contacts, loans, memberships, activities, tasks or referral sources.
 3. Tick the Columns you want. Optionally set Group by (you get a count and totals), Sort by, Direction and Row limit.
 4. Add up to three filters: choose a field, an operator (Eq, Neq, In, Gte, Lte, Between, Contains, Empty, Not empty) and a value. Type money in dollars, rates in percent and dates as YYYY-MM-DD.
-5. Click **Preview**. The rows appear under the form.
+5. Click **Preview**. The rows appear under the form. Each row's name links to its record.
+6. To report on another object, change **Report on** and click **Change object**: it clears the columns and filters of the old object. After you pick a filter's field and click **Preview**, its value becomes a choice list (or a user list for owners).
 
 **Tips.**
 

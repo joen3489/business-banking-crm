@@ -8,6 +8,14 @@ import {
   TASK_TYPES,
 } from '../domain/vocab.ts';
 import type { Vocabulary } from '../domain/vocab.ts';
+import {
+  companyPath,
+  contactPath,
+  dealPath,
+  loanPath,
+  referralSourcePath,
+  taskPath,
+} from '../http/paths.ts';
 
 export type FieldType = 'money' | 'bps' | 'date' | 'text' | 'number' | 'user' | 'vocab';
 
@@ -32,6 +40,8 @@ export type BuilderObject = {
   /** A condition always applied (archived or hidden rows stay out). */
   where?: string;
   idSql: string;
+  /** Where a row's record page lives and which column carries its name; absent when there is no page. */
+  link?: { path: (id: string) => string; nameField: string };
   fields: BuilderField[];
 };
 
@@ -56,6 +66,7 @@ const DEALS: BuilderObject = {
     JOIN pipeline_stages s ON s.id = d.stage_id LEFT JOIN referral_sources r ON r.id = d.referral_source_id
     LEFT JOIN users ou ON ou.id = d.owner_id`,
   idSql: 'd.id',
+  link: { path: dealPath, nameField: 'name' },
   fields: [
     field('name', 'Deal', 'd.name', 'text'),
     field('company', 'Company', 'c.legal_name', 'text'),
@@ -91,6 +102,7 @@ const COMPANIES: BuilderObject = {
     LEFT JOIN referral_sources r ON r.id = c.first_referral_source_id`,
   where: 'c.archived_at IS NULL',
   idSql: 'c.id',
+  link: { path: companyPath, nameField: 'name' },
   fields: [
     field('name', 'Legal name', 'c.legal_name', 'text'),
     field('dba', 'Doing business as', 'c.dba_name', 'text'),
@@ -115,6 +127,7 @@ const CONTACTS: BuilderObject = {
   from: 'contacts k LEFT JOIN users ou ON ou.id = k.owner_id',
   where: 'k.archived_at IS NULL',
   idSql: 'k.id',
+  link: { path: contactPath, nameField: 'name' },
   fields: [
     field('name', 'Name', 'k.display_name', 'text'),
     field('title', 'Title', 'k.title', 'text'),
@@ -130,6 +143,7 @@ const LOANS: BuilderObject = {
   from: `loans l JOIN companies c ON c.id = l.borrower_company_id LEFT JOIN deals d ON d.id = l.deal_id
     LEFT JOIN referral_sources r ON r.id = d.referral_source_id LEFT JOIN users ou ON ou.id = l.officer_id`,
   idSql: 'l.id',
+  link: { path: loanPath, nameField: 'loan_number' },
   fields: [
     field('loan_number', 'Loan number', 'l.loan_number', 'text'),
     field('borrower', 'Borrower', 'c.legal_name', 'text'),
@@ -200,6 +214,7 @@ const TASKS: BuilderObject = {
   from: `tasks t JOIN users ou ON ou.id = t.owner_id LEFT JOIN companies c ON c.id = t.company_id
     LEFT JOIN deals d ON d.id = t.deal_id`,
   idSql: 't.id',
+  link: { path: taskPath, nameField: 'title' },
   fields: [
     field('title', 'Title', 't.title', 'text'),
     field('type', 'Type', 't.type', 'vocab', { vocab: TASK_TYPES }),
@@ -219,6 +234,7 @@ const REFERRAL_SOURCES: BuilderObject = {
   from: `referral_sources r LEFT JOIN users ou ON ou.id = r.owner_id
     LEFT JOIN companies c ON c.id = r.company_id`,
   idSql: 'r.id',
+  link: { path: referralSourcePath, nameField: 'name' },
   fields: [
     field('name', 'Name', 'r.name', 'text'),
     field('kind', 'Kind', 'r.kind', 'vocab', { vocab: REFERRAL_KINDS }),

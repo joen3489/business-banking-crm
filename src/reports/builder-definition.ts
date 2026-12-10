@@ -137,7 +137,10 @@ function filtersFromQuery(params: URLSearchParams): ReportFilter[] {
       filters.push({
         field,
         op: params.get(`f${index}op`) ?? 'eq',
-        value: params.get(`f${index}value`) ?? '',
+        value: params
+          .getAll(`f${index}value`)
+          .filter((value) => value !== '')
+          .join(','),
         value2: params.get(`f${index}value2`) ?? '',
       });
     }
@@ -149,6 +152,26 @@ function sortFromQuery(params: URLSearchParams): BuilderDefinition['sort'] {
   const field = params.get('sort') ?? '';
   const direction = params.get('dir') === 'desc' ? 'desc' : 'asc';
   return field ? { field, direction } : null;
+}
+
+/**
+ * The query after a "Change object" press, or after the object was switched and Preview pressed:
+ * only the new object (and the saved report being edited) survive, so no column, filter, group or
+ * sort from the old object is left to be refused.
+ */
+export function objectChangeQuery(params: URLSearchParams): URLSearchParams {
+  const before = params.get('from_object');
+  const switched =
+    params.get('action') === 'change_object' || (before && before !== params.get('object'));
+  if (!switched) {
+    return params;
+  }
+  const reset = new URLSearchParams({ object: params.get('object') ?? '' });
+  const saved = params.get('saved');
+  if (saved) {
+    reset.set('saved', saved);
+  }
+  return reset;
 }
 
 /** Reads the builder's GET query into a definition; with no `object`, a starting definition. */

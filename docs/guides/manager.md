@@ -53,9 +53,9 @@ Journeys:
 **Steps.**
 
 1. Open **Reports**. The built-in reports are Pipeline, Conversion, Cycle time, Referral sources, Maturities and reviews, Banker activity and Missing required fields.
-2. Open one, set the filters (a date range, owner, product) and click **Filter**. The default range is the current quarter.
+2. Open one (on Banker activity, managers see every banker; bankers see their own branch), set the filters (a date range, owner, product) and click **Filter**. The default range is the current quarter.
 3. Click **Download CSV** for a spreadsheet of the same rows.
-4. For a question the built-ins do not answer, click **New report** (the report builder). Choose what to report on (deals, companies, contacts, loans, memberships, activities, tasks or referral sources), tick the columns, add up to three filters, optionally group, and click **Preview**.
+4. For a question the built-ins do not answer, click **New report** (the report builder). Choose what to report on (deals, companies, contacts, loans, memberships, activities, tasks or referral sources), tick the columns, add up to three filters, optionally group, and click **Preview**. To switch objects, click **Change object**. Filter values become choice lists after you pick the field and Preview, and each row's name links to its record.
 5. To keep it, type a name under **Save report**, tick **Shared with all staff** if the team should see it, and click **Save report**.
 6. Saved reports are listed on the Reports page. Click one to run it; the owner and admins can edit it.
 

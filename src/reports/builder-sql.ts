@@ -115,6 +115,8 @@ type Plan = {
   headers: string[];
   shown: BuilderField[];
   grouped: boolean;
+  /** List reports: the shown column that links to each row's record page, and the page's path. */
+  link?: { index: number; path: (id: string) => string };
 };
 
 /** Grouped: the group, a count and a sum of each selected money column. */
@@ -154,10 +156,12 @@ function listPlan(definition: BuilderDefinition, object: BuilderObject): Plan {
   const sorted = definition.sort ? builderField(object, definition.sort.field) : undefined;
   const direction = definition.sort?.direction === 'desc' ? 'DESC' : 'ASC';
   const leading = sorted ? `${sorted.sql} ${direction}, ` : '';
+  const named = shown.findIndex((field) => field.key === object.link?.nameField);
   return {
     groupSql: '',
     grouped: false,
-    select: shown.map((field, index) => `${field.sql} AS c${index}`),
+    select: [...shown.map((field, index) => `${field.sql} AS c${index}`), `${object.idSql} AS rid`],
+    link: object.link ? { index: Math.max(named, 0), path: object.link.path } : undefined,
     order: `ORDER BY ${leading}${object.idSql}`,
     headers: shown.map((field) => field.label),
     shown,
@@ -195,7 +199,14 @@ function numericColumns(plan: Plan): number[] {
 
 function rowCells(plan: Plan, row: Record<string, unknown>): Cell[] {
   if (!plan.grouped) {
-    return plan.shown.map((field, index) => toCell(field, row[`c${index}`]));
+    return plan.shown.map((field, index) => {
+      const cell = toCell(field, row[`c${index}`]);
+      const id = row.rid;
+      if (plan.link?.index !== index || cell === null || typeof id !== 'string') {
+        return cell;
+      }
+      return typeof cell === 'object' ? cell : { text: String(cell), href: plan.link.path(id) };
+    });
   }
   const [group, ...sums] = plan.shown;
   const count = typeof row.c1 === 'number' ? row.c1 : 0;

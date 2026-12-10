@@ -4,6 +4,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { builderObject, BUILDER_OBJECTS } from '../src/reports/builder-fields.ts';
 import { runBuilder } from '../src/reports/builder-sql.ts';
+import { csvRows } from '../src/reports/table.ts';
 import { parseDefinition } from '../src/reports/builder-definition.ts';
 import { pipelineId } from './deal-helpers.ts';
 import { ADMIN, ANALYST, BANKER, OTHER_BANKER, freshDatabase, run, statusOf } from './helpers.ts';
@@ -125,7 +126,7 @@ test('a SQL injection attempt in a filter value matches nothing extra', () => {
     columns: ['name'],
     filters: [{ field: 'name', op: 'in', value: "A,B') OR 1=1 --" }],
   });
-  assert.deepEqual(runBuilder(db, inList).rows, [['A']]);
+  assert.deepEqual(csvRows(runBuilder(db, inList)).slice(1), [['A']]);
   assert.equal(run(db, BANKER, 'report.save', { name: 'i', shared: false, definition }).version, 1);
 });
 
@@ -235,7 +236,9 @@ test('grouping, between, empty filters and sorting run', () => {
     sort: { field: 'amount', direction: 'desc' },
   });
   assert.deepEqual(
-    runBuilder(db, money).rows.map((row) => row[0]),
+    csvRows(runBuilder(db, money))
+      .slice(1)
+      .map((row) => row[0]),
     ['B', 'A'],
   );
   const empty = parseDefinition({

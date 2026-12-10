@@ -1,4 +1,4 @@
-import { definitionFromQuery } from '../reports/builder-definition.ts';
+import { definitionFromQuery, objectChangeQuery } from '../reports/builder-definition.ts';
 import { runBuilder } from '../reports/builder-sql.ts';
 import { AppError } from '../errors.ts';
 import { configuredToday } from '../dates.ts';
@@ -76,8 +76,9 @@ const builderRoutes: Route[] = [
     method: 'GET',
     pattern: '/reports/builder',
     handler: (context) => {
-      const definition = definitionFromQuery(context.url.searchParams);
-      const savedId = context.url.searchParams.get('saved');
+      const params = objectChangeQuery(context.url.searchParams);
+      const definition = definitionFromQuery(params);
+      const savedId = params.get('saved');
       const saved = savedId ? loadSavedReport(context.db, context.actor, savedId) : null;
       const preview = runBuilder(context.db, definition);
       return page(builderPage(context.db, definition, preview, context.actor, saved));
