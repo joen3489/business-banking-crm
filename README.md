@@ -41,6 +41,7 @@ The credit union's internal CRM for business banking: companies, contacts and th
 - [email](docs/email.md): sending from a record through the banker's mailbox, merge fields and templates.
 - [sequences](docs/sequences.md): email sequences, enrollment, send rules and stop rules.
 - [activities](docs/activities.md): the timeline of calls, meetings and notes.
+- [sensitive-data](docs/sensitive-data.md): the sensitive-number screen on every text field, and admin redaction.
 - [tasks](docs/tasks.md): tasks, the task queue and the Today page.
 - [directory](docs/directory.md): companies, contacts, emails and phones, and roles at companies.
 - [members](docs/members.md): memberships and lifecycle, the Members list, search and duplicates.

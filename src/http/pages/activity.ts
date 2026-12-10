@@ -14,6 +14,7 @@ import { addDetails, recordColumns, recordHeader, summaryList } from './record-l
 import { activityFields } from './timeline-forms.ts';
 import { activityPath, whenText } from './timeline.ts';
 import { linkedRecords } from './timeline-links.ts';
+import { redactForm } from './redact.ts';
 import type { TimelineRow } from './timeline.ts';
 import type { LinkedRecord } from './timeline-links.ts';
 import {
@@ -188,7 +189,11 @@ export function activityPage(db: DatabaseSync, actor: Actor, id: string): SafeHt
   const canEdit = row.origin === 'manual' && canWrite && (row.created_by === actor.id || isManager);
   const badge = row.hidden_at ? pill('Hidden', 'warn') : pill(words(row.kind));
   const manage = canWrite
-    ? card('Manage', html`${canEdit ? editForm(row) : ''} ${visibilityForms(row, actor)}`)
+    ? card(
+        'Manage',
+        html`${canEdit ? editForm(row) : ''} ${visibilityForms(row, actor)}
+        ${redactForm(db, actor, 'activity', row.id)}`,
+      )
     : '';
   return layout(
     row.subject ?? words(row.kind),

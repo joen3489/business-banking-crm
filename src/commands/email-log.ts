@@ -6,7 +6,7 @@ import { sightOf } from '../auth/sight.ts';
 import { AppError } from '../errors.ts';
 import { currentCompanies, onlyOpenDeal } from '../mail/match.ts';
 import { requireKnownRecipients } from '../mail/recipients.ts';
-import { sensitiveReason } from '../mail/sensitive.ts';
+import { sensitiveReason } from '../domain/sensitive.ts';
 import { insertActivity, linkActivity, linkAudit } from './activity-store.ts';
 import type { LinkKey } from './activity-store.ts';
 import { defineCommand } from './gateway.ts';

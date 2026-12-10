@@ -169,6 +169,10 @@ To check the state of mail logging, open **Outlook connections** at `/admin/outl
 - A link cannot join a team to its own parent or sub-team, and it does not reach through another wall.
 - Admins always see every team's work, and a record in a team someone cannot see answers "not found".
 
+## 8a. Redacting sensitive text
+
+The CRM refuses account, routing and Social Security numbers and birth dates in any text field. If one was stored before that, open the activity (or the company, contact or deal and its Changes panel), fold out "Redact a field", pick the field and give a reason. The text becomes `[redacted]` on the record and in its history; the redaction itself is logged with your name and the reason. See [sensitive data](../sensitive-data.md).
+
 ## 9. What admins cannot do
 
 - Read another banker's mail, subjects, skipped mail or exclusions. Admins see connection status only.

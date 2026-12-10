@@ -9,6 +9,7 @@ import { companyPath, contactPath, dealPath } from '../paths.ts';
 import { customChangeReader } from './custom-changes.ts';
 import type { CustomChangeReader } from './custom-changes.ts';
 import { card, words } from './layout-widgets.ts';
+import { redactForm } from './redact.ts';
 import type { RecordPanel } from './panels.ts';
 
 const RECENT_LIMIT = 25;
@@ -197,6 +198,7 @@ export function changesCard(
   db: DatabaseSync,
   record: { type: RecordType; id: string; path: string },
   showAll: boolean,
+  redact: SafeHtml | '' = '',
 ): SafeHtml {
   const limit = showAll ? ALL_LIMIT : RECENT_LIMIT;
   const rows = db
@@ -219,7 +221,7 @@ export function changesCard(
         ${items}
       </ul>`
     : html`<p class="muted">No changes yet.</p>`;
-  return card('Changes', html`<div id="changes">${list} ${more}</div>`);
+  return card('Changes', html`<div id="changes">${list} ${more} ${redact}</div>`);
 }
 
 function panelFor(type: RecordType, pathOf: (id: string) => string): RecordPanel {
@@ -230,7 +232,8 @@ function panelFor(type: RecordType, pathOf: (id: string) => string): RecordPanel
     }
     const query = new URL(currentPagePath() ?? '/', 'http://local').searchParams;
     const showAll = query.get('changes') === 'all';
-    return changesCard(db, { type, id: recordId, path: pathOf(recordId) }, showAll);
+    const redact = redactForm(db, actor, type, recordId);
+    return changesCard(db, { type, id: recordId, path: pathOf(recordId) }, showAll, redact);
   };
 }
 

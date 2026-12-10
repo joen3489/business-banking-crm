@@ -29,6 +29,7 @@ import { prospectListCommands } from './prospect-lists.ts';
 import { prospectEntryCommands } from './prospect-entries.ts';
 import { vendorCommands } from './vendors.ts';
 import { userPreferenceCommands } from './user-preferences.ts';
+import { redactionCommands } from './redact.ts';
 import { dryRun, execute, executeWithin } from './gateway.ts';
 import type { CommandRegistry, DryRun } from './gateway.ts';
 
@@ -64,6 +65,7 @@ export const commandRegistry: CommandRegistry = {
   ...sequenceRunCommands,
   ...vendorCommands,
   ...userPreferenceCommands,
+  ...redactionCommands,
 };
 
 export function runCommand(db: DatabaseSync, actor: Actor, request: unknown): unknown {

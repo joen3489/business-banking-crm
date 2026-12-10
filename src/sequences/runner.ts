@@ -11,7 +11,7 @@ import type { MailSender } from '../microsoft/send.ts';
 import { configuredTimeZone } from '../domain/time-zone.ts';
 import { bodyToHtml } from '../http/email-html.ts';
 import type { MailDeps } from '../mail/access-token.ts';
-import { sensitiveReason } from '../mail/sensitive.ts';
+import { sensitiveReason } from '../domain/sensitive.ts';
 import { mergeTemplate } from './plan.ts';
 import { nextStepOf, stopReasonFor } from './rules.ts';
 import type { EnrollmentRow, StepRow } from './rules.ts';

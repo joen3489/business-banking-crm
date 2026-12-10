@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { sensitiveReason } from '../src/mail/sensitive.ts';
+import { sensitiveReason } from '../src/domain/sensitive.ts';
 
 function refused(texts: string[]): void {
   for (const text of texts) {

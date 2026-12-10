@@ -171,11 +171,11 @@ test('a contact archived or an address removed stops the sequence', async () => 
 test('a merged message with account or routing numbers stops without sending', async () => {
   const w = await world(FRIDAY_10AM);
   const sequence = run(w.db, w.marcus, 'sequence.create', { name: 'Risky', scope: 'shared' }).id;
-  const templateId = w.template(
-    'Risky',
-    'Hello',
-    'Hi {{contact.first_name}}, routing number 021000021.',
-  );
+  const templateId = w.template('Risky', 'Hello', 'Hi {{contact.first_name}}, see you soon.');
+  // Stored before the screen existed; the runner still refuses to send it.
+  w.db
+    .prepare('UPDATE email_templates SET body = ? WHERE id = ?')
+    .run('Hi {{contact.first_name}}, routing number 021000021.', templateId);
   run(w.db, w.marcus, 'sequenceStep.add', {
     sequenceId: sequence,
     templateId,

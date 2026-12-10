@@ -283,6 +283,7 @@ export const UNSCOPED_COMMANDS: Record<string, string> = {
   'user.enable': 'user directory, admin only',
   'user.setTheme': 'own preference',
   'user.setListOwner': 'own preference',
+  'record.redact': 'admin only; admins see every team',
   'unit.create': adminOnly,
   'unit.rename': adminOnly,
   'unit.move': adminOnly,

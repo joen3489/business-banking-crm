@@ -13,7 +13,7 @@ import {
   outsideAddresses,
 } from '../mail/match.ts';
 import type { Exclusions } from '../mail/match.ts';
-import { sensitiveReason } from '../mail/sensitive.ts';
+import { sensitiveReason } from '../domain/sensitive.ts';
 import { classifyInbound, findBouncedSend } from '../sequences/inbound.ts';
 import { recordBounce } from './mail-inbound.ts';
 import { insertActivity, linkActivity } from './activity-store.ts';

@@ -5,7 +5,7 @@ import { homeUnitOf } from '../auth/sight.ts';
 import { emailDomain } from '../domain/normalize.ts';
 import { isExcluded, loadExclusions, matchContacts, outsideAddresses } from '../mail/match.ts';
 import type { Exclusions } from '../mail/match.ts';
-import { sensitiveReason } from '../mail/sensitive.ts';
+import { sensitiveReason } from '../domain/sensitive.ts';
 import { insertActivity } from './activity-store.ts';
 import type { AuditEntry } from './gateway.ts';
 import { PRIVATE_CATEGORY, linkContacts } from './mail-store.ts';

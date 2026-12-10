@@ -11,6 +11,7 @@ import { clearChoiceCache, collectArchivedUses, useChoiceDatabase } from '../dom
 import { AppError } from '../errors.ts';
 import { requireArchivedChoicesAlreadyHeld } from './archived-choices.ts';
 import { describeIssues, fieldIssues } from './messages.ts';
+import { screenInput } from './screen.ts';
 
 const envelopeSchema = z.strictObject({
   command: z.string(),
@@ -277,6 +278,7 @@ export function runNested(
   const sight = loadSight(db, actor);
   return withAmbientSight(sight, () => {
     const { result: input, uses } = collectArchivedUses(() => validateInput(definition, rawInput));
+    screenInput(command, input);
     checkSourceRecord(db, actor, input);
     checkVersion(db, definition, input, expectedVersion);
     const outcome = definition.handler({ db, actor, input, now, sight, registry });

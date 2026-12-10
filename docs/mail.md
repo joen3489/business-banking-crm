@@ -56,7 +56,7 @@ Graph client (`src/mail/graph.ts`, `fetch` injectable): `GET /me/mailFolders/{fo
 
 `mail.storeMessages` (system actor `system:mail` only) stores one page. Per message, in order, the first rule that applies decides:
 
-1. Skipped and counted: draft, calendar invitation, category `CRM private` (any case), an address or domain the banker excluded, subject and body together (joined by a newline) refused by `sensitiveReason` (`src/mail/sensitive.ts`), no matching contact, internal only.
+1. Skipped and counted: draft, calendar invitation, category `CRM private` (any case), an address or domain the banker excluded, subject and body together (joined by a newline) refused by `sensitiveReason` (`src/domain/sensitive.ts`), no matching contact, internal only.
 2. Otherwise it is stored.
 
 Outside addresses are those on from, to and cc that are not on a staff domain or the mailbox's domain. An address matches a contact only when it equals the `email` `value_normalized` of exactly one non-archived contact; an address on two or more contacts never matches. One message is one `mail_messages` row (unique by internet message id), its `mail_recipients`, a `mail_sightings` row for each mailbox and Graph id, and one `email` activity (origin `outlook`, inbound for Inbox, outbound for Sent Items, body excerpt up to 20,000 characters) linked as `participant` to each matched contact, to every company they currently work at, and to a deal only when the contact is on exactly one open deal (through `deal_contacts` or as primary contact). A company implied by the one contact's single employer is a `system` link. The same message seen in a second banker's mailbox adds only a sighting and any new links.
