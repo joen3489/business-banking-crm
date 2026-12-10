@@ -1,3 +1,4 @@
+import { rememberField } from '../list-defaults.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { sightOf } from '../../auth/sight.ts';
@@ -65,6 +66,15 @@ function moveForm(deal: BoardDeal, stages: StageInfo[], returnPath: string): Saf
   );
 }
 
+/** Win and Lose open a confirmation page; the board is where it returns to. */
+function closeLinks(deal: BoardDeal, returnPath: string): SafeHtml {
+  const query = new URLSearchParams({ returnTo: returnPath }).toString();
+  return html`<div class="board-card-line">
+    <a href="${dealPath(deal.id, `/win?${query}`)}">Win</a>
+    <a href="${dealPath(deal.id, `/lose?${query}`)}">Lose</a>
+  </div>`;
+}
+
 function stageAge(days: number): SafeHtml {
   if (days <= 0) {
     return html`<span>New in stage</span>`;
@@ -104,6 +114,7 @@ function card(deal: BoardDeal, context: BoardContext): SafeHtml {
     </div>
     ${nextStepLine(deal, context.today)}
     ${context.writable ? moveForm(deal, context.stages, context.returnPath) : ''}
+    ${context.writable ? closeLinks(deal, context.returnPath) : ''}
   </article>`;
 }
 
@@ -125,8 +136,9 @@ function closedColumn(
   pipeline: BoardPipeline,
   status: 'won' | 'lost',
   summary: { count: number; cents: number },
+  owner: string,
 ): SafeHtml {
-  const href = `/deals?status=${status}&pipelineId=${encodeURIComponent(pipeline.id)}`;
+  const href = `/deals?status=${status}&pipelineId=${encodeURIComponent(pipeline.id)}&owner=${encodeURIComponent(owner)}`;
   return html`<section class="board-column board-closed">
     <h2>${status === 'won' ? 'Won' : 'Lost'}, last ${RECENT_DAYS} days</h2>
     <p class="board-totals">${dealCount(summary.count)} · ${formatCents(summary.cents)}</p>
@@ -142,7 +154,7 @@ const CLOSE_OPTIONS: Option[] = [
 function filterForm(db: DatabaseSync, filters: BoardFilters): SafeHtml {
   const owners: Option[] = [['mine', 'Mine'], ['unassigned', 'Unassigned'], ...userOptions(db)];
   return html`<form class="filters" method="get">
-    ${selectField('Owner', 'owner', owners, filters.owner, 'Anyone')}
+    ${rememberField} ${selectField('Owner', 'owner', owners, filters.owner, 'Anyone')}
     ${selectField('Product', 'product', vocabOptions(PRODUCTS), filters.product, 'All products')}
     ${selectField('Expected close', 'close', CLOSE_OPTIONS, filters.close, 'Any time')}
     ${filterActions()}
@@ -201,7 +213,8 @@ export function boardPage(
     html`${pageHeader('Boards')} ${tabs(pipelines, pipeline)} ${filterForm(db, filters)}
       <div class="board-scroll">
         <div class="board">
-          ${columns} ${closedColumn(pipeline, 'won', won)} ${closedColumn(pipeline, 'lost', lost)}
+          ${columns} ${closedColumn(pipeline, 'won', won, filters.owner)}
+          ${closedColumn(pipeline, 'lost', lost, filters.owner)}
         </div>
       </div>`,
   );

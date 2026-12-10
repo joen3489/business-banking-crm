@@ -44,7 +44,9 @@ Routes: `GET /healthz`, `GET /static/styles.<hash>.css`, `GET /static/styles.css
 
 ## Search
 
-`/search?q=` lists each type with its full count and its first 15 hits, and a "Show all N" link (`&type=companies`) that lists up to 200. An empty query shows a hint. An exact member or loan number that is the only hit opens the record.
+`/search?q=` lists each type with its full count and its first 15 hits, and a "Show all N" link (`&type=companies`) that lists up to 200. An empty query shows a hint. An exact member or loan number that is the only hit (notes and calls aside) opens the record.
+
+Words match in any order, each as the start of a word in the name ("dental term" finds "Larkspur Dental Group Term loan"); the whole query still matches as a fragment, which keeps emails and part-words working. Types searched: companies (legal and trade names), people (names, emails, phones), member numbers, deals (names), loans (numbers), referral sources, and "Notes and calls" (subject and body of notes, calls, meetings and logged email, with a snippet around the first matching word; each hit links to the first deal, loan, company or person it is linked to that the viewer can see). Deals, loans and activities go through `visibleSql`, so hidden work never matches or counts; a logged email follows the same rule as the timeline. With no results the page offers "Did you mean" when a word of four or more letters is within two edits of a known name word, or shares its stem with one ("brewery" and "Brewing"), and the corrected query finds something. Matching is plain SQL `LIKE` (no FTS). The top bar's search box lists the viewer's last ten records they created or changed (companies, people, deals they can see, loans they can see) in a `<datalist>`.
 
 ## Gateway heartbeats
 

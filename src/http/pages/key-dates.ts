@@ -1,3 +1,4 @@
+import { rememberField } from '../list-defaults.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { sightOf } from '../../auth/sight.ts';
@@ -60,7 +61,7 @@ function filterForm(query: KeyDateQuery): SafeHtml {
   const windows: Option[] = KEY_DATE_WINDOWS.map((days) => [String(days), `Next ${days} days`]);
   const owners: Option[] = [['mine', 'Mine']];
   return html`<form class="filters" method="get" action="/key-dates">
-    ${selectField('Window', 'days', windows, String(query.days))}
+    ${rememberField} ${selectField('Window', 'days', windows, String(query.days))}
     ${selectField('Kind', 'kind', KIND_OPTIONS, query.kind, 'All kinds')}
     ${selectField('Responsible', 'owner', owners, query.mine ? 'mine' : '', 'Everyone')}
     ${filterActions()}

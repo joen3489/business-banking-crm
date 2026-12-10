@@ -106,7 +106,7 @@ Journeys:
 1. Open the deal. Just under the summary is the action bar: **Move to <next stage>**, **Win**, **Lose** and **Other stage**.
 2. When the deal advances, click **Move to <next stage>**. One click moves it, resets the days in stage and updates the probability.
 3. To jump to any open stage, click **Other stage**, choose the stage and click **Move**.
-4. Keep the deal's rate, term, amortization, purpose, collateral and property address under **Loan terms** (edit details), and set the **Next step** and its date; the board card shows both and flags an overdue step. When the member signs, click **Win**. The closed amount defaults to the deal amount and the closed date to today. The deal shows "Won on" and its Loans section offers **Book a loan**.
+4. Keep the deal's rate, term, amortization, purpose, collateral and property address under **Loan terms** (edit details), and set the **Next step** and its date; the board card shows both and flags an overdue step. When the member signs, click **Win**. A confirmation page shows the closed amount (the deal amount, which you can change) and the closed date (today); press **Win this deal** to close it. **Lose** asks for the reason the same way. The deal shows "Won on" and its Loans section offers **Book a loan**.
 5. If it does not go ahead, click **Lose**. Choose the **Reason**, add a Detail if useful, check Closed on and click **Mark lost**.
 6. The **Changes** card and the timeline's **Deal history** record each step.
 
@@ -116,7 +116,7 @@ Journeys:
 
 - Lost reasons describe what the member did: Chose another lender, Withdrew, Referred elsewhere, Stopped responding, Duplicate or test, Other. Never record a credit decision here. Credit decisions stay in the loan system.
 - Only a manager can reopen a closed deal.
-- The **Pipeline boards** page shows every stage as a column. On each card, choose a stage and click **Move**. Filters narrow by owner, product and expected close. Wins and losses of the last 30 days sit at the right.
+- The **Pipeline boards** page shows every stage as a column. On each card, choose a stage and click **Move**; **Win** and **Lose** open the same confirmation page. Filters narrow by owner, product and expected close. Wins and losses of the last 30 days sit at the right.
 
 ![The commercial lending pipeline board](img/board.png)
 
@@ -284,3 +284,9 @@ Every activity from every record is listed at `/activities`, newest first, with 
 
 - A vendor marked **On watch** can be chosen, with a warning. A vendor marked **Do not use** is not offered and the CRM refuses it.
 - On a vendor's company page you can edit its categories and notes. Only managers change its status.
+
+## Search, lists and Undo
+
+- Search takes words in any order, each the start of a word: "dental term" finds "Larkspur Dental Group Term loan". It also searches trade names, emails, phones and the text of notes and calls you can see, and suggests a spelling ("Did you mean Harrow?") when nothing matches. Click the search box to pick one of your last ten records.
+- Deals, Boards, Loans and Key dates open on your own work. Change the owner filter once and the page remembers it.
+- After you click **Done** on Today, the page shows an **Undo** link for that one view.

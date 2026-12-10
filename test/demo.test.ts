@@ -243,10 +243,10 @@ test('the teams walkthrough: open teams see each other, Special Assets is walled
     }
     assert.equal(await status('renee', tomsDeal.id), 404);
     const priya = await signInAs(harness, userEmail('priya'));
-    const list = await (await get(harness, priya, '/deals')).text();
+    const list = await (await get(harness, priya, '/deals?owner=')).text();
     assert.ok(special.every((row) => !list.includes(row.id)));
     const renee = await signInAs(harness, userEmail('renee'));
-    const own = await (await get(harness, renee, '/deals')).text();
+    const own = await (await get(harness, renee, '/deals?owner=')).text();
     assert.ok(special.every((row) => own.includes(row.id)));
   } finally {
     harness.server.close();

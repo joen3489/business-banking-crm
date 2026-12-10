@@ -81,7 +81,15 @@ const coreRoutes: Route[] = [
   {
     method: 'GET',
     pattern: '/',
-    handler: (context) => page(todayPage(context.db, context.actor, configuredToday())),
+    handler: (context) =>
+      page(
+        todayPage(
+          context.db,
+          context.actor,
+          configuredToday(),
+          context.url.searchParams.get('done'),
+        ),
+      ),
   },
 ];
 

@@ -158,6 +158,7 @@ export function staffBar(
   signOut: SafeHtml | '',
   searchText = '',
   themeChoice: SafeHtml | '' = '',
+  recents: string[] = [],
 ) {
   const settings = isManager(session) ? html`<a href="/admin/users">Settings</a>` : '';
   const newMenu =
@@ -177,7 +178,11 @@ export function staffBar(
         value="${searchText}"
         placeholder="Search companies, contacts, deals, loans"
         aria-label="Search"
+        list="search-recents"
       />
+      <datalist id="search-recents">
+        ${recents.map((name) => html`<option value="${name}"></option>`)}
+      </datalist>
     </form>
     ${newMenu}
     <details class="menu account">

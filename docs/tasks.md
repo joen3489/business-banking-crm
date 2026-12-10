@@ -20,7 +20,7 @@ Every staff role may call every task command; the handler decides on the task.
 - `GET /tasks`: tabs Mine (default), Team, Created by me and Done (completed in the last 30 days, your own unless another owner is chosen); filters for type, priority and owner. Open tabs group tasks as Overdue, Today, This week (next 7 days), Later and No date. A Done button completes a task in one click for those who may. `GET /tasks.csv` downloads the same filtered list.
 - `GET /tasks/new`: the create form; `?companyId=&contactId=&dealId=&loanId=` preselect links.
 - `GET /tasks/:id`: details, links, and edit, complete (with a log-as-note checkbox where allowed), cancel, reassign and reopen for those who may.
-- `POST /tasks` and `POST /tasks/:id/{update,complete,cancel,reopen,reassign}`. Done returns to the page it was clicked on.
+- `POST /tasks` and `POST /tasks/:id/{update,complete,cancel,reopen,reassign}`. Done returns to the page it was clicked on; from Today it adds `?done=<task>`, and for that one view Today shows "Done: <title>" with an Undo form (`reopen`). Reopen returns to the page it was posted from.
 - Every role may read every task its team can see (see Teams below).
 
 ## Panels

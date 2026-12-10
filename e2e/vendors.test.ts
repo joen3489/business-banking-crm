@@ -19,7 +19,7 @@ function longDate(iso: string): string {
 
 journey('Vendors (Priya)', async (env) => {
   const { page, assertClean } = await env.signInAs('Priya Nair');
-  await page.goto(`${env.origin}/deals`);
+  await page.goto(`${env.origin}/deals?owner=`);
   await page.getByRole('link', { name: 'Foxglove Landscaping Line of credit' }).click();
   await expect(page.getByText('No vendors engaged')).toBeVisible();
 

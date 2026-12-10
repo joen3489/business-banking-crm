@@ -1,8 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { sightOf, unitVisible } from '../../auth/sight.ts';
-import { configuredToday } from '../../dates.ts';
-import { LOST_REASONS, PRODUCTS } from '../../domain/vocab.ts';
+import { PRODUCTS } from '../../domain/vocab.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { dealPath } from '../paths.ts';
@@ -152,20 +151,6 @@ function hiddenStage(stageId: string): SafeHtml {
   return html`<input type="hidden" name="stageId" value="${stageId}" />`;
 }
 
-function loseForm(deal: DealDetail): SafeHtml {
-  const body = postForm(
-    action(deal, 'lose'),
-    'Mark lost',
-    [
-      selectField('Reason', 'lostReason', vocabOptions(LOST_REASONS), '', 'Choose a reason'),
-      textField('Detail', 'lostDetail', '', { max: 500 }),
-      dateField('Closed on', 'closedOn', configuredToday()),
-    ],
-    deal.version,
-  );
-  return addDetails({ id: 'lose', summary: 'Lose', formAction: action(deal, 'lose'), body });
-}
-
 /** The jump-to-any-stage select, which starts on the deal's own stage. */
 function otherStageForm(db: DatabaseSync, deal: DealDetail): SafeHtml {
   const body = postForm(
@@ -185,10 +170,11 @@ function openDealActions(db: DatabaseSync, deal: DealDetail): SafeHtml {
         variant: 'primary',
       })
     : '';
-  const win = postForm(action(deal, 'win'), 'Win', [], deal.version, {
-    variant: next ? 'secondary' : 'primary',
-  });
-  return html`${moveNext}${win}${loseForm(deal)}${otherStageForm(db, deal)}`;
+  const win = html`<a class="button ${next ? 'secondary' : 'primary'}" href="${action(deal, 'win')}"
+    >Win</a
+  >`;
+  const lose = html`<a class="button secondary" href="${action(deal, 'lose')}">Lose</a>`;
+  return html`${moveNext}${win}${lose}${otherStageForm(db, deal)}`;
 }
 
 function closedDealActions(db: DatabaseSync, actor: Actor, deal: DealDetail): SafeHtml {

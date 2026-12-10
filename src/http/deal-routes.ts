@@ -1,11 +1,14 @@
 import { requireVisible } from '../auth/scope.ts';
 import { sightOf } from '../auth/sight.ts';
+import { listParams } from './list-defaults.ts';
 import { page, readForm, redirect, runForm } from './forms.ts';
 import type { FieldSpec } from './forms.ts';
 import { customCreateInput } from './custom-form.ts';
 import { emailExtras } from './email-routes.ts';
 import { filesExtras } from './files-routes.ts';
 import { csvResult } from './pages/widgets.ts';
+import { dealClosePage } from './pages/deal-close.ts';
+import type { CloseOutcome } from './pages/deal-close.ts';
 import { dealPage } from './pages/deal-record.ts';
 import { newDealPage } from './pages/deal-forms.ts';
 import { TERMS_SPEC } from './pages/deal-terms.ts';
@@ -52,6 +55,21 @@ function dealAction(
   };
 }
 
+/** The page a Win or Lose button opens: it shows the figures, and only its own form closes the deal. */
+function closeConfirmation(outcome: CloseOutcome): Route {
+  return {
+    method: 'GET',
+    pattern: `/deals/:id/${outcome}`,
+    access: 'writer',
+    handler: (context) => {
+      const returnTo = context.url.searchParams.get('returnTo') ?? '';
+      return page(
+        dealClosePage(context.db, context.actor, context.params.id ?? '', outcome, returnTo),
+      );
+    },
+  };
+}
+
 const CREATE_FIELDS: FieldSpec = {
   companyId: 'text',
   pipelineId: 'text',
@@ -81,7 +99,8 @@ export const dealRoutes: Route[] = [
   {
     method: 'GET',
     pattern: '/deals',
-    handler: (context) => page(dealsPage(context.db, context.actor, context.url.searchParams)),
+    handler: (context) =>
+      page(dealsPage(context.db, context.actor, listParams(context, 'deals', 'owner'))),
   },
   {
     method: 'GET',
@@ -126,6 +145,8 @@ export const dealRoutes: Route[] = [
   dealAction('deal.update', 'update', UPDATE_FIELDS),
   dealAction('deal.setOwner', 'owner', { ownerId: 'text' }),
   dealAction('deal.move', 'move', { stageId: 'text' }),
+  closeConfirmation('win'),
+  closeConfirmation('lose'),
   dealAction('deal.win', 'win', { closedAmountCents: 'dollars', closedOn: 'text' }),
   dealAction('deal.lose', 'lose', { lostReason: 'text', lostDetail: 'text', closedOn: 'text' }),
   dealAction('deal.reopen', 'reopen', { stageId: 'text' }, 'manager'),

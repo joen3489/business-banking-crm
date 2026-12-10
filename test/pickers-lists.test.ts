@@ -30,7 +30,7 @@ async function withWeb(db: DatabaseSync, actor: Actor, body: (web: Web) => Promi
   const read = async (response: Response): Promise<Reply> => ({
     status: response.status,
     location: response.headers.get('location'),
-    text: await response.text(),
+    text: (await response.text()).replace(/<datalist[\s\S]*?<\/datalist>/, ''),
   });
   try {
     await body({
@@ -173,24 +173,24 @@ test('lists paginate by 50 with stable order, kept filters and the last page for
   await withWeb(db, BANKER, async (web) => {
     const seen = new Set<string>();
     for (const page of [1, 2, 3]) {
-      const text = (await web.get(`/deals?q=Same&page=${page}`)).text;
+      const text = (await web.get(`/deals?owner=&q=Same&page=${page}`)).text;
       const ids = dealIds(text);
       assert.equal(ids.length, page === 3 ? 20 : PAGE_SIZE);
       ids.forEach((id) => seen.add(id));
       if (page === 2) {
         assert.match(text, /Showing 51–100 of 120/);
-        assert.match(text, /rel="prev" href="\?q=Same&amp;page=1"/);
-        assert.match(text, /rel="next" href="\?q=Same&amp;page=3"/);
+        assert.match(text, /rel="prev" href="\?owner=&amp;q=Same&amp;page=1"/);
+        assert.match(text, /rel="next" href="\?owner=&amp;q=Same&amp;page=3"/);
       }
     }
     assert.equal(seen.size, 120);
-    const far = (await web.get('/deals?q=Same&page=99')).text;
+    const far = (await web.get('/deals?owner=&q=Same&page=99')).text;
     assert.match(far, /Showing 101–120 of 120/);
     assert.doesNotMatch(far, /rel="next"/);
-    assert.match(far, /href="\/deals\.csv\?q=Same"/);
+    assert.match(far, /href="\/deals\.csv\?owner=&amp;q=Same"/);
     const csv = (await web.get('/deals.csv?q=Same&page=2')).text.trim().split('\r\n');
     assert.equal(csv.length, 121);
-    assert.match((await web.get('/deals?q=nothing-matches')).text, /No deals match/);
+    assert.match((await web.get('/deals?owner=&q=nothing-matches')).text, /No deals match/);
   });
 });
 

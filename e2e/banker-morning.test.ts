@@ -46,7 +46,7 @@ journey('Banker morning (Priya)', async (env) => {
   await page.getByRole('button', { name: 'Connect Outlook' }).click();
   await expect(page.getByText('Left out in the last 14 days')).toBeVisible();
 
-  await page.goto(`${env.origin}/deals`);
+  await page.goto(`${env.origin}/deals?owner=`);
   await page.getByRole('link', { name: 'Cobalt Ridge Machining Equipment' }).click();
   await expect(page.getByText('Logged from Outlook').first()).toBeVisible();
   const cobalt = page.url();

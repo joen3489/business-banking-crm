@@ -1,4 +1,5 @@
 import { AppError } from '../errors.ts';
+import { listParams } from './list-defaults.ts';
 import { page, redirect, runForm } from './forms.ts';
 import type { FieldSpec } from './forms.ts';
 import { boardPage, firstBoardKey } from './pages/boards.ts';
@@ -39,7 +40,9 @@ export const boardRoutes: Route[] = [
     pattern: '/boards/:pipelineKey',
     handler: (context) => {
       const key = context.params.pipelineKey ?? '';
-      return page(boardPage(context.db, context.actor, key, context.url.searchParams));
+      return page(
+        boardPage(context.db, context.actor, key, listParams(context, 'boards', 'owner')),
+      );
     },
   },
   peopleAction('dealContact.add', 'contacts', ROLE_FIELDS, 'dealId'),

@@ -24,7 +24,7 @@ journey('Dark mode toggle persists (Priya)', async (env) => {
   const darkBackground = await backgroundOf(page);
   assert.notEqual(darkBackground, lightBackground, 'dark mode repaints the page');
 
-  await page.goto(`${env.origin}/deals`);
+  await page.goto(`${env.origin}/deals?owner=`);
   assert.equal(await themeOf(page), 'dark', 'another page stays dark');
   await page.reload();
   assert.equal(await themeOf(page), 'dark', 'a reload stays dark');

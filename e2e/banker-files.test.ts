@@ -5,7 +5,7 @@ journey('Banker files (Priya)', async (env) => {
   const { page, assertClean } = await env.signInAs('Priya Nair');
   await page.goto(`${env.origin}/me/outlook`);
   await page.getByRole('button', { name: 'Connect Outlook' }).click();
-  await page.goto(`${env.origin}/deals`);
+  await page.goto(`${env.origin}/deals?owner=`);
   await page.getByRole('link', { name: 'Cobalt Ridge Machining Equipment' }).click();
 
   const files = page.locator('#files');

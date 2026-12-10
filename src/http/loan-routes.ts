@@ -3,6 +3,7 @@ import { SIGHT_CHECKED, requireVisible } from '../auth/scope.ts';
 import { sightOf } from '../auth/sight.ts';
 import { AppError } from '../errors.ts';
 import { page, redirect, runForm } from './forms.ts';
+import { listParams, withParams } from './list-defaults.ts';
 import type { FieldSpec } from './forms.ts';
 import { customCreateInput } from './custom-form.ts';
 import { CREATE_SPEC, TERM_SPEC, UPDATE_SPEC } from './pages/loan-forms.ts';
@@ -55,7 +56,15 @@ export const loanRoutes: Route[] = [
     method: 'GET',
     pattern: '/loans',
     handler: (context) =>
-      page(loansPage(context.db, context.actor, context.url, configuredToday(), mayWrite(context))),
+      page(
+        loansPage(
+          context.db,
+          context.actor,
+          withParams(context.url, listParams(context, 'loans', 'officer')),
+          configuredToday(),
+          mayWrite(context),
+        ),
+      ),
   },
   {
     method: 'GET',

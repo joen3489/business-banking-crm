@@ -7,6 +7,9 @@ import { companyPath, contactPath, dealPath, loanPath, taskPath } from '../paths
 import { pill } from './layout-widgets.ts';
 import { daysUntil, longDate } from './record-layout.ts';
 import { postForm } from './widgets.ts';
+import { loadTask } from './task-data.ts';
+import { sightOf } from '../../auth/sight.ts';
+import type { DatabaseSync } from 'node:sqlite';
 import type { TaskListRow } from './task-data.ts';
 
 /** "3 days overdue", "Today", or the due date; empty for an undated task. */
@@ -71,3 +74,18 @@ export function taskRow(task: TaskListRow, actor: Actor, today: string): SafeHtm
 }
 
 export const TASK_HEADERS = ['', 'Task', 'Due', 'Priority', 'Owner', 'Related to'];
+
+/** The line a Done leaves on Today: shown for one page view, with the form that reopens the task. */
+export function undoNotice(
+  db: DatabaseSync,
+  actor: Actor,
+  today: string,
+  taskId: string | null,
+): SafeHtml | '' {
+  const task = taskId ? loadTask(db, sightOf(db, actor), taskId) : undefined;
+  if (!task || task.status !== 'done' || !mayManageTask(actor, task)) {
+    return '';
+  }
+  const undo = postForm(taskPath(task.id, '/reopen'), 'Undo', [], task.version, { small: true });
+  return html`<div class="notice" role="status"><span>Done: ${task.title}</span> ${undo}</div>`;
+}

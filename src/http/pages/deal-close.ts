@@ -1,0 +1,64 @@
+import type { DatabaseSync } from 'node:sqlite';
+import type { Actor } from '../../auth/actor.ts';
+import { sightOf } from '../../auth/sight.ts';
+import { configuredToday } from '../../dates.ts';
+import { AppError } from '../../errors.ts';
+import { LOST_REASONS } from '../../domain/vocab.ts';
+import { html, layout } from '../html.ts';
+import type { SafeHtml } from '../html.ts';
+import { dealPath } from '../paths.ts';
+import { loadDealDetail } from './deal-data.ts';
+import { card, pageHeader } from './layout-widgets.ts';
+import { breadcrumb } from './record-layout.ts';
+import {
+  dateField,
+  moneyField,
+  postForm,
+  selectField,
+  textField,
+  vocabOptions,
+} from './widgets.ts';
+
+export type CloseOutcome = 'win' | 'lose';
+
+/** The second page of closing a deal: the figures and the reason, shown before anything is saved. */
+export function dealClosePage(
+  db: DatabaseSync,
+  actor: Actor,
+  id: string,
+  outcome: CloseOutcome,
+  returnTo: string,
+): SafeHtml {
+  const deal = loadDealDetail(db, sightOf(db, actor), id);
+  if (!deal) {
+    throw new AppError(404, 'Deal not found');
+  }
+  if (deal.status !== 'open') {
+    throw new AppError(409, 'This deal is already closed');
+  }
+  const won = outcome === 'win';
+  const fields = won
+    ? [moneyField('Closed amount', 'closedAmountDollars', deal.amount_cents, true)]
+    : [
+        selectField('Reason', 'lostReason', vocabOptions(LOST_REASONS), '', 'Choose a reason'),
+        textField('Detail', 'lostDetail', '', { max: 500 }),
+      ];
+  const form = postForm(
+    dealPath(id, `/${outcome}`),
+    won ? 'Win this deal' : 'Mark lost',
+    [
+      ...fields,
+      dateField('Closed on', 'closedOn', configuredToday()),
+      html`<input type="hidden" name="returnTo" value="${returnTo}" />`,
+    ],
+    deal.version,
+    { variant: 'primary' },
+  );
+  const title = won ? `Win ${deal.name}?` : `Lose ${deal.name}?`;
+  const cancel = html`<p><a href="${dealPath(id)}">Cancel and go back to the deal</a></p>`;
+  return layout(
+    title,
+    html`${breadcrumb('Deals', '/deals', deal.name)} ${pageHeader(title, deal.company_name)}
+    ${card(won ? 'Confirm the win' : 'Confirm the loss', html`${form}${cancel}`)}`,
+  );
+}

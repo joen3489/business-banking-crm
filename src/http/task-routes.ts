@@ -40,6 +40,21 @@ async function createTask(context: RouteContext): Promise<RouteResult> {
   return redirect(localPath(form.get('returnTo'), taskPath(created.id)));
 }
 
+/** Today's address carries the finished task for one view, so its notice can offer Undo. */
+function withDoneNotice(path: string, taskId: string): string {
+  const url = new URL(path, 'http://local');
+  if (url.pathname === '/') {
+    url.searchParams.set('done', taskId);
+  }
+  return `${url.pathname}${url.search}`;
+}
+
+function withoutDoneNotice(path: string): string {
+  const url = new URL(path, 'http://local');
+  url.searchParams.delete('done');
+  return `${url.pathname}${url.search}`;
+}
+
 /** A POST about one task. Done returns to the page it was clicked on; the rest to the task. */
 function taskAction(verb: string, spec: FieldSpec, returnToPage = false): Route {
   return {
@@ -49,7 +64,8 @@ function taskAction(verb: string, spec: FieldSpec, returnToPage = false): Route 
       const id = context.params.id ?? '';
       await runForm(context, `task.${verb}`, spec, { id });
       const form = await readForm(context);
-      return redirect(localPath(returnToPage ? form.get('_page') : null, taskPath(id)));
+      const back = localPath(returnToPage ? form.get('_page') : null, taskPath(id));
+      return redirect(verb === 'complete' ? withDoneNotice(back, id) : withoutDoneNotice(back));
     },
   };
 }
@@ -85,6 +101,6 @@ export const taskRoutes: Route[] = [
   taskAction('complete', { logActivity: 'flag' }, true),
   taskAction('snooze', { until: 'text' }, true),
   taskAction('cancel', {}),
-  taskAction('reopen', {}),
+  taskAction('reopen', {}, true),
   taskAction('reassign', { ownerId: 'text' }),
 ];

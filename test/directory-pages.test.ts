@@ -33,7 +33,7 @@ async function withClient(
   const headers = { cookie: `crm_session=${token}`, origin: 'http://x.test' };
   const read = async (response: Response): Promise<Reply> => ({
     status: response.status,
-    text: await response.text(),
+    text: (await response.text()).replace(/<datalist[\s\S]*?<\/datalist>/, ''),
     location: response.headers.get('location'),
   });
   try {

@@ -1,3 +1,4 @@
+import { rememberField } from '../list-defaults.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { sightOf } from '../../auth/sight.ts';
@@ -62,7 +63,7 @@ function ownerOptions(db: DatabaseSync): Option[] {
 
 function filterForm(db: DatabaseSync, filters: DealFilters, params: URLSearchParams): SafeHtml {
   return html`<form class="filters" method="get" action="/deals">
-    ${textField('Search', 'q', filters.text, { max: 100 })}
+    ${rememberField} ${textField('Search', 'q', filters.text, { max: 100 })}
     ${selectField('Pipeline', 'pipelineId', pipelineOptions(db), filters.pipelineId, 'All pipelines')}
     ${selectField('Stage', 'stageId', stageOptions(db), filters.stageId, 'All stages')}
     ${selectField('Owner', 'owner', ownerOptions(db), filters.owner, 'Anyone')}

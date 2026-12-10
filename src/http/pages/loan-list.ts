@@ -1,3 +1,4 @@
+import { rememberField } from '../list-defaults.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { visibleSql } from '../../auth/scope.ts';
@@ -176,7 +177,7 @@ function officerOptions(db: DatabaseSync): Option[] {
 function filterForm(db: DatabaseSync, filters: LoanFilters, params: URLSearchParams): SafeHtml {
   const windows: Option[] = MATURITY_WINDOWS.map((days) => [String(days), `Within ${days} days`]);
   return html`<form class="filters" method="get" action="/loans">
-    ${selectField('Status', 'status', STATUS_FILTERS, filters.status)}
+    ${rememberField} ${selectField('Status', 'status', STATUS_FILTERS, filters.status)}
     ${selectField('Product', 'product', vocabOptions(PRODUCTS), filters.product, 'All products')}
     ${selectField('Officer', 'officer', officerOptions(db), filters.officer, 'Everyone')}
     ${selectField('Borrower', 'borrower', [['unlinked', 'Not linked']], filters.unlinked ? 'unlinked' : '', 'Any')}

@@ -62,7 +62,10 @@ async function call(db: DatabaseSync, actor: Actor, path: string, fields?: Recor
           }),
         })
       : await fetch(`${base}${path}`, { headers, redirect: 'manual' });
-    return { status: response.status, text: await response.text() };
+    return {
+      status: response.status,
+      text: (await response.text()).replace(/<datalist[\s\S]*?<\/datalist>/, ''),
+    };
   } finally {
     server.close();
   }
@@ -122,11 +125,11 @@ test('the loans list marks and filters unlinked loans, and its CSV copes', async
   const { db } = unlinkedLoan();
   const acme = addCompany(db, 'Acme');
   run(db, BANKER, 'loan.create', { ...LOAN, loanNumber: 'LINKED-2', borrowerCompanyId: acme });
-  const all = await call(db, BANKER, '/loans');
+  const all = await call(db, BANKER, '/loans?officer=');
   assert.match(all.text, /WAIT-1/);
   assert.match(all.text, /LINKED-2/);
   assert.match(all.text, /Borrower not linked/);
-  const only = await call(db, BANKER, '/loans?borrower=unlinked');
+  const only = await call(db, BANKER, '/loans?officer=&borrower=unlinked');
   assert.match(only.text, /WAIT-1/);
   assert.doesNotMatch(only.text, /LINKED-2/);
   const csv = await call(db, BANKER, '/loans.csv?borrower=unlinked');

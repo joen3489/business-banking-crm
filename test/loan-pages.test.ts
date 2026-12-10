@@ -70,7 +70,7 @@ async function get(fixture: Fixture, actor: Actor, path: string) {
     });
     return {
       status: response.status,
-      body: await response.text(),
+      body: (await response.text()).replace(/<datalist[\s\S]*?<\/datalist>/, ''),
       type: response.headers.get('content-type'),
     };
   } finally {
@@ -80,7 +80,7 @@ async function get(fixture: Fixture, actor: Actor, path: string) {
 
 test('the loans list defaults to active loans and totals the balance, else original', async () => {
   const fixture = seed();
-  const { status, body } = await get(fixture, BANKER, '/loans');
+  const { status, body } = await get(fixture, BANKER, '/loans?officer=');
   assert.equal(status, 200);
   assert.match(body, /SOON-1/);
   assert.match(body, /PEND-3/);
@@ -92,7 +92,11 @@ test('the loans list defaults to active loans and totals the balance, else origi
 test('loan list filters: status, product, officer, mine and maturity window', async () => {
   const fixture = seed();
   const ids = async (query: string, actor: Actor = BANKER) => {
-    const { body } = await get(fixture, actor, `/loans${query}`);
+    const { body } = await get(
+      fixture,
+      actor,
+      `/loans${query}${query.includes('officer') ? '' : `${query ? '&' : '?'}officer=`}`,
+    );
     return ['SOON-1', 'LATER-2', 'PEND-3', 'GONE-4'].filter((number) => body.includes(number));
   };
   assert.deepEqual(await ids('?status=paid_off'), ['GONE-4']);

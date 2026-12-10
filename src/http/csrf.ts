@@ -49,6 +49,7 @@ export function sessionControls(
   counts: NavCounts | null = null,
   searchText = '',
   theme: ThemeChoice = 'system',
+  recents: string[] = [],
 ): string {
   if (!session) {
     return openShell('plain', '', '');
@@ -56,7 +57,7 @@ export function sessionControls(
   return openShell(
     'staff',
     sidebar(session, path, counts),
-    staffBar(session, signOutForm(session), searchText, themeForm(session, path, theme)),
+    staffBar(session, signOutForm(session), searchText, themeForm(session, path, theme), recents),
   );
 }
 
@@ -68,11 +69,19 @@ export function fillPage(
   counts: () => NavCounts | null,
   searchText: string,
   theme: ThemeChoice,
+  recents: () => string[] = () => [],
 ): RouteResult {
   if (result.body === undefined || !result.type?.startsWith('text/html')) {
     return result;
   }
-  const controls = sessionControls(session, path, session ? counts() : null, searchText, theme);
+  const controls = sessionControls(
+    session,
+    path,
+    session ? counts() : null,
+    searchText,
+    theme,
+    session ? recents() : [],
+  );
   const token = session?.csrfToken ?? '';
   const body = applyTheme(result.body, theme)
     .replaceAll(CSRF_PLACEHOLDER, () => token)

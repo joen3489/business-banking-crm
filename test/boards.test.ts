@@ -80,7 +80,7 @@ test('the board shows a column per open stage with counts, totals and filters', 
     assert.equal(index.status, 303);
     assert.equal(index.headers.get('location'), '/boards/commercial');
 
-    const body = await (await web.get('/boards/commercial')).text();
+    const body = await (await web.get('/boards/commercial?owner=')).text();
     assert.match(body, /Lead/);
     assert.match(body, /Discovery/);
     assert.doesNotMatch(body, /<h2>Booked<\/h2>/);
@@ -94,14 +94,17 @@ test('the board shows a column per open stage with counts, totals and filters', 
 
     const unassigned = await (await web.get('/boards/commercial?owner=unassigned')).text();
     assert.match(unassigned, /Bravo/);
-    assert.doesNotMatch(unassigned, /Alpha/);
-    const product = await (await web.get('/boards/commercial?product=sba_7a')).text();
+    assert.doesNotMatch(unassigned, /board-card-name" href="[^"]+">Alpha/);
+    const product = await (await web.get('/boards/commercial?owner=&product=sba_7a')).text();
     assert.match(product, /Sba deal/);
-    assert.doesNotMatch(product, /Alpha/);
-    const month = await (await web.get('/boards/commercial?close=month')).text();
+    assert.doesNotMatch(product, /board-card-name" href="[^"]+">Alpha/);
+    const month = (await (await web.get('/boards/commercial?owner=&close=month')).text()).replace(
+      /<datalist[\s\S]*?<\/datalist>/,
+      '',
+    );
     assert.doesNotMatch(month, /Bravo/);
-    const other = await (await web.get('/boards/sba')).text();
-    assert.doesNotMatch(other, /Alpha/);
+    const other = await (await web.get('/boards/sba?owner=')).text();
+    assert.doesNotMatch(other.replace(/<datalist[\s\S]*?<\/datalist>/, ''), /Alpha/);
     assert.equal((await web.get('/boards/nope')).status, 404);
   } finally {
     harness.server.close();

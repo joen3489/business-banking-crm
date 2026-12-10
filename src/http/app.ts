@@ -1,3 +1,4 @@
+import { recentRecordNames } from './recents.ts';
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -266,7 +267,14 @@ async function dispatch(
   };
   const [path = '/', query = ''] = (req.url ?? '/').split('?');
   const theme = themeFor(db, session, req.headers.cookie);
-  return fillPage(result, session, path, counts, searchTextOf(path, query), theme);
+  const recents = () => {
+    try {
+      return session ? recentRecordNames(db, session.actor) : [];
+    } catch {
+      return [];
+    }
+  };
+  return fillPage(result, session, path, counts, searchTextOf(path, query), theme, recents);
 }
 
 async function send(

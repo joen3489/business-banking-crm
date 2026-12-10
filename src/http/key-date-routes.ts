@@ -1,5 +1,6 @@
 import { configuredToday } from '../dates.ts';
 import { page } from './forms.ts';
+import { listParams } from './list-defaults.ts';
 import { keyDateQuery, keyDatesPage } from './pages/key-dates.ts';
 import type { Route } from './router.ts';
 
@@ -14,7 +15,7 @@ export const keyDateRoutes: Route[] = [
           context.db,
           context.actor,
           configuredToday(),
-          keyDateQuery(context.url.searchParams),
+          keyDateQuery(listParams(context, 'key-dates', 'owner')),
         ),
       ),
   },
