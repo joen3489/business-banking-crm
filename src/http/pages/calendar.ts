@@ -1,22 +1,29 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { SIGHT_CHECKED } from '../../auth/scope.ts';
+import { sightOf } from '../../auth/sight.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { card } from './layout-widgets.ts';
 import { emptyRow } from './record-layout.ts';
-import { linkedRecords, whenText } from './timeline.ts';
-import type { LinkedRecord } from './timeline.ts';
+import { whenText } from './timeline.ts';
+import { linkedRecords } from './timeline-links.ts';
+import type { LinkedRecord } from './timeline-links.ts';
 
 const UPCOMING_DAYS = 7;
 const DAY_MS = 86_400_000;
 
 type MeetingRow = { activity_id: string; subject: string | null; start_at: string };
 
-/** The signed-in banker's own meetings: only rows of their own connection, never another banker's. */
+/**
+ * The signed-in banker's own meetings: only rows of their own connection, never another banker's.
+ * A meeting on their own calendar is theirs whatever team the shared activity was stamped with, so
+ * the connection is the check; the records it links to are filtered by sight when drawn.
+ */
 function ownMeetings(db: DatabaseSync, actor: Actor, from: Date): MeetingRow[] {
   return db
     .prepare(
-      `SELECT e.activity_id, a.subject, e.start_at
+      `SELECT ${SIGHT_CHECKED} e.activity_id, a.subject, e.start_at
        FROM calendar_events e
        JOIN mail_connections c ON c.id = e.connection_id AND c.user_id = ?
        JOIN activities a ON a.id = e.activity_id
@@ -64,6 +71,7 @@ export function upcomingMeetingsSection(db: DatabaseSync, actor: Actor): SafeHtm
   }
   const links = linkedRecords(
     db,
+    sightOf(db, actor),
     meetings.map((meeting) => meeting.activity_id),
   );
   return card(

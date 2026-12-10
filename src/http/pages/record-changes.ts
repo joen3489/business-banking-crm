@@ -1,4 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { canSee } from '../../auth/scope.ts';
+import { sightOf } from '../../auth/sight.ts';
 import { formatCents } from '../../money.ts';
 import { currentPagePath } from '../form-state.ts';
 import { html } from '../html.ts';
@@ -221,7 +223,11 @@ export function changesCard(
 }
 
 function panelFor(type: RecordType, pathOf: (id: string) => string): RecordPanel {
-  return (db, _actor, recordId) => {
+  return (db, actor, recordId) => {
+    // A deal's changes belong to its team; the shared directory's changes are open to everyone.
+    if (type === 'deal' && !canSee(db, sightOf(db, actor), 'deals', recordId)) {
+      return '';
+    }
     const query = new URL(currentPagePath() ?? '/', 'http://local').searchParams;
     const showAll = query.get('changes') === 'all';
     return changesCard(db, { type, id: recordId, path: pathOf(recordId) }, showAll);

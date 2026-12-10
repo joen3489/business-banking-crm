@@ -1,5 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { SYSTEM_SIGHT } from '../../auth/sight.ts';
+import type { Sight } from '../../auth/sight.ts';
 import { addDays } from '../../domain/key-dates.ts';
 import { contactCutoff, contactDaysFrom, lastContactSql } from '../../domain/last-contact.ts';
 import { isManager } from './directory-widgets.ts';
@@ -102,8 +104,11 @@ export type EntryRow = {
   last_contact: string | null;
 };
 
-const LAST = `CASE WHEN e.contact_id IS NOT NULL THEN ${lastContactSql('contact', 'e.contact_id')}
-  ELSE ${lastContactSql('company', 'e.company_id')} END`;
+/** The last contact of an entry, counting only the calls, meetings and email `sight` can see. */
+function lastOf(sight: Sight): string {
+  return `CASE WHEN e.contact_id IS NOT NULL THEN ${lastContactSql('contact', 'e.contact_id', sight)}
+  ELSE ${lastContactSql('company', 'e.company_id', sight)} END`;
+}
 
 const ORDER: Record<string, string> = {
   name: 'name COLLATE NOCASE',
@@ -113,7 +118,8 @@ const ORDER: Record<string, string> = {
 
 type Where = { clauses: string[]; params: string[] };
 
-function addFilters(where: Where, filters: EntryFilters, today: string): void {
+function addFilters(where: Where, filters: EntryFilters, today: string, sight: Sight): void {
+  const last = lastOf(sight);
   const add = (sql: string, ...params: string[]) => {
     where.clauses.push(sql);
     where.params.push(...params);
@@ -122,7 +128,7 @@ function addFilters(where: Where, filters: EntryFilters, today: string): void {
     add('e.status = ?', filters.status);
   }
   if (filters.days) {
-    add(`(${LAST} IS NULL OR ${LAST} < ?)`, contactCutoff(filters.days, today));
+    add(`(${last} IS NULL OR ${last} < ?)`, contactCutoff(filters.days, today));
   }
   if (filters.due === 'overdue') {
     add('e.next_follow_up < ?', today);
@@ -134,7 +140,7 @@ function addFilters(where: Where, filters: EntryFilters, today: string): void {
     add('e.next_follow_up BETWEEN ? AND ?', today, addDays(today, 7));
   }
   if (filters.show === 'contacted-week') {
-    add(`${LAST} >= ?`, contactCutoff(7, today));
+    add(`${last} >= ?`, contactCutoff(7, today));
   }
   if (filters.show === 'converted-month') {
     add("e.status = 'converted' AND e.updated_at >= ?", `${today.slice(0, 8)}01`);
@@ -157,9 +163,10 @@ export function listEntries(
   listId: string,
   filters: EntryFilters,
   today: string,
+  sight: Sight = SYSTEM_SIGHT,
 ): EntryRow[] {
   const where: Where = { clauses: ['e.list_id = ?'], params: [listId] };
-  addFilters(where, filters, today);
+  addFilters(where, filters, today, sight);
   return db
     .prepare(
       `SELECT e.id, e.list_id, e.contact_id, e.company_id, e.status, e.next_follow_up, e.note,
@@ -170,7 +177,7 @@ export function listEntries(
            ORDER BY r.created_at, r.id LIMIT 1)) AS deal_company_id,
          (SELECT group_concat(DISTINCT r.role) FROM company_contacts r
            WHERE r.contact_id = e.contact_id AND r.ended_on IS NULL) AS roles,
-         ${LAST} AS last_contact
+         ${lastOf(sight)} AS last_contact
        FROM prospect_entries e LEFT JOIN contacts c ON c.id = e.contact_id
        LEFT JOIN companies co ON co.id = e.company_id
        WHERE ${where.clauses.join(' AND ')}

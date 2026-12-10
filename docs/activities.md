@@ -37,3 +37,7 @@ The timeline is registered as a panel in `companyPanels`, `contactPanels`, `deal
 ## Time zone
 
 `CRM_TIME_ZONE` (an IANA name, default `America/New_York`; the older `CRM_TIMEZONE` is still read) is checked at start-up and the server refuses to start on an unknown name. Times are stored as UTC ISO timestamps. The `datetime-local` fields of the log and edit forms are read as wall-clock time in that zone (`localTime` field kind, `src/domain/time-zone.ts`), and the quick-log default, the edit form and timeline times are shown in it. A time skipped by a clock change moves forward; a repeated hour reads as the first occurrence. Commands still take UTC (or a Z-suffixed time). "Today" for task due dates and badges uses the same zone.
+
+## Teams
+
+Activities are stamped with a team (`unit_id`; `docs/teams.md`). A timeline, `/activities`, an activity page, the last-contact column and the "not contacted in N days" filter read only activities the viewer's team can see (`visibleSql`); another team's activity is a 404. A note logged on a shared company or contact is therefore private to the team that logged it. The first deal or loan link moves an activity to that deal's or loan's team. Link chips, the "via" label, the link and unlink forms and deal history leave out any deal or loan the viewer cannot see. Hidden activities open only for managers whose own line includes the activity's team, and unhide needs the same. `linkedRecords` lives in `src/http/pages/timeline-links.ts` and takes the viewer's sight.

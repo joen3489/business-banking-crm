@@ -1,5 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { SIGHT_CHECKED, canSee, visibleSql } from '../../auth/scope.ts';
+import { sightOf } from '../../auth/sight.ts';
+import type { Sight } from '../../auth/sight.ts';
 import { LINK_KINDS } from '../../commands/activities.ts';
 import type { LinkKey } from '../../commands/activities.ts';
 import { MANAGERS, WRITERS } from '../../commands/shared.ts';
@@ -8,16 +11,17 @@ import { currentPagePath } from '../form-state.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { icon } from '../icons.ts';
-import { companyPath, contactPath, dealPath, loanPath } from '../paths.ts';
-import { CONTACT_DEALS_SQL, DEAL_CONTACTS_SQL, dealEvents, eventKey } from './deal-data.ts';
+import { CONTACT_DEALS_SQL, DEAL_CONTACTS_SQL, eventKey } from './deal-data.ts';
 import type { HistoryRow } from './deal-data.ts';
-import { SHOW_MODES, eventHtml, showChips } from './timeline-history.ts';
+import { SHOW_MODES, eventHtml, showChips, visibleDealEvents } from './timeline-history.ts';
 import type { ShowMode } from './timeline-history.ts';
 import { card, pill, words } from './layout-widgets.ts';
 import { subline } from './record-layout.ts';
 import type { RecordPanel } from './panels.ts';
 import { logForms } from './timeline-forms.ts';
 import { CANCELLED_COLUMN, isUpcomingMeeting, timelineList } from './calendar-timeline.ts';
+import { PATHS, linkedRecords } from './timeline-links.ts';
+import type { LinkedRecord } from './timeline-links.ts';
 import { emailControls } from './mail-message.ts';
 import { CRM_SENT_COLUMN, bodyBlock, sourceLabel } from './timeline-source.ts';
 
@@ -45,21 +49,11 @@ export type TimelineRow = {
   origin: string;
   hidden_at: string | null;
   hidden_reason: string | null;
+  unit_id: string;
   created_by: string;
   author: string | null;
   cancelled: number;
   crm_sent: number;
-};
-
-export type LinkedRecord = {
-  linkId: string;
-  activityId: string;
-  key: LinkKey;
-  recordId: string;
-  label: string;
-  name: string;
-  path: string;
-  source: string;
 };
 
 const PAGE_SIZE = 50;
@@ -68,12 +62,6 @@ const KIND_ICONS: Record<string, string> = {
   meeting: 'calendar',
   note: 'file',
   email: 'mail',
-};
-const PATHS: Record<LinkKey, (id: string) => string> = {
-  companyId: companyPath,
-  contactId: contactPath,
-  dealId: dealPath,
-  loanId: loanPath,
 };
 
 export function activityPath(id: string, suffix = ''): string {
@@ -150,6 +138,7 @@ function fetchRows(
   options: TimelineOptions,
 ): TimelineRow[] {
   const scope = scopeSql(key, id);
+  const sight = sightOf(db, options.actor);
   const cursor = parseCursor(options.before);
   const showHidden = options.hidden === true && isManager(options.actor);
   const params: string[] = [...scope.params];
@@ -159,55 +148,26 @@ function fetchRows(
     params.push(cursor[0], cursor[0], cursor[1]);
   }
   const limit = (options.limit ?? PAGE_SIZE) + 1;
-  return db
+  const rows = db
     .prepare(
       `SELECT a.*, u.display_name AS author, ${CANCELLED_COLUMN}, ${CRM_SENT_COLUMN} FROM (${scope.sql}) s
        JOIN activities a ON a.id = s.activity_id
        LEFT JOIN users u ON u.id = a.created_by
        WHERE a.hidden_at IS ${showHidden ? 'NOT NULL' : 'NULL'} ${after}
+         AND ${visibleSql(sight, 'activities', 'a')}
        ORDER BY a.occurred_at DESC, a.id DESC LIMIT ${limit}`,
     )
     .all(...params) as TimelineRow[];
+  // Hidden activity is a manager's to review, and only in the units they manage.
+  return showHidden ? rows.filter((row) => managesUnit(sight, row.unit_id)) : rows;
+}
+
+function managesUnit(sight: Sight, unitId: string): boolean {
+  return sight.manages === 'all' || sight.manages.includes(unitId);
 }
 
 function isManager(actor: Actor): boolean {
   return (MANAGERS as readonly string[]).includes(actor.role);
-}
-
-/** The records each activity is linked to, in the order they were linked. */
-export function linkedRecords(db: DatabaseSync, activityIds: string[]): LinkedRecord[] {
-  if (!activityIds.length) {
-    return [];
-  }
-  const marks = activityIds.map(() => '?').join(', ');
-  const rows = db
-    .prepare(
-      `SELECT l.id, l.activity_id, l.company_id, l.contact_id, l.deal_id, l.loan_id, l.link_source,
-              c.legal_name, p.display_name, d.name AS deal_name, n.loan_number
-       FROM activity_links l
-       LEFT JOIN companies c ON c.id = l.company_id
-       LEFT JOIN contacts p ON p.id = l.contact_id
-       LEFT JOIN deals d ON d.id = l.deal_id
-       LEFT JOIN loans n ON n.id = l.loan_id
-       WHERE l.activity_id IN (${marks}) ORDER BY l.rowid`,
-    )
-    .all(...activityIds) as Record<string, string | null>[];
-  return rows.map((row) => {
-    const entry = LINK_KINDS.find(({ column }) => row[column])!;
-    const names = [row.legal_name, row.display_name, row.deal_name, row.loan_number];
-    const name = names.find(Boolean) ?? entry.label;
-    const recordId = row[entry.column]!;
-    return {
-      linkId: row.id!,
-      activityId: row.activity_id!,
-      key: entry.key,
-      recordId,
-      label: `${entry.label}: ${name}`,
-      name,
-      path: PATHS[entry.key](recordId),
-      source: row.link_source!,
-    };
-  });
 }
 
 function metaText(row: TimelineRow): string {
@@ -224,13 +184,19 @@ function metaText(row: TimelineRow): string {
   return parts.join(' · ');
 }
 
-/** Deals a contact is on, or contacts on a deal: records whose activity reaches this timeline. */
-function relatedIds(db: DatabaseSync, key: LinkKey, id: string): Set<string> {
+/**
+ * Deals a contact is on, or contacts on a deal: records whose activity reaches this timeline. The
+ * ids are only matched against links already filtered by sight, so none of them is ever shown.
+ */
+function relatedIds(db: DatabaseSync, sight: Sight, key: LinkKey, id: string): Set<string> {
   const sql: Partial<Record<LinkKey, string>> = {
     contactId: CONTACT_DEALS_SQL,
     dealId: DEAL_CONTACTS_SQL,
   };
-  const rows = sql[key] ? (db.prepare(sql[key]).all(id, id) as { id: string }[]) : [];
+  if (!sql[key] || (key === 'dealId' && !canSee(db, sight, 'deals', id))) {
+    return new Set();
+  }
+  const rows = db.prepare(`${SIGHT_CHECKED} ${sql[key]}`).all(id, id) as { id: string }[];
   return new Set(rows.map((row) => row.id));
 }
 
@@ -253,7 +219,11 @@ function itemHtml(row: TimelineRow, links: LinkedRecord[], context: ItemContext)
           >${row.subject ?? words(row.kind)}</a
         >
         ${pill(words(row.kind))} ${hidden} ${cancelled}
-        ${via ? html`<span class="timeline-via">via <a href="${via.path}">${via.name}</a></span>` : ''}
+        ${
+          via
+            ? html`<span class="timeline-via">via <a href="${via.path}">${via.name}</a></span>`
+            : ''
+        }
       </div>
       ${subline(metaText(row))} ${bodyBlock(row.body)} ${controls}
       ${others.length ? html`<div class="timeline-links">${linkList}</div>` : ''}
@@ -299,7 +269,8 @@ function pageEntries(
   if (mode !== 'activities') {
     const scope = key === 'dealId' ? { deal: id } : { contact: id };
     const before = parseCursor(options.before);
-    for (const event of dealEvents(db, scope, { before, limit: limit + 1 })) {
+    const sight = sightOf(db, options.actor);
+    for (const event of visibleDealEvents(db, sight, scope, { before, limit: limit + 1 })) {
       entries.push({ stamp: event.at, key: eventKey(event.id), event });
     }
   }
@@ -321,8 +292,14 @@ function entryItems(
 ): SafeHtml[] {
   const [key, id] = target;
   const activityIds = shown.flatMap((entry) => (entry.row ? [entry.row.id] : []));
-  const links = linkedRecords(db, activityIds);
-  const context = { current: id, related: relatedIds(db, key, id), db, actor: options.actor };
+  const sight = sightOf(db, options.actor);
+  const links = linkedRecords(db, sight, activityIds);
+  const context = {
+    current: id,
+    related: relatedIds(db, sight, key, id),
+    db,
+    actor: options.actor,
+  };
   return shown.map((entry) => {
     if (entry.event) {
       return eventHtml(entry.event, key === 'contactId', whenText(entry.event.at));

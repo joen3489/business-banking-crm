@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../auth/actor.ts';
+import { homeUnitOf } from '../auth/sight.ts';
 import { emailDomain } from '../domain/normalize.ts';
 import {
   currentCompanies,
   isExcluded,
   loadExclusions,
+  mailboxSight,
   matchContacts,
   onlyOpenDeal,
   outsideAddresses,
@@ -47,7 +49,9 @@ export type StoreContext = {
 };
 
 /** What linking an activity to its contacts needs: shared with calendar sync. */
-export type LinkContext = Pick<StoreContext, 'db' | 'actor' | 'now'> & { related: AuditEntry[] };
+export type LinkContext = Pick<StoreContext, 'db' | 'actor' | 'now' | 'userId'> & {
+  related: AuditEntry[];
+};
 
 type PageState = StoreContext & {
   ownDomains: Set<string>;
@@ -267,13 +271,15 @@ function addLink(
   }
 }
 
+/** Links a message's contacts, their companies and the one open deal the mailbox owner can see. */
 export function linkContacts(state: LinkContext, activityId: string, contacts: string[]): void {
+  const sight = mailboxSight(state.db, state.userId);
   for (const contactId of contacts) {
     addLink(state, activityId, 'contactId', contactId);
     for (const companyId of currentCompanies(state.db, contactId)) {
       addLink(state, activityId, 'companyId', companyId);
     }
-    addLink(state, activityId, 'dealId', onlyOpenDeal(state.db, contactId));
+    addLink(state, activityId, 'dealId', onlyOpenDeal(state.db, contactId, sight));
   }
 }
 
@@ -295,6 +301,7 @@ function newActivity(
     origin: 'outlook',
     linkSource: 'participant',
     mailMessageId: messageId,
+    unitId: homeUnitOf(state.db, state.userId),
     targets: { contactId: contacts[0] },
   });
   state.related.push({

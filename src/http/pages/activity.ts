@@ -1,5 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { SIGHT_CHECKED, requireVisible, visibleSql } from '../../auth/scope.ts';
+import { sightOf } from '../../auth/sight.ts';
+import type { Sight } from '../../auth/sight.ts';
 import { MANAGERS, WRITERS } from '../../commands/shared.ts';
 import { utcToLocalInput } from '../../domain/time-zone.ts';
 import { labelOf, CALL_OUTCOMES } from '../../domain/vocab.ts';
@@ -9,8 +12,10 @@ import type { SafeHtml } from '../html.ts';
 import { card, pill, words } from './layout-widgets.ts';
 import { addDetails, recordColumns, recordHeader, summaryList } from './record-layout.ts';
 import { activityFields } from './timeline-forms.ts';
-import { activityPath, linkedRecords, whenText } from './timeline.ts';
-import type { LinkedRecord, TimelineRow } from './timeline.ts';
+import { activityPath, whenText } from './timeline.ts';
+import { linkedRecords } from './timeline-links.ts';
+import type { TimelineRow } from './timeline.ts';
+import type { LinkedRecord } from './timeline-links.ts';
 import {
   companyOptions,
   contactOptions,
@@ -23,31 +28,48 @@ import type { Option } from './widgets.ts';
 
 type ActivityRow = TimelineRow & { version: number; hidden_by: string | null };
 
+/** The activity, or a 404 when it is another team's. Hidden ones open only for the managers of its team. */
 function loadActivity(db: DatabaseSync, id: string, actor: Actor): ActivityRow {
-  const row = db
-    .prepare(
-      `SELECT a.*, u.display_name AS author FROM activities a
-       LEFT JOIN users u ON u.id = a.created_by WHERE a.id = ?`,
-    )
-    .get(id) as ActivityRow | undefined;
+  const sight = sightOf(db, actor);
+  const found = requireVisible<{ unit_id: string; hidden_at: string | null }>(
+    db,
+    sight,
+    'activities',
+    id,
+    'Activity',
+  );
   const isManager = (MANAGERS as readonly string[]).includes(actor.role);
-  if (!row || (row.hidden_at && !isManager)) {
+  const manages = sight.manages === 'all' || sight.manages.includes(found.unit_id);
+  if (found.hidden_at && !(isManager && manages)) {
     throw new AppError(404, 'Activity not found');
   }
-  return row;
+  return db
+    .prepare(
+      `SELECT ${SIGHT_CHECKED} a.*, u.display_name AS author FROM activities a
+       LEFT JOIN users u ON u.id = a.created_by WHERE a.id = ?`,
+    )
+    .get(id) as ActivityRow;
 }
 
-function dealOptions(db: DatabaseSync): Option[] {
-  const rows = db.prepare('SELECT id, name FROM deals ORDER BY name COLLATE NOCASE, id').all() as {
+function dealOptions(db: DatabaseSync, sight: Sight): Option[] {
+  const rows = db
+    .prepare(
+      `SELECT id, name FROM deals d WHERE ${visibleSql(sight, 'deals', 'd')}
+       ORDER BY name COLLATE NOCASE, id`,
+    )
+    .all() as {
     id: string;
     name: string;
   }[];
   return rows.map((row) => [row.id, row.name] as const);
 }
 
-function loanOptions(db: DatabaseSync): Option[] {
+function loanOptions(db: DatabaseSync, sight: Sight): Option[] {
   const rows = db
-    .prepare("SELECT id, COALESCE(loan_number, 'Loan ' || substr(id, 1, 8)) AS label FROM loans")
+    .prepare(
+      `SELECT id, COALESCE(loan_number, 'Loan ' || substr(id, 1, 8)) AS label FROM loans l
+       WHERE ${visibleSql(sight, 'loans', 'l')}`,
+    )
     .all() as { id: string; label: string }[];
   return rows.map((row) => [row.id, row.label] as const);
 }
@@ -67,8 +89,8 @@ function linkRow(row: ActivityRow, link: LinkedRecord, canUnlink: boolean): Safe
   </tr>`;
 }
 
-function linksCard(db: DatabaseSync, row: ActivityRow, canWrite: boolean): SafeHtml {
-  const links = linkedRecords(db, [row.id]);
+function linksCard(db: DatabaseSync, sight: Sight, row: ActivityRow, canWrite: boolean): SafeHtml {
+  const links = linkedRecords(db, sight, [row.id]);
   const rows = links.map((link) => linkRow(row, link, canWrite && links.length > 1));
   const action = activityPath(row.id, '/link');
   const add = canWrite
@@ -79,8 +101,8 @@ function linksCard(db: DatabaseSync, row: ActivityRow, canWrite: boolean): SafeH
         body: postForm(action, 'Link', [
           selectField('Company', 'companyId', companyOptions(db), '', 'None'),
           selectField('Contact', 'contactId', contactOptions(db), '', 'None'),
-          selectField('Deal', 'dealId', dealOptions(db), '', 'None'),
-          selectField('Loan', 'loanId', loanOptions(db), '', 'None'),
+          selectField('Deal', 'dealId', dealOptions(db, sight), '', 'None'),
+          selectField('Loan', 'loanId', loanOptions(db, sight), '', 'None'),
         ]),
       })
     : '';
@@ -175,6 +197,9 @@ export function activityPage(db: DatabaseSync, actor: Actor, id: string): SafeHt
       title: row.subject ?? words(row.kind),
       badge,
     })}
-    ${recordColumns([summaryCard(row), linksCard(db, row, canWrite)], manage ? [manage] : [])}`,
+    ${recordColumns(
+      [summaryCard(row), linksCard(db, sightOf(db, actor), row, canWrite)],
+      manage ? [manage] : [],
+    )}`,
   );
 }

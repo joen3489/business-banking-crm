@@ -1,5 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { visibleSql } from '../../auth/scope.ts';
+import { sightOf } from '../../auth/sight.ts';
 import type { LinkKey } from '../../commands/activities.ts';
 import { utcToLocalInput } from '../../domain/time-zone.ts';
 import { CALL_OUTCOMES } from '../../domain/vocab.ts';
@@ -57,6 +59,7 @@ function commonOutcome(db: DatabaseSync, actor: Actor): string {
     .prepare(
       `SELECT call_outcome FROM activities
        WHERE kind = 'call' AND call_outcome IS NOT NULL AND created_by = ?
+         AND ${visibleSql(sightOf(db, actor), 'activities', 'activities')}
        GROUP BY call_outcome ORDER BY count(*) DESC, call_outcome LIMIT 1`,
     )
     .get(actor.id) as { call_outcome: string } | undefined;

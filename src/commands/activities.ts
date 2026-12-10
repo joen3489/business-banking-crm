@@ -1,7 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
+import { SIGHT_CHECKED, requireManages } from '../auth/scope.ts';
 import { CALL_OUTCOMES, vocabField } from '../domain/vocab.ts';
 import { AppError } from '../errors.ts';
+import { isLinkVisible } from '../mail/message-access.ts';
 import { followUpEntries, followUpFields } from './follow-up.ts';
 import { defineCommand } from './gateway.ts';
 import type { CommandRegistry, HandlerOutcome } from './gateway.ts';
@@ -34,6 +36,7 @@ type ActivityRow = Row & {
   hidden_at: string | null;
   hidden_by: string | null;
   hidden_reason: string | null;
+  unit_id: string;
 };
 
 type LinkRow = { id: string; activity_id: string };
@@ -217,21 +220,22 @@ export const activityLink = defineCommand({
 export const activityUnlink = defineCommand({
   schema: z.strictObject({ id: idField, linkId: idField }),
   roles: WRITERS,
-  handler: ({ db, input }) => {
+  handler: ({ db, input, sight }) => {
     const activity = requireRow<Row>(db, 'activities', input.id, 'Activity');
     const link = db
-      .prepare('SELECT * FROM activity_links WHERE id = ? AND activity_id = ?')
-      .get(input.linkId, input.id) as LinkRow | undefined;
-    if (!link) {
+      .prepare(`SELECT ${SIGHT_CHECKED} * FROM activity_links WHERE id = ? AND activity_id = ?`)
+      .get(input.linkId, input.id) as (LinkRow & Record<string, string | null>) | undefined;
+    // A link to a deal or loan the actor cannot see is not there for them.
+    if (!link || !isLinkVisible(db, sight, link)) {
       throw new AppError(404, 'Link not found');
     }
     const count = db
-      .prepare('SELECT count(*) AS n FROM activity_links WHERE activity_id = ?')
+      .prepare(`SELECT ${SIGHT_CHECKED} count(*) AS n FROM activity_links WHERE activity_id = ?`)
       .get(input.id) as { n: number };
     if (count.n <= 1) {
       throw new AppError(409, 'An activity needs at least one link; hide it instead');
     }
-    db.prepare('DELETE FROM activity_links WHERE id = ?').run(input.linkId);
+    db.prepare(`DELETE ${SIGHT_CHECKED} FROM activity_links WHERE id = ?`).run(input.linkId);
     return {
       recordType: 'activity_link',
       recordId: link.id,
@@ -280,8 +284,9 @@ export const activityUnhide = defineCommand({
   schema: z.strictObject({ id: idField }),
   roles: MANAGERS,
   currentVersion: versionOf('activities'),
-  handler: ({ db, input, now }) => {
+  handler: ({ db, input, now, sight }) => {
     const before = requireRow<ActivityRow>(db, 'activities', input.id, 'Activity');
+    requireManages(sight, before.unit_id);
     if (!before.hidden_at) {
       throw new AppError(409, 'This activity is not hidden');
     }

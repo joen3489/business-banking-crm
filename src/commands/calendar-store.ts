@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../auth/actor.ts';
+import { homeUnitOf } from '../auth/sight.ts';
 import { emailDomain } from '../domain/normalize.ts';
 import { isExcluded, loadExclusions, matchContacts, outsideAddresses } from '../mail/match.ts';
 import type { Exclusions } from '../mail/match.ts';
@@ -134,6 +135,7 @@ function createActivity(state: State, event: CalendarEventInput, contacts: strin
     durationMinutes: values.duration_minutes,
     origin: 'outlook',
     linkSource: 'participant',
+    unitId: homeUnitOf(state.db, state.userId),
     targets: { contactId: contacts[0] },
   });
   state.related.push({

@@ -1,3 +1,5 @@
+import { visibleSql } from '../auth/scope.ts';
+import type { Sight } from '../auth/sight.ts';
 import { configuredDateOf } from '../dates.ts';
 import { localInputToUtc } from './time-zone.ts';
 import { addDays } from './key-dates.ts';
@@ -11,13 +13,15 @@ export type RecordKind = 'contact' | 'company';
 const CONTACT_KINDS = "('email', 'call', 'meeting')";
 
 /**
- * SQL for the time of the latest visible call, meeting or email linked to the record whose id is
- * `idColumn` (for example `t.id`). It is null when there is none.
+ * SQL for the time of the latest call, meeting or email linked to the record whose id is
+ * `idColumn` (for example `t.id`) that is not hidden and that `sight` can see. Another team's call
+ * never sets the date. It is null when there is none.
  */
-export function lastContactSql(kind: RecordKind, idColumn: string): string {
+export function lastContactSql(kind: RecordKind, idColumn: string, sight: Sight): string {
   const link = kind === 'contact' ? 'contact_id' : 'company_id';
   return `(SELECT max(a.occurred_at) FROM activity_links l JOIN activities a ON a.id = l.activity_id
-    WHERE l.${link} = ${idColumn} AND a.hidden_at IS NULL AND a.kind IN ${CONTACT_KINDS})`;
+    WHERE l.${link} = ${idColumn} AND a.hidden_at IS NULL AND a.kind IN ${CONTACT_KINDS}
+      AND ${visibleSql(sight, 'activities', 'a')})`;
 }
 
 /** The number of days from `last` to `today` in the configured time zone; null when never contacted. */
@@ -49,10 +53,11 @@ export function notContactedClause(
   idColumn: string,
   days: number,
   today: string,
+  sight: Sight,
 ): { sql: string; params: string[] } | null {
   if (days <= 0) {
     return null;
   }
-  const last = lastContactSql(kind, idColumn);
+  const last = lastContactSql(kind, idColumn, sight);
   return { sql: `(${last} IS NULL OR ${last} < ?)`, params: [contactCutoff(days, today)] };
 }

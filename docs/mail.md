@@ -84,3 +84,7 @@ Skips are kept as counts in `mail_skip_counts` by connection, day and reason: re
 Logged email appears on contact, company and deal timelines like any activity, marked "Logged from Outlook". Email the CRM sent itself reads "Sent from the CRM"; meetings from the calendar read "From Outlook calendar". When files are off (`CRM_MS_FILES` unset, not demo) the Outlook connection page adds the line "Files, calendar and sending are turned on by your administrator." under the rules.
 
 Meetings from the banker's calendar are logged the same way: `docs/calendar.md`. Their skip counts appear on the same page under `event_` reasons.
+
+## Teams
+
+Mail stays private to the banker whose mailbox holds it, in every team. Sync stamps the logged email and meeting with the mailbox owner's team and links an open deal only when that owner can see it (`onlyOpenDeal` takes the mailbox owner's sight). One email seen in two mailboxes is one activity: a logged email is visible to anyone whose own mailbox holds it, whatever team it is stamped with, so two walled bankers each see it and neither sees the other's notes. A stored message still opens only for the mailbox owner and admins, in the same team or not. Unlinking refuses a link to a deal or loan the actor cannot see. The upcoming-meetings section reads only the banker's own connection.

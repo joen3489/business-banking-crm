@@ -1,4 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { ambientSight, visibleSql } from '../auth/scope.ts';
+import { loadSight } from '../auth/sight.ts';
+import type { Sight } from '../auth/sight.ts';
+import { isRole } from '../auth/actor.ts';
 import { emailDomain } from '../domain/normalize.ts';
 
 export type Addressed = {
@@ -58,14 +62,34 @@ export function isExcluded(exclusions: Exclusions, addresses: string[]): boolean
   });
 }
 
-/** The one open deal a contact is on, through deal_contacts or as primary contact; else null. */
-export function onlyOpenDeal(db: DatabaseSync, contactId: string): string | null {
+/**
+ * What a mailbox's owner may see of the work, for the system code that stores their mail. A user
+ * who is gone or has no known role sees nothing.
+ */
+export function mailboxSight(db: DatabaseSync, userId: string): Sight {
+  const user = db.prepare('SELECT display_name, role FROM users WHERE id = ?').get(userId) as
+    { display_name: string; role: string } | undefined;
+  const role = user && isRole(user.role) ? user.role : 'anonymous';
+  return loadSight(db, { id: userId, name: user?.display_name ?? userId, role });
+}
+
+/**
+ * The one open deal a contact is on, through deal_contacts or as primary contact; else null. Only
+ * deals the `sight` can see count, so mail never links to a deal its mailbox owner cannot open. Without
+ * a sight, a running command's own sight applies.
+ */
+export function onlyOpenDeal(
+  db: DatabaseSync,
+  contactId: string,
+  sight: Sight | undefined = ambientSight(),
+): string | null {
+  const seen = (alias: string) => (sight ? `AND ${visibleSql(sight, 'deals', alias)}` : '');
   const rows = db
     .prepare(
-      `SELECT d.id FROM deals d WHERE d.status = 'open' AND d.primary_contact_id = ?
+      `SELECT d.id FROM deals d WHERE d.status = 'open' AND d.primary_contact_id = ? ${seen('d')}
        UNION
        SELECT d.id FROM deals d JOIN deal_contacts dc ON dc.deal_id = d.id
-       WHERE d.status = 'open' AND dc.contact_id = ?`,
+       WHERE d.status = 'open' AND dc.contact_id = ? ${seen('d')}`,
     )
     .all(contactId, contactId) as { id: string }[];
   return rows.length === 1 ? rows[0]!.id : null;

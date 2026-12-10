@@ -1,24 +1,29 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { SIGHT_CHECKED, requireVisible } from '../../auth/scope.ts';
+import { sightOf } from '../../auth/sight.ts';
 import { AppError } from '../../errors.ts';
-import { mayUnlinkEmail } from '../../mail/message-access.ts';
+import { isLinkVisible, mayUnlinkEmail } from '../../mail/message-access.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { card, pageHeader } from './layout-widgets.ts';
-import { activityPath, linkedRecords } from './timeline.ts';
-import type { LinkedRecord } from './timeline.ts';
+import { activityPath } from './timeline.ts';
+import { linkedRecords } from './timeline-links.ts';
+import type { LinkedRecord } from './timeline-links.ts';
 import { postForm } from './widgets.ts';
 
 type LinkRow = Record<string, string | null>;
 
-function loadLink(db: DatabaseSync, activityId: string, linkId: string): LinkRow {
+function loadLink(db: DatabaseSync, actor: Actor, activityId: string, linkId: string): LinkRow {
+  const sight = sightOf(db, actor);
+  requireVisible(db, sight, 'activities', activityId, 'Logged email');
   const link = db
     .prepare(
-      `SELECT l.* FROM activity_links l JOIN activities a ON a.id = l.activity_id
+      `SELECT ${SIGHT_CHECKED} l.* FROM activity_links l JOIN activities a ON a.id = l.activity_id
        WHERE l.id = ? AND l.activity_id = ? AND a.mail_message_id IS NOT NULL`,
     )
     .get(linkId, activityId) as LinkRow | undefined;
-  if (!link) {
+  if (!link || !isLinkVisible(db, sight, link)) {
     throw new AppError(404, 'Logged email not found');
   }
   return link;
@@ -31,11 +36,11 @@ function companions(
   activityId: string,
   linkId: string,
 ): LinkedRecord[] {
-  return linkedRecords(db, [activityId]).filter((entry) => {
+  return linkedRecords(db, sightOf(db, actor), [activityId]).filter((entry) => {
     if (entry.linkId === linkId || (entry.key !== 'companyId' && entry.key !== 'dealId')) {
       return false;
     }
-    const row = loadLink(db, activityId, entry.linkId);
+    const row = loadLink(db, actor, activityId, entry.linkId);
     return mayUnlinkEmail(db, actor, activityId, row);
   });
 }
@@ -56,7 +61,7 @@ export function unlinkEmailPage(
   activityId: string,
   linkId: string,
 ): SafeHtml {
-  const link = loadLink(db, activityId, linkId);
+  const link = loadLink(db, actor, activityId, linkId);
   if (!mayUnlinkEmail(db, actor, activityId, link)) {
     throw new AppError(403, 'Only the mailbox owner, the record owner or an admin can unlink');
   }

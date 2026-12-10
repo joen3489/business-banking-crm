@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import type { Actor } from '../auth/actor.ts';
+import { sightOf } from '../auth/sight.ts';
 import { AppError } from '../errors.ts';
 import { currentCompanies, onlyOpenDeal } from '../mail/match.ts';
 import { requireKnownRecipients } from '../mail/recipients.ts';
@@ -83,10 +84,11 @@ function linkRecipients(
       linkActivity(db, actor, now, activityId, key, recordId, 'participant');
     }
   };
+  const sight = sightOf(db, actor);
   for (const contactId of contacts) {
     link('contactId', contactId);
     currentCompanies(db, contactId).forEach((companyId) => link('companyId', companyId));
-    link('dealId', onlyOpenDeal(db, contactId));
+    link('dealId', onlyOpenDeal(db, contactId, sight));
   }
 }
 

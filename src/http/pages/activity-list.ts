@@ -1,5 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { visibleSql } from '../../auth/scope.ts';
+import { sightOf } from '../../auth/sight.ts';
+import type { Sight } from '../../auth/sight.ts';
 import { LINK_KINDS } from '../../commands/activities.ts';
 import { addDays } from '../../domain/key-dates.ts';
 import { localInputToUtc } from '../../domain/time-zone.ts';
@@ -7,8 +10,9 @@ import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { listCard, pageHeader, pill, words } from './layout-widgets.ts';
 import { pageOf, pager } from './paging.ts';
-import { activityPath, linkedRecords, whenText } from './timeline.ts';
-import type { LinkedRecord } from './timeline.ts';
+import { activityPath, whenText } from './timeline.ts';
+import { linkedRecords } from './timeline-links.ts';
+import type { LinkedRecord } from './timeline-links.ts';
 import { dateField, filterActions, selectField, table, userOptions } from './widgets.ts';
 import type { Option } from './widgets.ts';
 
@@ -47,9 +51,9 @@ export function activityFilters(params: URLSearchParams): ActivityFilters {
   };
 }
 
-function whereClause(filters: ActivityFilters, actor: Actor) {
+function whereClause(filters: ActivityFilters, actor: Actor, sight: Sight) {
   // Hidden activities are never listed; managers reach them through a record's timeline.
-  const clauses = ['a.hidden_at IS NULL'];
+  const clauses = ['a.hidden_at IS NULL', visibleSql(sight, 'activities', 'a')];
   const params: string[] = [];
   if (filters.kind) {
     clauses.push('a.kind = ?');
@@ -86,7 +90,7 @@ type ListedActivity = {
 
 /** Newest first. Only ids are read for the whole list; the page's rows are read after paging. */
 export function activityIds(db: DatabaseSync, filters: ActivityFilters, actor: Actor): string[] {
-  const where = whereClause(filters, actor);
+  const where = whereClause(filters, actor, sightOf(db, actor));
   const rows = db
     .prepare(
       `SELECT a.id FROM activities a WHERE ${where.sql} ORDER BY a.occurred_at DESC, a.id DESC`,
@@ -95,7 +99,7 @@ export function activityIds(db: DatabaseSync, filters: ActivityFilters, actor: A
   return rows.map((row) => row.id);
 }
 
-function listedRows(db: DatabaseSync, ids: string[]): ListedActivity[] {
+function listedRows(db: DatabaseSync, sight: Sight, ids: string[]): ListedActivity[] {
   if (!ids.length) {
     return [];
   }
@@ -103,10 +107,11 @@ function listedRows(db: DatabaseSync, ids: string[]): ListedActivity[] {
   const rows = db
     .prepare(
       `SELECT a.id, a.kind, a.occurred_at, a.subject, u.display_name AS author FROM activities a
-       LEFT JOIN users u ON u.id = a.created_by WHERE a.id IN (${marks})`,
+       LEFT JOIN users u ON u.id = a.created_by
+       WHERE a.id IN (${marks}) AND ${visibleSql(sight, 'activities', 'a')}`,
     )
     .all(...ids) as ListedActivity[];
-  return ids.map((id) => rows.find((row) => row.id === id)!);
+  return ids.flatMap((id) => rows.filter((row) => row.id === id));
 }
 
 function rowHtml(row: ListedActivity, links: LinkedRecord[]): SafeHtml {
@@ -137,9 +142,10 @@ function filterForm(db: DatabaseSync, filters: ActivityFilters): SafeHtml {
 
 export function activitiesPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtml {
   const filters = activityFilters(url.searchParams);
+  const sight = sightOf(db, actor);
   const slice = pageOf(activityIds(db, filters, actor), url.searchParams);
-  const links = linkedRecords(db, slice.rows);
-  const body = listedRows(db, slice.rows).map((row) =>
+  const links = linkedRecords(db, sight, slice.rows);
+  const body = listedRows(db, sight, slice.rows).map((row) =>
     rowHtml(
       row,
       links.filter((link) => link.activityId === row.id),

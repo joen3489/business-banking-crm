@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../auth/actor.ts';
 import { AppError } from '../errors.ts';
 import type { AuditEntry } from './gateway.ts';
+import { SIGHT_CHECKED } from '../auth/scope.ts';
 import { insertRow, requireRow } from './shared.ts';
 import type { Row, Value } from './shared.ts';
 
@@ -33,6 +34,8 @@ export type NewActivity = {
   /** For later slices only: the stored message of a logged email, the concept note's deal. */
   mailMessageId?: string | null;
   conceptDealId?: string | null;
+  /** The team the activity belongs to when the creator's own is wrong (mail and calendar sync: the mailbox owner's). */
+  unitId?: string | null;
   targets: LinkTargets;
 };
 
@@ -64,7 +67,9 @@ export function linkActivity(
   const { column, table, label } = kindOf(key);
   requireRow<Row>(db, table, recordId, label);
   const existing = db
-    .prepare(`SELECT 1 FROM activity_links WHERE activity_id = ? AND ${column} = ?`)
+    .prepare(
+      `SELECT ${SIGHT_CHECKED} 1 FROM activity_links WHERE activity_id = ? AND ${column} = ?`,
+    )
     .get(activityId, recordId);
   if (existing) {
     return null;
@@ -80,8 +85,9 @@ export function linkActivity(
 /** The companies a link implies: a deal's company, or the one company a contact now works at. */
 function impliedCompanies(db: DatabaseSync, key: LinkKey, recordId: string): string[] {
   if (key === 'dealId') {
-    const deal = db.prepare('SELECT company_id FROM deals WHERE id = ?').get(recordId) as
-      { company_id: string } | undefined;
+    const deal = db
+      .prepare(`SELECT ${SIGHT_CHECKED} company_id FROM deals WHERE id = ?`)
+      .get(recordId) as { company_id: string } | undefined;
     return deal ? [deal.company_id] : [];
   }
   if (key !== 'contactId') {
@@ -145,7 +151,8 @@ export function insertActivity(
   if (!explicit.length) {
     throw new AppError(400, 'Link the activity to at least one record');
   }
-  const id = insertRow(db, 'activities', now, activityValues(actor, now, input));
+  const values = { ...activityValues(actor, now, input), unit_id: input.unitId ?? null };
+  const id = insertRow(db, 'activities', now, values);
   for (const [key, recordId] of explicit) {
     linkActivity(db, actor, now, id, key, recordId, input.linkSource ?? 'manual');
   }
@@ -158,7 +165,7 @@ export function insertActivity(
 /** An audit entry for each link row of an activity, for a handler's `related`. */
 export function linkAudit(db: DatabaseSync, activityId: string): AuditEntry[] {
   const rows = db
-    .prepare('SELECT * FROM activity_links WHERE activity_id = ? ORDER BY rowid')
+    .prepare(`SELECT ${SIGHT_CHECKED} * FROM activity_links WHERE activity_id = ? ORDER BY rowid`)
     .all(activityId) as LinkRow[];
   return rows.map((row) => ({
     recordType: 'activity_link',

@@ -1,8 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import type { Actor } from '../auth/actor.ts';
+import { SIGHT_CHECKED } from '../auth/scope.ts';
+import { sightOf } from '../auth/sight.ts';
 import { AppError } from '../errors.ts';
-import { mayUnlinkEmail } from '../mail/message-access.ts';
+import { isLinkVisible, mayUnlinkEmail } from '../mail/message-access.ts';
 import { defineCommand } from './gateway.ts';
 import { WRITERS, idField, refuseIf, requireRow } from './shared.ts';
 import type { Row } from './shared.ts';
@@ -18,10 +20,14 @@ function chooseLinks(
   actor: Actor,
   input: { id: string; linkId: string; alsoLinkIds: string[] },
 ): Chosen {
-  const find = (linkId: string) =>
-    db
-      .prepare('SELECT * FROM activity_links WHERE id = ? AND activity_id = ?')
+  const sight = sightOf(db, actor);
+  // The activity was checked by requireRow; a link to a deal or loan the actor cannot see is not there.
+  const find = (linkId: string) => {
+    const row = db
+      .prepare(`SELECT ${SIGHT_CHECKED} * FROM activity_links WHERE id = ? AND activity_id = ?`)
       .get(linkId, input.id) as LinkRow | undefined;
+    return row && isLinkVisible(db, sight, row) ? row : undefined;
+  };
   const link = find(input.linkId);
   if (!link) {
     throw new AppError(404, 'Logged email not found');
@@ -64,23 +70,23 @@ export const mailUnlinkMessage = defineCommand({
     }
     const { link, extras } = chooseLinks(db, actor, input);
     const left = db
-      .prepare('SELECT count(*) AS n FROM activity_links WHERE activity_id = ?')
+      .prepare(`SELECT ${SIGHT_CHECKED} count(*) AS n FROM activity_links WHERE activity_id = ?`)
       .get(input.id) as { n: number };
     const removed = left.n === extras.length + 1;
     if (removed) {
       refuseIf(
         db,
-        'SELECT 1 FROM sequence_sends WHERE activity_id = ?',
+        `SELECT ${SIGHT_CHECKED} 1 FROM sequence_sends WHERE activity_id = ?`,
         [input.id],
         409,
         'This email belongs to a sequence send; hide it from timelines instead',
       );
     }
     for (const each of [link, ...extras]) {
-      db.prepare('DELETE FROM activity_links WHERE id = ?').run(each.id);
+      db.prepare(`DELETE ${SIGHT_CHECKED} FROM activity_links WHERE id = ?`).run(each.id);
     }
     if (removed) {
-      db.prepare('DELETE FROM activities WHERE id = ?').run(input.id);
+      db.prepare(`DELETE ${SIGHT_CHECKED} FROM activities WHERE id = ?`).run(input.id);
     }
     const gone = {
       recordType: 'activity',

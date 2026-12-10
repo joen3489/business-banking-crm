@@ -1,3 +1,4 @@
+import { sightOf } from '../auth/sight.ts';
 import { MANAGERS } from '../commands/shared.ts';
 import { page, readForm, redirect, runForm } from './forms.ts';
 import type { FieldSpec } from './forms.ts';
@@ -5,7 +6,8 @@ import { storedMessagePage } from './pages/mail-message.ts';
 import { unlinkEmailPage } from './pages/mail-unlink.ts';
 import { activityPage } from './pages/activity.ts';
 import { activitiesPage } from './pages/activity-list.ts';
-import { activityPath, linkedRecords } from './pages/timeline.ts';
+import { activityPath } from './pages/timeline.ts';
+import { linkedRecords } from './pages/timeline-links.ts';
 import type { Route, RouteContext } from './router.ts';
 
 const EDIT_SPEC: FieldSpec = {
@@ -40,7 +42,7 @@ async function logActivity(context: RouteContext) {
     kind: context.params.kind,
     completeTaskIds,
   });
-  const first = linkedRecords(context.db, [id])[0];
+  const first = linkedRecords(context.db, sightOf(context.db, context.actor), [id])[0];
   return redirect(first ? `${first.path}#timeline` : '/');
 }
 
@@ -57,7 +59,7 @@ function activityAction(command: string, spec: FieldSpec, extra: ExtraInput = ()
 async function hideActivity(context: RouteContext) {
   const id = context.params.id!;
   await runForm(context, 'activity.hide', { reason: 'text' }, { id });
-  const first = linkedRecords(context.db, [id])[0];
+  const first = linkedRecords(context.db, sightOf(context.db, context.actor), [id])[0];
   const isManager = (MANAGERS as readonly string[]).includes(context.actor.role);
   return redirect(isManager || !first ? activityPath(id) : first.path);
 }
@@ -65,7 +67,7 @@ async function hideActivity(context: RouteContext) {
 /** Takes a logged email off the record whose timeline the button was on, then returns to it. */
 async function unlinkEmail(context: RouteContext) {
   const id = context.params.id!;
-  const back = linkedRecords(context.db, [id]).find(
+  const back = linkedRecords(context.db, sightOf(context.db, context.actor), [id]).find(
     (link) => link.linkId === context.params.linkId,
   );
   const form = await readForm(context);

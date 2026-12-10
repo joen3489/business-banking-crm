@@ -1,8 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { SIGHT_CHECKED, visibleSql } from '../../auth/scope.ts';
+import { sightOf } from '../../auth/sight.ts';
 import { WRITERS } from '../../commands/shared.ts';
 import { AppError } from '../../errors.ts';
-import { mayUnlinkEmail, mayViewStoredMessage } from '../../mail/message-access.ts';
+import { isLinkVisible, mayUnlinkEmail, mayViewStoredMessage } from '../../mail/message-access.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { card } from './layout-widgets.ts';
@@ -29,12 +31,16 @@ function addressText(name: string | null, address: string): string {
   return name ? `${name} <${address}>` : address;
 }
 
-/** The stored message of a logged email. Anyone but the mailbox owner or an admin gets a 404. */
+/**
+ * The stored message of a logged email. Anyone but the mailbox owner or an admin gets a 404, in the
+ * same team or not: sight never opens another banker's mailbox.
+ */
 export function storedMessagePage(db: DatabaseSync, actor: Actor, activityId: string): SafeHtml {
   const message = db
     .prepare(
       `SELECT m.id, m.subject, m.body_text, m.sent_at, m.from_address, m.from_name
-       FROM activities a JOIN mail_messages m ON m.id = a.mail_message_id WHERE a.id = ?`,
+       FROM activities a JOIN mail_messages m ON m.id = a.mail_message_id
+       WHERE a.id = ? AND ${visibleSql(sightOf(db, actor), 'activities', 'a')}`,
     )
     .get(activityId) as Stored | undefined;
   if (!message || !mayViewStoredMessage(db, actor, activityId)) {
@@ -83,10 +89,12 @@ function unlinkForm(
   linkId: string | undefined,
 ): SafeHtml | '' {
   const link = linkId
-    ? (db.prepare('SELECT * FROM activity_links WHERE id = ?').get(linkId) as
-        Record<string, string | null> | undefined)
+    ? (db
+        .prepare(`SELECT ${SIGHT_CHECKED} * FROM activity_links WHERE id = ? AND activity_id = ?`)
+        .get(linkId, activityId) as Record<string, string | null> | undefined)
     : undefined;
-  if (!linkId || !link || !mayUnlinkEmail(db, actor, activityId, link)) {
+  const allowed = link && isLinkVisible(db, sightOf(db, actor), link);
+  if (!linkId || !link || !allowed || !mayUnlinkEmail(db, actor, activityId, link)) {
     return '';
   }
   const href = activityPath(activityId, `/links/${encodeURIComponent(linkId)}/unlink-email`);
