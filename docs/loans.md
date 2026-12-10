@@ -37,3 +37,12 @@ All run by admin, manager and banker; analysts read only.
 - Membership anniversaries from `opened_on` of open memberships, from the first anniversary on. A membership opened on February 29 has its anniversary on February 28 in years that are not leap years.
 - The window is 30, 60, 90 (default) or 180 days. Dates already past (maturities and reviews) are listed first as overdue. Filters: kind and responsible (mine). Loan dates belong to the loan officer; anniversaries to the owner of the member's company or contact.
 - The Today page shows the signed-in user's next 30 days, at most ten, with a link to `/key-dates?owner=mine`.
+
+## Teams
+
+Loans are stamped with a unit (see teams.md) and every read goes through `visibleSql`.
+
+- `/loans`, `/loans.csv`, the tiles and totals, the Loans panels on company, deal and contact pages, and the membership page list only loans the viewer's team can see. A loan outside the viewer's sight answers 404, like a missing one; so do its balance, close, edit and guarantor actions.
+- The loan page links its originating deal only when the viewer can see that deal.
+- Key dates list loan maturities and reviews only for visible loans. Membership anniversaries come from the shared directory and show to everyone.
+- A loan number already used by another team's loan is still refused as a duplicate (409).

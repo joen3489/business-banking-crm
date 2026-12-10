@@ -1,4 +1,6 @@
 import { configuredToday } from '../dates.ts';
+import { SIGHT_CHECKED, requireVisible } from '../auth/scope.ts';
+import { sightOf } from '../auth/sight.ts';
 import { AppError } from '../errors.ts';
 import { page, redirect, runForm } from './forms.ts';
 import type { FieldSpec } from './forms.ts';
@@ -37,8 +39,9 @@ async function addGuarantor(context: RouteContext) {
 async function removeGuarantor(context: RouteContext) {
   const loanId = context.params.id ?? '';
   const id = context.params.guarantorId ?? '';
+  requireVisible(context.db, sightOf(context.db, context.actor), 'loans', loanId, 'Loan');
   const owned = context.db
-    .prepare('SELECT 1 FROM loan_guarantors WHERE id = ? AND loan_id = ?')
+    .prepare(`SELECT ${SIGHT_CHECKED} 1 FROM loan_guarantors WHERE id = ? AND loan_id = ?`)
     .get(id, loanId);
   if (!owned) {
     throw new AppError(404, 'Guarantor not found');

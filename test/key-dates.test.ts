@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { addDays, anniversaryIn, listKeyDates, nextAnniversary } from '../src/domain/key-dates.ts';
+import { SYSTEM_SIGHT } from '../src/auth/sight.ts';
 import { keyDatesSection } from '../src/http/pages/key-dates.ts';
 import { BANKER, OTHER_BANKER, freshDatabase, run } from './helpers.ts';
 import { addCompany, addMembership } from './loan-fixtures.ts';
@@ -44,7 +45,9 @@ function seed() {
 test('key dates respect the window, overdue first, closed loans and mine', () => {
   const db = seed();
   const titles = (days: number, extra = {}) =>
-    listKeyDates(db, { today: TODAY, days, ...extra }).map((date) => `${date.kind}:${date.on}`);
+    listKeyDates(db, { sight: SYSTEM_SIGHT, today: TODAY, days, ...extra }).map(
+      (date) => `${date.kind}:${date.on}`,
+    );
   assert.deepEqual(titles(30), [
     'maturity:2026-11-01',
     'maturity:2026-12-20',

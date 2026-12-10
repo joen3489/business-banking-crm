@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { SIGHT_CHECKED } from '../../auth/scope.ts';
 import { formatCents } from '../../money.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
@@ -27,7 +28,7 @@ type GuarantorRow = {
 function guarantorRows(db: DatabaseSync, loanId: string): GuarantorRow[] {
   return db
     .prepare(
-      `SELECT g.id, g.version, g.contact_id, g.company_id, g.guarantee, g.limit_cents,
+      `SELECT ${SIGHT_CHECKED} g.id, g.version, g.contact_id, g.company_id, g.guarantee, g.limit_cents,
               COALESCE(c.display_name, co.legal_name) AS name
        FROM loan_guarantors g
        LEFT JOIN contacts c ON c.id = g.contact_id

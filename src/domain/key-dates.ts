@@ -1,4 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { visibleSql } from '../auth/scope.ts';
+import type { Sight } from '../auth/sight.ts';
 import { companyPath, contactPath, loanPath } from '../http/paths.ts';
 
 export type KeyDateKind = 'maturity' | 'review' | 'anniversary';
@@ -22,6 +24,8 @@ export function addDays(iso: string, days: number): string {
 export const KEY_DATE_WINDOWS = [30, 60, 90, 180] as const;
 
 export type KeyDateFilter = {
+  /** Whose work counts: loan dates of hidden loans are left out; anniversaries stay for everyone. */
+  sight: Sight;
   today: string;
   days: number;
   /** Empty for every kind. */
@@ -75,7 +79,7 @@ function loanDates(
   end: string,
 ): KeyDate[] {
   const { column, detail } = LOAN_DATE_COLUMNS[kind];
-  const where = [`l.closed_on IS NULL`, `l.${column} <= ?`];
+  const where = [`l.closed_on IS NULL`, `l.${column} <= ?`, visibleSql(filter.sight, 'loans', 'l')];
   const params: string[] = [end];
   if (filter.upcomingOnly) {
     where.push(`l.${column} >= ?`);

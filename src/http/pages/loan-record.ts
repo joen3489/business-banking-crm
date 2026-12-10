@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
-import { AppError } from '../../errors.ts';
+import { requireVisible, visibleSql } from '../../auth/scope.ts';
+import { sightOf } from '../../auth/sight.ts';
 import { PAYMENT_FREQUENCIES, PRODUCTS, labelOf } from '../../domain/vocab.ts';
 import { formatCents, formatRate } from '../../money.ts';
 import { html, layout } from '../html.ts';
@@ -38,21 +39,20 @@ export type LoanRecord = LoanFormValues & {
   version: number;
 };
 
-function loadLoan(db: DatabaseSync, id: string): LoanRecord {
-  const loan = db
+/** The loan with its borrower, officer and (visible) deal; a loan outside the viewer's sight is a 404. */
+function loadLoan(db: DatabaseSync, actor: Actor, id: string): LoanRecord {
+  const sight = sightOf(db, actor);
+  requireVisible(db, sight, 'loans', id, 'Loan');
+  return db
     .prepare(
       `SELECT l.*, c.legal_name, d.name AS deal_name, u.display_name AS officer_name
        FROM loans l
        LEFT JOIN companies c ON c.id = l.borrower_company_id
-       LEFT JOIN deals d ON d.id = l.deal_id
+       LEFT JOIN deals d ON d.id = l.deal_id AND ${visibleSql(sight, 'deals', 'd')}
        LEFT JOIN users u ON u.id = l.officer_id
        WHERE l.id = ?`,
     )
-    .get(id) as LoanRecord | undefined;
-  if (!loan) {
-    throw new AppError(404, 'Loan not found');
-  }
-  return loan;
+    .get(id) as LoanRecord;
 }
 
 function rateText(loan: LoanRecord): string {
@@ -160,9 +160,10 @@ function sidePanel(db: DatabaseSync, loan: LoanRecord, writable: boolean): SafeH
         })
       : '';
   const link = writable && loan.borrower_company_id === null ? linkBorrowerCard(db, loan) : '';
-  const deal = loan.deal_id
-    ? html`<p>Booked from <a href="${dealPath(loan.deal_id)}">${loan.deal_name}</a></p>`
-    : '';
+  const deal =
+    loan.deal_id && loan.deal_name !== null
+      ? html`<p>Booked from <a href="${dealPath(loan.deal_id)}">${loan.deal_name}</a></p>`
+      : '';
   return panel(
     html`<h2>Details</h2>
       <p>Borrower: ${borrowerLink(loan)}</p>
@@ -179,7 +180,7 @@ export function loanRecordPage(
   today: string,
   writable: boolean,
 ): SafeHtml {
-  const loan = loadLoan(db, id);
+  const loan = loadLoan(db, actor, id);
   const title = loan.loan_number
     ? `Loan ${loan.loan_number}`
     : `Loan for ${loan.legal_name ?? 'an unlinked borrower'}`;

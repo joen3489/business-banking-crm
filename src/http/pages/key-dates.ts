@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { sightOf } from '../../auth/sight.ts';
 import { KEY_DATE_WINDOWS, listKeyDates } from '../../domain/key-dates.ts';
 import type { KeyDate, KeyDateKind } from '../../domain/key-dates.ts';
 import { html, layout } from '../html.ts';
@@ -74,6 +75,7 @@ export function keyDatesPage(
   query: KeyDateQuery,
 ): SafeHtml {
   const dates = listKeyDates(db, {
+    sight: sightOf(db, actor),
     today,
     days: query.days,
     kind: query.kind,
@@ -91,6 +93,7 @@ export function keyDatesPage(
 /** Today: the signed-in user's next 30 days, at most ten, linking to the full list. */
 export function keyDatesSection(db: DatabaseSync, actor: Actor, today: string): SafeHtml | '' {
   const dates = listKeyDates(db, {
+    sight: sightOf(db, actor),
     today,
     days: TODAY_DAYS,
     mineId: actor.id,

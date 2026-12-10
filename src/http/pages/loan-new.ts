@@ -1,5 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { visibleSql } from '../../auth/scope.ts';
+import { sightOf } from '../../auth/sight.ts';
 import { PRODUCTS, labelOf } from '../../domain/vocab.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
@@ -20,14 +22,15 @@ type DealRow = {
   closed_amount_cents: number | null;
 };
 
-function findDeal(db: DatabaseSync, id: string | null): DealRow | undefined {
+function findDeal(db: DatabaseSync, actor: Actor, id: string | null): DealRow | undefined {
   if (!id) {
     return undefined;
   }
   return db
     .prepare(
       `SELECT d.id, d.name, d.company_id, c.legal_name, d.product, d.status, d.closed_amount_cents
-       FROM deals d JOIN companies c ON c.id = d.company_id WHERE d.id = ?`,
+       FROM deals d JOIN companies c ON c.id = d.company_id
+       WHERE d.id = ? AND ${visibleSql(sightOf(db, actor), 'deals', 'd')}`,
     )
     .get(id) as DealRow | undefined;
 }
@@ -52,7 +55,7 @@ function bookForm(db: DatabaseSync, actor: Actor, deal: DealRow): SafeHtml {
 
 /** A new loan: the booking form when `?dealId=` names a won deal, else the plain form. */
 export function loanNewPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtml {
-  const deal = findDeal(db, url.searchParams.get('dealId'));
+  const deal = findDeal(db, actor, url.searchParams.get('dealId'));
   const header = html`${breadcrumb('Loans', '/loans', 'New loan')}${pageHeader('New loan')}`;
   if (deal?.status === 'won' && deal.closed_amount_cents !== null) {
     return layout('Book a loan', html`${header}${bookForm(db, actor, deal)}`);

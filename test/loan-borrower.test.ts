@@ -11,6 +11,7 @@ import { createSession, findSession } from '../src/auth/sessions.ts';
 import { openDatabase } from '../src/db/connection.ts';
 import { migrate } from '../src/db/migrate.ts';
 import { seedDemo } from '../src/demo/seed.ts';
+import { SYSTEM_SIGHT } from '../src/auth/sight.ts';
 import { listKeyDates } from '../src/domain/key-dates.ts';
 import { createApp } from '../src/http/app.ts';
 import { runImport } from '../src/import/run.ts';
@@ -135,7 +136,7 @@ test('the loans list marks and filters unlinked loans, and its CSV copes', async
 
 test('key dates, reports, the builder and task pickers handle a loan with no borrower', async () => {
   const { db } = unlinkedLoan({ maturityOn: '2026-12-20', nextReviewOn: '2026-12-15' });
-  const dates = listKeyDates(db, { today: '2026-12-10', days: 90 });
+  const dates = listKeyDates(db, { sight: SYSTEM_SIGHT, today: '2026-12-10', days: 90 });
   assert.ok(dates.some((entry) => entry.title === 'Borrower not linked'));
   for (const path of [
     '/key-dates',

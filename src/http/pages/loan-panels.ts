@@ -1,5 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { visibleSql } from '../../auth/scope.ts';
+import { sightOf } from '../../auth/sight.ts';
 import { PRODUCTS, labelOf } from '../../domain/vocab.ts';
 import { formatCents } from '../../money.ts';
 import { html } from '../html.ts';
@@ -13,14 +15,14 @@ import { table } from './widgets.ts';
 
 const WRITE_ROLES = ['admin', 'manager', 'banker'];
 
-function loansWhere(db: DatabaseSync, where: string, id: string): LoanListRow[] {
+function loansWhere(db: DatabaseSync, actor: Actor, where: string, id: string): LoanListRow[] {
   return db
     .prepare(
       `SELECT l.id, l.loan_number, l.borrower_company_id, c.legal_name, l.product,
               l.original_amount_cents, l.current_balance_cents, l.balance_as_of, l.rate_bps,
               l.maturity_on, l.status, NULL AS officer_name
        FROM loans l LEFT JOIN companies c ON c.id = l.borrower_company_id
-       WHERE ${where}
+       WHERE ${where} AND ${visibleSql(sightOf(db, actor), 'loans', 'l')}
        ORDER BY l.closed_on IS NOT NULL, l.maturity_on IS NULL, l.maturity_on, l.id`,
     )
     .all(id) as LoanListRow[];
@@ -64,7 +66,7 @@ function loansTable(loans: LoanListRow[], showBorrower: boolean, empty: string):
 
 /** The company's loans as borrower, with the open total. */
 export function companyLoansPanel(db: DatabaseSync, actor: Actor, companyId: string): SafeHtml {
-  const loans = loansWhere(db, 'l.borrower_company_id = ?', companyId);
+  const loans = loansWhere(db, actor, 'l.borrower_company_id = ?', companyId);
   const add = WRITE_ROLES.includes(actor.role)
     ? html`<p><a href="/loans/new?companyId=${encodeURIComponent(companyId)}">Add a loan</a></p>`
     : '';
@@ -76,9 +78,13 @@ export function companyLoansPanel(db: DatabaseSync, actor: Actor, companyId: str
 
 /** Loans booked from the deal, and a link to book one while the deal is won. */
 export function dealLoansPanel(db: DatabaseSync, actor: Actor, dealId: string): SafeHtml | '' {
-  const loans = loansWhere(db, 'l.deal_id = ?', dealId);
-  const deal = db.prepare('SELECT status FROM deals WHERE id = ?').get(dealId) as
-    { status: string } | undefined;
+  const loans = loansWhere(db, actor, 'l.deal_id = ?', dealId);
+  const deal = db
+    .prepare(
+      `SELECT d.status FROM deals d
+       WHERE d.id = ? AND ${visibleSql(sightOf(db, actor), 'deals', 'd')}`,
+    )
+    .get(dealId) as { status: string } | undefined;
   const canBook = deal?.status === 'won' && WRITE_ROLES.includes(actor.role);
   if (loans.length === 0 && !canBook) {
     return '';
@@ -92,11 +98,12 @@ export function dealLoansPanel(db: DatabaseSync, actor: Actor, dealId: string): 
 /** Loans the contact guarantees. */
 export function contactLoansPanel(
   db: DatabaseSync,
-  _actor: Actor,
+  actor: Actor,
   contactId: string,
 ): SafeHtml | '' {
   const loans = loansWhere(
     db,
+    actor,
     'l.id IN (SELECT loan_id FROM loan_guarantors WHERE contact_id = ?)',
     contactId,
   );

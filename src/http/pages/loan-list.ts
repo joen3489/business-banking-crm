@@ -1,5 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { visibleSql } from '../../auth/scope.ts';
+import { sightOf } from '../../auth/sight.ts';
 import { PRODUCTS, labelOf } from '../../domain/vocab.ts';
 import { addDays } from '../../domain/key-dates.ts';
 import { formatCents, formatRate } from '../../money.ts';
@@ -91,8 +93,8 @@ export function loanFilters(params: URLSearchParams): LoanFilters {
   };
 }
 
-function whereClause(filters: LoanFilters, actor: Actor, today: string) {
-  const clauses: string[] = [];
+function whereClause(db: DatabaseSync, filters: LoanFilters, actor: Actor, today: string) {
+  const clauses: string[] = [visibleSql(sightOf(db, actor), 'loans', 'l')];
   const params: string[] = [];
   if (filters.status === 'active') {
     clauses.push("l.status IN ('pending', 'booked')");
@@ -115,7 +117,7 @@ function whereClause(filters: LoanFilters, actor: Actor, today: string) {
     clauses.push('l.maturity_on BETWEEN ? AND ?');
     params.push(today, addDays(today, filters.maturingWithin));
   }
-  return { sql: clauses.length ? `WHERE ${clauses.join(' AND ')}` : '', params };
+  return { sql: `WHERE ${clauses.join(' AND ')}`, params };
 }
 
 export function listLoans(
@@ -124,7 +126,7 @@ export function listLoans(
   actor: Actor,
   today: string,
 ): LoanListRow[] {
-  const where = whereClause(filters, actor, today);
+  const where = whereClause(db, filters, actor, today);
   return db
     .prepare(
       `SELECT l.id, l.loan_number, l.borrower_company_id, c.legal_name, l.product,

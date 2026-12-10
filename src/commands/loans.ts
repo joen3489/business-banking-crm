@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { PAYMENT_FREQUENCIES, PRODUCTS, vocabField } from '../domain/vocab.ts';
+import { SIGHT_CHECKED } from '../auth/scope.ts';
 import { AppError } from '../errors.ts';
 import { customOnCreate, withCustomValues } from './custom-values.ts';
 import { defineCommand } from './gateway.ts';
@@ -97,7 +98,8 @@ function checkTerms(db: DatabaseSync, terms: Terms, ownId: string | null): void 
   if (terms.loanNumber !== null) {
     refuseIf(
       db,
-      'SELECT 1 FROM loans WHERE loan_number = ? AND id IS NOT ?',
+      // Loan numbers are unique across every team, so the check deliberately sees all loans.
+      `SELECT ${SIGHT_CHECKED} 1 FROM loans WHERE loan_number = ? AND id IS NOT ?`,
       [terms.loanNumber, ownId],
       409,
       `Loan number ${terms.loanNumber} is already used.`,
@@ -319,7 +321,7 @@ export const loanGuarantorRemove = defineCommand({
   currentVersion: versionOf('loan_guarantors'),
   handler: ({ db, input }) => {
     const before = requireRow<Row>(db, 'loan_guarantors', input.id, 'Guarantor');
-    db.prepare('DELETE FROM loan_guarantors WHERE id = ?').run(input.id);
+    db.prepare(`DELETE ${SIGHT_CHECKED} FROM loan_guarantors WHERE id = ?`).run(input.id);
     return outcome('loan_guarantor', input.id, before, null);
   },
 });
