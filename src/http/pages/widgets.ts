@@ -5,6 +5,7 @@ import { formatCents } from '../../money.ts';
 import { parseExpectedVersion } from '../forms.ts';
 import { SafeHtml, csrfField, html } from '../html.ts';
 export { table } from './table.ts';
+import { activeFilterCount } from './layout-widgets.ts';
 import type { RouteResult } from '../router.ts';
 import type { Vocabulary } from '../../domain/vocab.ts';
 import { pickerChoices } from '../../domain/choices.ts';
@@ -190,15 +191,10 @@ export function buttonClasses(variant: ButtonVariant, small: boolean): string {
   return [variant === 'secondary' ? '' : variant, small ? 'small' : ''].filter(Boolean).join(' ');
 }
 
-/** Query parameters that pick a view, not a filter: they survive Clear and do not count as set. */
-const VIEW_PARAMS = ['tab', 'page', 'add'];
-
 /** The Filter button, and a Clear link once the page was reached with any filter in its query. */
 export function filterActions(): SafeHtml {
   const page = new URL(currentPagePath() ?? '/', 'http://local');
-  const active = [...page.searchParams].some(
-    ([name, value]) => value !== '' && !VIEW_PARAMS.includes(name),
-  );
+  const active = activeFilterCount() > 0;
   const keep = new URLSearchParams(
     [...page.searchParams].filter(([name]) => name === 'tab' || name === 'pipeline'),
   );

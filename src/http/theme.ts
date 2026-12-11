@@ -8,6 +8,7 @@ import { AppError } from '../errors.ts';
 import { html } from './html.ts';
 import type { SafeHtml } from './html.ts';
 import { redirect } from './forms.ts';
+import { THEME_COLOR_DARK, THEME_COLOR_LIGHT } from './pwa.ts';
 import type { Route, RouteContext, RouteResult } from './router.ts';
 
 export const THEME_COOKIE = 'crm_theme';
@@ -56,9 +57,22 @@ function accountTheme(db: DatabaseSync, session: CurrentSession | null): ThemeCh
   }
 }
 
-/** Sets the page's theme attribute. System leaves it alone, so the browser's setting decides. */
+const THEME_META = /<meta\s+name="theme-color"[^>]*?prefers-color-scheme:\s*(light|dark)\)"\s*\/>/g;
+
+/**
+ * Sets the page's theme attribute and the browser bar color to match. System leaves both alone, so
+ * the browser's setting decides; a chosen theme keeps one `theme-color` tag, without a media query.
+ */
 export function applyTheme(body: string, theme: ThemeChoice): string {
-  return theme === 'system' ? body : body.replace(THEME_DEFAULT_ATTRIBUTE, `data-theme="${theme}"`);
+  if (theme === 'system') {
+    return body;
+  }
+  const color = theme === 'dark' ? THEME_COLOR_DARK : THEME_COLOR_LIGHT;
+  return body
+    .replace(THEME_DEFAULT_ATTRIBUTE, `data-theme="${theme}"`)
+    .replace(THEME_META, (_tag, scheme: string) =>
+      scheme === theme ? `<meta name="theme-color" content="${color}" />` : '',
+    );
 }
 
 const LABELS: Record<ThemeChoice, string> = { light: 'Light', dark: 'Dark', system: 'System' };

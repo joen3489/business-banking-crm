@@ -34,6 +34,56 @@ async function assertTabBarClear(page: Page, where: string): Promise<void> {
   assert.ok(gap >= 0, `${where}: the tab bar covers the end of the page`);
 }
 
+/** The first list row starts above the tab bar, so no filter form buries the list. */
+async function assertFirstRowVisible(page: Page, where: string): Promise<void> {
+  const room = await page.evaluate(() => {
+    const row = document.querySelector('main tbody tr')?.getBoundingClientRect();
+    const bar = document.querySelector('nav.tabbar')?.getBoundingClientRect();
+    return row && bar ? bar.top - row.top : -1;
+  });
+  assert.ok(room > 40, `${where}: the first row is not on the first screen`);
+}
+
+async function assertOneRowHeader(page: Page, where: string): Promise<void> {
+  const box = await page.locator('header.topbar').boundingBox();
+  assert.ok(box !== null && box.height < 72, `${where}: the header takes more than one row`);
+}
+
+journey('iPhone 17: folded filters, one-row header, photo-first card page (Priya)', async (env) => {
+  const { page, assertClean } = await env.signInAs('Priya Nair', IPHONE_17);
+  for (const path of ['/', '/deals', '/contacts', '/tasks']) {
+    await page.goto(`${env.origin}${path}`);
+    await assertOneRowHeader(page, path);
+    if (path !== '/') {
+      await assertFirstRowVisible(page, path);
+    }
+  }
+  await page.goto(`${env.origin}/deals`);
+  const summary = page.locator('details.filter-fold > summary').first();
+  await expect(summary).toBeVisible();
+  await summary.click();
+  const search = page.locator('form.filters input[name="q"]');
+  await expect(search).toBeVisible();
+  await search.fill('Larkspur');
+  await page.locator('form.filters').getByRole('button', { name: 'Filter' }).click();
+  await expect(page.getByRole('link', { name: 'Larkspur Dental Group Term loan' })).toBeVisible();
+  assert.match(await summary.innerText(), /^Filters · \d+ on$/);
+  assert.equal(await page.locator('form.filters').isVisible(), false);
+  await assertFirstRowVisible(page, 'filtered deals');
+
+  await page.goto(`${env.origin}/cards/new`);
+  const first = await page.evaluate(() => {
+    const control = document.querySelector(
+      'main form input:not([type="hidden"]), main form select, main form textarea, main form button',
+    );
+    const box = document.querySelector('.photo-button')?.getBoundingClientRect();
+    return { name: control?.getAttribute('name'), bottom: box?.bottom ?? 0, top: box?.top ?? 0 };
+  });
+  assert.equal(first.name, 'photo');
+  assert.ok(first.top > 0 && first.bottom < 874 - 56, 'the photo button is on the first screen');
+  assertClean();
+});
+
 journey('iPhone 17: tab bar, deal, call, card, board (Priya)', async (env) => {
   const { page, assertClean } = await env.signInAs('Priya Nair', IPHONE_17);
   await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();

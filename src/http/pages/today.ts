@@ -18,7 +18,11 @@ export function todayPage(
     ? sections
     : card('Getting started', html`<p>Your pipeline, tasks and key dates will appear here.</p>`);
   const header = pageHeader('Today', `Welcome, ${actor.name}`, newRelationship(actor));
-  return layout('Today', html`${header} ${undoNotice(db, actor, today, doneTaskId)} ${body}`);
+  return layout(
+    'Today',
+    html`${header} ${undoNotice(db, actor, today, doneTaskId)}
+      <div class="today-queue">${body}</div>`,
+  );
 }
 
 function newRelationship(actor: Actor): SafeHtml[] | undefined {

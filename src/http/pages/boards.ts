@@ -14,7 +14,7 @@ import type { StageInfo } from './deal-data.ts';
 import { activePipelines, boardFilters, closedSummary, openBoardDeals } from './board-data.ts';
 import type { BoardDeal, BoardFilters, BoardPipeline } from './board-data.ts';
 import { forecastOptions } from './deal-forms.ts';
-import { pageHeader, pill } from './layout-widgets.ts';
+import { foldFilters, pageHeader, pill } from './layout-widgets.ts';
 import { daysUntil, longDate } from './record-layout.ts';
 import { filterActions, postForm, selectField, userOptions, vocabOptions } from './widgets.ts';
 import type { Option } from './widgets.ts';
@@ -226,7 +226,8 @@ export function boardPage(
   const lost = closedSummary(db, pipeline.id, 'lost', since, filters, actor.id, sight);
   return layout(
     `${pipeline.name} board`,
-    html`${pageHeader('Boards')} ${tabs(pipelines, pipeline)} ${filterForm(db, filters)}
+    html`${pageHeader('Boards')} ${tabs(pipelines, pipeline)}
+      ${foldFilters(filterForm(db, filters))}
       <div class="board-scroll">
         <div class="board">
           ${columns} ${closedColumn(pipeline, 'won', won, filters.owner)}

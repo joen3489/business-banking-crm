@@ -49,14 +49,8 @@ type NewCardOptions = {
   photoToken?: string;
 };
 
-/** The photo field goes last in the form, so every text field is read before the photo streams in. */
+/** The photo button leads the form; the CSRF field still comes first, so the photo is checked. */
 function photoField(options: NewCardOptions): SafeHtml {
-  const keeps = options.filesOn
-    ? "The photo is saved to the contact's OneDrive folder when you save the card."
-    : 'The photo is not kept because OneDrive files are off.';
-  const reads = options.ocrOn
-    ? 'If the card text above is empty, the photo is read for it.'
-    : 'The photo is not read for text; paste the text above.';
   const waiting = options.photoToken
     ? html`<input type="hidden" name="photoToken" value="${options.photoToken}" />
         <p class="muted">A photo is waiting. Choose another to replace it.</p>`
@@ -66,26 +60,41 @@ function photoField(options: NewCardOptions): SafeHtml {
       >${icon('camera')}<span>Take a photo of the card</span>
       <input type="file" name="photo" accept="image/*" capture="environment" />
     </label>
-    <p class="muted">${keeps} ${reads}</p>
     ${waiting}
   </div>`;
 }
 
-function sampleLink(options: NewCardOptions): SafeHtml | '' {
-  if (!options.demo) {
-    return '';
-  }
-  return html`<p><a href="/cards/new?sample=1">Try a sample card</a></p>`;
+/** What happens to the photo, at the end of the form. */
+function photoNotes(options: NewCardOptions): SafeHtml {
+  const keeps = options.filesOn
+    ? "The photo is saved to the contact's OneDrive folder when you save the card."
+    : 'The photo is not kept because OneDrive files are off.';
+  const reads = options.ocrOn
+    ? 'If the card text is empty, the photo is read for it.'
+    : 'The photo is not read for text; paste the text instead.';
+  return html`<p class="muted">${keeps} ${reads}</p>`;
 }
 
-/** The first step: paste or type the card's text; the next page shows what was read. */
+function sampleLink(options: NewCardOptions): SafeHtml {
+  if (!options.demo) {
+    return html``;
+  }
+  return html`<p class="sample-link"><a href="/cards/new?sample=1">Try a sample card</a></p>`;
+}
+
+/** The first step: take a photo or paste the card's text; the next page shows what was read. */
 export function newCardPage(db: DatabaseSync, options: NewCardOptions): SafeHtml {
   const fields = [
-    textAreaField('Card text', 'cardText', options.sample ? SAMPLE_CARD : '', 4000, 10),
-    html`<p class="muted">
-      On an iPhone, point the camera at the card, tap Live Text, Copy, then paste here. On Android,
-      use Google Lens. A QR code works too: paste what it shows.
-    </p>`,
+    photoField(options),
+    textAreaField(
+      "Or paste the card's text",
+      'cardText',
+      options.sample ? SAMPLE_CARD : '',
+      4000,
+      10,
+    ),
+    html`<p class="muted">iPhone: Live Text, then paste. QR codes work too.</p>`,
+    sampleLink(options),
     selectField(
       'Company (optional)',
       'companyId',
@@ -94,7 +103,7 @@ export function newCardPage(db: DatabaseSync, options: NewCardOptions): SafeHtml
       'Not sure',
     ),
     eventFields(db, options.today),
-    photoField(options),
+    photoNotes(options),
   ];
   const form = postForm(CARD_READ_ACTION, 'Read card', fields, undefined, {
     variant: 'primary',
@@ -104,7 +113,7 @@ export function newCardPage(db: DatabaseSync, options: NewCardOptions): SafeHtml
     'Scan a business card',
     html`${breadcrumb('Contacts', '/contacts', 'Scan a business card')}
     ${pageHeader('Scan a business card', 'Turn a card into a contact and a follow-up.')}
-    ${card('Card', html`${sampleLink(options)}${form}`)}`,
+    ${card('Card', form)}`,
   );
 }
 

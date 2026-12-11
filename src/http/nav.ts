@@ -145,7 +145,7 @@ function isManager(session: CurrentSession): boolean {
 
 export const BRAND = html`<div class="brand">
   <span class="mark" aria-hidden="true">${icon('bank')}</span>
-  Business CRM
+  <span class="brand-name">Business CRM</span>
 </div>`;
 
 type Tab = { href: string; label: string; icon: string; badge?: keyof NavCounts };
@@ -236,7 +236,7 @@ export function staffBar(
         type="search"
         name="q"
         value="${searchText}"
-        placeholder="Search companies, contacts, deals, loans"
+        placeholder="Search"
         aria-label="Search"
         list="search-recents"
       />

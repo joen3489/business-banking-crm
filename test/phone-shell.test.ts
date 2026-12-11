@@ -6,6 +6,8 @@ import { createApp } from '../src/http/app.ts';
 import { html, layout } from '../src/http/html.ts';
 import { table } from '../src/http/pages/widgets.ts';
 import { sidebar } from '../src/http/nav.ts';
+import { listCard } from '../src/http/pages/layout-widgets.ts';
+import { applyTheme } from '../src/http/theme.ts';
 import { freshDatabase } from './helpers.ts';
 
 type Reply = { status: number; headers: http.IncomingHttpHeaders; body: Buffer };
@@ -112,4 +114,25 @@ test('table cells carry their escaped column heading for the phone card layout',
   assert.match(out, /<td data-label="Deal">Acme/);
   assert.match(out, /<td data-label="Amount &quot;x&quot;">\$5/);
   assert.match(out, /<td><\/td>/);
+});
+
+test('a chosen theme keeps one theme-color tag; System keeps both', () => {
+  const page = layout('Page', html`<p>Hello</p>`).value;
+  assert.equal(applyTheme(page, 'system'), page);
+  const dark = applyTheme(page, 'dark');
+  assert.equal(dark.match(/name="theme-color"/g)?.length, 1);
+  assert.match(dark, /name="theme-color" content="#141a16" \/>/);
+  const light = applyTheme(page, 'light');
+  assert.equal(light.match(/name="theme-color"/g)?.length, 1);
+  assert.match(light, /name="theme-color" content="#fbfcfa" \/>/);
+  assert.doesNotMatch(light, /prefers-color-scheme/);
+});
+
+test('a list card folds its filters behind a Filters summary, and a list without filters has none', () => {
+  const folded = listCard(html`<table></table>`, html`<form class="filters"></form>`).value;
+  assert.match(
+    folded,
+    /<details class="filter-fold">\s*<summary>Filters<\/summary>\s*<form class="filters">/,
+  );
+  assert.doesNotMatch(listCard(html`<table></table>`).value, /filter-fold/);
 });

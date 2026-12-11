@@ -1,4 +1,5 @@
 import { csvLinksHidden } from '../export-policy.ts';
+import { currentPagePath } from '../form-state.ts';
 import { SafeHtml, html } from '../html.ts';
 
 export type Tone = 'neutral' | 'warn' | 'good' | 'bad' | 'info';
@@ -102,7 +103,33 @@ export function csvButton(href: string): SafeHtml {
   return html`<a class="button small" href="${href}">Download CSV</a>`;
 }
 
+/** Query parameters that pick a view, not a filter: they survive Clear and do not count as set. */
+const VIEW_PARAMS = ['tab', 'page', 'add', 'remember'];
+
+/** How many filters the current address sets. */
+export function activeFilterCount(): number {
+  const page = new URL(currentPagePath() ?? '/', 'http://local');
+  return [...page.searchParams].filter(
+    ([name, value]) => value !== '' && !VIEW_PARAMS.includes(name),
+  ).length;
+}
+
+/**
+ * A filter form folded behind a one-line "Filters · 2 on" control on phones; on wider screens the
+ * summary is hidden and the form shows as it always did (see phone.css).
+ */
+export function foldFilters(form: SafeHtml): SafeHtml {
+  const count = activeFilterCount();
+  const label = count > 0 ? `Filters · ${count} on` : 'Filters';
+  return html`<details class="filter-fold">
+    <summary>${label}</summary>
+    ${form}
+  </details>`;
+}
+
 /** A list page's card: an optional filter row above the table, both inside one panel. */
 export function listCard(table: SafeHtml, filters?: SafeHtml): SafeHtml {
-  return html`<section class="card list-card">${filters ?? ''}${table}</section>`;
+  return html`<section class="card list-card">
+    ${filters ? foldFilters(filters) : ''}${table}
+  </section>`;
 }

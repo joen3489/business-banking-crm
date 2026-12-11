@@ -13,7 +13,7 @@ import { enrollmentTable } from './sequence-enrollments.ts';
 import { enrollmentsOfSequence, visibleSequences } from './sequence-data.ts';
 import { previewCard } from './sequence-preview.ts';
 import { addDetails, breadcrumb } from './record-layout.ts';
-import { checkboxField, postForm, selectField, textField } from './widgets.ts';
+import { checkboxField, postForm, selectField, table, textField } from './widgets.ts';
 import type { Option } from './widgets.ts';
 
 export type SequenceScope = 'shared' | 'personal';
@@ -80,18 +80,7 @@ export function sequencesPage(
       ? 'Shared with every banker, who enroll their own contacts and send from their own mailbox. Admins and managers manage them.'
       : 'Only you see these. Shared sequences are listed under Settings, Sequences.';
   const rows = visibleSequences(db, actor, scope).map((row) => summaryCard(db, row));
-  const body = html`<table>
-    <thead>
-      <tr>
-        <th scope="col">Sequence</th>
-        <th scope="col">Steps</th>
-        <th scope="col">Status</th>
-      </tr>
-    </thead>
-    <tbody>
-      ${rows}
-    </tbody>
-  </table>`;
+  const body = table(['Sequence', 'Steps', 'Status'], rows, 'No sequences yet.');
   const base = sequenceBase(scope);
   const add = writable
     ? card('Add a sequence', postForm(base, 'Add sequence', settingsFields(null)))
@@ -169,20 +158,7 @@ function stepsCard(db: DatabaseSync, actor: Actor, editing: Editing): SafeHtml {
   const options = stepOptions(db, editing.row, actor);
   const steps = stepsWithTemplates(db, editing.row.id);
   const rows = steps.map((step) => stepRow(step, editing, options));
-  const table = html`<table>
-    <thead>
-      <tr>
-        <th scope="col">#</th>
-        <th scope="col">Template</th>
-        <th scope="col">When</th>
-        <th scope="col">Stops on reply</th>
-        <th scope="col"></th>
-      </tr>
-    </thead>
-    <tbody>
-      ${rows}
-    </tbody>
-  </table>`;
+  const stepTable = table(['#', 'Template', 'When', 'Stops on reply', ''], rows, 'No steps yet.');
   const add = editing.canEdit
     ? addDetails({
         id: 'add-step',
@@ -195,7 +171,7 @@ function stepsCard(db: DatabaseSync, actor: Actor, editing: Editing): SafeHtml {
         ),
       })
     : '';
-  return card('Steps', html`${rows.length > 0 ? table : html`<p>No steps yet.</p>`}${add}`);
+  return card('Steps', html`${stepTable}${add}`);
 }
 
 const OPEN = "status IN ('active', 'paused')";

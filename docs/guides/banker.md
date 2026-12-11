@@ -300,8 +300,8 @@ Every activity from every record is listed at `/activities`, newest first, with 
 **Steps.**
 
 1. Click **Scan a card** on Today (or **New**, then **Business card**; on a company page, **Add a card for this company**).
-2. Copy the card's text: on an iPhone point the camera at the card and tap Live Text, on Android use Google Lens, and if the card has a QR code scan it and paste what it shows. Paste it into **Card text**.
-   Or take a photo: the **Take a photo of the card** button opens your phone's camera. The photo is saved in the contact's OneDrive folder when you save the card. If your credit union has turned on text reading, leave **Card text** empty and the text on the photo is filled in for you; if not, or if it fails, the page says so and you paste the text.
+2. Copy the card's text: on an iPhone point the camera at the card and tap Live Text, on Android use Google Lens, and if the card has a QR code scan it and paste what it shows. Paste it into **Or paste the card's text**.
+   Or take a photo, the first thing on the page: the **Take a photo of the card** button opens your phone's camera. The photo is saved in the contact's OneDrive folder when you save the card. If your credit union has turned on text reading, leave the paste box empty and the text on the photo is filled in for you; if not, or if it fails, the page says so and you paste the text.
 3. Pick the **Event** where you met (recent events come first), or type a new event name and date. Click **Read card**.
 4. Check the page that follows: name, title, company, emails, phones and the note, which holds any text the reader could not place. If the person may already be in the CRM, the likely contacts are listed. Choose **Add to this contact** to add what is missing to them, or leave **Create a new contact**. If you change an email to one already in the CRM, the page comes back with that contact listed; choose **Add to this contact** or **Create a new contact** on purpose.
 5. Leave **Add a follow-up task** ticked (due in two business days, or change the date) and click **Save card**. You land on the contact with "Card saved".
@@ -338,6 +338,8 @@ Every activity from every record is listed at `/activities`, newest first, with 
 Open the CRM in Safari and sign in as usual. On a phone the bottom bar holds Today, Deals, Contacts, Scan card and More; More opens the whole menu, and Close menu returns you to the page.
 
 - **Add it to your Home Screen.** In Safari tap Share, then Add to Home Screen. The CRM then opens full screen like an app.
-- **Scan a card.** On Scan card, tap Take a photo of the card, or use Live Text on the card, copy, and paste the text in the box.
+- **Scan a card.** On Scan card, tap the big Take a photo of the card button, or use Live Text on the card, copy, and paste the text in the box below it.
+- **Filters.** On a list, tap the Filters line to open the filters in place; it says how many are on, for example Filters · 2 on. The list stays first on the screen when they are closed.
+- **The top bar** is one row: search, New and your account. More in the bottom bar opens the menu.
 - **Call or email.** A phone number on a contact or company calls when you tap it, and an email address opens Mail.
 - **Lists** show one card per record, with the name first and each detail labelled. The board scrolls sideways one stage at a time.
