@@ -109,7 +109,9 @@ export function steady(reply: Reply): Reply {
     text
       .replace(UUID, 'ID')
       .replace(TOKEN, 'TOKEN')
-      .replace(/suggest-(\w+)-\d+/g, 'suggest-$1');
+      .replace(/suggest-(\w+)-\d+/g, 'suggest-$1')
+      // Log forms prefill the current minute; a crawl that spans a minute must not count that.
+      .replace(/(name="occurredAt"[^>]*?value=")\d{4}-\d\d-\d\dT\d\d:\d\d"/g, '$1NOW"');
   return {
     status: reply.status,
     text: blank(reply.text),

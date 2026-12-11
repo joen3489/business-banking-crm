@@ -123,7 +123,7 @@ const DEALS: BuilderObject = {
     field(
       'days_in_stage',
       'Days in stage',
-      'CAST(julianday({today}) - julianday(substr(d.stage_entered_at, 1, 10)) AS INTEGER)',
+      'max(0, CAST(julianday({today}) - julianday(substr(d.stage_entered_at, 1, 10)) AS INTEGER))',
       'number',
     ),
     field('last_activity', 'Last activity', LAST_ACTIVITY, 'date'),

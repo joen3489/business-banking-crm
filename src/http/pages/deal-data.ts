@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { visibleSql } from '../../auth/scope.ts';
+import { configuredDateOf } from '../../dates.ts';
 import type { Sight } from '../../auth/sight.ts';
 import { ownerFilter } from './filters.ts';
 import { formatCents } from '../../money.ts';
@@ -59,9 +60,14 @@ export type DealFilters = {
   attention: boolean;
 };
 
-/** Whole days from `from` to `to`, both ISO dates or timestamps. */
+/**
+ * Whole days from `from` to `to`, never below zero. A timestamp counts on its local calendar date
+ * (CRM_TIME_ZONE), like `today`; a UTC date would put an evening change on tomorrow and show -1.
+ */
 export function daysBetween(from: string, to: string): number {
-  return Math.round((Date.parse(to.slice(0, 10)) - Date.parse(from.slice(0, 10))) / 86_400_000);
+  const start = Date.parse(configuredDateOf(from));
+  const end = Date.parse(configuredDateOf(to));
+  return Math.max(0, Math.round((end - start) / 86_400_000));
 }
 
 /** The amount a deal is expected to bring, weighted by its stage probability. */
