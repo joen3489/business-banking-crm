@@ -29,7 +29,8 @@ export const enrichmentRoutes: Route[] = [
       const chosen = form.getAll('provider');
       const providers = PROVIDER_IDS.filter((id: ProviderId) => chosen.includes(id));
       const id = context.params.id ?? '';
-      await lookupCompany(context.db, runtime, context.actor, id, providers);
+      const key = form.get('idempotencyKey') ?? undefined;
+      await lookupCompany(context.db, runtime, context.actor, id, providers, key || undefined);
       return redirect(`${companyPath(id)}${PROFILE}`);
     },
   },

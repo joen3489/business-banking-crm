@@ -6,6 +6,8 @@ import { configuredDateOf } from '../dates.ts';
 import { currentEnrichment } from '../enrichment/config.ts';
 import { PROFILE_FIELDS } from '../enrichment/fields.ts';
 import { companyQuery, monthOf, unitsUsed } from '../enrichment/query.ts';
+import { deleteExpired } from '../enrichment/retention.ts';
+import { outboundRefusal } from '../enrichment/screen.ts';
 import { PROVIDER_IDS, PROVIDER_LABELS } from '../enrichment/types.ts';
 import type { CompanyQuery, ProviderId } from '../enrichment/types.ts';
 import { AppError } from '../errors.ts';
@@ -61,12 +63,39 @@ function assertMayLookUp(db: DatabaseSync, provider: ProviderId, month: string, 
     throw new AppError(409, `${label}'s rate limit was reached; try again later.`);
   }
   const cap = slot.info.monthlyCap;
-  if (cap > 0 && usedUnits(db, provider, month) + 1 > cap) {
+  if (cap > 0 && usedUnits(db, provider, month) + slot.client.unitsPerLookup > cap) {
     throw new AppError(409, `${label}'s monthly limit of ${cap} would be passed. Try next month.`);
   }
 }
 
 type Started = { id: string; provider: ProviderId; pending: boolean };
+
+const STALE_MINUTES = 10;
+
+/** Refuses a second lookup of a company at a provider while one started in the last minutes still runs. */
+function assertNotRunning(db: DatabaseSync, companyId: string, provider: ProviderId, now: string) {
+  const since = new Date(Date.parse(now) - STALE_MINUTES * 60_000).toISOString();
+  const running = db
+    .prepare(
+      `SELECT 1 FROM enrichment_lookups
+       WHERE company_id = ? AND provider = ? AND outcome = 'pending' AND started_at > ?`,
+    )
+    .get(companyId, provider, since);
+  if (running) {
+    throw new AppError(409, 'A lookup for this company is already running');
+  }
+}
+
+/** What a lookup would send, or why it sends nothing: the outbound screen first, then what the provider needs. */
+function planOf(db: DatabaseSync, companyId: string, provider: ProviderId, query: CompanyQuery) {
+  const client = currentEnrichment()?.providers[provider].client;
+  const refusal = outboundRefusal(db, companyId, query);
+  const sent = refusal ? {} : (client?.sent(query) ?? {});
+  const needs = client?.requires ?? 'more detail';
+  const lacking = `Not looked up: ${PROVIDER_LABELS[provider]} needs ${needs} on the company.`;
+  const message = refusal ?? (Object.keys(sent).length > 0 ? '' : lacking);
+  return { sent: sent as Record<string, string>, message };
+}
 
 /** Writes the log row of one provider's lookup: pending with its sent fields, or skipped with the reason. */
 function logLookup(
@@ -76,12 +105,8 @@ function logLookup(
   query: CompanyQuery,
 ): Started {
   const client = currentEnrichment()?.providers[provider].client;
-  const sent = client?.sent(query) ?? {};
+  const { sent, message } = planOf(db, start.companyId, provider, query);
   const pending = Object.keys(sent).length > 0;
-  const needs = client?.requires ?? 'more detail';
-  const message = pending
-    ? ''
-    : `Not looked up: ${PROVIDER_LABELS[provider]} needs ${needs} on the company.`;
   const id = randomUUID();
   db.prepare(
     `INSERT INTO enrichment_lookups
@@ -97,7 +122,7 @@ function logLookup(
     JSON.stringify(sent),
     pending ? 'pending' : 'skipped',
     message,
-    pending ? 1 : 0,
+    pending ? (client?.unitsPerLookup ?? 1) : 0,
   );
   return { id, provider, pending };
 }
@@ -119,7 +144,10 @@ export const enrichmentLookupCompany = defineCommand({
     const query = companyQuery(db, input.companyId);
     const month = monthOf(configuredDateOf(now));
     const providers = [...new Set(input.providers)];
-    providers.forEach((provider) => assertMayLookUp(db, provider, month, now));
+    providers.forEach((provider) => {
+      assertNotRunning(db, input.companyId, provider, now);
+      assertMayLookUp(db, provider, month, now);
+    });
     const start = { companyId: input.companyId, actorId: actor.id, now };
     const lookups = providers.map((provider) => logLookup(db, start, provider, query));
     const first = lookups[0]?.id ?? '';
@@ -286,18 +314,19 @@ export const enrichmentApplyLookup = defineCommand({
   },
 });
 
-/** Ends lookups left pending by a restart, so their reserved units are freed. */
+/** Ends lookups left pending by a restart or for longer than the given minutes, so their reserved units are freed. */
 export const enrichmentAbandonLookups = defineCommand({
-  schema: z.strictObject({}),
+  schema: z.strictObject({ olderThanMinutes: z.number().int().min(0).max(1440).default(0) }),
   roles: ADMIN_ONLY,
   internal: true,
-  handler: ({ db, now }) => {
+  handler: ({ db, input, now }) => {
+    const before = new Date(Date.parse(now) - input.olderThanMinutes * 60_000).toISOString();
     const done = db
       .prepare(
         `UPDATE enrichment_lookups SET outcome = 'error', finished_at = ?, units_reserved = 0,
-           message = 'Stopped when the CRM restarted' WHERE outcome = 'pending'`,
+           message = 'Stopped when the CRM restarted' WHERE outcome = 'pending' AND started_at <= ?`,
       )
-      .run(now);
+      .run(now, before);
     return {
       recordType: 'enrichment_lookup',
       recordId: 'restart',
@@ -308,7 +337,32 @@ export const enrichmentAbandonLookups = defineCommand({
   },
 });
 
+/** The retention sweep: deletes expired provider data and records the counts in the audit entry. */
+export const enrichmentSweep = defineCommand({
+  schema: z.strictObject({
+    retainDays: z.strictObject({
+      apollo: z.number().int().min(1).max(36_500),
+      relpro: z.number().int().min(1).max(36_500),
+      viq: z.number().int().min(1).max(36_500),
+    }),
+    asOf: z.iso.datetime().optional(),
+  }),
+  roles: ADMIN_ONLY,
+  internal: true,
+  handler: ({ db, input, now }) => {
+    const removed = deleteExpired(db, input.retainDays, new Date(input.asOf ?? now));
+    return {
+      recordType: 'enrichment_lookup',
+      recordId: 'sweep',
+      before: null,
+      after: removed,
+      result: { id: 'sweep', version: 1, ...removed },
+    };
+  },
+});
+
 export const enrichmentCommands: CommandRegistry = {
+  'enrichment.sweep': enrichmentSweep,
   ...enrichmentAcceptCommands,
   'enrichment.lookupCompany': enrichmentLookupCompany,
   'enrichment.applyLookup': enrichmentApplyLookup,

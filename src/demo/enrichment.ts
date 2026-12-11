@@ -118,6 +118,7 @@ function fakeProvider(
 ): EnrichmentProvider {
   return {
     id,
+    unitsPerLookup: 1,
     requires,
     sent,
     lookupCompany: (query) => {

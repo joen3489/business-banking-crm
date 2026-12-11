@@ -44,9 +44,16 @@ async function readChunks(response: Response, limit: number): Promise<Uint8Array
 
 class TooLarge extends Error {}
 
+function sizeText(bytes: number): string {
+  const megabytes = bytes / (1024 * 1024);
+  return megabytes >= 1
+    ? `${Number(megabytes.toFixed(1))} MB`
+    : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
 async function readCapped(response: Response, limit: number, who: string): Promise<string> {
   const tooLarge = new EnrichmentError(
-    `${who} answered with more than 5 MB, which the CRM refuses.`,
+    `${who} answered with more than ${sizeText(limit)}, which the CRM refuses.`,
   );
   if (Number(response.headers.get('content-length') ?? 0) > limit) {
     throw tooLarge;
@@ -105,8 +112,11 @@ async function send(
   }
 }
 
+/** Seconds from `retry-after`, given as a number of seconds or as an HTTP date; at most a day. */
 function retryAfterOf(response: Response): number | null {
-  const wait = Number(response.headers.get('retry-after'));
+  const raw = response.headers.get('retry-after')?.trim() ?? '';
+  const date = /^\d+(\.\d+)?$/.test(raw) ? NaN : Date.parse(raw);
+  const wait = Number.isNaN(date) ? Number(raw) : (date - Date.now()) / 1000;
   return Number.isFinite(wait) && wait > 0 ? Math.min(Math.round(wait), 86_400) : null;
 }
 

@@ -101,7 +101,7 @@ test('without a domain only the name is sent, and the result must be in the same
   for (const other of [{ city: 'Toledo' }, { state: 'IN' }, { city: null }, { state: null }]) {
     const { result } = await lookup(undefined, { ...noDomain, ...other });
     assert.equal(result.match, false, JSON.stringify(other));
-    assert.equal(result.units, 0);
+    assert.equal(result.units, 1, 'Apollo charged for the company it returned');
   }
   assert.equal(sameCityAndState(noDomain, { city: 'dayton', state: 'Ohio' }), true);
 });
@@ -177,7 +177,7 @@ test('a slow or oversized answer is a fixed sentence', async () => {
     response.end(JSON.stringify({ organization: { name: 'x'.repeat(5000) } }));
     return true;
   };
-  assert.match((await failure(large, { maxBytes: 1000 })).message, /more than 5 MB/);
+  assert.match((await failure(large, { maxBytes: 1000 })).message, /more than 1 KB/);
   const notJson: Behavior = (_request, response) => {
     response.end('<html>SECRET-BODY-TEXT</html>');
     return true;

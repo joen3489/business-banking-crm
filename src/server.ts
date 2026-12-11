@@ -71,7 +71,10 @@ const server = createApp(db, mode, {
   enrichment,
 });
 const stopOptimize = scheduleOptimize(db);
-const stopPrune = startDailyPrune(db, [() => sweepEnrichment(db, retentionOf(enrichment))]);
+const stopPrune = startDailyPrune(db, [
+  () => abandonStaleLookups(db, 10),
+  () => sweepEnrichment(db, retentionOf(enrichment)),
+]);
 sweepPhotos();
 const photoSweep = setInterval(() => sweepPhotos(), 10 * 60 * 1000);
 photoSweep.unref();

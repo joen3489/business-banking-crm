@@ -28,7 +28,7 @@ type OwnedRow = Row & { owner_id: string | null; archived_at: string | null };
 /** The hint a refused duplicate carries; the create forms look for it to show "Create anyway". */
 export const CREATE_ANYWAY = 'Tick "Create anyway" to add it as a separate record.';
 
-const companyFields = {
+export const companyFields = {
   legalName: z
     .string()
     .trim()

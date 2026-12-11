@@ -26,11 +26,15 @@ export type LookupResult = {
   units: number;
   /** The provider's own error code, when it gave a plain one. */
   code: string | null;
+  /** A plain sentence for the log instead of "No match found.", when the provider has one. */
+  note?: string;
 };
 
 /** A company lookup. People and industry lookups are added to this interface by later slices. */
 export type EnrichmentProvider = {
   id: ProviderId;
+  /** Units a lookup is reserved at before it is made; the monthly cap is checked with this amount. */
+  unitsPerLookup: number;
   /** What the lookup needs, in words, for a company that lacks it ("a website domain or a name"). */
   requires: string;
   /** Exactly the fields a lookup of this company sends; empty when it has too little to look up. */

@@ -1,11 +1,11 @@
 import { z } from 'zod';
-import { PROFILE_FIELDS, domainOf, stateCode } from '../enrichment/fields.ts';
+import { acceptedColumns } from '../enrichment/accept.ts';
 import type { ProviderId } from '../enrichment/types.ts';
 import { AppError } from '../errors.ts';
 import { defineCommand } from './gateway.ts';
 import type { AuditEntry, CommandRegistry } from './gateway.ts';
 import { WRITERS, idField, reload, requireRow, updateRow, versionOf } from './shared.ts';
-import type { Row, Value } from './shared.ts';
+import type { Row } from './shared.ts';
 
 type FactRow = Row & {
   company_id: string;
@@ -16,39 +16,6 @@ type FactRow = Row & {
   value_int: number | null;
   source_record_id: string;
 };
-
-function firstNaics(fact: FactRow): string {
-  const code = String(fact.value_text).split(',')[0]?.trim() ?? '';
-  if (!/^\d{2,10}$/.test(code)) {
-    throw new AppError(400, 'That value is not a NAICS code the company can hold.');
-  }
-  return code;
-}
-
-/** The value to copy: the first NAICS code of a list, a state as its two-letter code, else as given. */
-function suggestedValue(fact: FactRow, max: number | undefined): Value {
-  const raw = fact.value_text ?? fact.value_cents ?? fact.value_int ?? null;
-  if (fact.field === 'naics_codes') {
-    return firstNaics(fact);
-  }
-  if (typeof raw === 'string' && max !== undefined && raw.length > max) {
-    throw new AppError(400, 'That value is too long for the company field.');
-  }
-  return fact.field === 'state' && typeof raw === 'string' ? stateCode(raw).toUpperCase() : raw;
-}
-
-/** The company columns a provider value is copied into, or the plain reason it cannot be. */
-function columnsFor(fact: FactRow): Record<string, Value> {
-  const field = PROFILE_FIELDS[fact.field];
-  if (!field?.column) {
-    throw new AppError(400, 'That value cannot be copied into the company record.');
-  }
-  const columns: Record<string, Value> = { [field.column]: suggestedValue(fact, field.max) };
-  if (fact.field === 'website_url') {
-    columns.website_domain = domainOf(fact.value_text);
-  }
-  return columns;
-}
 
 /**
  * Copies one provider value into the company record, on the version the banker saw. The audit
@@ -73,7 +40,8 @@ const companyAcceptProfileFact = defineCommand({
     if (fact.version !== input.factVersion) {
       throw new AppError(409, 'That suggestion changed since the page was shown. Review it again.');
     }
-    updateRow(db, 'companies', input.id, now, columnsFor(fact));
+    const value = fact.value_text ?? fact.value_cents ?? fact.value_int;
+    updateRow(db, 'companies', input.id, now, acceptedColumns(fact.field, value ?? ''));
     const entry: AuditEntry = {
       recordType: 'company_profile_fact',
       recordId: fact.id,

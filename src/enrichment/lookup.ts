@@ -45,7 +45,8 @@ async function attempt(
     const result = await client.lookupCompany(query);
     const { kept, dropped } = screenFacts(result.facts);
     if (!result.match || kept.length === 0) {
-      return { ...empty, outcome: 'no_match', message: 'No match found.', units: result.units };
+      const message = result.note ?? 'No match found.';
+      return { ...empty, outcome: 'no_match', message, units: result.units };
     }
     const note = dropped
       ? ` ${dropped} not kept because it looked like an account or Social Security number.`
@@ -70,17 +71,49 @@ async function attempt(
         retryAfterSeconds: error.retryAfterSeconds,
       };
     }
-    // The log gets the error's text only; a response body never reaches an error message.
-    console.error(
-      'Enrichment lookup failed:',
-      error instanceof Error ? error.message.slice(0, 200) : '',
-    );
+    // The log gets the error's name only: its text could quote a request or a response.
+    console.error('Enrichment lookup failed:', error instanceof Error ? error.name : 'unknown');
     return { ...empty, outcome: 'error', message: INTERNAL };
   }
 }
 
-function send(db: DatabaseSync, actor: Actor, command: string, input: unknown): unknown {
-  return runCommand(db, actor, { command, idempotencyKey: randomUUID(), input });
+function send(
+  db: DatabaseSync,
+  actor: Actor,
+  command: string,
+  input: unknown,
+  idempotencyKey: string = randomUUID(),
+): unknown {
+  return runCommand(db, actor, { command, idempotencyKey, input });
+}
+
+/** Lookups this process is making now, so a replayed form submission cannot make the call twice. */
+const inFlight = new Set<string>();
+
+function isStillPending(db: DatabaseSync, lookupId: string): boolean {
+  const row = db.prepare('SELECT outcome FROM enrichment_lookups WHERE id = ?').get(lookupId) as
+    { outcome: string } | undefined;
+  return row?.outcome === 'pending' && !inFlight.has(lookupId);
+}
+
+/** Writes a lookup's result; if the write itself fails, the lookup ends as an error with the units charged. */
+function record(db: DatabaseSync, lookupId: string, applied: Applied): Applied {
+  try {
+    send(db, ENRICHMENT_ACTOR, 'enrichment.applyLookup', { lookupId, ...applied });
+    return applied;
+  } catch (error) {
+    console.error('Enrichment write failed:', error instanceof Error ? error.name : 'unknown');
+    const failed: Applied = {
+      ...applied,
+      outcome: 'error',
+      message: INTERNAL,
+      code: null,
+      retryAfterSeconds: null,
+      facts: [],
+    };
+    send(db, ENRICHMENT_ACTOR, 'enrichment.applyLookup', { lookupId, ...failed });
+    return failed;
+  }
 }
 
 /**
@@ -94,22 +127,31 @@ export async function lookupCompany(
   actor: Actor,
   companyId: string,
   providers: ProviderId[],
+  idempotencyKey?: string,
 ): Promise<LookupSummary[]> {
-  const started = send(db, actor, 'enrichment.lookupCompany', { companyId, providers }) as Started;
+  const input = { companyId, providers };
+  const started = send(db, actor, 'enrichment.lookupCompany', input, idempotencyKey) as Started;
   const summaries: LookupSummary[] = [];
   for (const lookup of started.lookups.filter((item) => item.pending)) {
-    const applied = await attempt(runtime, lookup.provider, started.query);
-    send(db, ENRICHMENT_ACTOR, 'enrichment.applyLookup', { lookupId: lookup.id, ...applied });
-    summaries.push({
-      provider: lookup.provider,
-      outcome: applied.outcome,
-      message: applied.message,
-    });
+    if (!isStillPending(db, lookup.id)) {
+      continue;
+    }
+    inFlight.add(lookup.id);
+    try {
+      const applied = record(db, lookup.id, await attempt(runtime, lookup.provider, started.query));
+      summaries.push({
+        provider: lookup.provider,
+        outcome: applied.outcome,
+        message: applied.message,
+      });
+    } finally {
+      inFlight.delete(lookup.id);
+    }
   }
   return summaries;
 }
 
-/** Ends lookups a restart left pending. Called once at startup. */
-export function abandonStaleLookups(db: DatabaseSync): void {
-  send(db, ENRICHMENT_ACTOR, 'enrichment.abandonLookups', {});
+/** Ends lookups still pending after the given minutes: all of them at startup, the old ones daily. */
+export function abandonStaleLookups(db: DatabaseSync, olderThanMinutes = 0): void {
+  send(db, ENRICHMENT_ACTOR, 'enrichment.abandonLookups', { olderThanMinutes });
 }

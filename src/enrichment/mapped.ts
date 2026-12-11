@@ -1,4 +1,4 @@
-import { PROFILE_FIELDS } from './fields.ts';
+import { PROFILE_FIELDS, withinRange } from './fields.ts';
 import { getJson } from './http.ts';
 import type { HttpLimits } from './http.ts';
 import { EnrichmentError } from './types.ts';
@@ -54,21 +54,23 @@ function numeric(value: unknown): number | null {
   return typeof number === 'number' && Number.isFinite(number) && number >= 0 ? number : null;
 }
 
+function numberFact(field: string, kind: string | undefined, number: number): FactValue[] {
+  if (kind === 'int') {
+    return Number.isInteger(number) && withinRange(field, number) ? [{ field, int: number }] : [];
+  }
+  const cents = Math.round(number * 100);
+  return kind === 'cents' && withinRange(field, cents) ? [{ field, cents }] : [];
+}
+
 function factOf(field: string, value: unknown): FactValue[] {
   const kind = PROFILE_FIELDS[field]?.kind;
-  const number = numeric(value);
   if (kind === 'text') {
     return typeof value === 'string' && value.trim()
       ? [{ field, text: value.trim().slice(0, 1000) }]
       : [];
   }
-  if (number === null) {
-    return [];
-  }
-  if (kind === 'int') {
-    return Number.isInteger(number) ? [{ field, int: number }] : [];
-  }
-  return kind === 'cents' ? [{ field, cents: Math.round(number * 100) }] : [];
+  const number = numeric(value);
+  return number === null ? [] : numberFact(field, kind, number);
 }
 
 function sentBy(map: VendorMap, query: CompanyQuery): Record<string, string> {
@@ -100,6 +102,7 @@ export function createMappedProvider(
 ): EnrichmentProvider {
   return {
     id,
+    unitsPerLookup: map.unitsPerLookup ?? 1,
     requires,
     sent: (query) => sentBy(map, query),
     async lookupCompany(query) {

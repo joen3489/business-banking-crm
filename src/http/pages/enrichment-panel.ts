@@ -1,10 +1,12 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { configuredDateOf, configuredToday } from '../../dates.ts';
+import { DOES_NOT_FIT, wouldBeRefused } from '../../enrichment/accept.ts';
 import { currentEnrichment } from '../../enrichment/config.ts';
 import type { ProviderRuntime } from '../../enrichment/config.ts';
 import { FIELD_ORDER, PROFILE_FIELDS, domainOf, stateCode } from '../../enrichment/fields.ts';
 import { companyQuery, monthOf, unitsUsed } from '../../enrichment/query.ts';
+import { outboundRefusal } from '../../enrichment/screen.ts';
 import { PROVIDER_IDS, PROVIDER_LABELS } from '../../enrichment/types.ts';
 import type { ProviderId } from '../../enrichment/types.ts';
 import { formatCents } from '../../money.ts';
@@ -28,6 +30,10 @@ type Fact = {
 };
 type Company = Record<string, string | number | null> & { id: string; version: number };
 type LastLookup = { provider: ProviderId; outcome: string; message: string; started_at: string };
+
+function rawValue(fact: Fact): string | number {
+  return fact.value_text ?? fact.value_cents ?? fact.value_int ?? '';
+}
 
 function shown(fact: Fact): string {
   if (fact.value_cents !== null) {
@@ -66,24 +72,43 @@ function crmText(fact: Fact, crm: string | number | null): string {
   return fact.value_cents !== null ? formatCents(Number(crm)) : String(crm);
 }
 
+function crmNote(fact: Fact, crm: string | number | null, same: boolean): string {
+  return same ? 'Matches' : crmText(fact, crm) || 'Not set';
+}
+
+function acceptForm(company: Company, fact: Fact): SafeHtml {
+  return postForm(
+    `${companyPath(company.id)}/profile-facts/${encodeURIComponent(fact.id)}/accept`,
+    'Accept',
+    [html`<input type="hidden" name="factVersion" value="${fact.version}" />`],
+    company.version,
+    { small: true },
+  );
+}
+
+/** Accept where the value differs and would fit; the reason where it would not. */
+function acceptCell(
+  company: Company,
+  fact: Fact,
+  mayAccept: boolean,
+  same: boolean,
+): SafeHtml | '' {
+  if (same || !mayAccept) {
+    return '';
+  }
+  return wouldBeRefused(fact.field, rawValue(fact))
+    ? html`<span class="muted">${DOES_NOT_FIT}</span>`
+    : acceptForm(company, fact);
+}
+
 function factRow(company: Company, fact: Fact, mayAccept: boolean): SafeHtml {
-  const label = PROFILE_FIELDS[fact.field]?.label ?? fact.field;
-  const column = PROFILE_FIELDS[fact.field]?.column;
+  const field = PROFILE_FIELDS[fact.field];
   const crm = crmValue(company, fact);
   const same = matches(fact, crm);
-  const accept =
-    mayAccept && column && !same
-      ? postForm(
-          `${companyPath(company.id)}/profile-facts/${encodeURIComponent(fact.id)}/accept`,
-          'Accept',
-          [html`<input type="hidden" name="factVersion" value="${fact.version}" />`],
-          company.version,
-          { small: true },
-        )
-      : '';
-  const note = column ? (same ? 'Matches' : crmText(fact, crm) || 'Not set') : '';
+  const accept = field?.column ? acceptCell(company, fact, mayAccept, same) : '';
+  const note = field?.column ? crmNote(fact, crm, same) : '';
   return html`<tr>
-    <td>${label}</td>
+    <td>${field?.label ?? fact.field}</td>
     <td>${shown(fact)}</td>
     <td>${note}</td>
     <td>${accept}</td>
@@ -110,7 +135,12 @@ function providerSection(company: Company, facts: Fact[], mayAccept: boolean): S
 }
 
 function sentLine(slot: ProviderRuntime, db: DatabaseSync, companyId: string): string {
-  const sent = slot.client?.sent(companyQuery(db, companyId)) ?? {};
+  const query = companyQuery(db, companyId);
+  const refusal = outboundRefusal(db, companyId, query);
+  if (refusal) {
+    return `${PROVIDER_LABELS[slot.info.id]} is sent nothing: ${refusal}.`;
+  }
+  const sent = slot.client?.sent(query) ?? {};
   const fields = Object.entries(sent).map(([name, value]) => `${name} "${value}"`);
   return `${PROVIDER_LABELS[slot.info.id]} is sent: ${fields.join(', ') || 'nothing (the company lacks what it needs)'}.`;
 }

@@ -29,14 +29,60 @@ export const PROFILE_FIELDS: Record<string, ProfileField> = {
 /** The order the panel lists fields in. */
 export const FIELD_ORDER = Object.keys(PROFILE_FIELDS);
 
-/** The bare domain of a web address: no scheme, "www.", port or path; null when it is not a domain. */
+const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
+const DIGITS = /\d/g;
+const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
+
+/** A host of two or more labels with an alphabetic top level, whose name is not mostly digits. */
+function isCompanyHost(host: string): boolean {
+  const labels = host.split('.');
+  const topLevel = labels.at(-1) ?? '';
+  if (labels.length < 2 || !/^[a-z]{2,24}$/.test(topLevel) || IPV4.test(host)) {
+    return false;
+  }
+  if (!labels.every((label) => /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(label))) {
+    return false;
+  }
+  const name = labels.slice(0, -1).join('').replaceAll('-', '');
+  return (name.match(DIGITS)?.length ?? 0) * 2 <= name.length;
+}
+
+/**
+ * The bare domain of a web address: the host only, without "www.", port, path, query or a trailing
+ * dot. Null when it is not a company domain: it carries a username or password, is an IP address, has
+ * no alphabetic top level of 2 to 24 letters, or is mostly digits.
+ */
 export function domainOf(address: string | null | undefined): string | null {
-  const text = (address ?? '').trim().toLowerCase();
-  const host = text
-    .replace(/^[a-z]+:\/\//, '')
+  const text = (address ?? '').trim();
+  if (!text || [...text].some((char) => char < ' ' || char === '\u007f')) {
+    return null;
+  }
+  let url: URL;
+  try {
+    url = new URL(SCHEME.test(text) ? text : `https://${text}`);
+  } catch {
+    return null;
+  }
+  if (url.username || url.password || !/^https?:$/.test(url.protocol)) {
+    return null;
+  }
+  const host = url.hostname
+    .toLowerCase()
     .replace(/^www\./, '')
-    .split(/[/?#:]/)[0];
-  return host && /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host) ? host : null;
+    .replace(/\.$/, '');
+  return isCompanyHost(host) ? host : null;
+}
+
+/** The range a number from a provider must lie in, in the stored unit; outside it the value is dropped. */
+export const NUMBER_RANGES: Record<string, readonly [min: number, max: number]> = {
+  estimated_num_employees: [0, 10_000_000],
+  founded_year: [1600, 2200],
+  annual_revenue: [0, 10 ** 15],
+};
+
+export function withinRange(field: string, value: number): boolean {
+  const range = NUMBER_RANGES[field];
+  return !range || (value >= range[0] && value <= range[1]);
 }
 
 /** US states and the District of Columbia: the two-letter code and the full name. */

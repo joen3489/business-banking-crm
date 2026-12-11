@@ -13,6 +13,8 @@ const ALLOWED: Record<string, string> = {
   'commands/gateway.ts': 'the gateway reads the receipts and the audit table, never work',
   'commands/shared.ts': 'findRow, insertRow and updateRow: the generic, sight-aware accessors',
   'db/migrate.ts': 'applies migrations',
+  'enrichment/screen.ts':
+    'the outbound screen checks the loan numbers of every team on purpose: a system check whose answer is a fixed sentence, never the loan',
   'ops/backup.ts': 'copies whole files',
   'commands/calendar-store.ts':
     'calendar sync: system code keyed by the mailbox owner own connection',

@@ -1,4 +1,4 @@
-import { stateCode } from './fields.ts';
+import { stateCode, withinRange } from './fields.ts';
 import { getJson } from './http.ts';
 import type { HttpLimits } from './http.ts';
 import { EnrichmentError } from './types.ts';
@@ -8,6 +8,7 @@ export const APOLLO_URL = 'https://api.apollo.io';
 const PATH = '/api/v1/organizations/enrich';
 const WHO = 'Apollo';
 const KEYWORD_LIMIT = 10;
+const ELSEWHERE = 'Apollo found a company with that name elsewhere; not kept';
 
 export type ApolloConfig = { apiKey: string; baseUrl: string } & HttpLimits;
 
@@ -44,16 +45,15 @@ function list(field: string, value: unknown, limit = 50): FactValue[] {
 
 function whole(field: string, value: unknown): FactValue[] {
   const number = typeof value === 'string' ? Number(value) : value;
-  return typeof number === 'number' && Number.isInteger(number) && number >= 0
+  return typeof number === 'number' && Number.isInteger(number) && withinRange(field, number)
     ? [{ field, int: number }]
     : [];
 }
 
 function money(field: string, value: unknown): FactValue[] {
   const number = typeof value === 'string' ? Number(value) : value;
-  return typeof number === 'number' && Number.isFinite(number) && number >= 0
-    ? [{ field, cents: Math.round(number * 100) }]
-    : [];
+  const cents = typeof number === 'number' ? Math.round(number * 100) : NaN;
+  return Number.isFinite(cents) && withinRange(field, cents) ? [{ field, cents }] : [];
 }
 
 /** The allow-list: only these fields of Apollo's `organization` are kept; the rest is dropped. */
@@ -119,6 +119,7 @@ export function createApolloProvider(
 ): EnrichmentProvider {
   return {
     id: 'apollo',
+    unitsPerLookup: 1,
     requires: 'a company name',
     sent: (query) => (query.name ? apolloParams(query) : {}),
     async lookupCompany(query) {
@@ -132,10 +133,16 @@ export function createApolloProvider(
         throw failure(reply.status, reply.json, reply.retryAfter);
       }
       const org = reply.json.organization;
-      const found = org !== null && typeof org === 'object' ? (org as Json) : null;
-      const trusted = found && (query.domain !== null || sameCityAndState(query, found));
-      const facts = trusted ? organizationFacts(found) : [];
-      return { match: facts.length > 0, facts, units: facts.length > 0 ? 1 : 0, code: null };
+      if (org === null || typeof org !== 'object') {
+        return { match: false, facts: [], units: 0, code: null };
+      }
+      const found = org as Json;
+      // Apollo charges for any company it returns, so the unit is counted even when it is not kept.
+      if (query.domain === null && !sameCityAndState(query, found)) {
+        return { match: false, facts: [], units: 1, code: null, note: ELSEWHERE };
+      }
+      const facts = organizationFacts(found);
+      return { match: facts.length > 0, facts, units: 1, code: null };
     },
   };
 }

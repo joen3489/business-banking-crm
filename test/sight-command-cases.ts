@@ -232,6 +232,7 @@ export const UNSCOPED_COMMANDS: Record<string, string> = {
   'enrichment.lookupCompany': `${enrichment}; managers and admins, the server only`,
   'enrichment.applyLookup': `enrichment lookup ${runner}; the server only, never the JSON API`,
   'enrichment.abandonLookups': `enrichment lookup ${runner}; the server only, never the JSON API`,
+  'enrichment.sweep': `enrichment retention ${runner}; the server only, never the JSON API`,
   'company.acceptProfileFact': enrichment,
   'tableau.prune': `tableau housekeeping ${runner}; the server only, never the JSON API`,
   'accessSettings.update': setting,
