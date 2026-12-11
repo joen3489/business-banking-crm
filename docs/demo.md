@@ -59,7 +59,7 @@ Try it in three steps:
 
 ## Hosted demo
 
-A demo can run on a server for people to try, for example on Railway with the same image (`deploy/Dockerfile`): set `CRM_AUTH_MODE=demo`, `CRM_ALLOW_DEMO=1`, `CRM_DEMO_REBUILD=1`, `LITESTREAM_DISABLED=1` and `CRM_DEMO_ACCESS_CODE`. Each start (each deploy or restart) rebuilds the fictional data, so changes visitors make last until then. The sign-in page then asks for the access code beside the sample user. Nothing connects to Microsoft, Tableau or the enrichment services: the built-in fakes answer.
+A demo can run on a server for people to try, for example on Railway with the same image (`deploy/Dockerfile`): set `CRM_AUTH_MODE=demo`, `CRM_ALLOW_DEMO=1`, `CRM_DEMO_REBUILD=1`, `LITESTREAM_DISABLED=1` and `CRM_DEMO_ACCESS_CODE`. Each start (each deploy or restart) rebuilds the fictional data, so changes visitors make last until then. With `CRM_DEMO_REBUILD=1` the fictional Tableau feeds are also synced once at start, so the Book of business, Drift report and meeting prep talking points have figures straight away. The sign-in page then asks for the access code beside the sample user. Nothing connects to Microsoft, Tableau or the enrichment services: the built-in fakes answer.
 
 ## Refused in production
 

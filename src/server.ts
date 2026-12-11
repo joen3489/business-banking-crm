@@ -1,3 +1,4 @@
+import { syncDemoFeeds } from './demo/hosted-sync.ts';
 import { buildDemoDatabase } from './demo/build.ts';
 import { demoRebuildOn, useDemoAccessCode } from './demo/hosted.ts';
 import { isLocalOrigin, loadEntraConfig, resolveAuthMode } from './auth/actor.ts';
@@ -102,6 +103,12 @@ if (demo) {
 const tableau = demo ? demoRuntime(db).tableau : realTableau;
 void tableauStartupLine(tableau ?? null).then(log);
 const stopTableau = tableau ? startTableauSchedule(db, tableau) : () => Promise.resolve();
+if (demo && tableau && demoRebuildOn(process.env)) {
+  // A hosted demo starts with its Tableau feeds synced once, so the figures show without an admin step.
+  void syncDemoFeeds(db, tableau).catch((error: unknown) =>
+    console.error('Demo Tableau sync failed', error instanceof Error ? error.name : 'unknown'),
+  );
+}
 server.listen(port, host, () => {
   console.log(`CRM listening on http://${host}:${port} (auth: ${mode})`);
 });

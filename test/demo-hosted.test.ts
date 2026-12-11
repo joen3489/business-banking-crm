@@ -9,6 +9,8 @@ import { seedDemo } from '../src/demo/seed.ts';
 import { openDatabase } from '../src/db/connection.ts';
 import { migrate } from '../src/db/migrate.ts';
 import { buildDemoDatabase } from '../src/demo/build.ts';
+import { syncDemoFeeds } from '../src/demo/hosted-sync.ts';
+import { demoRuntime } from '../src/demo/runtime.ts';
 import { demoAccessCodeMatches, demoRebuildOn, useDemoAccessCode } from '../src/demo/hosted.ts';
 
 async function startDemo() {
@@ -101,4 +103,16 @@ test('CRM_DEMO_REBUILD=1 asks for a fresh demo database, which replaces the file
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
+});
+
+test('a hosted demo can sync its fictional Tableau feeds once, so the Book of business has figures', async () => {
+  const db = openDatabase(':memory:');
+  migrate(db);
+  seedDemo(db);
+  const runtime = demoRuntime(db).tableau;
+  assert.ok(runtime, 'demo mode has a fake Tableau');
+  const ran = await syncDemoFeeds(db, runtime);
+  assert.ok(ran >= 1);
+  const facts = db.prepare('SELECT count(*) AS n FROM client_facts').get() as { n: number };
+  assert.ok(facts.n > 0);
 });
