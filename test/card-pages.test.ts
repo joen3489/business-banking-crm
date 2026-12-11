@@ -93,7 +93,7 @@ test('a likely existing contact is offered, chosen by default only for the same 
   });
   const text = await byName.text();
   assert.match(text, /Same name at this company/);
-  assert.match(text, /name="contactId" value="" checked/);
+  assert.match(text, /name="contactId" value="new" checked/);
   const none = await (await readCard(harness, priya, 'Zed Nobody\nzed@nowhere.example')).text();
   assert.doesNotMatch(none, /already in the CRM/);
   await close(harness);

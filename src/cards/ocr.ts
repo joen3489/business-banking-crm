@@ -3,9 +3,14 @@ import { execFile } from 'node:child_process';
 const OCR_TIMEOUT_MS = 20_000;
 const OCR_MAX_OUTPUT_BYTES = 256 * 1024;
 const DEFAULT_COMMAND = 'tesseract';
+/** Readers running at once, server-wide; another photo is told reading is busy, not queued. */
+export const MAX_CONCURRENT_READS = 2;
+const OUTPUT_OVERFLOW = 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER';
+let running = 0;
 
 export type OcrResult =
-  { status: 'ok'; text: string } | { status: 'off' | 'missing' | 'timeout' | 'failed' | 'empty' };
+  | { status: 'ok'; text: string }
+  | { status: 'off' | 'missing' | 'timeout' | 'failed' | 'empty' | 'busy' };
 
 type Env = Record<string, string | undefined>;
 
@@ -47,18 +52,29 @@ export async function readCardPhoto(
   if (!ocrEnabled(env)) {
     return { status: 'off' };
   }
-  const { error, out } = await run(
-    ocrCommand(env),
-    [imagePath, 'stdout'],
-    timeoutMs,
-    childEnv(env),
-  );
-  return outcomeOf(error, out);
+  if (running >= MAX_CONCURRENT_READS) {
+    return { status: 'busy' };
+  }
+  running += 1;
+  try {
+    const { error, out } = await run(
+      ocrCommand(env),
+      [imagePath, 'stdout'],
+      timeoutMs,
+      childEnv(env),
+    );
+    return outcomeOf(error, out);
+  } finally {
+    running -= 1;
+  }
 }
 
 function outcomeOf(error: Finished['error'], out: string): OcrResult {
   if (error?.code === 'ENOENT' || error?.code === 'EACCES') {
     return { status: 'missing' };
+  }
+  if (error?.code === OUTPUT_OVERFLOW) {
+    return { status: 'failed' };
   }
   if (error) {
     return { status: error.killed === true ? 'timeout' : 'failed' };
@@ -74,8 +90,13 @@ export function ocrMessage(result: OcrResult): string | null {
     timeout: 'The text reader took too long.',
     failed: 'The text reader could not read this photo.',
     empty: 'The text reader found no text on this photo.',
+    busy: 'Text reading is busy right now. Try again in a moment, or paste the card text below.',
   };
-  return reason[result.status] ? `${reason[result.status]} Paste the card text below.` : null;
+  const found = reason[result.status];
+  if (!found) {
+    return null;
+  }
+  return result.status === 'busy' ? found : `${found} Paste the card text below.`;
 }
 
 /** A line for the startup log: whether reading is on and the program answers `--version`. */

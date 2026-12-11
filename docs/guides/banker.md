@@ -303,14 +303,15 @@ Every activity from every record is listed at `/activities`, newest first, with 
 2. Copy the card's text: on an iPhone point the camera at the card and tap Live Text, on Android use Google Lens, and if the card has a QR code scan it and paste what it shows. Paste it into **Card text**.
    Or take a photo: the **Photo of the card** field opens your phone's camera. The photo is saved in the contact's OneDrive folder when you save the card. If your credit union has turned on text reading, leave **Card text** empty and the text on the photo is filled in for you; if not, or if it fails, the page says so and you paste the text.
 3. Pick the **Event** where you met (recent events come first), or type a new event name and date. Click **Read card**.
-4. Check the page that follows: name, title, company, emails, phones and the note, which holds any text the reader could not place. If the person may already be in the CRM, the likely contacts are listed. Choose **Add to this contact** to add what is missing to them, or leave **Create a new contact**.
+4. Check the page that follows: name, title, company, emails, phones and the note, which holds any text the reader could not place. If the person may already be in the CRM, the likely contacts are listed. Choose **Add to this contact** to add what is missing to them, or leave **Create a new contact**. If you change an email to one already in the CRM, the page comes back with that contact listed; choose **Add to this contact** or **Create a new contact** on purpose.
 5. Leave **Add a follow-up task** ticked (due in two business days, or change the date) and click **Save card**. You land on the contact with "Card saved".
 
 **Tips.**
 
 - Nothing is merged unless you choose it. A different title is noted, never written over.
 - The event page (**Events** under Relationships) lists the people met there that you can see, who met them and whether the follow-up is open, done or missing.
-- A card with an account, routing or Social Security number is refused; remove the number.
+- A card with an account, routing or Social Security number is refused; remove the number. If the number is on a photo, the photo is not kept and you paste the text without it.
+- The reader takes the first 8,192 characters of card text and one photo at a time (up to 15 MB; JPEG, PNG, HEIC or WebP). If text reading says it is busy, paste the text or try again in a moment.
 
 ## Search, lists and Undo
 

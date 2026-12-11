@@ -24,6 +24,10 @@ An import row with such text is a row error and the row is not stored. Loan numb
 
 A file's name is screened by the same rules before the CRM shares or uploads it. A name such as `Acct 4471 statement.pdf` or `Checking 2291 Nov.pdf` (four or more digits near a bank word) is refused with the usual notice, before any OneDrive link or upload is made, so a file is never shared without a timeline note. Names with a year (`2025 tax return.pdf`) or no bank word pass. The rule is not loosened for names: four digits beside "checking" or "account" are indistinguishable from the end of an account number, so such files are renamed first.
 
+## Business card photos
+
+The text a card photo is read into is screened before anything else is done with the photo. If it shows an account, routing or Social Security number (or a date of birth), the photo is deleted from the server, is never uploaded to OneDrive, and the banker is told "The photo was not kept because it shows an account, routing or Social Security number." The text itself is not shown again. See [cards](cards.md).
+
 ## Redacting a field
 
 Text stored before the screen existed, or text that got through, can be removed by an administrator. The command `record.redact { recordType, recordId, field, reason }` (admin only) works in one transaction:

@@ -1,12 +1,25 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { mkdirSync, readdirSync, rmSync, statSync, createWriteStream, renameSync } from 'node:fs';
+import {
+  createWriteStream,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { AppError } from '../errors.ts';
 
 export const PHOTO_TTL_MS = 60 * 60 * 1000;
 export const MAX_PHOTO_BYTES = 15 * 1024 * 1024;
+/** Photos one person may have waiting; storing another deletes the oldest. */
+export const MAX_PENDING_PHOTOS = 5;
 const TOKEN_PATTERN = /^[0-9a-f]{32}$/;
+const USER_FOLDER_PATTERN = /^[0-9a-f]{24}$/;
+/** The store's own file names: a token with a photo extension, or its `.part` while streaming. */
+const STORE_FILE_PATTERN = /^[0-9a-f]{32}\.(?:jpg|png|webp|heic|part)$/;
 const EXTENSIONS = ['jpg', 'png', 'webp', 'heic'] as const;
 
 export type PhotoKind = (typeof EXTENSIONS)[number];
@@ -55,23 +68,59 @@ function userDirectory(userId: string, env?: Record<string, string | undefined>)
   return join(photoDirectory(env), hashed);
 }
 
-/** Deletes every waiting photo older than the limit, in every person's folder. */
+function entriesOf(path: string): string[] {
+  try {
+    return readdirSync(path);
+  } catch {
+    return [];
+  }
+}
+
+function sweepFile(path: string, now: number): void {
+  try {
+    const info = lstatSync(path);
+    if (info.isFile() && now - info.mtimeMs > PHOTO_TTL_MS) {
+      rmSync(path, { force: true });
+    }
+  } catch {
+    // The file went away or cannot be removed; the next sweep tries again.
+  }
+}
+
+/**
+ * Deletes every waiting photo older than the limit, in every person's folder. Only the store's own
+ * folders and file names are touched, and an entry that fails never stops the others.
+ */
 export function sweepPhotos(
   now: number = Date.now(),
   env?: Record<string, string | undefined>,
 ): void {
   const root = photoDirectory(env);
-  try {
-    for (const folder of readdirSync(root)) {
-      for (const file of readdirSync(join(root, folder))) {
-        const path = join(root, folder, file);
-        if (now - statSync(path).mtimeMs > PHOTO_TTL_MS) {
-          rmSync(path, { force: true });
-        }
-      }
+  for (const folder of entriesOf(root).filter((name) => USER_FOLDER_PATTERN.test(name))) {
+    for (const file of entriesOf(join(root, folder)).filter((name) =>
+      STORE_FILE_PATTERN.test(name),
+    )) {
+      sweepFile(join(root, folder, file), now);
     }
-  } catch {
-    // No folder yet, or a file went away between the listing and the check.
+  }
+}
+
+/** Deletes this person's oldest waiting photos beyond the limit, never the one just stored. */
+function trimPending(folder: string, keep: string): void {
+  const others = entriesOf(folder)
+    .filter((name) => STORE_FILE_PATTERN.test(name) && !name.endsWith('.part'))
+    .map((name) => join(folder, name))
+    .filter((path) => path !== keep)
+    .flatMap((path) => {
+      try {
+        return [{ path, at: statSync(path).mtimeMs }];
+      } catch {
+        return [];
+      }
+    })
+    .sort((first, second) => first.at - second.at);
+  for (const old of others.slice(0, Math.max(0, others.length - (MAX_PENDING_PHOTOS - 1)))) {
+    rmSync(old.path, { force: true });
   }
 }
 
@@ -105,6 +154,7 @@ export async function storePhoto(
   }
   const path = join(folder, `${token}.${written.kind}`);
   renameSync(partial, path);
+  trimPending(folder, path);
   return { token, kind: written.kind, path };
 }
 

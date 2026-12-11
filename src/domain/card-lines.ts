@@ -9,13 +9,18 @@ export type LineDetails = {
   rest: string;
 };
 
-const EMAIL = /[^\s@<>()|,;]+@[^\s@<>()|,;]+\.[A-Za-z]{2,}/g;
+/** A line longer than this is not read for details; it goes to the unused text whole. */
+export const MAX_LINE_CHARS = 200;
+
+// Every quantifier is bounded and no two neighbours can match the same characters, so a pattern
+// never backtracks more than a few hundred steps on a line of at most MAX_LINE_CHARS.
+const EMAIL = /[^\s@<>()|,;]{1,64}@[^\s@<>()|,;]{1,190}\.[A-Za-z]{2,24}/g;
 const WEBSITE =
-  /(?:https?:\/\/|www\.)[^\s,;|]+|(?<![@\w.-])[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.(?:com|net|org|biz|us|co|io|bank|coop|edu|gov|info|cu)(?:\/[^\s,;|]*)?(?![\w@-])/gi;
+  /(?:https?:\/\/|www\.)[^\s,;|]{1,190}|(?<![@\w.-])[a-z0-9][a-z0-9-]{0,62}(?:\.[a-z0-9-]{1,63}){0,8}\.(?:com|net|org|biz|us|co|io|bank|coop|edu|gov|info|cu)(?:\/[^\s,;|]{0,190})?(?![\w@-])/gi;
 const PHONE =
   /(?<!\d)(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}(?!\d)(?:\s*(?:x|ext\.?|extension)\s*\d{1,6})?/gi;
-const LEADING_LABEL = /(?<![A-Za-z])([A-Za-z]{1,9})\.?\s*[:.-]*\s*$/;
-const TRAILING_LABEL = /^\s*[([]\s*([A-Za-z]{1,9})\s*[)\]]/;
+const LEADING_LABEL = /(?<![A-Za-z])([A-Za-z]{1,9})[\s.:-]{0,40}$/;
+const TRAILING_LABEL = /^\s{0,20}[([]\s{0,20}([A-Za-z]{1,9})\s{0,20}[)\]]/;
 const LABEL_WORDS =
   /\b(?:e|em|email|e-mail|mail|web|website|url|www|visit|us|at|t|tel|telephone|phone|ph|m|mobile|cell|o|office|f|fax|direct|d|p|w|work)\b/gi;
 
@@ -43,7 +48,11 @@ const PHONE_LABELS: Record<string, PhoneKind> = {
 };
 
 function trimEnd(value: string): string {
-  return value.replace(/[.,;:]+$/, '');
+  let end = value.length;
+  while (end > 0 && '.,;:'.includes(value.charAt(end - 1))) {
+    end -= 1;
+  }
+  return value.slice(0, end);
 }
 
 function takeAll(line: string, pattern: RegExp): { found: string[]; rest: string } {
@@ -131,6 +140,6 @@ export function cleanLine(line: string): string {
   return line
     .replace(/\s+/g, ' ')
     .replace(/^[^\p{L}\p{N}(+#@]+/u, '')
-    .replace(/[^\p{L}\p{N})#.]+$/u, '')
+    .replace(/(?<=^|[\p{L}\p{N})#.])[^\p{L}\p{N})#.]+$/u, '')
     .trim();
 }

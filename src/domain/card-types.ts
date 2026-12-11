@@ -73,10 +73,28 @@ function domainsOf(card: ParsedCard): string[] {
   return domains.filter((domain) => domain !== '' && !FREE_MAIL.has(domain));
 }
 
+/** Known companies by their comparison key, built once per parse; the first of equal keys wins. */
+export type CompanyIndex = ReadonlyMap<string, KnownCompany>;
+
+export function companyIndex(known: readonly KnownCompany[]): CompanyIndex {
+  const index = new Map<string, KnownCompany>();
+  for (const entry of known) {
+    const key = companyKey(entry.name);
+    if (key !== '' && !index.has(key)) {
+      index.set(key, entry);
+    }
+  }
+  return index;
+}
+
 /** Finds the card's company among the known ones: by its printed name first, then by domain. */
-export function matchCompany(card: ParsedCard, known: readonly KnownCompany[]): ParsedCard {
+export function matchCompany(
+  card: ParsedCard,
+  known: readonly KnownCompany[],
+  index: CompanyIndex = companyIndex(known),
+): ParsedCard {
   const key = companyKey(card.company);
-  const byName = key ? known.find((entry) => companyKey(entry.name) === key) : undefined;
+  const byName = key ? index.get(key) : undefined;
   const domains = domainsOf(card);
   const byDomain = known.find((entry) => entry.domains.some((domain) => domains.includes(domain)));
   const found = byName ?? byDomain;

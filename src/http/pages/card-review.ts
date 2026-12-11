@@ -14,6 +14,8 @@ import { FieldHtml, checkboxField, companyOptions, dateField } from './widgets.t
 import { postForm, selectField, textAreaField, textField } from './widgets.ts';
 
 export const MAX_SLOTS = 6;
+/** The value of the "Create a new contact" choice; an absent choice never creates a duplicate. */
+export const NEW_CONTACT = 'new';
 
 /** What the review form starts with: the parsed card, plus the choices made on the first page. */
 export type Start = {
@@ -94,14 +96,15 @@ function matchesField(matches: Match[], initial: string): SafeHtml[] {
     return [];
   }
   const draw = (posted?: URLSearchParams) => {
+    // A posted form without the choice (a match that appeared after the page was drawn) has none.
     const chosen = posted ? (posted.get('contactId') ?? '') : initial;
+    const fresh = chosen === NEW_CONTACT ? 'checked' : '';
     return html`<fieldset class="relationship-part">
       <legend>Is this someone already in the CRM?</legend>
       <p class="muted">Nothing is merged unless you choose it.</p>
       ${matches.map((match) => matchLabel(match, chosen === match.id))}
       <label class="choice"
-        ><input type="radio" name="contactId" value="" ${chosen === '' ? 'checked' : ''} /> Create a
-        new contact</label
+        ><input type="radio" name="contactId" value="new" ${fresh} /> Create a new contact</label
       >
     </fieldset>`;
   };
@@ -163,6 +166,12 @@ function photoNotice(values: URLSearchParams): SafeHtml {
   return html``;
 }
 
+/** A line when the card text was longer than the reader takes. */
+function readNotice(values: URLSearchParams): SafeHtml {
+  const notice = values.get('readNotice') ?? '';
+  return notice === '' ? html`` : html`<p class="notice" role="status">${notice}</p>`;
+}
+
 /** The review page: every field read from the card, editable, with the follow-up on by default. */
 export function reviewPage(db: DatabaseSync, today: string, values: URLSearchParams): SafeHtml {
   const get = (name: string) => values.get(name) ?? '';
@@ -179,7 +188,8 @@ export function reviewPage(db: DatabaseSync, today: string, values: URLSearchPar
     textField('Task', 'followUpTitle', get('followUpTitle'), { max: 200 }),
   ]);
   const fields = [
-    ...matchesField(matches, emailMatchId(matches)),
+    readNotice(values),
+    ...matchesField(matches, emailMatchId(matches) || NEW_CONTACT),
     person,
     companyFields(db, values),
     eventFields(db, today, get('eventId')),

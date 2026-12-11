@@ -3,10 +3,13 @@
  * its QR code) into contact fields. No guessing beyond fixed rules: the same text always gives the
  * same fields, and every line it did not use is returned, so nothing disappears.
  */
-import { companyKey, emptyCard, matchCompany } from './card-types.ts';
-import type { CardAddress, KnownCompany, ParsedCard } from './card-types.ts';
-import { cleanLine, isLabelOnly, splitLines, takeDetails } from './card-lines.ts';
+import { companyIndex, companyKey, emptyCard, matchCompany } from './card-types.ts';
+import type { CardAddress, CompanyIndex, KnownCompany, ParsedCard } from './card-types.ts';
+import { MAX_LINE_CHARS, cleanLine, isLabelOnly, splitLines, takeDetails } from './card-lines.ts';
 import { looksLikeVCard, parseVCard } from './card-vcard.ts';
+
+/** The most card text one parse reads; the rest is cut off and the page says so. */
+export const MAX_CARD_CHARS = 8192;
 
 export type { CardAddress, CardPhone, KnownCompany, ParsedCard } from './card-types.ts';
 
@@ -130,7 +133,7 @@ function nameWithCredentials(line: string): { words: string[]; creds: string[] }
 
 type Work = {
   card: ParsedCard;
-  known: readonly KnownCompany[];
+  companies: CompanyIndex;
   addressLines: string[];
   credentials: string[];
   candidates: string[];
@@ -142,8 +145,7 @@ function setName(card: ParsedCard, words: string[]): void {
 }
 
 function isKnownCompanyName(work: Work, line: string): boolean {
-  const key = companyKey(line);
-  return key !== '' && work.known.some((entry) => companyKey(entry.name) === key);
+  return work.companies.has(companyKey(line));
 }
 
 /** Puts one cleaned line where it belongs: address, company, name with credentials, title, or later. */
@@ -192,16 +194,20 @@ function takeNameFromCandidates(work: Work): void {
   }
 }
 
-function parsePlain(text: string, known: readonly KnownCompany[]): ParsedCard {
+function parsePlain(text: string, companies: CompanyIndex): ParsedCard {
   const work: Work = {
     card: emptyCard(),
-    known,
+    companies,
     addressLines: [],
     credentials: [],
     candidates: [],
   };
   for (const raw of splitLines(text)) {
-    takeLine(work, raw);
+    if (raw.length > MAX_LINE_CHARS) {
+      work.card.unused.push(raw);
+    } else {
+      takeLine(work, raw);
+    }
   }
   takeNameFromCandidates(work);
   const { card } = work;
@@ -212,7 +218,9 @@ function parsePlain(text: string, known: readonly KnownCompany[]): ParsedCard {
 
 /** Reads card text; a vCard (what a card's QR code gives) is read field by field, anything else line by line. */
 export function parseCard(text: string, known: readonly KnownCompany[] = []): ParsedCard {
-  const card = looksLikeVCard(text) ? parseVCard(text) : parsePlain(text, known);
+  const read = text.slice(0, MAX_CARD_CHARS);
+  const companies = companyIndex(known);
+  const card = looksLikeVCard(read) ? parseVCard(read) : parsePlain(read, companies);
   card.note = [card.note, ...card.unused].filter(Boolean).join('\n');
-  return matchCompany(card, known);
+  return matchCompany(card, known, companies);
 }

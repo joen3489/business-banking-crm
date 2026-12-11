@@ -10,8 +10,10 @@ import { viewerFolder } from './files-data.ts';
 import { parentPath, plainly, requireClient } from './files-support.ts';
 import type { RouteContext } from './router.ts';
 
-/** `kept`, or `failed:` and the reason in words. The card itself is already saved either way. */
-export type PhotoOutcome = 'kept' | `failed:${string}`;
+/** Why a photo was not kept; each code has one fixed sentence on the contact page. */
+export type PhotoFailure = 'name' | 'not-connected' | 'refused';
+/** `kept`, or `failed:` and a reason code. The card itself is already saved either way. */
+export type PhotoOutcome = 'kept' | `failed:${PhotoFailure}`;
 
 function contactName(context: RouteContext, contactId: string): string {
   const row = context.db
@@ -53,11 +55,11 @@ async function contactFolder(
 
 async function sendPhoto(
   context: RouteContext,
+  client: FilesClient,
   photo: StoredPhoto,
   contactId: string,
   fileName: string,
 ) {
-  const client = await requireClient(context);
   const folder = await contactFolder(context, client, contactId, contactName(context, contactId));
   const size = statSync(photo.path).size;
   await plainly(() => uploadFile(client, folder, fileName, size, createReadStream(photo.path)));
@@ -78,7 +80,17 @@ export async function keepCardPhoto(
   );
   try {
     screenFileActivity({ object: 'contact', recordId: contactId, action: 'uploaded', fileName });
-    await sendPhoto(context, photo, contactId, fileName);
+  } catch (error) {
+    return failure(error, 'name');
+  }
+  let client: FilesClient;
+  try {
+    client = await requireClient(context);
+  } catch (error) {
+    return failure(error, 'not-connected');
+  }
+  try {
+    await sendPhoto(context, client, photo, contactId, fileName);
     runCommand(context.db, context.actor, {
       command: 'fileActivity.log',
       idempotencyKey: crypto.randomUUID(),
@@ -86,9 +98,14 @@ export async function keepCardPhoto(
     });
     return 'kept';
   } catch (error) {
-    if (error instanceof AppError || error instanceof FilesError) {
-      return `failed:${error.message}`;
-    }
-    throw error;
+    return failure(error, 'refused');
   }
+}
+
+/** A refusal becomes its code; anything else is a bug and still surfaces. */
+function failure(error: unknown, code: PhotoFailure): PhotoOutcome {
+  if (error instanceof AppError || error instanceof FilesError) {
+    return `failed:${code}`;
+  }
+  throw error;
 }

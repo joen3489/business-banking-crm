@@ -108,6 +108,13 @@ export function newCardPage(db: DatabaseSync, options: NewCardOptions): SafeHtml
   );
 }
 
+/** What the contact page says for each reason code; any other value in the address says nothing. */
+const PHOTO_FAILURES: Record<string, string> = {
+  'failed:name': ' The photo was not kept because its file name looked like an account number.',
+  'failed:not-connected': ' The photo was not kept because Outlook is not connected.',
+  'failed:refused': ' The photo was not kept because OneDrive refused it.',
+};
+
 /** The line a contact page shows after a card was saved: "Card saved. Follow-up due Dec 15, 2026." */
 export function cardSavedNotice(url: URL): SafeHtml | undefined {
   const saved = url.searchParams.get('cardSaved');
@@ -117,8 +124,6 @@ export function cardSavedNotice(url: URL): SafeHtml | undefined {
   const due = /^\d{4}-\d{2}-\d{2}$/.test(saved) ? ` Follow-up due ${longDate(saved)}.` : '';
   const photo = url.searchParams.get('cardPhoto') ?? '';
   const kept = photo === 'kept' ? " The photo is in the contact's OneDrive folder." : '';
-  const failed = photo.startsWith('failed:')
-    ? ` The photo was not kept: ${photo.slice('failed:'.length)}`
-    : '';
+  const failed = PHOTO_FAILURES[photo] ?? '';
   return html`<p class="notice" role="status">Card saved.${due}${kept}${failed}</p>`;
 }
