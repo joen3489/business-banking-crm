@@ -28,9 +28,9 @@ export const ENRICHMENT_ACTOR: Actor = {
 const providerSchema = z.enum(PROVIDER_IDS);
 const WHOLE = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 
-type LookupRow = Row & {
+export type LookupRow = Row & {
   provider: ProviderId;
-  company_id: string;
+  company_id: string | null;
   outcome: string;
   started_by: string;
 };
@@ -46,7 +46,12 @@ function usedUnits(db: DatabaseSync, provider: ProviderId, month: string): numbe
 }
 
 /** Refuses a lookup that is not switched on, is paused by a rate limit, or would pass the monthly cap. */
-function assertMayLookUp(db: DatabaseSync, provider: ProviderId, month: string, now: string): void {
+export function assertMayLookUp(
+  db: DatabaseSync,
+  provider: ProviderId,
+  month: string,
+  now: string,
+): void {
   const label = PROVIDER_LABELS[provider];
   const slot = currentEnrichment()?.providers[provider];
   if (!slot?.info.enabled || !slot.client) {
@@ -249,9 +254,10 @@ function writeFacts(
   ).run(lookup.company_id, lookup.provider, ...facts.map((fact) => fact.field));
 }
 
-function startBatch(db: DatabaseSync, lookup: LookupRow, now: string): string {
+export function startBatch(db: DatabaseSync, lookup: LookupRow, now: string): string {
   const id = randomUUID();
-  const label = `${PROVIDER_LABELS[lookup.provider]} company lookup`;
+  const kind = lookup.company_id ? 'company' : 'industry';
+  const label = `${PROVIDER_LABELS[lookup.provider]} ${kind} lookup`;
   db.prepare(
     `INSERT INTO import_batches (id, label, source_dir_name, started_at, finished_at, status, actor_id)
      VALUES (?, ?, 'enrichment', ?, ?, 'committed', ?)`,
@@ -266,6 +272,32 @@ function countUnits(db: DatabaseSync, provider: ProviderId, units: number, now: 
        ON CONFLICT (provider, month) DO UPDATE SET units = units + excluded.units`,
     ).run(provider, monthOf(configuredDateOf(now)), units);
   }
+}
+
+export type Finish = {
+  outcome: string;
+  message: string;
+  code: string | null;
+  retryAfterSeconds: number | null;
+  units: number;
+};
+
+/** Ends a pending lookup with its outcome, counts its units and, for a rate limit, notes the pause. */
+export function finishLookup(
+  db: DatabaseSync,
+  lookup: LookupRow,
+  input: Finish,
+  batchId: string | null,
+  now: string,
+): void {
+  const retry = input.retryAfterSeconds
+    ? new Date(Date.parse(now) + input.retryAfterSeconds * 1000).toISOString()
+    : null;
+  db.prepare(
+    `UPDATE enrichment_lookups SET outcome = ?, finished_at = ?, message = ?, error_code = ?,
+       units = ?, units_reserved = 0, retry_after_at = ?, batch_id = ? WHERE id = ?`,
+  ).run(input.outcome, now, input.message, input.code, input.units, retry, batchId, lookup.id);
+  countUnits(db, lookup.provider, input.units, now);
 }
 
 /**
@@ -286,7 +318,7 @@ export const enrichmentApplyLookup = defineCommand({
   internal: true,
   handler: ({ db, input, now }) => {
     const lookup = requireRow<LookupRow>(db, 'enrichment_lookups', input.lookupId, 'Lookup');
-    if (lookup.outcome !== 'pending') {
+    if (lookup.outcome !== 'pending' || lookup.company_id === null) {
       throw new AppError(409, 'That lookup has finished');
     }
     input.facts.forEach(assertKnownFact);
@@ -296,14 +328,7 @@ export const enrichmentApplyLookup = defineCommand({
       const source = storeSource(db, lookup, input.facts, batchId, now);
       writeFacts(db, lookup, input.facts, source, now);
     }
-    const retry = input.retryAfterSeconds
-      ? new Date(Date.parse(now) + input.retryAfterSeconds * 1000).toISOString()
-      : null;
-    db.prepare(
-      `UPDATE enrichment_lookups SET outcome = ?, finished_at = ?, message = ?, error_code = ?,
-         units = ?, units_reserved = 0, retry_after_at = ?, batch_id = ? WHERE id = ?`,
-    ).run(input.outcome, now, input.message, input.code, input.units, retry, batchId, lookup.id);
-    countUnits(db, lookup.provider, input.units, now);
+    finishLookup(db, lookup, input, batchId, now);
     return {
       recordType: 'enrichment_lookup',
       recordId: lookup.id,

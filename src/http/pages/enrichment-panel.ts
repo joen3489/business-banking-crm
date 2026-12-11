@@ -154,6 +154,25 @@ function unitsLeft(db: DatabaseSync, slot: ProviderRuntime): string {
   return `${left} of ${monthlyCap} left this month`;
 }
 
+/** Vertical IQ's industry content is per NAICS code, so it is refreshed apart from the company lookup. */
+function industryForm(slots: ProviderRuntime[], company: Company): SafeHtml | '' {
+  if (!slots.some((slot) => slot.info.id === 'viq') || !company.naics_code) {
+    return '';
+  }
+  return html`<h3>Industry</h3>
+    <p class="muted">
+      Sends only the NAICS code ${company.naics_code}. The content is on the
+      <a href="${companyPath(company.id, '/prep#industry')}">meeting prep sheet</a>.
+    </p>
+    ${postForm(
+      `${companyPath(company.id)}/refresh-industry`,
+      'Refresh industry',
+      [html`<input type="hidden" name="to" value="company" />`],
+      undefined,
+      { variant: 'secondary' },
+    )}`;
+}
+
 function lookupForm(db: DatabaseSync, company: Company): SafeHtml {
   const runtime = currentEnrichment();
   const slots = PROVIDER_IDS.map((id) => runtime?.providers[id]).filter(
@@ -178,7 +197,8 @@ function lookupForm(db: DatabaseSync, company: Company): SafeHtml {
     <p class="muted">
       Only the name, website domain, city, state and NAICS code can be sent. Nothing about the
       member, accounts, deals or notes leaves the credit union.
-    </p>`;
+    </p>
+    ${industryForm(slots, company)}`;
 }
 
 function lastLookups(db: DatabaseSync, companyId: string): LastLookup[] {

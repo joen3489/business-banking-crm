@@ -30,7 +30,21 @@ export type LookupResult = {
   note?: string;
 };
 
-/** A company lookup. People and industry lookups are added to this interface by later slices. */
+export const OUTLOOKS = ['growing', 'stable', 'declining'] as const;
+export type Outlook = (typeof OUTLOOKS)[number];
+
+/** What an industry lookup brings back: the outlook, the vendor's own talking points (as written), a profile. */
+export type IndustryResult = {
+  match: boolean;
+  outlook: Outlook | null;
+  title: string;
+  ref: string;
+  points: string[];
+  units: number;
+  code: string | null;
+};
+
+/** A company lookup, and for Vertical IQ an industry lookup. People lookups are added by a later slice. */
 export type EnrichmentProvider = {
   id: ProviderId;
   /** Units a lookup is reserved at before it is made; the monthly cap is checked with this amount. */
@@ -40,6 +54,9 @@ export type EnrichmentProvider = {
   /** Exactly the fields a lookup of this company sends; empty when it has too little to look up. */
   sent: (query: CompanyQuery) => Record<string, string>;
   lookupCompany: (query: CompanyQuery) => Promise<LookupResult>;
+  /** Industry lookups (Vertical IQ only): exactly what leaves the credit union, which is the NAICS code. */
+  industrySent?: (naics: string) => Record<string, string>;
+  industry?: (naics: string) => Promise<IndustryResult>;
 };
 
 export type ErrorKind = 'failed' | 'rate_limited';

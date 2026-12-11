@@ -29,7 +29,7 @@ An address matches a contact only when it equals the email of exactly one non-ar
 
 ## Pages
 
-- Today: "Upcoming meetings" above "Deals needing attention", the signed-in banker's own meetings in the next seven days, soonest first: time, subject, contact and deal links and a Prep link to the deal (or the contact when there is none). Drawn once the banker's calendar has been read. It reads only the banker's own connection's rows.
+- Today: "Upcoming meetings" above "Deals needing attention", the signed-in banker's own meetings in the next seven days, soonest first: time, subject, contact and deal links and a Prep link to the meeting's prep sheet (`/companies/:id/prep?meeting=<activity id>`, see `docs/insights.md`) when the meeting has a company, else to the deal (or the contact when there is none). Drawn once the banker's calendar has been read. It reads only the banker's own connection's rows.
 - Contact, company and deal timelines show future, uncancelled meetings under an "Upcoming" heading above "Past activity".
 - `/me/outlook` shows a Calendar card (status, last error, what is and is not stored) when calendar is on, and the calendar skip counts with the other counts.
 

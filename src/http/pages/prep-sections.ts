@@ -1,0 +1,196 @@
+import { configuredDateOf } from '../../dates.ts';
+import { currentEnrichment } from '../../enrichment/config.ts';
+import { sourceLine } from '../../insights/format.ts';
+import { html } from '../html.ts';
+import type { SafeHtml } from '../html.ts';
+import { companyPath, contactPath, dealPath, taskPath } from '../paths.ts';
+import { card, pill } from './layout-widgets.ts';
+import type { Tone } from './layout-widgets.ts';
+import type { Prep, PrepActivity, PrepDeal } from './prep-data.ts';
+import { emptyRow, longDate, money, summaryList } from './record-layout.ts';
+import { whenText } from './timeline.ts';
+import { postForm, table } from './widgets.ts';
+
+/** The header: the meeting when there is one, the official relationship manager and member since. */
+export function headerSection(prep: Prep): SafeHtml {
+  const { company, meeting } = prep;
+  const items = [
+    ...(meeting
+      ? [
+          { label: 'Meeting', value: meeting.subject, strong: true },
+          {
+            label: 'When',
+            value: `${whenText(meeting.startAt)}${meeting.minutes ? `, ${meeting.minutes} minutes` : ''}`,
+          },
+          {
+            label: 'From our side',
+            value: meeting.crmSide.map((p) => p.name).join(', ') || 'None',
+          },
+          {
+            label: 'Contacts',
+            value: html`${meeting.contacts.map((p) => html`<a href="${contactPath(p.id)}">${p.name}</a> `)}`,
+          },
+        ]
+      : []),
+    {
+      label: 'Company',
+      value: html`<a href="${companyPath(company.id)}">${company.legal_name}</a>`,
+      strong: true,
+    },
+    { label: 'Relationship manager', value: company.owner_name ?? 'Unassigned' },
+    {
+      label: 'Member since',
+      value: company.member_since ? longDate(company.member_since) : 'Not a member',
+    },
+  ];
+  return card('Meeting prep', summaryList(items));
+}
+
+/** Each flag with the numbers that raised it and where they came from. */
+export function talkingPointsSection(prep: Prep): SafeHtml {
+  if (prep.insights.length === 0) {
+    return emptyRow('Talking points: nothing stands out from the data on file.');
+  }
+  const items = prep.insights.map(
+    (flag) =>
+      html`<li class="prep-flag">
+        <strong>${flag.title}</strong>
+        <div class="sub">Why: ${flag.why}</div>
+        <div class="sub muted">Source: ${flag.source}</div>
+      </li>`,
+  );
+  return card(
+    'Talking points',
+    html`<ol class="prep-flags">
+      ${items}
+    </ol>`,
+  );
+}
+
+export function profileSection(prep: Prep): SafeHtml {
+  if (prep.profile.length === 0) {
+    return emptyRow('Business profile: nothing recorded yet.');
+  }
+  const items = prep.profile.map((line) => ({
+    label: line.label,
+    value: html`${line.value} <span class="muted">${line.source}</span>`,
+  }));
+  return card('Business profile', summaryList(items));
+}
+
+function dealRow(deal: PrepDeal): SafeHtml {
+  const next = [deal.next_step, deal.next_step_on ? longDate(deal.next_step_on) : '']
+    .filter(Boolean)
+    .join(', ');
+  return html`<tr>
+    <td><a href="${dealPath(deal.id)}">${deal.name}</a></td>
+    <td>${deal.stage_name}</td>
+    <td>${money(deal.amount_cents)}</td>
+    <td>${deal.expected_close_on ? longDate(deal.expected_close_on) : ''}</td>
+    <td>${deal.daysInStage}</td>
+    <td>${next}</td>
+  </tr>`;
+}
+
+export function dealsSection(prep: Prep): SafeHtml {
+  if (prep.deals.length === 0) {
+    return emptyRow('Open deals: none.');
+  }
+  const headers = ['Deal', 'Stage', 'Amount', 'Expected close', 'Days in stage', 'Next step'];
+  return card('Open deals', table(headers, prep.deals.map(dealRow), 'No open deals.', [3, 5]));
+}
+
+function activityLine(activity: PrepActivity): SafeHtml {
+  return html`<li>
+    <span class="muted"
+      >${longDate(configuredDateOf(activity.occurred_at))}, ${activity.kind}:</span
+    >
+    <a href="/activities/${encodeURIComponent(activity.id)}"
+      >${activity.subject ?? activity.kind}</a
+    >
+  </li>`;
+}
+
+export function activitySection(prep: Prep): SafeHtml {
+  const activity = prep.activities.length
+    ? html`<ul>
+        ${prep.activities.map(activityLine)}
+      </ul>`
+    : html`<p class="muted">No activity logged.</p>`;
+  const rows = prep.tasks.map(
+    (task) =>
+      html`<tr>
+        <td><a href="${taskPath(task.id)}">${task.title}</a></td>
+        <td>${task.due_on ? longDate(task.due_on) : ''}</td>
+        <td>${task.owner_name}</td>
+      </tr>`,
+  );
+  const tasks = rows.length
+    ? table(['Open task', 'Due', 'Owner'], rows, '')
+    : html`<p class="muted">No open tasks.</p>`;
+  return card('Recent activity and open tasks', html`${activity}${tasks}`);
+}
+
+export function peopleSection(prep: Prep): SafeHtml {
+  const rows = prep.people.map(
+    (person) =>
+      html`<tr>
+        <td><a href="${contactPath(person.id)}">${person.name}</a></td>
+        <td>${person.title ?? ''}</td>
+        <td>${person.roles.join(', ')}</td>
+        <td>${person.attending ? pill('At this meeting', 'good') : ''}</td>
+      </tr>`,
+  );
+  return card('People', table(['Name', 'Title', 'Role', ''], rows, 'No people recorded yet.'));
+}
+
+const OUTLOOK_TONE: Record<string, Tone> = {
+  growing: 'good',
+  stable: 'neutral',
+  declining: 'warn',
+};
+
+function refreshForm(prep: Prep, canRefresh: boolean): SafeHtml | '' {
+  const viq = currentEnrichment()?.providers.viq;
+  return canRefresh && viq?.info.enabled && prep.company.naics_code ? refreshButton(prep) : '';
+}
+
+function refreshButton(prep: Prep): SafeHtml {
+  return postForm(
+    `${companyPath(prep.company.id)}/refresh-industry`,
+    'Refresh industry',
+    [html`<input type="hidden" name="to" value="prep" />`],
+    undefined,
+    { variant: 'secondary', small: true },
+  );
+}
+
+/** Vertical IQ's outlook, profile and talking points for the company's NAICS code, as the vendor wrote them. */
+export function industrySection(prep: Prep, canRefresh: boolean): SafeHtml {
+  const { industry } = prep;
+  const refresh = refreshForm(prep, canRefresh);
+  if (!industry) {
+    const why = prep.company.naics_code
+      ? 'No industry content has been fetched for this NAICS code yet.'
+      : 'Add a NAICS code to the company to see industry content.';
+    return card(
+      'Industry',
+      html`<p class="muted">${why}</p>
+        ${refresh}`,
+    );
+  }
+  const points = industry.points.map((point) => html`<li>${point}</li>`);
+  const when = sourceLine('Vertical IQ', configuredDateOf(industry.fetched_at));
+  return card(
+    'Industry',
+    html`<p>
+        ${industry.outlook ? pill(`Outlook: ${industry.outlook}`, OUTLOOK_TONE[industry.outlook]) : ''}
+        <strong>${industry.title || `NAICS ${industry.naics}`}</strong>
+        <span class="muted">${when}</span>
+      </p>
+      <ul>
+        ${points}
+      </ul>
+      ${refresh}`,
+  );
+}

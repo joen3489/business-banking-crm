@@ -87,6 +87,7 @@ Apollo, RelPro and Vertical IQ are configured by environment variables read once
 - RelPro: `CRM_RELPRO_API_KEY` and `CRM_RELPRO_BASE_URL` (https). Its field mapping, `src/enrichment/relpro-map.ts`, is filled in from the vendor's documentation; until then `CRM_RELPRO=1` stops the server.
 - Vertical IQ: `CRM_VIQ_API_KEY` and `CRM_VIQ_BASE_URL` (https), with `src/enrichment/viq-map.ts`, the same way.
 - `CRM_<P>_MONTHLY_CAP` (`CRM_APOLLO_MONTHLY_CAP`, `CRM_RELPRO_MONTHLY_CAP`, `CRM_VIQ_MONTHLY_CAP`): units a month; a lookup that would pass it is refused. Apollo defaults to 500, the others to 0, which means no cap.
+- `CRM_VIQ_WEEKLY`: the weekly refresh of Vertical IQ's industry content for every NAICS code in use sends no client data, so it is on whenever Vertical IQ is. `CRM_VIQ_WEEKLY=0` turns it off; managers and admins can still press Refresh industry.
 - `CRM_<P>_RETAIN_DAYS`: how long provider data is kept, default 365. The daily housekeeping deletes older facts and their source records, except a value a banker accepted into the company.
 
 Settings, Enrichment (admins) shows each provider's state, whether its key is set (never the key), this month's use and the last 50 lookups. See `docs/enrichment.md`.

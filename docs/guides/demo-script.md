@@ -76,7 +76,7 @@ Click **Today**. Scroll to **Upcoming meetings**.
 
 ![Upcoming meetings on Today with Prep links](img/today-meetings.png)
 
-Say: "Meetings with known contacts come from the calendar, not from typing. Only the contact's meetings; private ones are skipped." Click **Prep** on "Equipment financing review". "Prep opens the deal with the whole history in one place."
+Say: "Meetings with known contacts come from the calendar, not from typing. Only the contact's meetings; private ones are skipped." Click **Prep** on "Equipment financing review". "Prep opens the meeting prep sheet: the talking points, each with the numbers behind it, the business profile, the Tableau figures, open deals, recent activity, the people and the industry outlook, on one phone-sized page." For Meridian Point Logistics, a manager first presses Look up and Refresh industry on the company page and an admin runs Sync now on the Commercial book of business feed, so the Room to grow and Industry headwinds flags show.
 
 If the "Site visit" meeting reads Cancelled: "That one was cancelled in Outlook, and the CRM picked it up at the next sync." This happens within about five minutes of connecting and is expected.
 

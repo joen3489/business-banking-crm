@@ -4,9 +4,11 @@ type Columns = {
   kind: string;
   showCompany: boolean;
   showReports: boolean;
+  isDeposits: boolean;
 }[];
 
 function columnsOf(form: URLSearchParams): Columns {
+  const deposits = form.get('depositsColumn') ?? '';
   const count = Number(form.get('columnCount') ?? 0);
   const kept = Array.from({ length: count }, (_unused, index) => index).filter((index) =>
     form.has(`keep_${index}`),
@@ -19,6 +21,7 @@ function columnsOf(form: URLSearchParams): Columns {
       kind: form.get(`kind_${index}`) ?? 'text',
       showCompany: form.has(`company_${index}`),
       showReports: form.has(`reports_${index}`),
+      isDeposits: deposits !== '' && source === deposits,
     };
   });
 }

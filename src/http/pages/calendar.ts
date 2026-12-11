@@ -3,6 +3,7 @@ import type { Actor } from '../../auth/actor.ts';
 import { SIGHT_CHECKED } from '../../auth/scope.ts';
 import { sightOf } from '../../auth/sight.ts';
 import { html } from '../html.ts';
+import { companyPath } from '../paths.ts';
 import type { SafeHtml } from '../html.ts';
 import { card } from './layout-widgets.ts';
 import { emptyRow } from './record-layout.ts';
@@ -45,7 +46,10 @@ function meetingRow(meeting: MeetingRow, links: LinkedRecord[]): SafeHtml {
   const mine = links.filter((link) => link.activityId === meeting.activity_id);
   const contacts = mine.filter((link) => link.key === 'contactId');
   const deals = mine.filter((link) => link.key === 'dealId');
-  const prep = deals[0] ?? contacts[0];
+  const company = mine.find((link) => link.key === 'companyId');
+  const prepPath = company
+    ? companyPath(company.recordId, `/prep?meeting=${encodeURIComponent(meeting.activity_id)}`)
+    : (deals[0] ?? contacts[0])?.path;
   return html`<li>
     <span class="attention-text"
       ><span class="attention-title">${meeting.subject ?? 'Meeting'}</span>
@@ -53,7 +57,7 @@ function meetingRow(meeting: MeetingRow, links: LinkedRecord[]): SafeHtml {
         ${whenText(meeting.start_at)} ${linkList(contacts)} ${linkList(deals)}
       </div></span
     >
-    ${prep ? html`<a class="meeting-prep" href="${prep.path}">Prep</a>` : ''}
+    ${prepPath ? html`<a class="meeting-prep" href="${prepPath}">Prep</a>` : ''}
   </li>`;
 }
 

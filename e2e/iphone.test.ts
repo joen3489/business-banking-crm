@@ -142,6 +142,27 @@ journey('iPhone 17: tab bar, deal, call, card, board (Priya)', async (env) => {
   assertClean();
 });
 
+journey('iPhone 17: meeting prep sheet from Today (Priya)', async (env) => {
+  const admin = await env.signInAs('Dana Whitlock');
+  await admin.page.goto(`${env.origin}/admin/tableau`);
+  await admin.page.getByRole('link', { name: 'Commercial book of business' }).first().click();
+  await admin.page.getByRole('button', { name: 'Sync now' }).click();
+  await expect(admin.page.getByText('Unmatched').first()).toBeVisible();
+
+  const { page, assertClean } = await env.signInAs('Priya Nair', IPHONE_17);
+  await page.goto(`${env.origin}/me/outlook`);
+  await page.getByRole('button', { name: 'Connect Outlook' }).click();
+  await expect(page.getByText('Left out in the last 14 days')).toBeVisible();
+  await page.goto(`${env.origin}/`);
+  const meeting = page.locator('li, tr', { hasText: 'Fleet financing term sheet' }).first();
+  await meeting.getByRole('link', { name: 'Prep' }).click();
+  await expect(page.getByRole('heading', { name: 'Talking points', level: 2 })).toBeVisible();
+  await expect(page.getByText('Room to grow').first()).toBeVisible();
+  await assertFits(page, 'the meeting prep sheet');
+  await assertTabBarClear(page, 'the meeting prep sheet');
+  assertClean();
+});
+
 for (const person of ['Priya Nair', 'Marcus Oyelaran']) {
   journey(`iPhone 17: main pages fit the screen (${person})`, async (env) => {
     const { page, assertClean } = await env.signInAs(person, IPHONE_17);

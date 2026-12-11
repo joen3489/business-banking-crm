@@ -1,0 +1,69 @@
+/* The meeting prep sheet: one column of cards on a phone, and a clean one or two pages on paper. */
+.prep {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.prep .card {
+  margin: 0;
+}
+
+.prep-flags {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.prep-flag .sub {
+  margin-top: var(--space-1);
+}
+
+.prep ul {
+  margin: var(--space-2) 0;
+  padding-left: var(--space-5);
+}
+
+@media print {
+  .sidebar,
+  .topbar,
+  .tabbar,
+  .skip-link,
+  .demo-banner,
+  .breadcrumb,
+  .page-head .actions,
+  .prep form,
+  .prep details {
+    display: none !important;
+  }
+
+  body,
+  main {
+    padding: 0;
+    background: #fff;
+    color: #000;
+    font-size: 10.5pt;
+    max-width: none;
+    overflow: visible;
+  }
+
+  .prep {
+    gap: 8pt;
+  }
+
+  .prep .card {
+    break-inside: avoid;
+    border: 1px solid #888;
+    box-shadow: none;
+    background: #fff;
+  }
+
+  .prep a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .prep table {
+    font-size: 9.5pt;
+  }
+}

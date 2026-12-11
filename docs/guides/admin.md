@@ -191,6 +191,7 @@ The CRM refuses account, routing and Social Security numbers and birth dates in 
 
 - Tableau decides the relationship manager. To manage one company in the CRM instead, open the company and choose "manage RM in the CRM".
 - A row that a successful sync no longer finds goes stale: it disappears from pages and reports, and is deleted after 30 days (`CRM_TABLEAU_STALE_DAYS`). The **Drift report** link at the top of the page shows where deals and Tableau disagree.
+- Pick the report's money column that holds deposits as the **Deposits column**: the meeting prep sheet adds it up for its Room to grow flag (`docs/insights.md`). With none marked, that flag is skipped.
 - Columns you do not keep are never stored; account numbers and tax IDs are kept only as a fingerprint and last four.
 
 ## 9. Audit report and export controls

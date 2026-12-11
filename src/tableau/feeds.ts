@@ -43,6 +43,7 @@ export type ColumnRow = {
   kind: FactKind;
   show_company: number;
   show_reports: number;
+  is_deposits: number;
   position: number;
 };
 

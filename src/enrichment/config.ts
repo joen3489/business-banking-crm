@@ -5,7 +5,8 @@ import type { VendorMap } from './mapped.ts';
 import { RELPRO_MAP } from './relpro-map.ts';
 import { PROVIDER_IDS, PROVIDER_LABELS } from './types.ts';
 import type { EnrichmentProvider, ProviderId } from './types.ts';
-import { VIQ_MAP } from './viq-map.ts';
+import { createIndustryLookup, industryMappingReady } from './viq-industry.ts';
+import { VIQ_INDUSTRY_MAP, VIQ_MAP } from './viq-map.ts';
 
 type Env = Record<string, string | undefined>;
 
@@ -41,6 +42,11 @@ function wholeNumber(env: Env, name: string, fallback: number, minimum: number):
   return value;
 }
 
+/** Vertical IQ needs both its company map and its industry map; RelPro only the first. */
+function mapsReady(id: ProviderId, map: VendorMap): boolean {
+  return mappingReady(map) && (id !== 'viq' || industryMappingReady(VIQ_INDUSTRY_MAP));
+}
+
 function infoFor(id: ProviderId, env: Env): ProviderInfo {
   const prefix = `CRM_${PREFIX[id]}`;
   const map = MAPS[id];
@@ -51,7 +57,7 @@ function infoFor(id: ProviderId, env: Env): ProviderInfo {
     id,
     enabled: env[prefix] === '1',
     keyPresent: key !== '' && (!needsAddress || address !== ''),
-    mapping: map ? (mappingReady(map) ? 'ready' : 'awaiting') : 'built in',
+    mapping: map ? (mapsReady(id, map) ? 'ready' : 'awaiting') : 'built in',
     monthlyCap: wholeNumber(env, `${prefix}_MONTHLY_CAP`, DEFAULT_CAPS[id], 0),
     retainDays: wholeNumber(env, `${prefix}_RETAIN_DAYS`, DEFAULT_RETAIN_DAYS, 1),
   };
@@ -66,7 +72,13 @@ function clientFor(info: ProviderInfo, env: Env, fetcher: typeof fetch): Enrichm
   }
   const baseUrl = originOf(env[`${prefix}_BASE_URL`]?.trim() ?? '', `${prefix}_BASE_URL`);
   const requires = info.id === 'viq' ? 'a NAICS code' : 'a company name';
-  return createMappedProvider(info.id, map, requires, { apiKey, baseUrl }, fetcher);
+  const mapped = createMappedProvider(info.id, map, requires, { apiKey, baseUrl }, fetcher);
+  if (info.id !== 'viq') {
+    return mapped;
+  }
+  const header = map.keyHeader ?? '';
+  const industry = createIndustryLookup(VIQ_INDUSTRY_MAP, header, { apiKey, baseUrl }, fetcher);
+  return { ...mapped, ...industry };
 }
 
 function checkOn(info: ProviderInfo, label: string): void {

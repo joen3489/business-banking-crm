@@ -19,3 +19,31 @@ export const VIQ_MAP: VendorMap = {
   fields: null,
   unitsPerLookup: null,
 };
+
+/**
+ * AWAITING THE VENDOR'S DOCUMENTATION. The industry call: asked for a NAICS code, it answers with an
+ * outlook, talking points and a profile. Every null is filled in from Vertical IQ's documents (the
+ * path, the NAICS parameter's name, where the industry sits in the answer, what each part is called,
+ * and which of the vendor's words mean growing, stable and declining). `CRM_VIQ=1` refuses to start
+ * until this and `VIQ_MAP` are both filled in. Only the NAICS code is ever sent.
+ */
+export type IndustryMap = {
+  path: string | null;
+  naicsParam: string | null;
+  /** Where the industry is in the answer, as dot-separated keys (empty for the root). */
+  resultPath: string | null;
+  /** Names inside the industry: the outlook, the profile's title and reference, the talking points. */
+  fields: { outlook: string; title: string; ref: string; points: string } | null;
+  /** The vendor's outlook words (lower case) and which of ours each means. */
+  outlookWords: Record<string, 'growing' | 'stable' | 'declining'> | null;
+  unitsPerLookup: number | null;
+};
+
+export const VIQ_INDUSTRY_MAP: IndustryMap = {
+  path: null,
+  naicsParam: null,
+  resultPath: null,
+  fields: null,
+  outlookWords: null,
+  unitsPerLookup: null,
+};

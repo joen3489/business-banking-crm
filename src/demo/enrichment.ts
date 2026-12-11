@@ -12,6 +12,8 @@ import type {
   CompanyQuery,
   EnrichmentProvider,
   FactValue,
+  IndustryResult,
+  Outlook,
   ProviderId,
 } from '../enrichment/types.ts';
 import { SEED_COMPANIES } from './seed-data.ts';
@@ -44,10 +46,32 @@ const MISMATCH_REVENUE_DOLLARS: Record<string, number> = {
   'Meridian Point Logistics': 52_000_000,
   'Saltmarsh Seafood Co': 41_000_000,
 };
-/** Vertical IQ's outlook by NAICS code, for the fake only; the real provider is asked by later slices. */
-export const DEMO_VIQ_OUTLOOK: Record<string, string> = {
+/** Vertical IQ's outlook by NAICS code, for the fake only; any other code is "stable". */
+export const DEMO_VIQ_OUTLOOK: Record<string, Outlook> = {
   '484121': 'declining',
   '424460': 'declining',
+  '621210': 'growing',
+  '623312': 'growing',
+  '541940': 'growing',
+};
+
+const SAMPLE = 'Sample text, fictional:';
+/** Obviously fictional talking points per outlook, written for the demo; they are not from any vendor. */
+const DEMO_VIQ_POINTS: Record<Outlook, string[]> = {
+  declining: [
+    `${SAMPLE} demand in this sample industry has softened for three quarters running.`,
+    `${SAMPLE} owners here are watching fuel, insurance and labor costs more closely than sales.`,
+    `${SAMPLE} lenders usually ask how a business would hold up if volume fell by a tenth.`,
+  ],
+  stable: [
+    `${SAMPLE} this sample industry moves with the local economy and changes slowly.`,
+    `${SAMPLE} owners here often plan equipment and vehicle purchases a year ahead.`,
+  ],
+  growing: [
+    `${SAMPLE} this sample industry is adding customers faster than it is adding capacity.`,
+    `${SAMPLE} owners here ask about financing for a second location or more staff.`,
+    `${SAMPLE} hiring is the common constraint, so payroll and deposit services matter.`,
+  ],
 };
 
 export function demoNaics(industry: string): string {
@@ -153,6 +177,19 @@ function viqFacts(query: CompanyQuery): FactValue[] {
     : [];
 }
 
+function viqIndustry(naics: string): Promise<IndustryResult> {
+  const outlook = DEMO_VIQ_OUTLOOK[naics] ?? 'stable';
+  return Promise.resolve({
+    match: true,
+    outlook,
+    title: `Sample industry profile for NAICS ${naics}`,
+    ref: `viq-industry-${naics}`,
+    points: DEMO_VIQ_POINTS[outlook],
+    units: 1,
+    code: null,
+  });
+}
+
 const demoInfo = (id: ProviderId, monthlyCap: number): ProviderInfo => ({
   id,
   enabled: true,
@@ -174,12 +211,16 @@ export function demoEnrichmentRuntime(): EnrichmentRuntime {
     (query) => ({ name: query.name }),
     relproFacts,
   );
-  const viq = fakeProvider(
-    'viq',
-    'a NAICS code',
-    (query): Record<string, string> => (query.naics ? { naics: query.naics } : {}),
-    viqFacts,
-  );
+  const viq: EnrichmentProvider = {
+    ...fakeProvider(
+      'viq',
+      'a NAICS code',
+      (query): Record<string, string> => (query.naics ? { naics: query.naics } : {}),
+      viqFacts,
+    ),
+    industrySent: (naics) => ({ naics }),
+    industry: viqIndustry,
+  };
   const slot = (id: ProviderId, client: EnrichmentProvider, cap: number): ProviderRuntime => ({
     info: demoInfo(id, cap),
     client,

@@ -42,8 +42,8 @@ function providerRow(db: DatabaseSync, id: ProviderId, month: string): SafeHtml 
 type LookupLine = {
   started_at: string;
   provider: ProviderId;
-  company_id: string;
-  legal_name: string;
+  company_id: string | null;
+  legal_name: string | null;
   started_by: string;
   display_name: string | null;
   sent_json: string;
@@ -59,10 +59,16 @@ function sentText(json: string): string {
     .join(', ');
 }
 
+function companyCell(line: LookupLine): SafeHtml | string {
+  return line.company_id
+    ? html`<a href="${companyPath(line.company_id)}">${line.legal_name}</a>`
+    : 'Industry (no company)';
+}
+
 function lookupRow(line: LookupLine): SafeHtml {
   return html`<tr>
     <td>${localTimeText(line.started_at)}</td>
-    <td><a href="${companyPath(line.company_id)}">${line.legal_name}</a></td>
+    <td>${companyCell(line)}</td>
     <td>${PROVIDER_LABELS[line.provider]}</td>
     <td>${line.display_name ?? line.started_by}</td>
     <td>${sentText(line.sent_json)}</td>
@@ -78,7 +84,7 @@ export function enrichmentSettingsPage(db: DatabaseSync): SafeHtml {
     .prepare(
       `SELECT l.started_at, l.provider, l.company_id, c.legal_name, l.started_by, u.display_name,
               l.sent_json, l.outcome, l.message, l.units
-       FROM enrichment_lookups l JOIN companies c ON c.id = l.company_id
+       FROM enrichment_lookups l LEFT JOIN companies c ON c.id = l.company_id
        LEFT JOIN users u ON u.id = l.started_by
        ORDER BY l.started_at DESC, l.rowid DESC LIMIT 50`,
     )

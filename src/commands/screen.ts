@@ -9,7 +9,7 @@ import { fieldLabel } from './messages.ts';
  * that a feed's report and column names (which may say "account number") are not prose.
  */
 const OWN_SCREEN =
-  /^(?:mail|calendar|email)\.|^tableau\.(?:startRun|applyRows|finishRun)$|^enrichment\.applyLookup$/;
+  /^(?:mail|calendar|email)\.|^tableau\.(?:startRun|applyRows|finishRun)$|^enrichment\.(?:applyLookup|applyIndustry)$/;
 const FEED_COMMAND = /^tableauFeed\./;
 /** Names of Tableau reports and columns, chosen from the report itself, never typed text. */
 const REPORT_NAME_KEY =

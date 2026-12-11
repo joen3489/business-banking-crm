@@ -112,6 +112,17 @@ function columnSelect(
   return selectField(label, name, options, value ?? '', optional ? 'None' : undefined);
 }
 
+/** Which kept money column the meeting prep sheet counts as deposits with us. */
+function depositsField(spec: FeedFormSpec): SafeHtml {
+  const marked = spec.columns.find((column) => column.is_deposits === 1);
+  return columnSelect(
+    'Deposits column (meeting prep sheet)',
+    'depositsColumn',
+    spec.headers,
+    marked?.source_name ?? null,
+  );
+}
+
 function filterText(feed?: FeedRow): string {
   const filters = JSON.parse(feed?.filters ?? '[]') as { field: string; value: string }[];
   return filters.map((filter) => `${filter.field}=${filter.value}`).join('\n');
@@ -186,6 +197,7 @@ export function feedForm(spec: FeedFormSpec): SafeHtml {
     keyFields(spec),
     ...managerFields(spec),
     ...scheduleFields(spec.feed),
+    depositsField(spec),
     columnTable(spec),
   ];
   return card('Feed', postForm(spec.action, spec.button, fields, spec.feed?.version));

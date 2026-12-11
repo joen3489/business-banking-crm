@@ -38,7 +38,7 @@ export function mappingReady(map: VendorMap): boolean {
 
 type Json = Record<string, unknown>;
 
-function dig(root: unknown, path: string): unknown {
+export function dig(root: unknown, path: string): unknown {
   return path
     .split('.')
     .filter(Boolean)

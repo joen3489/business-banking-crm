@@ -6,6 +6,9 @@ import { DEMO_VIEWS } from './tableau-data.ts';
 
 type Kept = [source: string, label: string, kind: string];
 
+/** The kept column the meeting prep sheet counts as deposits with us. */
+const DEPOSITS_SOURCE = 'Total Deposits';
+
 function viewNamed(name: string) {
   const view = DEMO_VIEWS.find((item) => item.name === name);
   if (!view) {
@@ -37,6 +40,7 @@ function createFeed(db: DatabaseSync, admin: Actor, input: Record<string, unknow
         kind,
         showCompany: true,
         showReports: true,
+        isDeposits: source === DEPOSITS_SOURCE && input.keyKind === 'member_number',
       })),
       ...input,
     },

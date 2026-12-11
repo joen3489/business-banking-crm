@@ -27,6 +27,8 @@ const columnInput = z.strictObject({
   kind: z.enum(FACT_KINDS),
   showCompany: z.boolean(),
   showReports: z.boolean(),
+  /** The money column the meeting prep sheet counts as deposits with us; one per feed. */
+  isDeposits: z.boolean().default(false),
 });
 
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'must be a time like 06:15');
@@ -94,6 +96,14 @@ function checkTyped(input: Fields): void {
   }
 }
 
+/** At most one column is the deposits column, and it holds money. */
+function checkDeposits(input: Fields): void {
+  const marked = input.columns.filter((column) => column.isDeposits);
+  if (marked.length > 1 || marked.some((column) => column.kind !== 'money')) {
+    throw new AppError(400, 'Mark one money column as the deposits column, or none.');
+  }
+}
+
 /** A key, manager or link column named like an account, tax ID or Social Security number is never read. */
 function checkReadHeaders(input: Fields, keyColumn: string, keyKind: KeyKind): void {
   const named = [
@@ -116,6 +126,7 @@ function checkFields(
 ) {
   const keyKind = key.kind;
   checkTyped(input);
+  checkDeposits(input);
   checkReadHeaders(input, key.column, keyKind);
   if (input.role === 'rm_source' && !input.rmColumn) {
     throw new AppError(400, 'Choose the column that holds the relationship manager.');
@@ -149,8 +160,8 @@ function saveColumns(db: DatabaseSync, feedId: string, columns: Fields['columns'
   const taken = new Set(keyOf.values());
   db.prepare('DELETE FROM tableau_columns WHERE feed_id = ?').run(feedId);
   const insert = db.prepare(
-    `INSERT INTO tableau_columns (id, feed_id, source_name, column_key, label, kind, show_company, show_reports, position)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO tableau_columns (id, feed_id, source_name, column_key, label, kind, show_company, show_reports, is_deposits, position)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   const kept: string[] = [];
   columns.forEach((column, position) => {
@@ -165,6 +176,7 @@ function saveColumns(db: DatabaseSync, feedId: string, columns: Fields['columns'
       column.kind,
       Number(column.showCompany),
       Number(column.showReports),
+      Number(column.isDeposits),
       position,
     );
   });

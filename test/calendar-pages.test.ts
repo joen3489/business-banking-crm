@@ -30,7 +30,10 @@ test('Today lists the banker own upcoming meetings above Deals needing attention
   ]) {
     assert.match(today, new RegExp(subject));
   }
-  assert.match(today, /class="meeting-prep" href="\/(deals|contacts)\//);
+  assert.match(
+    today,
+    /class="meeting-prep" href="\/companies\/[0-9a-f-]+\/prep\?meeting=[0-9a-f-]+"/,
+  );
   assert.doesNotMatch(today, /Appointment|Pipeline huddle|Annual relationship review/);
   assert.doesNotMatch(today, /Board packet walkthrough/);
   await close(harness);

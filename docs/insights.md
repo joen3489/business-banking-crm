@@ -1,0 +1,51 @@
+# Meeting prep sheet and insights
+
+`/companies/:id/prep` is one phone-first page for a company, or for one meeting at it (`?meeting=<activity id>`). Anyone who can see the company can open it. The code is in `src/http/pages/prep-*.ts` and `src/insights/`; the route is in `src/http/prep-routes.ts`. There is no AI: every talking point is a fixed rule, and each one says why it fired, with the numbers and where they came from.
+
+## The page
+
+Sections, in this order:
+
+1. **Meeting prep**: the meeting (subject, time, who is on it from our side, which contacts) when one is given, the company, its official relationship manager and member since.
+2. **Talking points**: the flags below, at most five.
+3. **Business profile**: a short form of the company's Business profile panel. The CRM's own value comes first; where the CRM has none, a provider's value, each with its source and date ("Apollo, Dec 11, 2026").
+4. **Book of business (Tableau)**: the company page's own panel, drawn by the same function, with the same loan wall.
+5. **Open deals**: stage, amount, expected close, days in stage and next step.
+6. **Recent activity and open tasks**: the last five activities and the company's open tasks.
+7. **People**: the company's current contacts with their company and deal roles; the ones on the meeting are marked "At this meeting".
+8. **Industry**: Vertical IQ's outlook, profile title and talking points for the company's NAICS code, as the vendor wrote them, with the date. Managers and admins see **Refresh industry**.
+
+Everything is read through the viewer's sight (`docs/teams.md`): a deal, task, activity, loan or walled loan fact that the viewer cannot see is not on the sheet, in the flags or in a count. A `?meeting=` that is not a visible, uncancelled meeting linked to this company answers 404, like a missing one. The meeting's "from our side" is whoever logged it and whoever's calendar holds it; only their names are read, never their mailbox connection.
+
+The sheet is linked from the Prep link on Today (when the meeting has a company; otherwise it still opens the deal or contact), from the company page header and from the deal page header. It has a print stylesheet (`src/http/static/prep.css`): the menus, buttons and forms are left off and each section stays whole, so it prints on one or two pages.
+
+## The rules
+
+The thresholds are one exported constant, `INSIGHT_THRESHOLDS` in `src/insights/rules.ts`. A rule is a small pure function over loaded data that returns nothing or `{ title, why, source }`. The rules run in this fixed priority, and when more than five fire the later ones are left off.
+
+| Priority | Rule | Fires when | Threshold |
+| --- | --- | --- | --- |
+| 1 | Renewal coming | A loan the viewer may see, or a loan-keyed Tableau row with a date column labelled "maturity", matures from today to 180 days ahead. A Tableau loan that is also a CRM loan counts once. | `renewalDays` 180 |
+| 2 | Room to grow | Estimated revenue is at least 3 times deposits with us. Estimated revenue is a provider's figure (Apollo, then RelPro) when one was looked up, else the CRM's annual revenue. Deposits are the sum of the Tableau column an admin marked as deposits. With no column marked, or no live row, the rule is skipped. | `roomToGrowRatio` 3 |
+| 3 | Industry headwinds | Vertical IQ's outlook for the company's NAICS code is declining. It suggests asking about headwinds and reviewing covenants on existing loans. | outlook `declining` |
+| 4 | Stalled deal | An open deal has been in its stage for more than 30 days. | `stalledDays` 30 |
+| 5 | Loop in the RM | The sheet is for a meeting, the company has an official relationship manager, and that person is neither who logged the meeting nor holds it on their calendar. | none |
+| 6 | Gone quiet | The company has an open deal or an open loan, and the last activity the viewer may see is more than 90 days ago (or there is none). | `quietDays` 90 |
+| 7 | No decision-maker known | None of the company's current contacts has the deal role "Decision maker" on a deal the viewer may see, or a title of owner, president, CEO, CFO or controller. | titles in `DECISION_TITLE` |
+
+Each flag shows `Why:` (for example "Estimated revenue $52.0M (Apollo, Dec 11, 2026); deposits with us $14.2M (Tableau, Dec 10, 2026). That is 3.7 times.") and `Source:`. Money is rounded in the sentence ($52.0M); the figures on the page are exact.
+
+## The deposits column
+
+On a Tableau feed (Settings, Tableau) an admin picks "Deposits column (meeting prep sheet)" among the report's columns. It must be a kept money column; at most one per feed (`tableau_columns.is_deposits`, migration `0045_prep_industry.sql`). The sheet adds that column over the company's live rows of every feed that has one. A loan-keyed row follows the loan wall.
+
+## Industry content (Vertical IQ)
+
+Vertical IQ is asked for a NAICS code and nothing else: no company, no state, no figure. The answer is stored once per NAICS code in `industry_profiles` (outlook `growing`, `stable` or `declining`, the profile title and reference, up to five talking points), with its fetch date and a source record (`enrichment:viq`, one import batch per refresh). Text is capped (points 300 characters, titles 200) and screened by `sensitiveReason`; a point that looks like an account, routing or Social Security number is dropped and counted in the log message. Pages escape it.
+
+- **Refresh industry**: managers and admins, on the prep sheet or the Business profile panel. It uses the company's NAICS code.
+- **Weekly runner**: while Vertical IQ is on (or in demo), the server checks every hour for NAICS codes in use on non-archived companies whose content is missing or older than 7 days, and refreshes them one by one, a minute after startup (two seconds in demo). It sends no client data, so it is on by default; `CRM_VIQ_WEEKLY=0` turns it off. It stops at the first rate limit or cap.
+- Both obey `CRM_VIQ_MONTHLY_CAP` and the rate-limit pause. Each lookup is a row in `enrichment_lookups` with no company and `{"naics": "..."}` as the fields sent. Content older than `CRM_VIQ_RETAIN_DAYS` is deleted by the daily housekeeping.
+- The real adapter is a thin one behind the placeholder map `VIQ_INDUSTRY_MAP` in `src/enrichment/viq-map.ts`. While it is a placeholder, `CRM_VIQ=1` stops the server at startup. The demo uses an in-process fake whose talking points are marked "Sample text, fictional".
+
+A local economy summary by state is not built.

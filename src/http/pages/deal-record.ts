@@ -139,7 +139,11 @@ export function dealPage(
       subtitle: deal.company_name,
       badge: statusPill(deal.status),
       symbol: 'briefcase',
-      actions: extras.email,
+      actions: html`${extras.email ?? ''}<a
+          class="button"
+          href="${companyPath(deal.company_id, '/prep')}"
+          >Meeting prep</a
+        >`,
     })}
     ${recordColumns(main, side)}`,
   );

@@ -28,6 +28,7 @@ const STYLESHEET_PARTS = [
   'stack.css',
   'phone.css',
   'phone-pages.css',
+  'prep.css',
 ];
 
 const STYLESHEET = STYLESHEET_PARTS.map(staticFile).join('\n');

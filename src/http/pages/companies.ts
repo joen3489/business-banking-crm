@@ -368,7 +368,9 @@ export function companyPage(
       subtitle: company.dba_name ?? undefined,
       badge: badges,
       symbol: 'building',
-      actions: extras.email,
+      actions: html`${extras.email ?? ''}<a class="button" href="${companyPath(id, '/prep')}"
+          >Meeting prep</a
+        >`,
     })}
     ${recordColumns(
       [

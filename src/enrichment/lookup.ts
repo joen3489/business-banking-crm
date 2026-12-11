@@ -61,23 +61,29 @@ async function attempt(
       facts: kept,
     };
   } catch (error) {
-    if (error instanceof EnrichmentError) {
-      const outcome = error.kind === 'rate_limited' ? 'rate_limited' : 'error';
-      return {
-        ...empty,
-        outcome,
-        message: error.message,
-        code: error.code,
-        retryAfterSeconds: error.retryAfterSeconds,
-      };
-    }
-    // The log gets the error's name only: its text could quote a request or a response.
-    console.error('Enrichment lookup failed:', error instanceof Error ? error.name : 'unknown');
-    return { ...empty, outcome: 'error', message: INTERNAL };
+    return { ...empty, ...failure(error) };
   }
 }
 
-function send(
+/** A failure as the log tells it: a fixed sentence for a provider error, an internal notice otherwise. */
+export function failure(
+  error: unknown,
+): Pick<Applied, 'outcome' | 'message' | 'code' | 'retryAfterSeconds'> {
+  if (error instanceof EnrichmentError) {
+    const outcome = error.kind === 'rate_limited' ? 'rate_limited' : 'error';
+    return {
+      outcome,
+      message: error.message,
+      code: error.code,
+      retryAfterSeconds: error.retryAfterSeconds,
+    };
+  }
+  // The log gets the error's name only: its text could quote a request or a response.
+  console.error('Enrichment lookup failed:', error instanceof Error ? error.name : 'unknown');
+  return { outcome: 'error', message: INTERNAL, code: null, retryAfterSeconds: null };
+}
+
+export function send(
   db: DatabaseSync,
   actor: Actor,
   command: string,

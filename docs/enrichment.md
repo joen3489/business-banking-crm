@@ -1,6 +1,6 @@
 # Business enrichment
 
-Managers and admins can look a company up at Apollo and see what the provider says about it beside the CRM's own figures. The code is in `src/enrichment/`, the commands in `src/commands/enrichment*.ts`, the panel and settings page in `src/http/pages/enrichment-*.ts`, the tables in migration `0042_enrichment.sql`. There is no AI: values are shown as the vendor wrote them, and nothing runs on a schedule. A lookup happens only when a manager or admin presses Look up.
+Managers and admins can look a company up at Apollo and see what the provider says about it beside the CRM's own figures. The code is in `src/enrichment/`, the commands in `src/commands/enrichment*.ts`, the panel and settings page in `src/http/pages/enrichment-*.ts`, the tables in migration `0042_enrichment.sql`. There is no AI: values are shown as the vendor wrote them. A company lookup happens only when a manager or admin presses Look up; the only scheduled work is the weekly industry refresh below.
 
 ## Providers
 
@@ -27,6 +27,15 @@ The outbound screen (`outboundRefusal` in `src/enrichment/screen.ts`) runs befor
 Every outbound lookup is a row in `enrichment_lookups`: provider, company, who started it, the field names and values sent, the outcome (`ok`, `no_match`, `error`, `rate_limited`, `skipped`), a plain message, the units used and the provider's error code. The row is written `pending` before the call and finished after; a finished row cannot change and none is deleted. A lookup left pending by a restart is ended at startup ("Stopped when the CRM restarted"), and the daily housekeeping ends any pending for more than 10 minutes. A second lookup of a company at a provider while one started in the last 10 minutes runs is refused with 409 ("A lookup for this company is already running"); a form submitted twice with the same idempotency key looks up once. If writing a provider's result fails, that lookup ends as an error with the units actually charged and the remaining providers go on.
 
 What comes back is kept as the latest value per company, provider and field in `company_profile_facts` (text, cents or a whole number), each linked to a source record in `source_records` (source system `enrichment:<provider>`, one import batch per lookup). A changed value replaces the latest one and bumps its version; the earlier value lives on in its source record until retention removes it. A fact the provider no longer returns is removed. Text that looks like an account, routing or Social Security number is dropped and counted in the log message.
+
+## Industry content
+
+Vertical IQ is asked for a NAICS code and nothing else (`industry(naics)` on the provider interface). It returns an outlook (`growing`, `stable` or `declining`), a profile title and reference, and up to five talking points, kept in `industry_profiles` (migration `0045_prep_industry.sql`) with the fetch date and a source record (`enrichment:viq`, key `industry:<naics>`). Points are capped at 300 characters, titles at 200 and screened by `sensitiveReason`; the meeting prep sheet shows them escaped (`docs/insights.md`).
+
+- A manager or admin presses **Refresh industry** on the prep sheet or the Business profile panel. `enrichment.startIndustryLookup` checks the provider, the pause and the cap and logs a pending row with no company and `{"naics": "..."}` as the fields sent; the server calls out and `enrichment.applyIndustry` stores the result. Both are internal commands. The Enrichment settings page lists these rows as "Industry (no company)".
+- A weekly runner (an hourly check) refreshes the NAICS codes of non-archived companies whose content is missing or over 7 days old. It is on by default while `CRM_VIQ=1` or in demo; `CRM_VIQ_WEEKLY=0` turns it off. It obeys the cap and stops at a rate limit.
+- The real industry adapter reads `VIQ_INDUSTRY_MAP` in `src/enrichment/viq-map.ts`, a placeholder until the vendor's documentation arrives. In demo, the fake gives outlooks (`DEMO_VIQ_OUTLOOK`) and talking points marked "Sample text, fictional".
+- Retention: the daily housekeeping deletes industry content older than the Vertical IQ retention period.
 
 ## Caps and retention
 

@@ -18,6 +18,7 @@ import {
 } from './domain/fingerprint.ts';
 import { enrichmentStartupLine, loadEnrichmentRuntime, retentionOf } from './enrichment/config.ts';
 import { demoEnrichmentRuntime } from './demo/enrichment.ts';
+import { industryWeeklyOn, startIndustryRefresh } from './enrichment/industry.ts';
 import { abandonStaleLookups } from './enrichment/lookup.ts';
 import { sweepEnrichment } from './enrichment/sweep.ts';
 import { loadTableauConfig } from './tableau/client.ts';
@@ -71,6 +72,10 @@ const server = createApp(db, mode, {
   enrichment,
 });
 const stopOptimize = scheduleOptimize(db);
+const industryOn = industryWeeklyOn(process.env) && enrichment.providers.viq.client?.industry;
+const stopIndustry = industryOn
+  ? startIndustryRefresh(db, enrichment, demo ? 2_000 : 60_000)
+  : () => Promise.resolve();
 const stopPrune = startDailyPrune(db, [
   () => abandonStaleLookups(db, 10),
   () => sweepEnrichment(db, retentionOf(enrichment)),
@@ -107,6 +112,7 @@ async function shutDown(): Promise<void> {
   clearInterval(photoSweep);
   await stopMailSync();
   await stopTableau();
+  await stopIndustry();
   await closeServer();
   db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
   db.close();
