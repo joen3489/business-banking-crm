@@ -8,7 +8,8 @@ import { fieldLabel } from './messages.ts';
  * commands carry rows the sync already sanitized. Every other Tableau command is screened, except
  * that a feed's report and column names (which may say "account number") are not prose.
  */
-const OWN_SCREEN = /^(?:mail|calendar|email)\.|^tableau\.(?:startRun|applyRows|finishRun)$/;
+const OWN_SCREEN =
+  /^(?:mail|calendar|email)\.|^tableau\.(?:startRun|applyRows|finishRun)$|^enrichment\.applyLookup$/;
 const FEED_COMMAND = /^tableauFeed\./;
 /** Names of Tableau reports and columns, chosen from the report itself, never typed text. */
 const REPORT_NAME_KEY =

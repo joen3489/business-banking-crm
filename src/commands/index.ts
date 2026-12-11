@@ -36,6 +36,7 @@ import { redactionCommands } from './redact.ts';
 import { goalCommands } from './goals.ts';
 import { cardCommands } from './cards.ts';
 import { eventCommands } from './events.ts';
+import { enrichmentCommands } from './enrichment.ts';
 import { tableauFeedCommands } from './tableau-feeds.ts';
 import { tableauRmCommands } from './tableau-rm.ts';
 import { tableauRunCommands } from './tableau-runs.ts';
@@ -81,6 +82,7 @@ export const commandRegistry: CommandRegistry = {
   ...cardCommands,
   ...eventCommands,
   ...accessCommands,
+  ...enrichmentCommands,
   ...tableauFeedCommands,
   ...tableauRmCommands,
   ...tableauRunCommands,

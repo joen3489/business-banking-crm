@@ -72,6 +72,8 @@ type CompanyRow = {
   annual_revenue_cents: number | null;
   employee_count: number | null;
   website: string | null;
+  website_domain: string | null;
+  founded_year: number | null;
   phone: string | null;
   street: string | null;
   city: string | null;
@@ -96,6 +98,8 @@ export const COMPANY_SPEC: FieldSpec = {
   annualRevenueCents: 'dollars',
   employeeCount: 'int',
   website: 'text',
+  websiteDomain: 'text',
+  foundedYear: 'int',
   phone: 'text',
   street: 'text',
   city: 'text',
@@ -131,6 +135,8 @@ function companyFields(db: DatabaseSync, existing?: CompanyRow): SafeHtml[] {
     moneyField('Annual revenue ($)', 'annualRevenueDollars', company.annual_revenue_cents ?? null),
     textField('Employees', 'employeeCount', company.employee_count, { type: 'number', max: 8 }),
     text('Website', 'website', company.website),
+    text('Website domain', 'websiteDomain', company.website_domain, 120),
+    textField('Founded (year)', 'foundedYear', company.founded_year, { type: 'number', max: 4 }),
     text('Phone', 'phone', company.phone, 40),
     text('Street', 'street', company.street),
     text('City', 'city', company.city, 100),
@@ -312,6 +318,7 @@ function summaryCard(company: CompanyRow): SafeHtml {
       },
       { label: 'Annual revenue', value: money(company.annual_revenue_cents) },
       { label: 'Employees', value: String(company.employee_count ?? '') },
+      { label: 'Founded', value: String(company.founded_year ?? '') },
     ]),
   );
 }

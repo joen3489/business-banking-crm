@@ -16,6 +16,10 @@ import {
   loadFingerprintSecret,
   useFingerprintSecret,
 } from './domain/fingerprint.ts';
+import { enrichmentStartupLine, loadEnrichmentRuntime, retentionOf } from './enrichment/config.ts';
+import { demoEnrichmentRuntime } from './demo/enrichment.ts';
+import { abandonStaleLookups } from './enrichment/lookup.ts';
+import { sweepEnrichment } from './enrichment/sweep.ts';
 import { loadTableauConfig } from './tableau/client.ts';
 import { abandonStaleRuns, startTableauSchedule, tableauStartupLine } from './tableau/runner.ts';
 import type { TableauRuntime } from './tableau/runner.ts';
@@ -31,6 +35,7 @@ if (mode === 'local') {
 const db = openDatabase(process.env.CRM_DB_PATH ?? 'data/crm.db');
 migrate(db);
 abandonStaleRuns(db);
+abandonStaleLookups(db);
 const port = Number(process.env.CRM_PORT ?? process.env.PORT ?? 4410);
 const host = process.env.CRM_HOST ?? '127.0.0.1';
 const demo = mode === 'demo';
@@ -53,7 +58,9 @@ useFingerprintSecret(loadFingerprintSecret(demo ? {} : process.env, secretRequir
 const realTableau: TableauRuntime | undefined = tableauConfig
   ? { config: tableauConfig, fetch }
   : undefined;
+const enrichment = demo ? demoEnrichmentRuntime() : loadEnrichmentRuntime(process.env);
 const log = (line: string) => console.log(line);
+log(enrichmentStartupLine(enrichment));
 const server = createApp(db, mode, {
   entra,
   mailKey,
@@ -61,9 +68,10 @@ const server = createApp(db, mode, {
   concept,
   log,
   tableau: realTableau,
+  enrichment,
 });
 const stopOptimize = scheduleOptimize(db);
-const stopPrune = startDailyPrune(db);
+const stopPrune = startDailyPrune(db, [() => sweepEnrichment(db, retentionOf(enrichment))]);
 sweepPhotos();
 const photoSweep = setInterval(() => sweepPhotos(), 10 * 60 * 1000);
 photoSweep.unref();

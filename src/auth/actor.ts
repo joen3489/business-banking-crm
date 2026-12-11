@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { ConceptConfig } from '../intake/concept-signature.ts';
+import type { EnrichmentRuntime } from '../enrichment/config.ts';
 import type { TableauRuntime } from '../tableau/runner.ts';
 import type { Fetcher, KeyCache } from './jwks.ts';
 import type { Sight } from './sight.ts';
@@ -49,6 +50,8 @@ export type AuthRuntime = {
   concept?: ConceptConfig;
   /** The Tableau connection (CRM_TABLEAU=1, or the demo's fake); absent when Tableau is off. */
   tableau?: TableauRuntime;
+  /** The enrichment providers that are on (CRM_APOLLO=1 and so on, or the demo's fakes). */
+  enrichment?: EnrichmentRuntime;
 };
 
 /** Writes the sign-in upsert as a command so it is audited; only `user.signIn` accepts it. */

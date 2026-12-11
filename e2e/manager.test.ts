@@ -56,5 +56,18 @@ journey('Manager (Marcus)', async (env) => {
     page.getByText('This record type has no required custom fields.').first(),
   ).toBeVisible();
 
+  await page.goto(`${env.origin}/companies`);
+  await page.getByRole('link', { name: 'Cobalt Ridge Machining' }).first().click();
+  await expect(page.getByRole('heading', { name: 'Business profile' })).toBeVisible();
+  await expect(page.getByText('Apollo is sent: name "Cobalt Ridge Machining"')).toBeVisible();
+  await page.getByRole('button', { name: 'Look up' }).click();
+  await expect(page.getByText('Apollo says').first()).toBeVisible();
+  const accept = page.getByRole('button', { name: 'Accept' });
+  await expect(accept.first()).toBeVisible();
+  const before = await accept.count();
+  await accept.first().click();
+  await expect(page.getByRole('heading', { name: 'Business profile' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Accept' })).toHaveCount(before - 1);
+
   assertClean();
 });

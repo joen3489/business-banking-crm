@@ -215,6 +215,7 @@ const setting = 'setting';
 const adminOnly = 'teams admin, admin only';
 const runner = 'runner, admin and system sight';
 const tableau = 'tableau directory data (feeds, facts, managers), admin only';
+const enrichment = 'provider facts on a company: directory data, like the company';
 
 /** Commands that touch no team's work, each with the reason. */
 export const UNSCOPED_COMMANDS: Record<string, string> = {
@@ -228,6 +229,10 @@ export const UNSCOPED_COMMANDS: Record<string, string> = {
   'tableau.applyRows': `tableau sync ${runner}; the server only, never the JSON API`,
   'tableau.finishRun': `tableau sync ${runner}; the server only, never the JSON API`,
   'tableau.abandonRuns': `tableau sync ${runner}; the server only, never the JSON API`,
+  'enrichment.lookupCompany': `${enrichment}; managers and admins, the server only`,
+  'enrichment.applyLookup': `enrichment lookup ${runner}; the server only, never the JSON API`,
+  'enrichment.abandonLookups': `enrichment lookup ${runner}; the server only, never the JSON API`,
+  'company.acceptProfileFact': enrichment,
   'accessSettings.update': setting,
   'export.csv': 'a download record carrying the route, filters and row count only',
   'branch.create': setting,

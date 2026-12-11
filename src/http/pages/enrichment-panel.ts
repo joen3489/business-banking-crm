@@ -1,0 +1,205 @@
+import type { DatabaseSync } from 'node:sqlite';
+import type { Actor } from '../../auth/actor.ts';
+import { configuredDateOf, configuredToday } from '../../dates.ts';
+import { currentEnrichment } from '../../enrichment/config.ts';
+import type { ProviderRuntime } from '../../enrichment/config.ts';
+import { FIELD_ORDER, PROFILE_FIELDS, domainOf, stateCode } from '../../enrichment/fields.ts';
+import { companyQuery, monthOf, unitsUsed } from '../../enrichment/query.ts';
+import { PROVIDER_IDS, PROVIDER_LABELS } from '../../enrichment/types.ts';
+import type { ProviderId } from '../../enrichment/types.ts';
+import { formatCents } from '../../money.ts';
+import { html } from '../html.ts';
+import type { SafeHtml } from '../html.ts';
+import { companyPath } from '../paths.ts';
+import { canWrite, isManager } from './directory-widgets.ts';
+import { card } from './layout-widgets.ts';
+import { longDate } from './record-layout.ts';
+import { postForm, table } from './widgets.ts';
+
+type Fact = {
+  id: string;
+  provider: ProviderId;
+  field: string;
+  value_text: string | null;
+  value_cents: number | null;
+  value_int: number | null;
+  fetched_at: string;
+  version: number;
+};
+type Company = Record<string, string | number | null> & { id: string; version: number };
+type LastLookup = { provider: ProviderId; outcome: string; message: string; started_at: string };
+
+function shown(fact: Fact): string {
+  if (fact.value_cents !== null) {
+    return formatCents(fact.value_cents);
+  }
+  return String(fact.value_int ?? fact.value_text ?? '');
+}
+
+/** What the CRM already holds for a provider value, as the company field it would be accepted into. */
+function crmValue(company: Company, fact: Fact): string | number | null {
+  const column = PROFILE_FIELDS[fact.field]?.column;
+  return column ? (company[column] ?? null) : null;
+}
+
+function matches(fact: Fact, crm: string | number | null): boolean {
+  if (crm === null || crm === '') {
+    return false;
+  }
+  if (fact.field === 'website_url') {
+    return domainOf(String(crm)) === domainOf(fact.value_text);
+  }
+  if (fact.field === 'naics_codes') {
+    return String(fact.value_text).split(',')[0]?.trim() === String(crm);
+  }
+  if (fact.field === 'state') {
+    return stateCode(String(fact.value_text)) === stateCode(String(crm));
+  }
+  const value = fact.value_cents ?? fact.value_int ?? fact.value_text ?? '';
+  return String(value).trim().toLowerCase() === String(crm).trim().toLowerCase();
+}
+
+function crmText(fact: Fact, crm: string | number | null): string {
+  if (crm === null || crm === '') {
+    return '';
+  }
+  return fact.value_cents !== null ? formatCents(Number(crm)) : String(crm);
+}
+
+function factRow(company: Company, fact: Fact, mayAccept: boolean): SafeHtml {
+  const label = PROFILE_FIELDS[fact.field]?.label ?? fact.field;
+  const column = PROFILE_FIELDS[fact.field]?.column;
+  const crm = crmValue(company, fact);
+  const same = matches(fact, crm);
+  const accept =
+    mayAccept && column && !same
+      ? postForm(
+          `${companyPath(company.id)}/profile-facts/${encodeURIComponent(fact.id)}/accept`,
+          'Accept',
+          [html`<input type="hidden" name="factVersion" value="${fact.version}" />`],
+          company.version,
+          { small: true },
+        )
+      : '';
+  const note = column ? (same ? 'Matches' : crmText(fact, crm) || 'Not set') : '';
+  return html`<tr>
+    <td>${label}</td>
+    <td>${shown(fact)}</td>
+    <td>${note}</td>
+    <td>${accept}</td>
+  </tr>`;
+}
+
+function providerSection(company: Company, facts: Fact[], mayAccept: boolean): SafeHtml {
+  const first = facts[0] as Fact;
+  const label = PROVIDER_LABELS[first.provider];
+  const latest =
+    facts
+      .map((fact) => fact.fetched_at)
+      .sort()
+      .at(-1) ?? first.fetched_at;
+  const order = (fact: Fact) => FIELD_ORDER.indexOf(fact.field);
+  const rows = [...facts].sort((a, b) => order(a) - order(b));
+  return html`<h3>${label}</h3>
+    <p class="muted">${label}, ${longDate(configuredDateOf(latest))}</p>
+    ${table(
+      ['Field', `${label} says`, 'CRM has', ''],
+      rows.map((fact) => factRow(company, fact, mayAccept)),
+      '',
+    )}`;
+}
+
+function sentLine(slot: ProviderRuntime, db: DatabaseSync, companyId: string): string {
+  const sent = slot.client?.sent(companyQuery(db, companyId)) ?? {};
+  const fields = Object.entries(sent).map(([name, value]) => `${name} "${value}"`);
+  return `${PROVIDER_LABELS[slot.info.id]} is sent: ${fields.join(', ') || 'nothing (the company lacks what it needs)'}.`;
+}
+
+function unitsLeft(db: DatabaseSync, slot: ProviderRuntime): string {
+  const { monthlyCap, id } = slot.info;
+  if (monthlyCap === 0) {
+    return 'no monthly limit';
+  }
+  const left = Math.max(0, monthlyCap - unitsUsed(db, id, monthOf(configuredToday())));
+  return `${left} of ${monthlyCap} left this month`;
+}
+
+function lookupForm(db: DatabaseSync, company: Company): SafeHtml {
+  const runtime = currentEnrichment();
+  const slots = PROVIDER_IDS.map((id) => runtime?.providers[id]).filter(
+    (slot): slot is ProviderRuntime => !!slot?.info.enabled,
+  );
+  if (slots.length === 0) {
+    return html`<p class="muted">No enrichment provider is turned on.</p>`;
+  }
+  const boxes = slots.map(
+    (slot) =>
+      html`<label
+        ><input type="checkbox" name="provider" value="${slot.info.id}" checked />
+        ${PROVIDER_LABELS[slot.info.id]} (${unitsLeft(db, slot)})</label
+      >`,
+  );
+  const sent = slots.map((slot) => html`<li>${sentLine(slot, db, company.id)}</li>`);
+  return html`<h3>Look up</h3>
+    ${postForm(`${companyPath(company.id)}/enrich`, 'Look up', boxes)}
+    <ul class="muted">
+      ${sent}
+    </ul>
+    <p class="muted">
+      Only the name, website domain, city, state and NAICS code can be sent. Nothing about the
+      member, accounts, deals or notes leaves the credit union.
+    </p>`;
+}
+
+function lastLookups(db: DatabaseSync, companyId: string): LastLookup[] {
+  return db
+    .prepare(
+      `SELECT provider, outcome, message, started_at FROM enrichment_lookups
+       WHERE company_id = ? AND outcome <> 'pending' AND started_at = (
+         SELECT MAX(started_at) FROM enrichment_lookups l
+         WHERE l.company_id = enrichment_lookups.company_id AND l.provider = enrichment_lookups.provider
+           AND l.outcome <> 'pending')
+       ORDER BY provider`,
+    )
+    .all(companyId) as LastLookup[];
+}
+
+/**
+ * The Business profile panel: what each provider said about the company, side by side with the CRM's
+ * own value, with Accept where they differ. Managers and admins also see the Look up form. Provider
+ * facts are directory data, so the panel follows the company's own visibility.
+ */
+export function companyEnrichmentPanel(
+  db: DatabaseSync,
+  actor: Actor,
+  companyId: string,
+): SafeHtml | '' {
+  const company = db.prepare('SELECT * FROM companies WHERE id = ?').get(companyId) as
+    Company | undefined;
+  const facts = db
+    .prepare('SELECT * FROM company_profile_facts WHERE company_id = ? ORDER BY provider')
+    .all(companyId) as Fact[];
+  const last = lastLookups(db, companyId);
+  const mayLookUp = isManager(actor) && !company?.archived_at;
+  if (!company || (facts.length === 0 && last.length === 0 && !mayLookUp)) {
+    return '';
+  }
+  const sections = PROVIDER_IDS.map((id) => facts.filter((fact) => fact.provider === id))
+    .filter((group) => group.length > 0)
+    .map((group) => providerSection(company, group, canWrite(actor)));
+  const history = last.map(
+    (item) =>
+      html`<li>
+        ${PROVIDER_LABELS[item.provider]}, ${longDate(configuredDateOf(item.started_at))}:
+        ${item.message || item.outcome}
+      </li>`,
+  );
+  const form = mayLookUp ? lookupForm(db, company) : '';
+  const none = facts.length === 0 ? html`<p class="muted">Nothing has been looked up yet.</p>` : '';
+  const body = html`${none}${sections}
+    <ul class="muted">
+      ${history}
+    </ul>
+    ${form}`;
+  return html`<div id="profile">${card('Business profile', body)}</div>`;
+}

@@ -345,8 +345,8 @@ export function startMailSync(db: DatabaseSync, deps: SyncDeps): () => Promise<v
 
 const PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
-/** Prunes old receipts and skipped-mail counts now and then daily. Returns a function that stops it. */
-export function startDailyPrune(db: DatabaseSync): () => void {
+/** Prunes old receipts and skipped-mail counts, and runs the given sweeps, now and then daily. Returns a function that stops it. */
+export function startDailyPrune(db: DatabaseSync, sweeps: (() => void)[] = []): () => void {
   const prune = () => {
     try {
       runCommand(db, MAIL_ACTOR, {
@@ -356,6 +356,7 @@ export function startDailyPrune(db: DatabaseSync): () => void {
       });
       sweepVendorReviews(db);
       snapshotOpenDeals(db);
+      sweeps.forEach((sweep) => sweep());
     } catch (error) {
       console.error('Housekeeping failed', error);
     }

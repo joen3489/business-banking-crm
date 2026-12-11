@@ -240,4 +240,6 @@ Priya and Tom see each other's work. Neither sees Special Assets' deals on a sha
 
 ## Tableau facts
 
+Provider facts from enrichment (`company_profile_facts`, the Business profile panel) are directory data and follow the company's own visibility, like the company. See `docs/enrichment.md`.
+
 `client_facts` and the company relationship manager from Tableau belong to the shared directory, like the company, with one exception: facts from a loan-keyed feed (`key_kind = 'loan_number'`) follow the loan's wall. The Book of business panel on the company page and the line on the contact page leave out a loan-keyed row when its loan exists in a team the viewer cannot see, and so does its Open in Tableau link; admins and viewers who see the loan's team see it. Only the loan number match reads a loan during the sync, and it runs as the system actor. A handover leaves companies whose manager is set in Tableau with that manager. See `docs/tableau.md`.

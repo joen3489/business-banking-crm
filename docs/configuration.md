@@ -79,6 +79,18 @@ Settings, Email templates (admins and managers) lists the shared templates used 
 
 On a deal field, an admin can choose "Show for products" when adding or renaming it (several products; none chosen means all). Deal forms and the deal page then show the field only when the deal's product is one of them, so "Appraised value" can be limited to commercial real estate. The new-deal form shows every field, marking limited ones with their products, because the product is chosen on the same form; values for fields that do not apply to the chosen product are not saved, and such fields are not required. Values already stored stay when a deal changes to another product and show again if it changes back. The limit is stored in `custom_fields.products` and applies to deals only.
 
+## Enrichment
+
+Apollo, RelPro and Vertical IQ are configured by environment variables read once at startup, never in Settings and never stored in the database. Each has a switch (`CRM_APOLLO=1`, `CRM_RELPRO=1`, `CRM_VIQ=1`); switching one on without its key stops the server with a sentence naming the missing setting.
+
+- Apollo: `CRM_APOLLO_API_KEY`.
+- RelPro: `CRM_RELPRO_API_KEY` and `CRM_RELPRO_BASE_URL` (https). Its field mapping, `src/enrichment/relpro-map.ts`, is filled in from the vendor's documentation; until then `CRM_RELPRO=1` stops the server.
+- Vertical IQ: `CRM_VIQ_API_KEY` and `CRM_VIQ_BASE_URL` (https), with `src/enrichment/viq-map.ts`, the same way.
+- `CRM_<P>_MONTHLY_CAP` (`CRM_APOLLO_MONTHLY_CAP`, `CRM_RELPRO_MONTHLY_CAP`, `CRM_VIQ_MONTHLY_CAP`): units a month; a lookup that would pass it is refused. Apollo defaults to 500, the others to 0, which means no cap.
+- `CRM_<P>_RETAIN_DAYS`: how long provider data is kept, default 365. The daily housekeeping deletes older facts and their source records, except a value a banker accepted into the company.
+
+Settings, Enrichment (admins) shows each provider's state, whether its key is set (never the key), this month's use and the last 50 lookups. See `docs/enrichment.md`.
+
 ## Tableau
 
 The connection to Tableau is configured by environment variables, not in Settings: `CRM_TABLEAU=1`, `CRM_TABLEAU_URL` (https, except localhost; only its origin is used, and a username or password in it is refused), `CRM_TABLEAU_SITE` (the site's content URL, empty for the default site on Tableau Server), `CRM_TABLEAU_TOKEN_NAME`, `CRM_TABLEAU_TOKEN_SECRET`, and optionally `CRM_TABLEAU_API_VERSION` (default 3.19, which both Tableau Server 2023.1 and later and Tableau Cloud accept). `CRM_FINGERPRINT_SECRET` (at least 32 characters; required in production, with Entra sign-in, on a public address, or when `CRM_TABLEAU=1` runs against a real server) keys the fingerprints of tax IDs and account numbers. Admins choose the feeds in Settings, Tableau. See `docs/tableau.md`.

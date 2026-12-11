@@ -23,7 +23,7 @@ Every journey fails if any page answers 4xx or 5xx, or logs a console or page er
 | `banker-card.test.ts` | Priya | Scan a card: the sample card, the review page, the saved contact with its meeting, and the follow-up task |
 | `prospecting.test.ts` | Priya | A new list; adding a company-only entry from Companies; adding its contact; marking it Converted; creating the deal |
 | `vendors.test.ts` | Priya | Adding a vendor to a deal; marking the report received; the vendor list's counts and average turnaround |
-| `manager.test.ts` | Marcus (manager) | Reassigning a deal and its Changes line; boards; the Pipeline and Banker activity reports; building and saving a shared report; Missing required fields |
+| `manager.test.ts` | Marcus (manager) | Reassigning a deal and its Changes line; looking a demo company up at Apollo and accepting a suggested value; boards; the Pipeline and Banker activity reports; building and saving a shared report; Missing required fields |
 | `admin.test.ts` | Dana (admin) | A new product choice; a required, filterable custom field on the new-deal form, the deal list filter and the Missing required fields report; federal holidays; a branch assigned to a user |
 | `analyst.test.ts` | Lena (analyst) | Reports readable; no write buttons on a deal; a hand-made POST refused with 403 |
 | `dark-mode.test.ts` | Priya, then Marcus | Dark theme repaints, survives another page, a reload and a new sign-in in the same browser |

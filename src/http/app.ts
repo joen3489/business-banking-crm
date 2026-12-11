@@ -6,6 +6,8 @@ import type { DatabaseSync } from 'node:sqlite';
 import { ANONYMOUS_ACTOR, LOCAL_CSRF_TOKEN, localActor } from '../auth/actor.ts';
 import type { AuthMode, AuthRuntime, EntraConfig } from '../auth/actor.ts';
 import type { ConceptConfig } from '../intake/concept-signature.ts';
+import type { EnrichmentRuntime } from '../enrichment/config.ts';
+import { useEnrichment } from '../enrichment/config.ts';
 import type { TableauRuntime } from '../tableau/runner.ts';
 import { useTableauLinks } from '../tableau/links.ts';
 import { createKeyCache } from '../auth/jwks.ts';
@@ -52,6 +54,8 @@ export type AppOptions = {
   concept?: ConceptConfig;
   /** Tableau's settings and fetch; the demo supplies its own fake. */
   tableau?: TableauRuntime;
+  /** The enrichment providers; the demo supplies its own fakes. */
+  enrichment?: EnrichmentRuntime;
   /** Receives one JSON line per request; absent in tests, `console.log` in the server. */
   log?: (line: string) => void;
 };
@@ -318,11 +322,16 @@ function ensureLocalUser(db: DatabaseSync): void {
 function buildRuntime(db: DatabaseSync, mode: AuthMode, options: AppOptions): AuthRuntime {
   if (mode === 'local') {
     ensureLocalUser(db);
-    return { mode, entra: null, concept: options.concept, tableau: options.tableau };
+    const { concept, tableau, enrichment } = options;
+    return { mode, entra: null, concept, tableau, enrichment };
   }
   if (mode === 'demo') {
     const runtime = demoRuntime(db, options.fetch);
-    return options.tableau ? { ...runtime, tableau: options.tableau } : runtime;
+    return {
+      ...runtime,
+      tableau: options.tableau ?? runtime.tableau,
+      enrichment: options.enrichment ?? runtime.enrichment,
+    };
   }
   if (!options.entra) {
     throw new Error('entra mode needs an Entra config');
@@ -337,12 +346,14 @@ function buildRuntime(db: DatabaseSync, mode: AuthMode, options: AppOptions): Au
     staffDomains: options.staffDomains ?? [],
     concept: options.concept,
     tableau: options.tableau,
+    enrichment: options.enrichment,
   };
 }
 
 export function createApp(db: DatabaseSync, mode: AuthMode, options: AppOptions = {}): http.Server {
   const auth = buildRuntime(db, mode, options);
   useTableauLinks(auth.tableau?.config ?? null);
+  useEnrichment(auth.enrichment ?? null);
   useChoiceDatabase(db);
   setDemoBanner(mode === 'demo');
   allowDemoHosts(mode === 'demo');

@@ -42,6 +42,14 @@ const companyFields = {
   annualRevenueCents: nullable(nonNegativeCents),
   employeeCount: nullable(z.number().int().min(0).max(10_000_000)),
   website: optionalText(200),
+  /** Left out of a request, these two keep their stored value; null clears them. */
+  websiteDomain: z
+    .string()
+    .trim()
+    .max(120)
+    .nullish()
+    .transform((value) => (value === undefined ? undefined : value || null)),
+  foundedYear: z.number().int().min(1600).max(2200).nullish(),
   phone: optionalText(40),
   street: optionalText(200),
   city: optionalText(100),
@@ -63,6 +71,8 @@ function companyColumns(input: CompanyFields) {
     annual_revenue_cents: input.annualRevenueCents,
     employee_count: input.employeeCount,
     website: input.website,
+    ...(input.websiteDomain === undefined ? {} : { website_domain: input.websiteDomain }),
+    ...(input.foundedYear === undefined ? {} : { founded_year: input.foundedYear }),
     phone: input.phone,
     street: input.street,
     city: input.city,

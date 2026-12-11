@@ -9,6 +9,7 @@ import type { Actor } from '../auth/actor.ts';
 import { runCommand } from '../commands/index.ts';
 import { configuredToday } from '../dates.ts';
 import { DEMO_DEAL_FOLDERS } from './drive-data.ts';
+import { demoNaics } from './enrichment.ts';
 import { demoDealFolder, demoDriveId } from './drive.ts';
 import { LIBRARY_EMAIL, libraryWebUrl } from './library.ts';
 import { ensureDemoUsers } from './runtime.ts';
@@ -82,6 +83,7 @@ function seedDirectory(seeder: Seeder, seed: DemoSeed): void {
     const created = exec(seeder, actor, 'company.create', {
       legalName: entry.name,
       industry: entry.industry,
+      naicsCode: demoNaics(entry.industry),
       entityType: entry.entity,
       city: entry.city,
       state: entry.state,

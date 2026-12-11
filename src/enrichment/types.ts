@@ -1,0 +1,58 @@
+export const PROVIDER_IDS = ['apollo', 'relpro', 'viq'] as const;
+export type ProviderId = (typeof PROVIDER_IDS)[number];
+
+export const PROVIDER_LABELS: Record<ProviderId, string> = {
+  apollo: 'Apollo',
+  relpro: 'RelPro',
+  viq: 'Vertical IQ',
+};
+
+/** What a provider is told about a company: business identifiers only, never member or deal data. */
+export type CompanyQuery = {
+  name: string;
+  domain: string | null;
+  city: string | null;
+  state: string | null;
+  naics: string | null;
+};
+
+/** One value from a provider: exactly one of `text`, `cents` or `int` is set. */
+export type FactValue = { field: string; text?: string; cents?: number; int?: number };
+
+export type LookupResult = {
+  match: boolean;
+  facts: FactValue[];
+  /** Credits or units the provider charged. */
+  units: number;
+  /** The provider's own error code, when it gave a plain one. */
+  code: string | null;
+};
+
+/** A company lookup. People and industry lookups are added to this interface by later slices. */
+export type EnrichmentProvider = {
+  id: ProviderId;
+  /** What the lookup needs, in words, for a company that lacks it ("a website domain or a name"). */
+  requires: string;
+  /** Exactly the fields a lookup of this company sends; empty when it has too little to look up. */
+  sent: (query: CompanyQuery) => Record<string, string>;
+  lookupCompany: (query: CompanyQuery) => Promise<LookupResult>;
+};
+
+export type ErrorKind = 'failed' | 'rate_limited';
+
+/** A failure told as one fixed sentence. It never carries the key or any part of a response. */
+export class EnrichmentError extends Error {
+  readonly kind: ErrorKind;
+  readonly code: string | null;
+  readonly retryAfterSeconds: number | null;
+
+  constructor(
+    message: string,
+    options: { kind?: ErrorKind; code?: string | null; retryAfterSeconds?: number | null } = {},
+  ) {
+    super(message);
+    this.kind = options.kind ?? 'failed';
+    this.code = options.code ?? null;
+    this.retryAfterSeconds = options.retryAfterSeconds ?? null;
+  }
+}
