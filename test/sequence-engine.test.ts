@@ -250,6 +250,8 @@ test('a crash between intent and record never sends twice: the enrollment waits 
     409,
   );
   run(w.db, w.priya, 'sequenceEnrollment.resolve', { id, sent: false });
+  // A person resolves in real time; the fake clock may sit before it, so line the step up with the clock.
+  makeDue(w);
   await runSequences(w.db, w.deps);
   assert.equal(sendCalls(w.calls), 1);
   await runSequences(w.db, w.deps);

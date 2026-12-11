@@ -16,7 +16,9 @@ export function deliver(w: World, user: string, message: Incoming): void {
   const connection = w.db
     .prepare("SELECT id FROM mail_connections WHERE user_id = ? AND status = 'active'")
     .get(user) as { id: string };
-  const stamp = new Date(w.clock.now.getTime() + 60_000).toISOString();
+  // After the fake clock and after real time: enrolling stamps real time, so a reply dated only by the
+  // fake clock would look older than its enrollment once the real day passed the pinned hour.
+  const stamp = new Date(Math.max(w.clock.now.getTime(), Date.now()) + 60_000).toISOString();
   runCommand(w.db, MAIL_ACTOR, {
     command: 'mail.storeMessages',
     idempotencyKey: randomUUID(),
