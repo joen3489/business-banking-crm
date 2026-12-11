@@ -20,6 +20,7 @@ import { subline } from './record-layout.ts';
 import type { RecordPanel } from './panels.ts';
 import { logForms } from './timeline-forms.ts';
 import { CANCELLED_COLUMN, isUpcomingMeeting, timelineList } from './calendar-timeline.ts';
+import { eventPath } from '../paths.ts';
 import { PATHS, linkedRecords } from './timeline-links.ts';
 import type { LinkedRecord } from './timeline-links.ts';
 import { emailControls } from './mail-message.ts';
@@ -54,6 +55,8 @@ export type TimelineRow = {
   author: string | null;
   cancelled: number;
   crm_sent: number;
+  event_id: string | null;
+  event_name: string | null;
 };
 
 const PAGE_SIZE = 50;
@@ -150,7 +153,8 @@ function fetchRows(
   const limit = (options.limit ?? PAGE_SIZE) + 1;
   const rows = db
     .prepare(
-      `SELECT a.*, u.display_name AS author, ${CANCELLED_COLUMN}, ${CRM_SENT_COLUMN} FROM (${scope.sql}) s
+      `SELECT a.*, u.display_name AS author, ${CANCELLED_COLUMN}, ${CRM_SENT_COLUMN},
+         (SELECT name FROM events WHERE id = a.event_id) AS event_name FROM (${scope.sql}) s
        JOIN activities a ON a.id = s.activity_id
        LEFT JOIN users u ON u.id = a.created_by
        WHERE a.hidden_at IS ${showHidden ? 'NOT NULL' : 'NULL'} ${after}
@@ -200,6 +204,12 @@ function relatedIds(db: DatabaseSync, sight: Sight, key: LinkKey, id: string): S
   return new Set(rows.map((row) => row.id));
 }
 
+function eventLink(row: TimelineRow): SafeHtml | '' {
+  return row.event_id
+    ? html`<p class="muted">Event: <a href="${eventPath(row.event_id)}">${row.event_name}</a></p>`
+    : '';
+}
+
 type ItemContext = { current: string; related: Set<string>; db: DatabaseSync; actor: Actor };
 
 function itemHtml(row: TimelineRow, links: LinkedRecord[], context: ItemContext): SafeHtml {
@@ -225,7 +235,7 @@ function itemHtml(row: TimelineRow, links: LinkedRecord[], context: ItemContext)
             : ''
         }
       </div>
-      ${subline(metaText(row))} ${bodyBlock(row.body)} ${controls}
+      ${subline(metaText(row))} ${eventLink(row)} ${bodyBlock(row.body)} ${controls}
       ${others.length ? html`<div class="timeline-links">${linkList}</div>` : ''}
     </div>
   </li>`;

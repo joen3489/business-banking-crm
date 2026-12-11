@@ -44,6 +44,7 @@ The credit union's internal CRM for business banking: companies, contacts and th
 - [sensitive-data](docs/sensitive-data.md): the sensitive-number screen on every text field, and admin redaction.
 - [tasks](docs/tasks.md): tasks, the task queue and the Today page.
 - [directory](docs/directory.md): companies, contacts, emails and phones, and roles at companies.
+- [cards](docs/cards.md): business cards into contacts, events (where you met), the card reader and the follow-up task.
 - [members](docs/members.md): memberships and lifecycle, the Members list, search and duplicates.
 - [teams](docs/teams.md): units, walls and links, and the `Sight`, `visibleSql` and `requireVisible` helpers every read of work goes through.
 - [goals](docs/goals.md): goals by banker and team, the forecast category, the forecast report and weekly snapshots.

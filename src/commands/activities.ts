@@ -117,6 +117,7 @@ const logSchema = z
     contactId: optionalId,
     dealId: optionalId,
     loanId: optionalId,
+    eventId: optionalId,
     ...followUpFields,
   })
   .refine((input) => input.subject || input.body, {

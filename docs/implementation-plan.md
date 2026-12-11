@@ -27,7 +27,7 @@ The two modes run the same code. Demo mode only swaps sign-in and the Microsoft 
 - Teams and data segregation: admins build a team tree in the CRM, wall a team off when its work must stay private, and link teams that should or should not see each other; managers see down their own line. Companies, contacts and referral sources stay shared.
 - Wave 5, from an independent buyer review and banker and manager walk-throughs: loan terms on deals, goals and a forecast, a manager team view, an audit report with export controls, admin redaction of sensitive data, a screen that refuses account, routing and Social Security numbers in every free-text field, and a handover tool for a departing banker.
 - About 1,000 automated tests run on every change: formatting, lint, type check and behaviour, including the privacy rules (another banker's mailbox is always refused, and mail with account, routing or Social Security numbers is never stored), and team guards that visit every page and run every command as each role to prove a walled team's work never shows.
-- Demo mode has been exercised end to end in a browser, and eight scripted browser journeys (banker, files, prospecting, vendors, manager, admin, analyst and dark mode) now repeat that walk-through on demand with `npm run e2e`; see [e2e](e2e.md).
+- Demo mode has been exercised end to end in a browser, and nine scripted browser journeys (banker, files, business card, prospecting, vendors, manager, admin, analyst and dark mode) now repeat that walk-through on demand with `npm run e2e`; see [e2e](e2e.md).
 
 ## What production still needs
 

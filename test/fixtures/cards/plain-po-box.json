@@ -1,0 +1,23 @@
+{
+  "firstName": "Imani",
+  "lastName": "Okoro",
+  "title": "Controller",
+  "company": "Westfield Tool & Die, Inc.",
+  "companyId": null,
+  "emails": ["imani@westfieldtool.example"],
+  "phones": [
+    {
+      "value": "937-555-0166",
+      "label": null
+    }
+  ],
+  "website": "",
+  "address": {
+    "street": "P.O. Box 8841",
+    "city": "Dayton",
+    "state": "OH",
+    "postalCode": "45401-8841"
+  },
+  "note": "",
+  "unused": []
+}

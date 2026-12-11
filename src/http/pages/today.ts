@@ -21,8 +21,11 @@ export function todayPage(
   return layout('Today', html`${header} ${undoNotice(db, actor, today, doneTaskId)} ${body}`);
 }
 
-function newRelationship(actor: Actor): SafeHtml | undefined {
+function newRelationship(actor: Actor): SafeHtml[] | undefined {
   return actor.role === 'analyst'
     ? undefined
-    : html`<a class="button primary" href="/relationships/new">New relationship</a>`;
+    : [
+        html`<a class="button" href="/cards/new">Scan a card</a>`,
+        html`<a class="button primary" href="/relationships/new">New relationship</a>`,
+      ];
 }

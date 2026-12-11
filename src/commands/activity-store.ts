@@ -34,6 +34,8 @@ export type NewActivity = {
   /** For later slices only: the stored message of a logged email, the concept note's deal. */
   mailMessageId?: string | null;
   conceptDealId?: string | null;
+  /** The event the person was met at; "Met at <event>" activities carry it. */
+  eventId?: string | null;
   /** The team the activity belongs to when the creator's own is wrong (mail and calendar sync: the mailbox owner's). */
   unitId?: string | null;
   targets: LinkTargets;
@@ -151,7 +153,14 @@ export function insertActivity(
   if (!explicit.length) {
     throw new AppError(400, 'Link the activity to at least one record');
   }
-  const values = { ...activityValues(actor, now, input), unit_id: input.unitId ?? null };
+  if (input.eventId) {
+    requireRow<Row>(db, 'events', input.eventId, 'Event');
+  }
+  const values = {
+    ...activityValues(actor, now, input),
+    unit_id: input.unitId ?? null,
+    event_id: input.eventId || null,
+  };
   const id = insertRow(db, 'activities', now, values);
   for (const [key, recordId] of explicit) {
     linkActivity(db, actor, now, id, key, recordId, input.linkSource ?? 'manual');

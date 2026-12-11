@@ -32,6 +32,10 @@ Company and contact pages are the only place that draw `companyPanels` and `cont
 
 `relationship.create` runs `company.create`, `contact.create` or `companyContact.add`, `deal.create` and `dealContact.add` inside one transaction, so every row has its audit entry and a failure leaves nothing behind. The main contact becomes the deal's primary contact. The page lands on the deal, or on the company when no deal was asked for.
 
+## Business cards
+
+A scanned card becomes a contact, the event where they were met and a follow-up task: see [business cards](cards.md).
+
 ## Team visibility
 
 Companies, contacts and memberships are one shared directory: every list, record page, picker and the member list show them to everyone. Only work is filtered by the viewer's sight (`docs/teams.md`). The last-contact column and the "not contacted" filter count only activities the viewer can see.

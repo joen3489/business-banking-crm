@@ -1,0 +1,27 @@
+{
+  "firstName": "Tomas",
+  "lastName": "O'Brien",
+  "title": "Founder & CEO",
+  "company": "O'Brien Builders Co.",
+  "companyId": null,
+  "emails": ["tomas@obrienbuilders.example"],
+  "phones": [
+    {
+      "value": "(330) 555 0190",
+      "label": "work"
+    },
+    {
+      "value": "(330) 555-0191",
+      "label": "mobile"
+    }
+  ],
+  "website": "",
+  "address": {
+    "street": "12 Canal St",
+    "city": "Akron",
+    "state": "OH",
+    "postalCode": "44308"
+  },
+  "note": "Building Ohio since 1987",
+  "unused": ["Building Ohio since 1987"]
+}

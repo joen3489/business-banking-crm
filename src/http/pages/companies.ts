@@ -275,11 +275,14 @@ function addPersonForm(db: DatabaseSync, company: CompanyRow): SafeHtml {
   const create = html`<a href="/contacts/new?companyId=${encodeURIComponent(company.id)}"
     >Add a new contact here</a
   >`;
+  const scan = html`<a href="/cards/new?companyId=${encodeURIComponent(company.id)}"
+    >Add a card for this company</a
+  >`;
   return addDetails({
     id: 'add-person',
     summary: 'Add a person',
     formAction: action,
-    body: html`${form}${create}`,
+    body: html`${form}${create} ${scan}`,
   });
 }
 

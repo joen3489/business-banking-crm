@@ -63,7 +63,7 @@ function dealFields(db: DatabaseSync): SafeHtml[] {
 }
 
 /** A group of fields that redraws every field in it with what a failed post submitted. */
-function fieldset(legend: string, note: string, fields: SafeHtml[]): SafeHtml {
+export function fieldset(legend: string, note: string, fields: SafeHtml[]): SafeHtml {
   const draw = (posted?: URLSearchParams) => {
     const shown = fields.map((field) =>
       posted && field instanceof FieldHtml ? field.redraw(posted) : field,

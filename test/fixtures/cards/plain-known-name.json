@@ -1,0 +1,23 @@
+{
+  "firstName": "Gideon",
+  "lastName": "Marsh",
+  "title": "President",
+  "company": "Cobalt Ridge Machining",
+  "companyId": "company-cobalt",
+  "emails": ["gideon.marsh@cobaltridge.example"],
+  "phones": [
+    {
+      "value": "419-555-0133",
+      "label": null
+    }
+  ],
+  "website": "",
+  "address": {
+    "street": "",
+    "city": "",
+    "state": "",
+    "postalCode": ""
+  },
+  "note": "",
+  "unused": []
+}

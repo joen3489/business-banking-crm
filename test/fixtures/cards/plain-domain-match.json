@@ -1,0 +1,23 @@
+{
+  "firstName": "Nora",
+  "lastName": "Castellan",
+  "title": "Owner",
+  "company": "Brindle Creek Bakery",
+  "companyId": "company-brindle",
+  "emails": ["nora@brindlecreekbakery.test"],
+  "phones": [
+    {
+      "value": "(937) 555-0101",
+      "label": null
+    }
+  ],
+  "website": "",
+  "address": {
+    "street": "",
+    "city": "",
+    "state": "",
+    "postalCode": ""
+  },
+  "note": "",
+  "unused": []
+}

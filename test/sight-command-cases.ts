@@ -261,6 +261,12 @@ export const UNSCOPED_COMMANDS: Record<string, string> = {
   'choice.restore': setting,
   'relationship.create':
     'creates a company, people and a new deal from shared ids; every nested command is checked',
+  'card.save':
+    'creates directory rows and the actor own meeting and task; every nested command is checked',
+  'event.create': directory,
+  'event.update': adminOnly,
+  'event.archive': adminOnly,
+  'event.restore': adminOnly,
   'deal.create': 'new work from shared company and contact ids, stamped to the creator team',
   'referralSource.create': directory,
   'referralSource.update': directory,

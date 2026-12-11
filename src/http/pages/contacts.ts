@@ -352,7 +352,7 @@ export function contactPage(
   const panels = contactPanels.map((draw) => html`${draw(db, actor, id, extras)}`);
   return layout(
     contact.display_name,
-    html`${recordHeader({
+    html`${extras.notice ?? ''}${recordHeader({
       collection: { label: 'Contacts', href: '/contacts' },
       title: contact.display_name,
       subtitle: contact.title ?? undefined,

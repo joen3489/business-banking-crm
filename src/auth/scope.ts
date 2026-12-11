@@ -229,6 +229,7 @@ export const RECORD_TYPES: Record<string, string | null> = {
   contact_method: null,
   custom_field: null,
   email_template: null,
+  event: null,
   forecast_snapshot: null,
   goal: null,
   holiday: null,

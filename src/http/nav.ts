@@ -73,6 +73,7 @@ const GROUPS: NavGroup[] = [
       link('/companies', 'Companies', 'building'),
       link('/contacts', 'Contacts', 'people'),
       link('/members', 'Members', 'shield'),
+      link('/events', 'Events', 'calendar'),
       link('/loans', 'Loans', 'bank'),
       link('/vendors', 'Vendors', 'handshake'),
       link('/library', 'Team library', 'folder'),
@@ -101,6 +102,7 @@ const GROUPS: NavGroup[] = [
       link('/admin/email-templates', 'Email templates', 'sliders'),
       link('/admin/sequences', 'Sequences', 'sliders'),
       adminLink('/admin/holidays', 'Holidays', 'calendar'),
+      adminLink('/admin/events', 'Events', 'calendar'),
       adminLink('/admin/library', 'Team library', 'sliders'),
       adminLink('/admin/imports', 'Imports', 'archive'),
       adminLink('/admin/audit', 'Audit report', 'list'),
@@ -166,6 +168,7 @@ export function sidebar(session: CurrentSession, path: string, counts: NavCounts
 
 const NEW_ITEMS: [href: string, label: string][] = [
   ['/relationships/new', 'Relationship'],
+  ['/cards/new', 'Business card'],
   ['/deals/new', 'Deal'],
   ['/companies/new', 'Company'],
   ['/contacts/new', 'Contact'],

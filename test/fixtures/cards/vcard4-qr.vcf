@@ -1,0 +1,13 @@
+BEGIN:VCARD
+VERSION:4.0
+FN:Dr. Priya Raman
+N:Raman;Priya;;Dr.;
+ORG:Raman Family Dental;Billing
+TITLE:Dentist
+TEL;TYPE="cell,voice";VALUE=uri:tel:+1-614-555-0199
+TEL;TYPE=fax;VALUE=uri:tel:+1-614-555-0198
+EMAIL:priya@ramandental.example
+ADR;TYPE=work:;;500 Polaris Pkwy\, Suite 12;Columbus;OH;43240;USA
+PHOTO:data:image/png;base64,AAAA
+X-SOCIALPROFILE:linkedin.example/in/priya
+END:VCARD

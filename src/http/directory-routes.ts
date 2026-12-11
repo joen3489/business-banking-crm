@@ -22,6 +22,7 @@ import {
   newContactPage,
 } from './pages/contacts.ts';
 import { duplicatesPage } from './pages/duplicates.ts';
+import { cardSavedNotice } from './pages/card-new.ts';
 import { AppError } from '../errors.ts';
 import type { Route, RouteContext } from './router.ts';
 
@@ -145,6 +146,7 @@ export const directoryRoutes: Route[] = [
       contactPage(c.db, c.actor, id, {
         ...(await filesExtras(c, 'contact', id)),
         ...emailExtras(c, 'contact', id),
+        notice: cardSavedNotice(c.url),
       }),
     );
   }),

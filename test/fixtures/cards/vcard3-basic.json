@@ -1,0 +1,27 @@
+{
+  "firstName": "Camila",
+  "lastName": "Reyes",
+  "title": "Owner",
+  "company": "Reyes Landscaping LLC",
+  "companyId": null,
+  "emails": ["camila@reyeslandscaping.example"],
+  "phones": [
+    {
+      "value": "(419) 555-0150",
+      "label": "mobile"
+    },
+    {
+      "value": "(419) 555-0151",
+      "label": "work"
+    }
+  ],
+  "website": "https://reyeslandscaping.example",
+  "address": {
+    "street": "88 River Rd",
+    "city": "Maumee",
+    "state": "OH",
+    "postalCode": "43537"
+  },
+  "note": "Met about a truck loan.",
+  "unused": []
+}

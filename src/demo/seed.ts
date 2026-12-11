@@ -16,6 +16,7 @@ import { seedGoals } from './seed-goals.ts';
 import { seedImportMappings } from './seed-import-mappings.ts';
 import { seedProspecting } from './seed-prospects.ts';
 import { seedSpecialAssets, seedTeams } from './seed-teams.ts';
+import { seedEvents } from './seed-events.ts';
 import { seedSequences } from './seed-sequences.ts';
 import { seedTemplates } from './seed-templates.ts';
 import { seedVendors } from './seed-vendors.ts';
@@ -339,6 +340,7 @@ export function seedDemo(db: DatabaseSync, today: string = configuredToday()): D
   const brokers = [11, 14, 17].map((index) => seed.contacts[index]![0]!);
   seedSequences(db, person(seeder, 'marcus'), person(seeder, 'priya'), brokers);
   seedSpecialAssets(db, seeder.people, today, seed);
+  seedEvents(db, seeder.people, today, seed);
   seedGoals(db, person(seeder, 'dana'), seeder.people, today);
   return seed;
 }

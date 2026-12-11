@@ -189,6 +189,7 @@ Each module page has a Teams section with the details; this is the map.
 | [loans](loans.md) | Loan list, CSV, tiles, panels, guarantors, key dates (anniversaries stay shared). |
 | [activities](activities.md), [mail](mail.md) | Timelines, `/activities`, last contact and "not contacted" filters, link chips, upcoming meetings. |
 | [tasks](tasks.md) | Task lists, CSV, record panels, Today queues, reassignment. |
+| [cards](cards.md) | Events are shared; the "met at" activity is work, so the event page and its counts list only meetings in the viewer's sight. |
 | [directory](directory.md) | Today tiles and sections, navigation counts, search, last-contact columns. Companies, contacts and members are shared. |
 | [reports](reports.md) | Every report, its CSV, the builder and saved reports, plus a `team` control. |
 | [files](files.md), [email](email.md) | Record folders (one per team on a shared company or contact), library links, compose context. |

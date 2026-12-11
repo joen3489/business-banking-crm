@@ -20,6 +20,7 @@ Every journey fails if any page answers 4xx or 5xx, or logs a console or page er
 | --- | --- | --- |
 | `banker-morning.test.ts` | Priya (banker) | Today; a deal; logging a call with a follow-up; adding a task; moving the stage twice; Connect Outlook; mail logged from Outlook on the timeline; a template email sent and shown as "Sent from the CRM"; previewing and confirming a sequence enrollment |
 | `banker-files.test.ts` | Priya | Deal files checklist; opening a subfolder; uploading a file; the share link and its timeline note; browsing the Team library |
+| `banker-card.test.ts` | Priya | Scan a card: the sample card, the review page, the saved contact with its meeting, and the follow-up task |
 | `prospecting.test.ts` | Priya | A new list; adding a company-only entry from Companies; adding its contact; marking it Converted; creating the deal |
 | `vendors.test.ts` | Priya | Adding a vendor to a deal; marking the report received; the vendor list's counts and average turnaround |
 | `manager.test.ts` | Marcus (manager) | Reassigning a deal and its Changes line; boards; the Pipeline and Banker activity reports; building and saving a shared report; Missing required fields |

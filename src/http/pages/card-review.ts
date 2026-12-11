@@ -1,0 +1,183 @@
+import type { DatabaseSync } from 'node:sqlite';
+import type { ParsedCard } from '../../domain/card-parse.ts';
+import { contactMatches, emailMatchId } from '../card-data.ts';
+import type { Match, Probe } from '../card-data.ts';
+import { html, layout } from '../html.ts';
+import type { SafeHtml } from '../html.ts';
+import { createAnywayField } from './directory-widgets.ts';
+import { CARD_SAVE_ACTION, eventFields } from './card-new.ts';
+import { card, pageHeader } from './layout-widgets.ts';
+import { breadcrumb } from './record-layout.ts';
+import { fieldset } from './relationship-new.ts';
+import { contactPath } from '../paths.ts';
+import { FieldHtml, checkboxField, companyOptions, dateField } from './widgets.ts';
+import { postForm, selectField, textAreaField, textField } from './widgets.ts';
+
+export const MAX_SLOTS = 6;
+
+/** What the review form starts with: the parsed card, plus the choices made on the first page. */
+export type Start = {
+  card: ParsedCard;
+  eventId: string;
+  newEventName: string;
+  newEventDate: string;
+  followUpOn: string;
+};
+
+/** The review form's values, as the form would post them. */
+export function startValues(start: Start): URLSearchParams {
+  const { card: read } = start;
+  const values = new URLSearchParams({
+    firstName: read.firstName,
+    lastName: read.lastName,
+    title: read.title,
+    companyId: read.companyId ?? '',
+    companyLegalName: read.companyId ? '' : read.company,
+    website: read.website,
+    street: read.address.street,
+    city: read.address.city,
+    state: read.address.state,
+    postalCode: read.address.postalCode,
+    note: read.note,
+    eventId: start.eventId,
+    newEventName: start.newEventName,
+    newEventDate: start.newEventDate,
+    followUp: 'on',
+    followUpOn: start.followUpOn,
+    followUpTitle: `Follow up with ${[read.firstName, read.lastName].filter(Boolean).join(' ') || 'this contact'}`,
+  });
+  read.emails.slice(0, MAX_SLOTS).forEach((value, index) => values.set(`email${index}`, value));
+  read.phones.slice(0, MAX_SLOTS).forEach((phone, index) => {
+    values.set(`phone${index}`, phone.value);
+    values.set(`phoneLabel${index}`, phone.label ?? '');
+  });
+  return values;
+}
+
+/** Entries `prefix0`, `prefix1`, ... that hold something. */
+export function indexed(values: URLSearchParams, prefix: string): number[] {
+  const slots = [...Array(MAX_SLOTS).keys()];
+  return slots.filter((index) => (values.get(`${prefix}${index}`) ?? '').trim() !== '');
+}
+
+function slotCount(values: URLSearchParams, prefix: string): number {
+  return Math.min(MAX_SLOTS, Math.max(2, indexed(values, prefix).length + 1));
+}
+
+function slots(count: number): number[] {
+  return [...Array(count).keys()];
+}
+
+export function probeOf(values: URLSearchParams): Probe {
+  const get = (name: string) => (values.get(name) ?? '').trim();
+  return {
+    emails: indexed(values, 'email').map((index) => get(`email${index}`)),
+    phones: indexed(values, 'phone').map((index) => get(`phone${index}`)),
+    firstName: get('firstName'),
+    lastName: get('lastName'),
+    companyId: get('companyId') || null,
+  };
+}
+
+function matchLabel(match: Match, checked: boolean): SafeHtml {
+  const where = match.company ? ` at ${match.company}` : '';
+  return html`<label class="choice"
+    ><input type="radio" name="contactId" value="${match.id}" ${checked ? 'checked' : ''} /> Add to
+    this contact: <a href="${contactPath(match.id)}">${match.name}</a>${where}
+    <span class="muted">(${match.reasons.join(', ')})</span></label
+  >`;
+}
+
+/** "Create a new contact", or add to one of the likely matches. Nothing is merged unless chosen here. */
+function matchesField(matches: Match[], initial: string): SafeHtml[] {
+  if (matches.length === 0) {
+    return [];
+  }
+  const draw = (posted?: URLSearchParams) => {
+    const chosen = posted ? (posted.get('contactId') ?? '') : initial;
+    return html`<fieldset class="relationship-part">
+      <legend>Is this someone already in the CRM?</legend>
+      <p class="muted">Nothing is merged unless you choose it.</p>
+      ${matches.map((match) => matchLabel(match, chosen === match.id))}
+      <label class="choice"
+        ><input type="radio" name="contactId" value="" ${chosen === '' ? 'checked' : ''} /> Create a
+        new contact</label
+      >
+    </fieldset>`;
+  };
+  return [new FieldHtml('contactId', 'Contact', draw)];
+}
+
+const PHONE_TYPES = [
+  ['mobile', 'Mobile'],
+  ['work', 'Work'],
+] as const;
+
+function detailFields(values: URLSearchParams): SafeHtml[] {
+  const emails = slots(slotCount(values, 'email')).map((index) =>
+    textField('Email', `email${index}`, values.get(`email${index}`), { max: 200 }),
+  );
+  const phones = slots(slotCount(values, 'phone')).flatMap((index) => [
+    textField('Phone', `phone${index}`, values.get(`phone${index}`), { max: 40 }),
+    selectField(
+      'Phone type',
+      `phoneLabel${index}`,
+      [...PHONE_TYPES],
+      values.get(`phoneLabel${index}`) ?? '',
+      'Not set',
+    ),
+  ]);
+  return [...emails, ...phones];
+}
+
+function companyFields(db: DatabaseSync, values: URLSearchParams): SafeHtml {
+  const get = (name: string) => values.get(name) ?? '';
+  return fieldset('Company', 'Pick the company, or leave it empty and name a new one.', [
+    selectField(
+      'Existing company',
+      'companyId',
+      companyOptions(db),
+      get('companyId'),
+      'A new company',
+    ),
+    textField('New company name', 'companyLegalName', get('companyLegalName'), { max: 200 }),
+    textField('Website', 'website', get('website'), { max: 200 }),
+    textField('Street', 'street', get('street'), { max: 200 }),
+    textField('City', 'city', get('city'), { max: 100 }),
+    textField('State', 'state', get('state'), { max: 40 }),
+    textField('ZIP', 'postalCode', get('postalCode'), { max: 20 }),
+    ...createAnywayField(CARD_SAVE_ACTION),
+  ]);
+}
+
+/** The review page: every field read from the card, editable, with the follow-up on by default. */
+export function reviewPage(db: DatabaseSync, today: string, values: URLSearchParams): SafeHtml {
+  const get = (name: string) => values.get(name) ?? '';
+  const matches = contactMatches(db, probeOf(values));
+  const person = fieldset('Person', 'Check what was read from the card.', [
+    textField('First name', 'firstName', get('firstName'), { max: 80 }),
+    textField('Last name', 'lastName', get('lastName'), { max: 80 }),
+    textField('Title', 'title', get('title'), { max: 120 }),
+    ...detailFields(values),
+  ]);
+  const followUp = fieldset('Next step', 'A follow-up task is added to your list.', [
+    checkboxField('Add a follow-up task', 'followUp', get('followUp') !== ''),
+    dateField('Due', 'followUpOn', get('followUpOn')),
+    textField('Task', 'followUpTitle', get('followUpTitle'), { max: 200 }),
+  ]);
+  const fields = [
+    ...matchesField(matches, emailMatchId(matches)),
+    person,
+    companyFields(db, values),
+    eventFields(db, today, get('eventId')),
+    textAreaField('Note (text the reader did not use is kept here)', 'note', get('note'), 4000, 5),
+    followUp,
+  ];
+  const form = postForm(CARD_SAVE_ACTION, 'Save card', fields, undefined, { variant: 'primary' });
+  return layout(
+    'Review the card',
+    html`${breadcrumb('Scan a business card', '/cards/new', 'Review')}
+    ${pageHeader('Review the card', 'Fix anything that was read wrong, then save.')}
+    ${card('What was read', form)}`,
+  );
+}

@@ -31,6 +31,8 @@ import { unitRoutes } from './unit-routes.ts';
 import { relationshipRoutes } from './relationship-routes.ts';
 import { goalRoutes } from './goal-routes.ts';
 import { auditRoutes } from './audit-routes.ts';
+import { cardRoutes } from './card-routes.ts';
+import { eventRoutes } from './event-routes.ts';
 import type { Route, RouteContext, RouteResult } from './router.ts';
 import { hashedStylesheet, isStylesheetFile, plainStylesheet } from './static-assets.ts';
 
@@ -128,4 +130,6 @@ export const routes: Route[] = [
   ...relationshipRoutes,
   ...goalRoutes,
   ...auditRoutes,
+  ...cardRoutes,
+  ...eventRoutes,
 ];

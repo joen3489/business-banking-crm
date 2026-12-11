@@ -1,0 +1,13 @@
+BEGIN:VCARD
+VERSION:2.1
+N:Whitaker;Joel
+FN:Joel Whitaker
+ORG:Whitaker Auto Gr
+ oup
+TITLE:General Manager
+TEL;CELL:419-555-0120
+TEL;WORK;VOICE:419-555-0121
+TEL;WORK;FAX:419-555-0122
+EMAIL;INTERNET:joel@whitakerauto.example
+NOTE;ENCODING=QUOTED-PRINTABLE:Caf=C3=A9 owner=0Awants a line of credit
+END:VCARD

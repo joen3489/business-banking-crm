@@ -1,0 +1,23 @@
+{
+  "firstName": "Ravi",
+  "lastName": "Anand",
+  "title": "Chief Financial Officer",
+  "company": "Anand Freight Group",
+  "companyId": null,
+  "emails": ["ravi@anandfreight.example"],
+  "phones": [
+    {
+      "value": "937-555-0144",
+      "label": "mobile"
+    }
+  ],
+  "website": "",
+  "address": {
+    "street": "3 Depot Way",
+    "city": "Springfield",
+    "state": "OH",
+    "postalCode": "45502"
+  },
+  "note": "",
+  "unused": []
+}

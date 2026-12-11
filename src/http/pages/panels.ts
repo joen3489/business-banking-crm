@@ -47,7 +47,12 @@ export type RecordPanel = (
 ) => SafeHtml | '';
 
 /** Sections that need a call to Microsoft are drawn before the page, then handed to their panel here. */
-export type PanelExtras = { files?: SafeHtml; email?: SafeHtml; sequencesOn?: boolean };
+export type PanelExtras = {
+  files?: SafeHtml;
+  email?: SafeHtml;
+  sequencesOn?: boolean;
+  notice?: SafeHtml;
+};
 
 const filesPanel: RecordPanel = (_db, _actor, _id, extras) => extras?.files ?? '';
 

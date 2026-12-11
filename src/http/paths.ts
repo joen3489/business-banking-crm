@@ -11,3 +11,4 @@ export const referralSourcePath = (id: string, suffix = '') =>
   pathOf('/referral-sources', id, suffix);
 export const taskPath = (id: string, suffix = '') => pathOf('/tasks', id, suffix);
 export const memberPath = (id: string, suffix = '') => pathOf('/members', id, suffix);
+export const eventPath = (id: string, suffix = '') => pathOf('/events', id, suffix);

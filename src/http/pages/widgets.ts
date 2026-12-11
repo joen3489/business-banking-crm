@@ -267,11 +267,17 @@ export function vocabOptions(vocabulary: Vocabulary, current?: string | null): O
   return pickerChoices(vocabulary, current).map(([value, label]) => [value, label] as const);
 }
 
-export function textAreaField(label: string, name: string, value: unknown = '', max = 2000) {
+export function textAreaField(
+  label: string,
+  name: string,
+  value: unknown = '',
+  max = 2000,
+  rows = 2,
+) {
   const draw = (posted?: URLSearchParams) =>
     html`<label
       >${label}
-      <textarea name="${name}" maxlength="${max}">
+      <textarea name="${name}" maxlength="${max}" rows="${rows}">
 ${posted ? (posted.get(name) ?? '') : (value ?? '')}</textarea>
     </label>`;
   return new FieldHtml(name, label, draw);

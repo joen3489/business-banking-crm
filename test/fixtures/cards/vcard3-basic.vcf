@@ -1,0 +1,13 @@
+BEGIN:VCARD
+VERSION:3.0
+N:Reyes;Camila;;;
+FN:Camila Reyes
+ORG:Reyes Landscaping LLC
+TITLE:Owner
+TEL;TYPE=CELL:(419) 555-0150
+TEL;TYPE=WORK,VOICE:(419) 555-0151
+EMAIL;TYPE=INTERNET:camila@reyeslandscaping.example
+URL:https://reyeslandscaping.example
+ADR;TYPE=WORK:;;88 River Rd;Maumee;OH;43537;USA
+NOTE:Met about a truck loan.
+END:VCARD

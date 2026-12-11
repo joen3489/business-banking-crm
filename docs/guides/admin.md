@@ -189,6 +189,10 @@ The CRM refuses account, routing and Social Security numbers and birth dates in 
 
 - Every CSV download, including the audit report's own, is itself an audit entry with its filters and row count.
 
+### Events
+
+Settings, **Events** lists every event where the team met people. Rename an event, change its date or place, or archive it so it leaves the card form's picker. Anyone who can write adds a new event from the card form.
+
 ## 10. What admins cannot do
 
 - Read another banker's mail, subjects, skipped mail or exclusions. Admins see connection status only.

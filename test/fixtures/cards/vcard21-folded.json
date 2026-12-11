@@ -1,0 +1,27 @@
+{
+  "firstName": "Joel",
+  "lastName": "Whitaker",
+  "title": "General Manager",
+  "company": "Whitaker Auto Group",
+  "companyId": null,
+  "emails": ["joel@whitakerauto.example"],
+  "phones": [
+    {
+      "value": "419-555-0120",
+      "label": "mobile"
+    },
+    {
+      "value": "419-555-0121",
+      "label": "work"
+    }
+  ],
+  "website": "",
+  "address": {
+    "street": "",
+    "city": "",
+    "state": "",
+    "postalCode": ""
+  },
+  "note": "Café owner\nwants a line of credit\nFax: 419-555-0122",
+  "unused": ["Fax: 419-555-0122"]
+}

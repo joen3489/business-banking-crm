@@ -1,0 +1,23 @@
+{
+  "firstName": "Priscilla",
+  "lastName": "Dent",
+  "title": "Bookkeeper",
+  "company": "Dent & Daughters Bookkeeping LLC",
+  "companyId": null,
+  "emails": [],
+  "phones": [
+    {
+      "value": "(740) 555-0112",
+      "label": null
+    }
+  ],
+  "website": "",
+  "address": {
+    "street": "",
+    "city": "",
+    "state": "",
+    "postalCode": ""
+  },
+  "note": "Routing 021000021",
+  "unused": ["Routing 021000021"]
+}

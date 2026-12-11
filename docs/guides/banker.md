@@ -293,6 +293,24 @@ Every activity from every record is listed at `/activities`, newest first, with 
 - A vendor marked **On watch** can be chosen, with a warning. A vendor marked **Do not use** is not offered and the CRM refuses it.
 - On a vendor's company page you can edit its categories and notes. Only managers change its status.
 
+## Scan a business card
+
+**Goal.** Turn a card into a contact and a follow-up before it sits on your desk.
+
+**Steps.**
+
+1. Click **Scan a card** on Today (or **New**, then **Business card**; on a company page, **Add a card for this company**).
+2. Copy the card's text: on an iPhone point the camera at the card and tap Live Text, on Android use Google Lens, and if the card has a QR code scan it and paste what it shows. Paste it into **Card text**.
+3. Pick the **Event** where you met (recent events come first), or type a new event name and date. Click **Read card**.
+4. Check the page that follows: name, title, company, emails, phones and the note, which holds any text the reader could not place. If the person may already be in the CRM, the likely contacts are listed. Choose **Add to this contact** to add what is missing to them, or leave **Create a new contact**.
+5. Leave **Add a follow-up task** ticked (due in two business days, or change the date) and click **Save card**. You land on the contact with "Card saved".
+
+**Tips.**
+
+- Nothing is merged unless you choose it. A different title is noted, never written over.
+- The event page (**Events** under Relationships) lists the people met there that you can see, who met them and whether the follow-up is open, done or missing.
+- A card with an account, routing or Social Security number is refused; remove the number.
+
 ## Search, lists and Undo
 
 - Search takes words in any order, each the start of a word: "dental term" finds "Larkspur Dental Group Term loan". It also searches trade names, emails, phones and the text of notes and calls you can see, and suggests a spelling ("Did you mean Harrow?") when nothing matches. Click the search box to pick one of your last ten records.

@@ -1,0 +1,27 @@
+{
+  "firstName": "Marisol",
+  "lastName": "Vega-Ortiz",
+  "title": "Vice President, Commercial Lending",
+  "company": "Lakeshore Community Bank",
+  "companyId": null,
+  "emails": ["marisol.vega@lakeshorebank.example"],
+  "phones": [
+    {
+      "value": "614.555.0177",
+      "label": "work"
+    },
+    {
+      "value": "614-555-0188",
+      "label": "mobile"
+    }
+  ],
+  "website": "",
+  "address": {
+    "street": "",
+    "city": "",
+    "state": "",
+    "postalCode": ""
+  },
+  "note": "",
+  "unused": []
+}

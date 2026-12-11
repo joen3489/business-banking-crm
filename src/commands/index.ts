@@ -34,6 +34,8 @@ import { vendorCommands } from './vendors.ts';
 import { userPreferenceCommands } from './user-preferences.ts';
 import { redactionCommands } from './redact.ts';
 import { goalCommands } from './goals.ts';
+import { cardCommands } from './cards.ts';
+import { eventCommands } from './events.ts';
 import { dryRun, execute, executeWithin } from './gateway.ts';
 import type { CommandRegistry, DryRun } from './gateway.ts';
 
@@ -73,6 +75,8 @@ export const commandRegistry: CommandRegistry = {
   ...userPreferenceCommands,
   ...redactionCommands,
   ...goalCommands,
+  ...cardCommands,
+  ...eventCommands,
   ...accessCommands,
 };
 
