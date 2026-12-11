@@ -46,6 +46,8 @@ These items are not code. They are approvals, setup and checks that a real deplo
 | Import mapping | Product owner with one banker | Which spreadsheets and HubSpot exports come in, and how their columns map |
 | Accessibility check | Product owner | A keyboard and screen-reader pass on the main pages |
 | Business card photo reading (`CRM_OCR`) | IT, with information security | IT installs Tesseract on the server and turns the setting on; information security approves storing card photos in staff OneDrives. Pasting card text works without either |
+| Tableau service account and token | IT | A read-only Tableau service account, its personal access token and a network path from the CRM server to Tableau; information security approves the read-only token |
+| Tableau reports and columns | Data governance | Choose the reports and columns the CRM keeps; confirm no account, routing or Social Security numbers are among them |
 | Support and maintenance owner | AI lab or IT | Who fixes issues, applies upgrades and reviews code changes |
 
 ## Plan and timeline

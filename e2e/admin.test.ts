@@ -1,4 +1,4 @@
-/** Admin: a choice, a required filterable custom field, federal holidays, users and branches. */
+/** Admin: a Tableau sync, a choice, a required filterable custom field, federal holidays, users and branches. */
 import { expect, journey } from './support.ts';
 
 journey('Admin (Dana)', async (env) => {
@@ -54,5 +54,15 @@ journey('Admin (Dana)', async (env) => {
   await expect(
     page.locator('tr', { hasText: 'priya.nair@cu-demo.test' }).getByText('Downtown').first(),
   ).toBeVisible();
+
+  await page.goto(`${env.origin}/admin/tableau`);
+  await expect(page.getByRole('heading', { name: 'Tableau', level: 1 })).toBeVisible();
+  await page.getByRole('link', { name: 'Commercial book of business' }).first().click();
+  await page.getByRole('button', { name: 'Sync now' }).click();
+  await expect(page.getByText('Unmatched').first()).toBeVisible();
+  await page.goto(`${env.origin}/companies`);
+  await page.getByRole('link', { name: 'Cobalt Ridge Machining' }).first().click();
+  await expect(page.getByText('Book of business (Tableau)')).toBeVisible();
+  await expect(page.getByText('Set in Tableau').first()).toBeVisible();
   assertClean();
 });

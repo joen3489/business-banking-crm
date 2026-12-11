@@ -31,6 +31,7 @@ import {
   sequencesTodaySection,
 } from './sequence-panels.ts';
 import { companyVendorPanel } from './vendor-company-panel.ts';
+import { companyTableauPanel, contactTableauPanel } from './tableau-panel.ts';
 import { dealVendorsPanel } from './vendor-deal-panel.ts';
 import { vendorOverdueSection } from './vendor-today.ts';
 import { companyLoansPanel, contactLoansPanel, dealLoansPanel } from './loan-panels.ts';
@@ -60,6 +61,7 @@ const filesPanel: RecordPanel = (_db, _actor, _id, extras) => extras?.files ?? '
 export const companyPanels: RecordPanel[] = [
   timeline.companyTimelinePanel,
   companyMembershipPanel,
+  companyTableauPanel,
   companyDealsPanel,
   filesPanel,
   companyLoansPanel,
@@ -72,6 +74,7 @@ export const companyPanels: RecordPanel[] = [
 export const contactPanels: RecordPanel[] = [
   timeline.contactTimelinePanel,
   contactMembershipPanel,
+  contactTableauPanel,
   contactDealsPanel,
   filesPanel,
   contactLoansPanel,

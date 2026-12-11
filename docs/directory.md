@@ -43,3 +43,7 @@ Companies, contacts and memberships are one shared directory: every list, record
 - Today: open deals, weighted pipeline, won this month, overdue and due-today tasks, the task queues, deals needing attention (including their last activity) and the manager Team pipeline table count only work the viewer can see.
 - The sidebar overdue-task badge counts only visible tasks.
 - Search lists and counts deals and loans the viewer can see. Companies, people, member numbers and referral sources are shared. A loan number in a hidden unit finds nothing and never jumps to the loan.
+
+## Relationship manager from Tableau
+
+Company lists, search and the company CSV call the owner the relationship manager. When a Tableau feed sets it, `company.setOwner` answers 409 "Set in Tableau. Change it there; the CRM follows on the next sync." unless an admin switched that company to "manage RM in the CRM". See `docs/tableau.md`.

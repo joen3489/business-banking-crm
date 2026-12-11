@@ -55,6 +55,7 @@ export function importsPage(db: DatabaseSync): SafeHtml {
     .prepare(
       `SELECT b.id, b.label, b.status, b.started_at, b.summary, u.display_name AS actor_name
        FROM import_batches b LEFT JOIN users u ON u.id = b.actor_id
+       WHERE b.source_dir_name <> 'tableau'
        ORDER BY b.started_at DESC, b.id`,
     )
     .all() as BatchRow[];

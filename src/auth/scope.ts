@@ -252,6 +252,11 @@ export const RECORD_TYPES: Record<string, string | null> = {
   user_preference: null,
   vendor: null,
   vendor_review_sweep: null,
+  tableau_feed: null,
+  tableau_run: null,
+  tableau_rm_map: null,
+  tableau_key_link: null,
+  company_rm_source: null,
 };
 
 type Snapshot = Record<string, unknown> | null | undefined;

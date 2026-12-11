@@ -214,9 +214,19 @@ const directory = 'shared directory';
 const setting = 'setting';
 const adminOnly = 'teams admin, admin only';
 const runner = 'runner, admin and system sight';
+const tableau = 'tableau directory data (feeds, facts, managers), admin only';
 
 /** Commands that touch no team's work, each with the reason. */
 export const UNSCOPED_COMMANDS: Record<string, string> = {
+  'tableauFeed.create': tableau,
+  'tableauFeed.update': tableau,
+  'tableauRow.link': tableau,
+  'tableauRm.map': tableau,
+  'tableauRm.unmap': tableau,
+  'tableauCompany.manageRm': tableau,
+  'tableau.startRun': `tableau sync ${runner}; the server only, never the JSON API`,
+  'tableau.applyRows': `tableau sync ${runner}; the server only, never the JSON API`,
+  'tableau.finishRun': `tableau sync ${runner}; the server only, never the JSON API`,
   'accessSettings.update': setting,
   'export.csv': 'a download record carrying the route, filters and row count only',
   'branch.create': setting,

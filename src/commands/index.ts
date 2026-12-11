@@ -36,6 +36,9 @@ import { redactionCommands } from './redact.ts';
 import { goalCommands } from './goals.ts';
 import { cardCommands } from './cards.ts';
 import { eventCommands } from './events.ts';
+import { tableauFeedCommands } from './tableau-feeds.ts';
+import { tableauRmCommands } from './tableau-rm.ts';
+import { tableauRunCommands } from './tableau-runs.ts';
 import { dryRun, execute, executeWithin } from './gateway.ts';
 import type { CommandRegistry, DryRun } from './gateway.ts';
 
@@ -78,6 +81,9 @@ export const commandRegistry: CommandRegistry = {
   ...cardCommands,
   ...eventCommands,
   ...accessCommands,
+  ...tableauFeedCommands,
+  ...tableauRmCommands,
+  ...tableauRunCommands,
 };
 
 export function runCommand(db: DatabaseSync, actor: Actor, request: unknown): unknown {

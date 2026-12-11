@@ -11,6 +11,7 @@ import { syncConnection } from '../mail/sync-runner.ts';
 import type { SyncDeps } from '../mail/sync-runner.ts';
 import { DEMO_ENTRA, DEMO_MAIL_KEY, REFRESH_PREFIX, demoMicrosoft } from './microsoft.ts';
 import { DEMO_STAFF_DOMAIN, DEMO_USERS } from './seed-data.ts';
+import { DEMO_TABLEAU_CONFIG, demoTableau } from './tableau.ts';
 import type { DemoUserKey } from './seed-data.ts';
 
 export type DemoPerson = { id: string; name: string; role: Role; email: string };
@@ -58,6 +59,7 @@ export function demoRuntime(db: DatabaseSync, fetcher?: typeof fetch): AuthRunti
     fetch: fetcher ?? demoMicrosoft.fetch,
     mailKey: DEMO_MAIL_KEY,
     staffDomains: [DEMO_STAFF_DOMAIN],
+    tableau: { config: DEMO_TABLEAU_CONFIG, fetch: demoTableau.fetch },
   };
 }
 

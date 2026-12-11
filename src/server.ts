@@ -11,6 +11,10 @@ import { libraryScope } from './mail/consent.ts';
 import { loadMailKey } from './mail/seal.ts';
 import { loadStaffDomains } from './mail/staff-domains.ts';
 import { startDailyPrune, startMailSync } from './mail/sync-runner.ts';
+import { loadFingerprintSecret, useFingerprintSecret } from './domain/fingerprint.ts';
+import { loadTableauConfig } from './tableau/client.ts';
+import { startTableauSchedule, tableauStartupLine } from './tableau/runner.ts';
+import type { TableauRuntime } from './tableau/runner.ts';
 
 assertTimeZone(configuredTimeZone());
 libraryScope();
@@ -34,8 +38,20 @@ if (demo) {
   console.warn('DEMO MODE: anyone can sign in as a sample user. Fictional data only.');
 }
 const concept = loadConceptConfig(process.env) ?? undefined;
+useFingerprintSecret(loadFingerprintSecret(demo ? {} : process.env));
+const tableauConfig = demo ? null : loadTableauConfig(process.env);
+const realTableau: TableauRuntime | undefined = tableauConfig
+  ? { config: tableauConfig, fetch }
+  : undefined;
 const log = (line: string) => console.log(line);
-const server = createApp(db, mode, { entra, mailKey, staffDomains, concept, log });
+const server = createApp(db, mode, {
+  entra,
+  mailKey,
+  staffDomains,
+  concept,
+  log,
+  tableau: realTableau,
+});
 const stopOptimize = scheduleOptimize(db);
 const stopPrune = startDailyPrune(db);
 sweepPhotos();
@@ -49,6 +65,9 @@ if (entra && mailKey && process.env.CRM_MAIL_SYNC === '1') {
 if (demo) {
   stopMailSync = startMailSync(db, demoSyncDeps(demoRuntime(db)));
 }
+const tableau = demo ? demoRuntime(db).tableau : realTableau;
+void tableauStartupLine(tableau ?? null).then(log);
+const stopTableau = tableau ? startTableauSchedule(db, tableau) : () => Promise.resolve();
 server.listen(port, host, () => {
   console.log(`CRM listening on http://${host}:${port} (auth: ${mode})`);
 });
@@ -66,6 +85,7 @@ async function shutDown(): Promise<void> {
   stopPrune();
   clearInterval(photoSweep);
   await stopMailSync();
+  await stopTableau();
   await closeServer();
   db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
   db.close();

@@ -4,9 +4,11 @@ import { fieldLabel } from './messages.ts';
 
 /**
  * Commands whose text is not typed by a person, or that run their own screen and skip the item
- * instead of refusing it (mail and calendar storage, the email log).
+ * instead of refusing it (mail and calendar storage, the email log). Tableau commands carry report
+ * column names, which may say "account number", and rows already sanitized by the sync; the feed
+ * commands screen the names and labels an admin types themselves.
  */
-const OWN_SCREEN = /^(?:mail|calendar|email)\./;
+const OWN_SCREEN = /^(?:mail|calendar|email|tableau[A-Za-z]*)\./;
 
 /** Values that are identifiers, addresses or links, not prose: loan numbers may run long. */
 const STRUCTURAL_KEY = /(?:^id$|Ids?$|^email$|Email$|Url$|^loanNumber$)/;

@@ -23,6 +23,11 @@ The CRM lives in `crm/` of the Business Banking Concept repository, beside the c
 - Never auto-merge records on a shared email or name. An email address on more than one contact never links automatically.
 - Teams (December 10, 2026): most information is open to everyone who uses the CRM by default. Walls are the exception: they keep work with unrelated entities apart and control who may change it. A client can sit inside two walls, so companies and contacts stay one shared directory. When another team, walled or not, has open work on a company, the CRM names the team and the person to talk to (never amounts or deal names), so bankers check before pitching and avoid friction. The CRM always gives the next step.
 
+## Owner decisions (December 11, 2026)
+
+- Tableau integration serves both Tableau Server and Tableau Cloud through the same REST API. Client keys are member number, tax ID or EIN, and account or loan number; tax IDs and account numbers are kept only as a fingerprint and last four.
+- Tableau wins on the relationship manager: the book-of-business manager becomes the company's owner on every sync, refreshed each time. Deal owners are never changed; a drift report shows where they differ.
+
 ## Design review (December 9, 2026)
 
 An advisor review before B2 changed the model: the whole schema lands at once (migrations `0003` to `0009`, slice S1) because migrations must apply in sequence; links are typed nullable foreign keys with an exactly-one check, not record type and ID; there is one timeline (`activities`), so logged email and the concept's note are activities; deal history is the append-only `deal_events`; vocabularies are checked in zod (`src/domain/vocab.ts`), not SQL; lifecycle is stored but written only by membership commands. The tables below are summaries; the migrations are the source of truth.

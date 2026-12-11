@@ -7,6 +7,7 @@ import { customOnCreate, withCustomValues } from './custom-values.ts';
 import { defineCommand } from './gateway.ts';
 import type { CommandRegistry } from './gateway.ts';
 import { assertActiveUser, assertExists, assertMayAssign, nullable } from './directory-shared.ts';
+import { assertRmNotFromTableau } from './tableau-rm.ts';
 import { directoryLinkCommands, emailInput, insertMethod, phoneInput } from './directory-links.ts';
 import {
   idField,
@@ -225,6 +226,9 @@ function setOwnerCommand(table: string, type: string, label: string) {
     handler: ({ db, actor, input, now }) => {
       const before = requireRow<OwnedRow>(db, table, input.id, label);
       assertMayAssign(actor, before.owner_id, input.ownerId);
+      if (table === 'companies') {
+        assertRmNotFromTableau(db, actor, input.id);
+      }
       assertActiveUser(db, input.ownerId);
       updateRow(db, table, input.id, now, { owner_id: input.ownerId });
       return reload(db, table, type, input.id, before);

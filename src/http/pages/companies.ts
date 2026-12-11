@@ -18,6 +18,7 @@ import {
   listColumnValues,
 } from './custom-list.ts';
 
+import { companyManagerControl, relationshipManagerValue } from './tableau-panel.ts';
 import { companyPanels } from './panels.ts';
 import type { PanelExtras } from './panels.ts';
 import { bulkAddForm, bulkEnabled, pickBox } from './prospect-panel.ts';
@@ -58,7 +59,6 @@ import {
   lifecycleFilter,
   notContactedFilter,
   lifecyclePill,
-  ownerForm,
   roleEditForm,
 } from './directory-widgets.ts';
 
@@ -174,7 +174,7 @@ export function companiesPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtm
   const headers = [
     'Company',
     'Lifecycle',
-    'Owner',
+    'Relationship manager',
     'Branch',
     'City',
     ...listColumnHeaders(columns),
@@ -214,7 +214,7 @@ export function companiesCsv(db: DatabaseSync, actor: Actor, url: URL) {
     company.archived_at ? 'archived' : '',
     ...columnTexts(company.id),
   ]);
-  const header = ['Name', 'DBA', 'Entity type', 'Industry', 'Lifecycle', 'Owner'];
+  const header = ['Name', 'DBA', 'Entity type', 'Industry', 'Lifecycle', 'Relationship manager'];
   return csvResult('companies.csv', [
     [...header, 'Branch', 'City', 'State', 'Archived', ...listColumnHeaders(columns)],
     ...rows,
@@ -322,7 +322,7 @@ function sideColumn(db: DatabaseSync, actor: Actor, company: CompanyRow): SafeHt
   const details = card(
     'Details',
     summaryList([
-      { label: 'Owner', value: company.owner_name ?? 'Unowned' },
+      { label: 'Relationship manager', value: relationshipManagerValue(db, company) },
       { label: 'Branch', value: company.branch_name ?? '' },
       { label: 'Phone', value: phoneLink(company.phone) },
       { label: 'Website', value: company.website ?? '' },
@@ -340,7 +340,7 @@ function sideColumn(db: DatabaseSync, actor: Actor, company: CompanyRow): SafeHt
     formAction: `${base}/update`,
     body: postForm(`${base}/update`, 'Save', companyFields(db, company), company.version),
   });
-  const owner = ownerForm(db, actor, base, company);
+  const owner = companyManagerControl(db, actor, company);
   return [details, more, panel(html`${owner}${edit}${archiveForm(base, company)}`)];
 }
 

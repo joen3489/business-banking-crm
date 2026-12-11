@@ -16,7 +16,10 @@ export function companyQuery(query: string): Query {
   const match = wordMatch("coalesce(legal_name, '') || ' ' || coalesce(dba_name, '')", query);
   const name = likePattern(normalizeName(query) || query.toLowerCase());
   return {
-    sql: `SELECT id, legal_name AS title, coalesce(dba_name, '') AS detail FROM companies
+    sql: `SELECT id, legal_name AS title,
+            coalesce(dba_name || ' · ', '') ||
+              coalesce('Manager: ' || (SELECT display_name FROM users u WHERE u.id = companies.owner_id), '')
+              AS detail FROM companies
           WHERE archived_at IS NULL AND (${match.sql} OR name_normalized ${LIKE})
           ORDER BY legal_name COLLATE NOCASE, id`,
     params: [...match.params, name],

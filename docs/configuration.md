@@ -78,3 +78,7 @@ Settings, Email templates (admins and managers) lists the shared templates used 
 ## Custom fields for some products
 
 On a deal field, an admin can choose "Show for products" when adding or renaming it (several products; none chosen means all). Deal forms and the deal page then show the field only when the deal's product is one of them, so "Appraised value" can be limited to commercial real estate. The new-deal form shows every field, marking limited ones with their products, because the product is chosen on the same form; values for fields that do not apply to the chosen product are not saved, and such fields are not required. Values already stored stay when a deal changes to another product and show again if it changes back. The limit is stored in `custom_fields.products` and applies to deals only.
+
+## Tableau
+
+The connection to Tableau is configured by environment variables, not in Settings: `CRM_TABLEAU=1`, `CRM_TABLEAU_URL` (https, except localhost), `CRM_TABLEAU_SITE` (the site's content URL, empty for the default site on Tableau Server), `CRM_TABLEAU_TOKEN_NAME`, `CRM_TABLEAU_TOKEN_SECRET`, and optionally `CRM_TABLEAU_API_VERSION` (default 3.19, which both Tableau Server 2023.1 and later and Tableau Cloud accept). `CRM_FINGERPRINT_SECRET` (at least 32 characters, required in production) keys the fingerprints of tax IDs and account numbers. Admins choose the feeds in Settings, Tableau. See `docs/tableau.md`.

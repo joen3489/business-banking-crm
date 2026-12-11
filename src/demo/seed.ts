@@ -18,6 +18,7 @@ import { seedProspecting } from './seed-prospects.ts';
 import { seedSpecialAssets, seedTeams } from './seed-teams.ts';
 import { seedEvents } from './seed-events.ts';
 import { seedSequences } from './seed-sequences.ts';
+import { seedTableau } from './seed-tableau.ts';
 import { seedTemplates } from './seed-templates.ts';
 import { seedVendors } from './seed-vendors.ts';
 import { SEED_COMPANIES, SEED_REFERRAL_SOURCES, demoContactEmail } from './seed-data.ts';
@@ -342,5 +343,6 @@ export function seedDemo(db: DatabaseSync, today: string = configuredToday()): D
   seedSpecialAssets(db, seeder.people, today, seed);
   seedEvents(db, seeder.people, today, seed);
   seedGoals(db, person(seeder, 'dana'), seeder.people, today);
+  seedTableau(db, person(seeder, 'dana'));
   return seed;
 }

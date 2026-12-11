@@ -33,6 +33,7 @@ import { goalRoutes } from './goal-routes.ts';
 import { auditRoutes } from './audit-routes.ts';
 import { cardRoutes } from './card-routes.ts';
 import { eventRoutes } from './event-routes.ts';
+import { tableauRoutes } from './tableau-routes.ts';
 import type { Route, RouteContext, RouteResult } from './router.ts';
 import { pwaRoutes } from './pwa.ts';
 import { hashedStylesheet, isStylesheetFile, plainStylesheet } from './static-assets.ts';
@@ -134,4 +135,5 @@ export const routes: Route[] = [
   ...auditRoutes,
   ...cardRoutes,
   ...eventRoutes,
+  ...tableauRoutes,
 ];

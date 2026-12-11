@@ -237,3 +237,7 @@ All three run on `test/sight-world.ts`: open teams North and South, walled team 
   - Special Assets (**walled**; Renee Calder, banker, and Omar Haddad, manager): four deals, a workout loan, notes, tasks and a prospect list on companies Business Banking also works.
 
 Priya and Tom see each other's work. Neither sees Special Assets' deals on a shared company page, in search or in reports, and Marcus does not either: the team is not below him. Renee and Omar see only their own team's work and Portfolio Review's. Lena sees both sides through the share link. Dana sees everything and can lift the wall or change the link at Settings, Teams. See [demo](demo.md).
+
+## Tableau facts
+
+`client_facts` and the company relationship manager from Tableau belong to the shared directory, like the company. Anyone who can see the company sees the Book of business panel; no scoped work (deals, loans, tasks) is read by the sync except the loan number match, which runs as the system actor. See `docs/tableau.md`.

@@ -1,0 +1,229 @@
+import type { DatabaseSync } from 'node:sqlite';
+import type { Actor } from '../../auth/actor.ts';
+import { viewLink } from '../../tableau/links.ts';
+import { html } from '../html.ts';
+import type { SafeHtml } from '../html.ts';
+import { companyPath } from '../paths.ts';
+import { card } from './layout-widgets.ts';
+import { ownerForm } from './directory-widgets.ts';
+import { longDate, summaryList } from './record-layout.ts';
+import { postForm, table } from './widgets.ts';
+
+type Source = { feed_id: string; feed_name: string; managed_in_crm: number; version: number };
+type Seen = { run_id: string | null; finished_at: string | null; seen: number };
+
+function sourceOf(db: DatabaseSync, companyId: string): Source | undefined {
+  return db
+    .prepare(
+      `SELECT s.feed_id, f.name AS feed_name, s.managed_in_crm, s.version
+       FROM company_rm_source s JOIN tableau_feeds f ON f.id = s.feed_id WHERE s.company_id = ?`,
+    )
+    .get(companyId) as Source | undefined;
+}
+
+/** Whether the feed's last good sync listed the company, and when that sync finished. */
+function lastSeen(db: DatabaseSync, feedId: string, companyId: string): Seen {
+  const run = db
+    .prepare(
+      `SELECT id, finished_at FROM tableau_runs WHERE feed_id = ? AND status = 'ok'
+       ORDER BY started_at DESC LIMIT 1`,
+    )
+    .get(feedId) as { id: string; finished_at: string } | undefined;
+  const seen = run
+    ? db
+        .prepare(
+          'SELECT 1 FROM tableau_rows WHERE feed_id = ? AND company_id = ? AND last_seen_run_id = ?',
+        )
+        .get(feedId, companyId, run.id)
+    : undefined;
+  return { run_id: run?.id ?? null, finished_at: run?.finished_at ?? null, seen: seen ? 1 : 0 };
+}
+
+/** The relationship manager line: the person, and where it came from while Tableau sets it. */
+export function relationshipManagerValue(
+  db: DatabaseSync,
+  company: { id: string; owner_name: string | null },
+): string | SafeHtml {
+  const name = company.owner_name ?? 'Unassigned';
+  const source = sourceOf(db, company.id);
+  if (!source) {
+    return name;
+  }
+  if (source.managed_in_crm === 1) {
+    return html`${name} <span class="muted">managed in the CRM</span>`;
+  }
+  const seen = lastSeen(db, source.feed_id, company.id);
+  const when = longDate(seen.finished_at?.slice(0, 10) ?? null);
+  const note = seen.seen
+    ? `from Tableau (${source.feed_name}), ${when}`
+    : `Not in the last Tableau sync (${when})`;
+  return html`${name} <span class="muted">${note}</span>`;
+}
+
+/** The place to change the manager: the usual form, or a note that Tableau sets it. */
+export function companyManagerControl(
+  db: DatabaseSync,
+  actor: Actor,
+  company: { id: string; owner_id: string | null; version: number },
+): SafeHtml {
+  const base = companyPath(company.id);
+  const source = sourceOf(db, company.id);
+  const isAdmin = actor.role === 'admin';
+  if (!source) {
+    return ownerForm(db, actor, base, company);
+  }
+  const toggle = postForm(
+    `${base}/rm-management`,
+    source.managed_in_crm ? 'Let Tableau set it again' : 'Manage the manager in the CRM',
+    [html`<input type="hidden" name="managed" value="${source.managed_in_crm ? '' : '1'}" />`],
+    source.version,
+    { variant: 'secondary' },
+  );
+  if (source.managed_in_crm) {
+    return html`${ownerForm(db, actor, base, company)}${isAdmin ? toggle : ''}`;
+  }
+  return html`<p class="muted">
+      Set in Tableau. Change it there; the CRM follows on the next sync.
+    </p>
+    ${isAdmin ? toggle : ''}`;
+}
+
+type FactRow = {
+  feed_id: string;
+  feed_name: string;
+  view_path: string;
+  key_kind: string;
+  key_column: string;
+  link_kind: string | null;
+  link_column: string | null;
+  row_key: string;
+  key_display: string;
+  last_seen_at: string;
+  label: string;
+  value_text: string;
+  as_of: string;
+  previous_text: string | null;
+  previous_as_of: string | null;
+};
+
+function factRows(db: DatabaseSync, companyId: string): FactRow[] {
+  return db
+    .prepare(
+      `SELECT f.feed_id, d.name AS feed_name, d.view_path, d.key_kind, d.key_column, d.link_kind,
+              d.link_column, f.row_key, r.key_display, r.last_seen_at, c.label, f.value_text,
+              f.as_of, f.previous_text, f.previous_as_of
+       FROM client_facts f
+       JOIN tableau_feeds d ON d.id = f.feed_id
+       JOIN tableau_columns c ON c.feed_id = f.feed_id AND c.column_key = f.column_key
+       JOIN tableau_rows r ON r.feed_id = f.feed_id AND r.key_text = f.row_key
+       WHERE f.company_id = ? AND c.show_company = 1
+       ORDER BY d.name, r.key_display, c.position`,
+    )
+    .all(companyId) as FactRow[];
+}
+
+function factValue(row: FactRow): SafeHtml {
+  const was = row.previous_text
+    ? html` <span class="muted">was ${row.previous_text} on ${longDate(row.previous_as_of)}</span>`
+    : '';
+  return html`${row.value_text}${was}`;
+}
+
+/** "Open in Tableau": the view filtered to this client, when the feed has a plain key to filter by. */
+function openLink(db: DatabaseSync, companyId: string, first: FactRow): SafeHtml | '' {
+  const plain = first.key_kind === 'member_number' || first.key_kind === 'loan_number';
+  const member = db
+    .prepare('SELECT member_number FROM memberships WHERE company_id = ? AND closed_on IS NULL')
+    .get(companyId) as { member_number: string } | undefined;
+  const target = plain
+    ? viewLink(first.view_path, first.key_column, first.row_key)
+    : first.link_kind === 'member_number' && first.link_column && member
+      ? viewLink(first.view_path, first.link_column, member.member_number)
+      : null;
+  return target ? html`<a href="${target}" rel="noopener">Open in Tableau</a>` : '';
+}
+
+function feedSection(db: DatabaseSync, companyId: string, rows: FactRow[]): SafeHtml {
+  const first = rows[0] as FactRow;
+  const keys = [...new Set(rows.map((row) => row.row_key))];
+  const labels = [...new Set(rows.map((row) => row.label))];
+  const body =
+    keys.length === 1
+      ? summaryList(rows.map((row) => ({ label: row.label, value: factValue(row) })))
+      : table(
+          [first.key_kind.replace('_', ' '), ...labels],
+          keys.map((key) => {
+            const mine = rows.filter((row) => row.row_key === key);
+            const cell = (label: string) => mine.find((row) => row.label === label);
+            return html`<tr>
+              <td>${mine[0]?.key_display ?? ''}</td>
+              ${labels.map((label) => html`<td>${cell(label)?.value_text ?? ''}</td>`)}
+            </tr>`;
+          }),
+          '',
+        );
+  const synced = longDate(first.last_seen_at.slice(0, 10));
+  return html`<h3>${first.feed_name}</h3>
+    <p class="muted">Synced ${synced}. ${openLink(db, companyId, first)}</p>
+    ${body}`;
+}
+
+/** The Book of business (Tableau) panel: kept columns per feed, with what each was before it changed. */
+export function companyTableauPanel(
+  db: DatabaseSync,
+  _actor: Actor,
+  companyId: string,
+): SafeHtml | '' {
+  const rows = factRows(db, companyId);
+  if (rows.length === 0) {
+    return '';
+  }
+  const feeds = [...new Set(rows.map((row) => row.feed_id))];
+  const sections = feeds.map((feedId) =>
+    feedSection(
+      db,
+      companyId,
+      rows.filter((row) => row.feed_id === feedId),
+    ),
+  );
+  return card('Book of business (Tableau)', html`${sections}`);
+}
+
+type ContactLine = { company_id: string; legal_name: string; manager: string | null };
+
+/** One line per company the person works at: its official relationship manager and its first kept values. */
+export function contactTableauPanel(
+  db: DatabaseSync,
+  _actor: Actor,
+  contactId: string,
+): SafeHtml | '' {
+  const companies = db
+    .prepare(
+      `SELECT c.id AS company_id, c.legal_name, u.display_name AS manager
+       FROM company_contacts l JOIN companies c ON c.id = l.company_id
+       LEFT JOIN users u ON u.id = c.owner_id
+       WHERE l.contact_id = ? AND l.ended_on IS NULL
+         AND EXISTS (SELECT 1 FROM client_facts f WHERE f.company_id = c.id)
+       ORDER BY c.legal_name COLLATE NOCASE`,
+    )
+    .all(contactId) as ContactLine[];
+  if (companies.length === 0) {
+    return '';
+  }
+  const lines = companies.map((company) => {
+    const values = factRows(db, company.company_id)
+      .slice(0, 3)
+      .map((row) => `${row.label} ${row.value_text}`)
+      .join(', ');
+    return html`<li>
+      <a href="${companyPath(company.company_id)}">${company.legal_name}</a>: relationship manager
+      ${company.manager ?? 'unassigned'}. ${values}
+    </li>`;
+  });
+  return card(
+    'Book of business (Tableau)',
+    html`<ul>
+      ${lines}
+    </ul>`,
+  );
+}

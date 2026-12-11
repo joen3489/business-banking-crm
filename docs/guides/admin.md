@@ -175,6 +175,23 @@ To check the state of mail logging, open **Outlook connections** at `/admin/outl
 
 The CRM refuses account, routing and Social Security numbers and birth dates in any text field. If one was stored before that, open the activity (or the company, contact or deal and its Changes panel), fold out "Redact a field", pick the field and give a reason. The text becomes `[redacted]` on the record and in its history; the redaction itself is logged with your name and the reason. See [sensitive data](../sensitive-data.md).
 
+## 8b. Tableau
+
+**Goal.** Pull the relationship manager and a few figures per client from Tableau.
+
+**Steps.**
+
+1. Open **Settings**, **Tableau**. If it says Tableau is not connected, IT sets the `CRM_TABLEAU*` settings first.
+2. Choose **Add a feed**, pick a report, then the key column (member number, tax ID or loan number), the manager column and the columns to keep.
+3. Open the feed and click **Sync now**. The run shows rows read, changed, unmatched and errors.
+4. For each unmatched row, pick the company and save the link. The next sync fills its figures.
+5. Where a manager's email is not a CRM user, add a mapping under **Managers**.
+
+**Tips.**
+
+- Tableau decides the relationship manager. To manage one company in the CRM instead, open the company and choose "manage RM in the CRM".
+- Columns you do not keep are never stored; account numbers and tax IDs are kept only as a fingerprint and last four.
+
 ## 9. Audit report and export controls
 
 **Goal.** Answer "who changed this, and who downloaded what" for an examiner or a manager.
