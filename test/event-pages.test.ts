@@ -17,7 +17,7 @@ async function countFor(harness: Harness, who: Browser, name: string): Promise<n
   const html = await (await get(harness, who, '/events')).text();
   const shown = name.replace("'", '&#39;');
   const row = new RegExp(
-    `${shown}</a></td>\\s*<td>[^<]*</td>\\s*<td>[^<]*</td>\\s*<td>(\\d+)</td>`,
+    `${shown}</a></td>\\s*<td[^>]*>[^<]*</td>\\s*<td[^>]*>[^<]*</td>\\s*<td[^>]*>(\\d+)</td>`,
   );
   return Number(row.exec(html)?.[1]);
 }

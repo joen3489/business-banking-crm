@@ -1,18 +1,25 @@
-import { icon } from '../icons.ts';
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { currentPagePath, submittedForm } from '../form-state.ts';
 import { formatCents } from '../../money.ts';
 import { parseExpectedVersion } from '../forms.ts';
 import { SafeHtml, csrfField, html } from '../html.ts';
+export { table } from './table.ts';
 import type { RouteResult } from '../router.ts';
 import type { Vocabulary } from '../../domain/vocab.ts';
 import { pickerChoices } from '../../domain/choices.ts';
+import { hintFor } from './field-hints.ts';
 import { drawPicker, pickerOptions } from './picker.ts';
 import type { PickerOptions } from './picker.ts';
 
 export type Option = readonly [value: string, label: string];
-type TextOptions = { required?: boolean; type?: string; max: number };
+type TextOptions = {
+  required?: boolean;
+  type?: string;
+  max: number;
+  inputmode?: string;
+  autocomplete?: string;
+};
 
 /** A field that can draw itself again with the values a failed POST submitted. */
 export class FieldHtml extends SafeHtml {
@@ -33,18 +40,26 @@ export class FieldHtml extends SafeHtml {
   }
 }
 
+function keyboardAttributes(inputmode?: string, autocomplete?: string): SafeHtml {
+  const mode = inputmode ? html`inputmode="${inputmode}"` : '';
+  const fill = autocomplete ? html`autocomplete="${autocomplete}"` : '';
+  return html`${mode} ${fill}`;
+}
+
 export function textField(
   label: string,
   name: string,
   value: unknown = '',
   options: TextOptions,
 ): SafeHtml {
+  const hint = hintFor(name);
   const draw = (posted?: URLSearchParams) =>
     html`<label
       >${label}
       <input
         name="${name}"
-        type="${options.type ?? 'text'}"
+        type="${options.type ?? hint.type ?? 'text'}"
+        ${keyboardAttributes(options.inputmode ?? hint.inputmode, options.autocomplete ?? hint.autocomplete)}
         value="${posted ? (posted.get(name) ?? '') : (value ?? '')}"
         maxlength="${options.max}"
         ${options.required ? 'required' : ''}
@@ -58,7 +73,7 @@ export function dateField(label: string, name: string, value?: unknown, required
 
 export function moneyField(label: string, name: string, cents: number | null, required = false) {
   const value = cents === null ? '' : (cents / 100).toFixed(2);
-  return textField(label, name, value, { required, max: 20 });
+  return textField(label, name, value, { required, max: 20, inputmode: 'decimal' });
 }
 
 export function selectField(
@@ -294,36 +309,6 @@ ${posted ? (posted.get(name) ?? '') : (value ?? '')}</textarea>
 /** Users who are not disabled, by name; drawn as a picker by `selectField`. */
 export function userOptions(db: DatabaseSync): Option[] {
   return pickerOptions(db, 'user');
-}
-
-/**
- * A table of ready-made `<tr>` rows, or the empty text when there are none. `numericColumns` are
- * 1-based column positions to right-align with tabular figures (up to column 8), header and cells alike.
- */
-export function table(
-  headers: string[],
-  rows: SafeHtml[],
-  emptyText: string,
-  numericColumns: readonly number[] = [],
-): SafeHtml {
-  if (!rows.length) {
-    return html`<div class="table-empty">
-      <span class="empty-symbol">${icon('archive')}</span>
-      <p>${emptyText}</p>
-    </div>`;
-  }
-  const head = headers.map((header) => html`<th scope="col">${header}</th>`);
-  const marks = numericColumns.map((column) => `num-${column}`).join(' ');
-  return html`<table class="${marks}">
-    <thead>
-      <tr>
-        ${head}
-      </tr>
-    </thead>
-    <tbody>
-      ${rows}
-    </tbody>
-  </table>`;
 }
 
 /** The reason and confirm form every "withdraw" button shares. */

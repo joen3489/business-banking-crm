@@ -11,7 +11,7 @@ A banker turns a business card into a contact, the event where they met, and a f
 
 ## Photo and optional text reading
 
-`/cards/new` also has a "Photo of the card" file field (`accept="image/*" capture="environment"`, so a phone opens its camera). The form posts as `multipart/form-data`; `POST /cards/read` is a raw route that checks the CSRF field before it writes any file.
+`/cards/new` also has a "Take a photo of the card" button (a file field with `accept="image/*" capture="environment"` styled through its label, so a phone opens its camera). The form posts as `multipart/form-data`; `POST /cards/read` is a raw route that checks the CSRF field before it writes any file.
 
 - Limits on the request: at most one photo part (a second is refused with "Send one photo at a time."), a whole request of at most 15 MB plus 64 KB (over that answers 413 with the page), card text of at most 64 KB and every other text field at most 16 KB (over that, "The upload was not understood."). The CSRF field is required in every multipart request, with or without a photo, and is checked again after the last part.
 - When a request fails for any reason (a wrong kind of file such as a GIF or PDF, a photo over 15 MB, an oversize field, a broken upload), the photo stored on the way is deleted, the rest of the request is read and dropped, and the card form is shown again with the text fields already read and the reason in the banner. The body is never read twice.

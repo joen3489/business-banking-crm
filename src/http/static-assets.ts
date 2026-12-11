@@ -25,6 +25,8 @@ const STYLESHEET_PARTS = [
   'activity.css',
   'reports.css',
   'mail.css',
+  'stack.css',
+  'phone.css',
 ];
 
 const STYLESHEET = STYLESHEET_PARTS.map(staticFile).join('\n');

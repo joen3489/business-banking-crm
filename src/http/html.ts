@@ -1,5 +1,12 @@
 import { STYLESHEET_URL } from './static-assets.ts';
 import { currentBanner } from './form-state.ts';
+import {
+  MANIFEST_URL,
+  SMALL_ICON_URL,
+  THEME_COLOR_DARK,
+  THEME_COLOR_LIGHT,
+  TOUCH_ICON_URL,
+} from './pwa.ts';
 
 const ESCAPES: Record<string, string> = {
   '&': '&amp;',
@@ -86,7 +93,16 @@ export function layout(title: string, body: SafeHtml): SafeHtml {
     <html lang="en" data-theme="system">
       <head>
         <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <meta name="theme-color" content="${THEME_COLOR_LIGHT}" media="(prefers-color-scheme: light)" />
+        <meta name="theme-color" content="${THEME_COLOR_DARK}" media="(prefers-color-scheme: dark)" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+        <meta name="apple-mobile-web-app-title" content="CRM" />
+        <link rel="manifest" href="${MANIFEST_URL}" />
+        <link rel="apple-touch-icon" href="${TOUCH_ICON_URL}" />
+        <link rel="icon" type="image/png" href="${SMALL_ICON_URL}" />
         <title>${title} - Business CRM</title>
         <link rel="stylesheet" href="${STYLESHEET_URL}" />
       </head>

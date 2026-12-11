@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { eventChoices } from '../card-data.ts';
 import { html, layout } from '../html.ts';
+import { icon } from '../icons.ts';
 import type { SafeHtml } from '../html.ts';
 import { card, pageHeader } from './layout-widgets.ts';
 import { breadcrumb, longDate } from './record-layout.ts';
@@ -61,8 +62,8 @@ function photoField(options: NewCardOptions): SafeHtml {
         <p class="muted">A photo is waiting. Choose another to replace it.</p>`
     : '';
   return html`<div>
-    <label
-      >Photo of the card (optional)
+    <label class="photo-button"
+      >${icon('camera')}<span>Take a photo of the card</span>
       <input type="file" name="photo" accept="image/*" capture="environment" />
     </label>
     <p class="muted">${keeps} ${reads}</p>
@@ -82,9 +83,8 @@ export function newCardPage(db: DatabaseSync, options: NewCardOptions): SafeHtml
   const fields = [
     textAreaField('Card text', 'cardText', options.sample ? SAMPLE_CARD : '', 4000, 10),
     html`<p class="muted">
-      On an iPhone, hold your camera over the card and tap Live Text, then copy. On Android, use
-      Google Lens and copy the text. If the card has a QR code, scan it with the camera and paste
-      what it shows.
+      On an iPhone, point the camera at the card, tap Live Text, Copy, then paste here. On Android,
+      use Google Lens. A QR code works too: paste what it shows.
     </p>`,
     selectField(
       'Company (optional)',

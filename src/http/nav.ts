@@ -148,6 +148,30 @@ export const BRAND = html`<div class="brand">
   Business CRM
 </div>`;
 
+type Tab = { href: string; label: string; icon: string; badge?: keyof NavCounts };
+
+/** The phone's bottom bar; More opens the same menu as the top Menu button. */
+const TABS: Tab[] = [
+  { href: '/', label: 'Today', icon: 'home', badge: 'overdueTasks' },
+  { href: '/deals', label: 'Deals', icon: 'briefcase' },
+  { href: '/contacts', label: 'Contacts', icon: 'people' },
+  { href: '/cards/new', label: 'Scan card', icon: 'camera' },
+];
+
+function tabBar(path: string, counts: NavCounts | null): SafeHtml {
+  const tabs = TABS.map((tab) => {
+    const count = tab.badge && counts ? counts[tab.badge] : 0;
+    const badge = count ? html`<span class="badge">${count}</span>` : '';
+    const current = isCurrent(path, tab.href) ? html` aria-current="page"` : '';
+    return html`<a href="${tab.href}" ${current}
+      >${icon(tab.icon)}<span>${tab.label}</span>${badge}</a
+    >`;
+  });
+  return html`<nav class="tabbar" aria-label="Quick">
+    ${tabs}<label for="nav-toggle" class="tab-more">${icon('list')}<span>More</span></label>
+  </nav>`;
+}
+
 export function sidebar(session: CurrentSession, path: string, counts: NavCounts | null) {
   const role = session.actor.role;
   const groups = GROUPS.filter((group) => !group.managersOnly || isManager(session)).map(
@@ -158,12 +182,16 @@ export function sidebar(session: CurrentSession, path: string, counts: NavCounts
   );
   // On a phone the nav folds behind Menu; the checkbox toggles it without script.
   return html`<aside class="sidebar">
-    <input type="checkbox" id="nav-toggle" class="nav-toggle" />
-    <div class="sidebar-head">
-      ${BRAND}<label for="nav-toggle" class="nav-toggle-label">Menu</label>
-    </div>
-    <nav aria-label="Main">${groups.map((group) => navGroup(group, path, counts))}</nav>
-  </aside>`;
+      <input type="checkbox" id="nav-toggle" class="nav-toggle" />
+      <div class="sidebar-head">
+        ${BRAND}<label for="nav-toggle" class="nav-toggle-label">Menu</label>
+      </div>
+      <nav aria-label="Main">
+        <label for="nav-toggle" class="nav-close">Close menu</label>
+        ${groups.map((group) => navGroup(group, path, counts))}
+      </nav>
+    </aside>
+    ${tabBar(path, counts)}`;
 }
 
 const NEW_ITEMS: [href: string, label: string][] = [

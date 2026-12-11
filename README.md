@@ -34,6 +34,7 @@ The credit union's internal CRM for business banking: companies, contacts and th
 
 - [spine](docs/spine.md): the design and slice plan.
 - [foundation](docs/foundation.md): migrations, the command gateway, the page shell.
+- [mobile](docs/mobile.md): the iPhone layout, the bottom tab bar and Add to Home Screen.
 - [demo](docs/demo.md): demo mode, `npm run demo`, the sample users and the demo Microsoft provider.
 - [mail](docs/mail.md): the Outlook connection, sealed tokens and the access-token helper.
 - [calendar](docs/calendar.md): calendar sync, meetings on timelines and Upcoming meetings on Today.

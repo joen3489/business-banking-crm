@@ -70,7 +70,7 @@ export function subline(text: unknown): SafeHtml {
   return html`<div class="sub">${text}</div>`;
 }
 
-export type SummaryItem = { label: string; value: string; strong?: boolean };
+export type SummaryItem = { label: string; value: string | SafeHtml; strong?: boolean };
 
 /** Label and value pairs in two columns. */
 export function summaryList(items: SummaryItem[]): SafeHtml {

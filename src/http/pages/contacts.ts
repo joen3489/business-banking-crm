@@ -48,6 +48,7 @@ import {
   methodsOfContact,
   readFilters,
 } from './directory-data.ts';
+import { emailLink, methodLink, phoneLink } from './contact-links.ts';
 import type { ContactListRow, MethodRow } from './directory-data.ts';
 import {
   archiveForm,
@@ -94,7 +95,10 @@ function contactFields(contact?: ContactRow): SafeHtml[] {
   return [
     textField('First name', 'firstName', contact?.first_name, { max: 80 }),
     textField('Last name', 'lastName', contact?.last_name, { max: 80 }),
-    textField('Title', 'title', contact?.title, { max: 120 }),
+    textField('Title', 'title', contact?.title, {
+      max: 120,
+      autocomplete: 'organization-title',
+    }),
     textAreaField('Notes', 'notes', contact?.notes, 4000),
   ];
 }
@@ -108,8 +112,8 @@ function contactRow(contact: ContactListRow, pick: boolean, extra: string[]): Sa
       ${archived}
     </td>
     <td>${contact.companies ?? ''}</td>
-    <td>${contact.email ?? ''}</td>
-    <td>${contact.phone ?? ''}</td>
+    <td>${emailLink(contact.email)}</td>
+    <td>${phoneLink(contact.phone)}</td>
     <td>${contact.owner_name ?? ''}</td>
     ${listColumnCells(extra)}
   </tr>`;
@@ -207,7 +211,7 @@ function methodItem(contact: ContactRow, method: MethodRow, writable: boolean): 
   }`;
   const label = method.label ? html` <span class="sub">${method.label}</span>` : '';
   if (!writable) {
-    return html`<li>${method.value}${label} ${primary}</li>`;
+    return html`<li>${methodLink(method.kind, method.value)}${label} ${primary}</li>`;
   }
   const makePrimary = method.is_primary
     ? ''
@@ -241,7 +245,8 @@ function methodItem(contact: ContactRow, method: MethodRow, writable: boolean): 
       })
     : '';
   return html`<li>
-    ${method.value}${label} ${primary} ${makePrimary} ${works} ${edit} ${remove}
+    ${methodLink(method.kind, method.value)}${label} ${primary} ${makePrimary} ${works} ${edit}
+    ${remove}
   </li>`;
 }
 

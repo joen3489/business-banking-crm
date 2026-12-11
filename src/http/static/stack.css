@@ -1,0 +1,90 @@
+/* On a phone or in landscape a list table becomes a stack of cards: the first cell is the title,
+   every other cell shows its column heading from data-label. */
+@media (max-width: 899px) {
+  table,
+  table tbody,
+  table tr {
+    display: block;
+  }
+
+  table {
+    border: 0;
+  }
+
+  table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  table tr {
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--row-line);
+  }
+
+  table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  table td {
+    position: relative;
+    display: block;
+    padding: 2px 0 2px 42%;
+    border: 0;
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
+
+  table[class*='num-'] td:nth-child(n) {
+    text-align: left;
+  }
+
+  table td::before {
+    content: attr(data-label);
+    position: absolute;
+    top: 4px;
+    left: 0;
+    width: 38%;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: var(--fs-xs);
+    font-weight: 550;
+    line-height: 1.5;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  table td:not([data-label]),
+  table td:first-child {
+    padding-left: 0;
+  }
+
+  table td:not([data-label])::before,
+  table td:first-child::before {
+    content: none;
+  }
+
+  table td:first-child {
+    padding-bottom: var(--space-1);
+    font-size: var(--fs-lg);
+    font-weight: 600;
+  }
+
+  table td:has(> a) {
+    padding-block: 12px;
+  }
+
+  table td:has(> a)::before {
+    top: 14px;
+  }
+
+  table td:empty {
+    display: none;
+  }
+
+  table tr.total > td {
+    border-top: 0;
+  }
+}

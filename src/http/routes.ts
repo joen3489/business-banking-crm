@@ -34,6 +34,7 @@ import { auditRoutes } from './audit-routes.ts';
 import { cardRoutes } from './card-routes.ts';
 import { eventRoutes } from './event-routes.ts';
 import type { Route, RouteContext, RouteResult } from './router.ts';
+import { pwaRoutes } from './pwa.ts';
 import { hashedStylesheet, isStylesheetFile, plainStylesheet } from './static-assets.ts';
 
 export function json(status: number, value: unknown): RouteResult {
@@ -104,6 +105,7 @@ const coreRoutes: Route[] = [
 /** Every module's routes; each module exports its own array and is spread in here. */
 export const routes: Route[] = [
   ...coreRoutes,
+  ...pwaRoutes,
   ...directoryRoutes,
   ...membershipRoutes,
   ...searchRoutes,

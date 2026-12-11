@@ -27,5 +27,6 @@ Every journey fails if any page answers 4xx or 5xx, or logs a console or page er
 | `admin.test.ts` | Dana (admin) | A new product choice; a required, filterable custom field on the new-deal form, the deal list filter and the Missing required fields report; federal holidays; a branch assigned to a user |
 | `analyst.test.ts` | Lena (analyst) | Reports readable; no write buttons on a deal; a hand-made POST refused with 403 |
 | `dark-mode.test.ts` | Priya, then Marcus | Dark theme repaints, survives another page, a reload and a new sign-in in the same browser |
+| `iphone.test.ts` | Priya on an iPhone 17 profile (402 x 874, touch), then Priya and Marcus crawling the main pages | The bottom tab bar, a deal, logging a call, the sample card to a saved contact with `tel:` and `mailto:` links, the board; no page scrolls sideways, every field is at least 16px, the manifest and touch icon load, and the tab bar never covers the end of a page |
 
-`e2e/support.ts` holds the harness: `journey` (fresh server and browser per journey), `signInAs`, `expect` and `openFolded`.
+`e2e/support.ts` holds the harness: `journey` (fresh server and browser per journey), `signInAs` (takes optional browser context options), `IPHONE_17`, `expect` and `openFolded`.

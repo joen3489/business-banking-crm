@@ -81,8 +81,8 @@ test('the connection page shows its own skip counts and asks to reconnect when p
   await post(harness, priya, '/me/outlook/connect');
   await post(harness, tom, '/me/outlook/connect');
   const page = await text(harness, priya, '/me/outlook');
-  assert.match(page, /Meetings marked private or confidential<\/td>\s*<td>1</);
-  assert.match(page, /Meetings with only credit union attendees<\/td>\s*<td>1</);
+  assert.match(page, /Meetings marked private or confidential<\/td>\s*<td[^>]*>1</);
+  assert.match(page, /Meetings with only credit union attendees<\/td>\s*<td[^>]*>1</);
   harness.db
     .prepare(
       `UPDATE mail_connections SET calendar_denied_at = '2999-01-01T00:00:00Z'

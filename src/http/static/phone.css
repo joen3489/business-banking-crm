@@ -1,0 +1,287 @@
+/* iPhone: safe areas, the bottom tab bar, touch sizes and the Home Screen app. Loaded last. */
+:root {
+  --tabbar-h: 56px;
+  -webkit-tap-highlight-color: rgb(30 91 71 / 14%);
+}
+
+/* Safe areas: the Dynamic Island in landscape and the home indicator are never covered. */
+.sidebar {
+  padding-top: max(var(--space-5), env(safe-area-inset-top));
+  padding-left: max(var(--space-3), env(safe-area-inset-left));
+}
+
+.topbar {
+  padding-top: max(var(--space-3), env(safe-area-inset-top));
+  padding-right: max(var(--space-6), env(safe-area-inset-right));
+}
+
+main {
+  padding-right: max(var(--space-6), env(safe-area-inset-right));
+  padding-bottom: max(48px, calc(var(--space-6) + env(safe-area-inset-bottom)));
+}
+
+.demo-banner {
+  padding-right: max(var(--space-3), env(safe-area-inset-right));
+  padding-bottom: max(var(--space-1), env(safe-area-inset-bottom));
+  padding-left: max(var(--space-3), env(safe-area-inset-left));
+}
+
+/* Something to see on touch: pressed controls dim, rows highlight. */
+:is(a, button, .button, summary, .tab-more, .nav-close):active {
+  opacity: 0.65;
+}
+
+tbody tr:active > td {
+  background: var(--hover-bg);
+}
+
+/* The bottom tab bar and the menu sheet exist on phones only. */
+.tabbar,
+.nav-close {
+  display: none;
+}
+
+.photo-button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 56px;
+  margin: var(--space-3) 0 0;
+  padding: 0 var(--space-4);
+  border: 2px dashed var(--accent-line);
+  border-radius: var(--radius-card);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--fs-lg);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.photo-button .icon {
+  width: 22px;
+  height: 22px;
+}
+
+.photo-button input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.photo-button:focus-within {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Touch: controls reach 44px, and a focused field never makes Safari zoom (16px text). */
+@media (pointer: coarse), (max-width: 559px) {
+  :is(input, select, textarea):not([type='hidden'], [type='checkbox'], [type='radio']) {
+    font-size: 16px !important;
+  }
+
+  .small,
+  .segmented button,
+  .board-card form select,
+  td .actions details.add > summary {
+    min-height: var(--control-h-touch);
+  }
+
+  .menu-items a,
+  .menu-items .user-role {
+    display: flex;
+    align-items: center;
+    min-height: var(--control-h-touch);
+  }
+
+  .nav-group a,
+  nav.record-tabs a,
+  .deal-actions summary {
+    min-height: var(--control-h-touch);
+  }
+
+  nav.pager a,
+  .card-link a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--control-h-touch);
+  }
+
+  /* Text links keep their place in the line; inline padding widens the tap area to 44px. */
+  main a:not([class]),
+  .breadcrumb a {
+    padding-block: 12px;
+  }
+
+  .task-related a,
+  .sub > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--control-h-touch);
+  }
+
+  .attention-title,
+  .board-card-line a {
+    display: inline-block;
+    min-height: var(--control-h-touch);
+  }
+
+  main details.add > summary,
+  .timeline-log .add > summary,
+  .row-actions details.add > summary {
+    min-height: var(--control-h-touch);
+  }
+
+  .menu.account > summary {
+    justify-content: center;
+    min-width: var(--control-h-touch);
+    min-height: var(--control-h-touch);
+  }
+
+  input[type='checkbox'],
+  input[type='radio'] {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+@media (max-width: 559px) {
+  /* The top bar is one row: search, New, account. */
+  .topbar {
+    flex-wrap: nowrap;
+    gap: var(--space-2);
+    padding-left: var(--space-4);
+    padding-right: max(var(--space-4), env(safe-area-inset-right));
+  }
+
+  .topbar .search {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .topbar .menu.account {
+    margin-left: 0;
+  }
+
+  main {
+    padding-right: max(var(--space-4), env(safe-area-inset-right));
+  }
+
+  /* One column; the primary button is full width. */
+  main :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
+    width: 100%;
+  }
+
+  main form > .actions > :is(button, .button) {
+    flex: 1 1 100%;
+  }
+
+  main form > .actions > .primary {
+    order: -1;
+  }
+
+  /* Bottom tab bar, above the home indicator. */
+  body:has(.tabbar) {
+    padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+  }
+
+  .demo-banner {
+    position: static;
+  }
+
+  .tabbar {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 50;
+    display: flex;
+    flex-direction: row;
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+  }
+
+  .tabbar > a,
+  .tabbar > .tab-more {
+    position: relative;
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+    min-height: var(--tabbar-h);
+    margin: 0;
+    padding: 0;
+    color: var(--nav-ink);
+    font-size: 11px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .tabbar a[aria-current='page'] {
+    color: var(--accent);
+  }
+
+  .tabbar .icon {
+    width: 24px;
+    height: 24px;
+  }
+
+  .tabbar .badge {
+    position: absolute;
+    top: 4px;
+    left: calc(50% + 6px);
+    margin: 0;
+  }
+
+  /* The menu opens as a sheet over the page, above the tab bar. */
+  .sidebar .nav-toggle:checked ~ nav {
+    position: fixed;
+    inset: 0 0 calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+    z-index: 40;
+    display: flex;
+    flex-flow: column nowrap;
+    gap: var(--space-2);
+    margin: 0;
+    padding: max(var(--space-4), env(safe-area-inset-top)) var(--space-4) var(--space-4);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--sidebar);
+  }
+
+  .sidebar .nav-toggle:checked ~ nav .nav-group {
+    flex-flow: column nowrap;
+    align-items: stretch;
+  }
+
+  .nav-toggle:checked ~ nav .nav-close {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    min-height: var(--control-h-touch);
+    margin: 0;
+    color: var(--accent);
+    font-size: var(--fs-lg);
+    cursor: pointer;
+  }
+
+  /* Boards: one stage fills the screen; swipe snaps to the next. */
+  .board-scroll {
+    scroll-snap-type: x mandatory;
+    scroll-padding-left: 0;
+  }
+
+  .board-column {
+    flex-basis: calc(100vw - 4.5rem);
+    scroll-snap-stop: always;
+  }
+}

@@ -47,6 +47,7 @@ import {
 import type { Option } from './widgets.ts';
 import { pageOf, pager } from './paging.ts';
 import { listCompanies, peopleAtCompany, readFilters } from './directory-data.ts';
+import { emailLink, phoneLink } from './contact-links.ts';
 import type { CompanyListRow, PersonRow } from './directory-data.ts';
 import {
   archiveForm,
@@ -258,8 +259,8 @@ function personRow(company: CompanyRow, person: PersonRow, writable: boolean): S
     <td>${labelOf(COMPANY_ROLES, person.role)}</td>
     <td>${person.ownership_bps === null ? '' : formatRate(person.ownership_bps)}</td>
     <td>${period}</td>
-    <td>${person.email ?? ''}</td>
-    <td>${person.phone ?? ''}</td>
+    <td>${emailLink(person.email)}</td>
+    <td>${phoneLink(person.phone)}</td>
     ${writable ? html`<td>${edit}${end}</td>` : ''}
   </tr>`;
 }
@@ -323,7 +324,7 @@ function sideColumn(db: DatabaseSync, actor: Actor, company: CompanyRow): SafeHt
     summaryList([
       { label: 'Owner', value: company.owner_name ?? 'Unowned' },
       { label: 'Branch', value: company.branch_name ?? '' },
-      { label: 'Phone', value: company.phone ?? '' },
+      { label: 'Phone', value: phoneLink(company.phone) },
       { label: 'Website', value: company.website ?? '' },
       { label: 'Address', value: address.filter(Boolean).join(', ') },
       { label: 'Notes', value: company.notes ?? '' },

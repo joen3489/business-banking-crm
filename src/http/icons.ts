@@ -23,6 +23,7 @@ const ICONS: Record<string, string> = {
   archive: 'M3 5h18v4H3zM5 9v11h14V9M9 13h6',
   handshake: 'M2 12l5-5 4 3 3-3 3 1 5 4-6 6-3-2-2 2-3-2zM7 7l5 5',
   bank: 'M3 10h18L12 4zM5 10v8M10 10v8M14 10v8M19 10v8M3 20h18',
+  camera: 'M3 8h4l2-3h6l2 3h4v12H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8',
   sliders: 'M4 6h16M4 12h16M4 18h16M8 4v4M16 10v4M10 16v4',
 };
 

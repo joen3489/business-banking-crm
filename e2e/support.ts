@@ -7,7 +7,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import type { Browser, BrowserContext, Locator, Page } from 'playwright';
+import type { Browser, BrowserContext, BrowserContextOptions, Locator, Page } from 'playwright';
 import { buildDemoDatabase } from '../src/demo/build.ts';
 
 type Chromium = { launch(options: { headless: boolean }): Promise<Browser> };
@@ -94,7 +94,7 @@ export type Session = {
 export type JourneyEnv = {
   origin: string;
   /** Opens a new private browser window and signs in as the named sample user. */
-  signInAs: (name: string) => Promise<Session>;
+  signInAs: (name: string, contextOptions?: BrowserContextOptions) => Promise<Session>;
 };
 
 function watch(page: Page, origin: string): string[] {
@@ -142,8 +142,9 @@ export function journey(title: string, body: (env: JourneyEnv) => Promise<void>)
     try {
       await body({
         origin: server.origin,
-        signInAs: async (name) => {
-          const session = await openSession(await browser.newContext(), server.origin);
+        signInAs: async (name, contextOptions) => {
+          const context = await browser.newContext(contextOptions);
+          const session = await openSession(context, server.origin);
           await session.page.goto(`${server.origin}/`);
           await session.page.getByRole('button', { name: new RegExp(name) }).click();
           await session.page.waitForLoadState();
@@ -156,6 +157,17 @@ export function journey(title: string, body: (env: JourneyEnv) => Promise<void>)
     }
   });
 }
+
+/** An iPhone 17 in Safari: 402 x 874 points at 3x, touch, and an iOS 26 user agent. */
+export const IPHONE_17: BrowserContextOptions = {
+  viewport: { width: 402, height: 874 },
+  deviceScaleFactor: 3,
+  isMobile: true,
+  hasTouch: true,
+  userAgent:
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 ' +
+    '(KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1',
+};
 
 /** What a person sees: waits for the element, so a missing heading or row fails with the locator named. */
 export function expect(locator: Locator) {
