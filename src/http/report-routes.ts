@@ -14,6 +14,7 @@ import { page, readForm, redirect, runForm } from './forms.ts';
 import { builderPage, savedListCard, savedReportPage } from './pages/report-builder.ts';
 import { reportIndexPage, reportPage } from './pages/report-shell.ts';
 import { csvResult } from './pages/widgets.ts';
+import { roleMayAccess } from './router.ts';
 import type { Route, RouteContext } from './router.ts';
 
 function build(report: ReportDefinition, context: RouteContext): [Section[], ReportContext] {
@@ -38,6 +39,7 @@ function reportRoutesFor(report: ReportDefinition): Route[] {
     {
       method: 'GET',
       pattern: `/reports/${report.slug}`,
+      access: report.access,
       handler: (context) => {
         const [sections, built] = build(report, context);
         const state = { from: built.filters.from, to: built.filters.to, params: built.params };
@@ -56,6 +58,7 @@ function reportRoutesFor(report: ReportDefinition): Route[] {
     {
       method: 'GET',
       pattern: `/reports/${report.slug}.csv`,
+      access: report.access,
       handler: (context) => {
         const [sections] = build(report, context);
         const wanted = context.url.searchParams.get('section');
@@ -154,7 +157,12 @@ export const reportRoutes: Route[] = [
     method: 'GET',
     pattern: '/reports',
     handler: ({ db, actor }) =>
-      page(reportIndexPage(REPORTS, savedListCard(listSavedReports(db, actor), actor))),
+      page(
+        reportIndexPage(
+          REPORTS.filter((report) => roleMayAccess(report.access, actor.role)),
+          savedListCard(listSavedReports(db, actor), actor),
+        ),
+      ),
   },
   ...builderRoutes,
   ...REPORTS.flatMap(reportRoutesFor),

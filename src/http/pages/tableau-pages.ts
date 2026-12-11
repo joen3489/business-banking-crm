@@ -87,9 +87,10 @@ export function tableauHomePage(db: DatabaseSync, runtime: TableauRuntime | unde
         as a read-only service account.
       </p>`
     : html`<p>${OFF}</p>`;
+  const drift = html`<a class="button tertiary" href="/reports/tableau-drift">Drift report</a>`;
   const add = runtime
-    ? html`<a class="button primary" href="/admin/tableau/views">Add a feed</a>`
-    : html``;
+    ? html`<a class="button primary" href="/admin/tableau/views">Add a feed</a> ${drift}`
+    : drift;
   const headers = ['Feed', 'Report', 'Key', 'Role', 'Schedule', 'Last sync'];
   return layout(
     'Tableau',

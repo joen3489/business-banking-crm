@@ -74,6 +74,16 @@ function owner(column: string, label = 'Owner'): BuilderField {
   return field('owner', label, 'ou.display_name', 'user', { filterSql: column });
 }
 
+function relationshipManager(ownerSql: string): BuilderField {
+  return field(
+    'relationship_manager',
+    'Relationship manager',
+    `(SELECT rm.display_name FROM users rm WHERE rm.id = ${ownerSql})`,
+    'user',
+    { filterSql: ownerSql },
+  );
+}
+
 function team(): BuilderField {
   return field('team', 'Team', 'tu.name', 'text');
 }
@@ -134,6 +144,7 @@ const DEALS: BuilderObject = {
     field('created', 'Created', 'substr(d.created_at, 1, 10)', 'date'),
     field('lost_reason', 'Lost reason', 'd.lost_reason', 'vocab', { vocab: LOST_REASONS }),
     owner('d.owner_id'),
+    relationshipManager('c.owner_id'),
     team(),
     field('referral_source', 'Referral source', 'r.name', 'text'),
     field('referral_kind', 'Referral source kind', 'r.kind', 'vocab', { vocab: REFERRAL_KINDS }),
@@ -169,6 +180,7 @@ const COMPANIES: BuilderObject = {
     field('state', 'State', 'c.state', 'text'),
     field('lifecycle', 'Lifecycle', 'c.lifecycle', 'vocab', { vocab: LIFECYCLE_STAGES }),
     owner('c.owner_id'),
+    relationshipManager('c.owner_id'),
     field('branch', 'Branch', 'b.name', 'text'),
     field('first_referral', 'First referral source', 'r.name', 'text'),
     field('created', 'Created', 'substr(c.created_at, 1, 10)', 'date'),
@@ -217,6 +229,7 @@ const LOANS: BuilderObject = {
     field('maturity', 'Maturity', 'l.maturity_on', 'date'),
     field('next_review', 'Next review', 'l.next_review_on', 'date'),
     owner('l.officer_id', 'Officer'),
+    relationshipManager('c.owner_id'),
     team(),
     field('deal', 'Deal', 'd.name', 'text'),
     field('referral_source', 'Referral source', 'r.name', 'text'),

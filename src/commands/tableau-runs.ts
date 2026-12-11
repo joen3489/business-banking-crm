@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { AppError } from '../errors.ts';
 import type { FeedRow } from '../tableau/feeds.ts';
@@ -8,6 +9,7 @@ import { ADMIN_ONLY, idField, requireRow } from './shared.ts';
 import type { Row } from './shared.ts';
 import { applyRow, plannedRowSchema } from './tableau-rows.ts';
 import { setOfficialRm } from './tableau-rm.ts';
+import { tableauPruneCommands } from './tableau-prune.ts';
 
 type RunRow = Row & { feed_id: string; batch_id: string; status: string };
 
@@ -68,7 +70,7 @@ export const tableauApplyRows = defineCommand({
     const people = [...input.rows, ...input.touched];
     input.rows.forEach((row) => applyRow(db, feed, batch, row, now));
     const touch = db.prepare(
-      'UPDATE tableau_rows SET last_seen_run_id = ?, last_seen_at = ? WHERE feed_id = ? AND key_text = ?',
+      'UPDATE tableau_rows SET last_seen_run_id = ?, last_seen_at = ?, stale_at = NULL WHERE feed_id = ? AND key_text = ?',
     );
     input.touched.forEach((row) => touch.run(run.id, now, feed.id, row.keyText));
     const related: AuditEntry[] = [];
@@ -113,6 +115,17 @@ const counts = {
   errors: z.number().int().min(0),
 };
 
+/** A successful run marks the rows of its feed that it did not see as stale; they stop showing in pages and reports. */
+function markStaleRows(db: DatabaseSync, run: RunRow, now: string): number {
+  const marked = db
+    .prepare(
+      `UPDATE tableau_rows SET stale_at = ?, version = version + 1, updated_at = ?
+       WHERE feed_id = ? AND last_seen_run_id <> ? AND stale_at IS NULL`,
+    )
+    .run(now, now, run.feed_id, run.id);
+  return Number(marked.changes);
+}
+
 export const tableauFinishRun = defineCommand({
   schema: z.strictObject({
     runId: idField,
@@ -124,6 +137,8 @@ export const tableauFinishRun = defineCommand({
   internal: true,
   handler: ({ db, input, now }) => {
     const run = requireRow<RunRow>(db, 'tableau_runs', input.runId, 'Run');
+    const stale = input.status === 'ok' ? markStaleRows(db, run, now) : 0;
+    const note = stale > 0 ? ` ${stale} rows were not in the report and are now stale.` : '';
     db.prepare(
       `UPDATE tableau_runs SET status = ?, finished_at = ?, message = ?, rows_read = ?, matched = ?,
          changed = ?, unchanged = ?, unmatched = ?, rm_unknown = ?, rm_changed = ?, errors = ?,
@@ -131,7 +146,7 @@ export const tableauFinishRun = defineCommand({
     ).run(
       input.status,
       now,
-      input.message,
+      `${input.message}${note}`.trim().slice(0, 2000),
       input.rowsRead,
       input.matched,
       input.changed,
@@ -153,7 +168,8 @@ export const tableauFinishRun = defineCommand({
     db.prepare(
       'UPDATE import_batches SET status = ?, finished_at = ?, summary = ? WHERE id = ?',
     ).run(status, now, summary, run.batch_id);
-    const { runId, ...after } = input;
+    const { runId, ...counted } = input;
+    const after = { ...counted, stale };
     return {
       recordType: 'tableau_run',
       recordId: runId,
@@ -207,4 +223,5 @@ export const tableauRunCommands: CommandRegistry = {
   'tableau.startRun': tableauStartRun,
   'tableau.applyRows': tableauApplyRows,
   'tableau.finishRun': tableauFinishRun,
+  ...tableauPruneCommands,
 };

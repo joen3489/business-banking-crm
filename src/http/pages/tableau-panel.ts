@@ -1,9 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
-import { visibleSql } from '../../auth/scope.ts';
 import { sightOf } from '../../auth/sight.ts';
 import type { Sight } from '../../auth/sight.ts';
 import { isRmSetInTableau } from '../../tableau/lock.ts';
+import { loanWallSql } from '../../tableau/facts-sql.ts';
 import { viewLink } from '../../tableau/links.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
@@ -20,17 +20,24 @@ type Source = {
   version: number;
   /** Whether Tableau holds the manager now: the feed is active, a manager source, and its manager is active. */
   locked: boolean;
+  /** The lock lapsed because no live row of the feed lists the company any more. */
+  unlisted: boolean;
 };
 type Seen = { run_id: string | null; finished_at: string | null; seen: number };
 
 function sourceOf(db: DatabaseSync, companyId: string): Source | undefined {
   const found = db
     .prepare(
-      `SELECT s.feed_id, f.name AS feed_name, s.managed_in_crm, s.version
+      `SELECT s.feed_id, f.name AS feed_name, s.managed_in_crm, s.version,
+         (f.active = 1 AND f.role = 'rm_source' AND NOT EXISTS (
+           SELECT 1 FROM tableau_rows r WHERE r.feed_id = s.feed_id AND r.company_id = s.company_id
+             AND r.stale_at IS NULL)) AS unlisted
        FROM company_rm_source s JOIN tableau_feeds f ON f.id = s.feed_id WHERE s.company_id = ?`,
     )
-    .get(companyId) as Omit<Source, 'locked'> | undefined;
-  return found && { ...found, locked: isRmSetInTableau(db, companyId) };
+    .get(companyId) as (Omit<Source, 'locked' | 'unlisted'> & { unlisted: number }) | undefined;
+  return (
+    found && { ...found, locked: isRmSetInTableau(db, companyId), unlisted: found.unlisted === 1 }
+  );
 }
 
 /** Whether the feed's last good sync listed the company, and when that sync finished. */
@@ -44,7 +51,8 @@ function lastSeen(db: DatabaseSync, feedId: string, companyId: string): Seen {
   const seen = run
     ? db
         .prepare(
-          'SELECT 1 FROM tableau_rows WHERE feed_id = ? AND company_id = ? AND last_seen_run_id = ?',
+          `SELECT 1 FROM tableau_rows WHERE feed_id = ? AND company_id = ? AND last_seen_run_id = ?
+           AND stale_at IS NULL`,
         )
         .get(feedId, companyId, run.id)
     : undefined;
@@ -58,11 +66,11 @@ export function relationshipManagerValue(
 ): string | SafeHtml {
   const name = company.owner_name ?? 'Unassigned';
   const source = sourceOf(db, company.id);
-  if (!source || (!source.locked && source.managed_in_crm === 0)) {
-    return name;
-  }
-  if (source.managed_in_crm === 1) {
+  if (source?.managed_in_crm === 1) {
     return html`${name} <span class="muted">managed in the CRM</span>`;
+  }
+  if (!source || (!source.locked && !source.unlisted)) {
+    return name;
   }
   const seen = lastSeen(db, source.feed_id, company.id);
   const when = longDate(seen.finished_at?.slice(0, 10) ?? null);
@@ -123,9 +131,7 @@ type FactRow = {
  * when the loan exists in a team the viewer cannot see. Other rows are directory data.
  */
 function factRows(db: DatabaseSync, sight: Sight, companyId: string): FactRow[] {
-  const hiddenLoan = `d.key_kind = 'loan_number' AND EXISTS (
-    SELECT 1 FROM loans fact_loan WHERE fact_loan.loan_number = f.row_key
-      AND NOT (${visibleSql(sight, 'loans', 'fact_loan')}))`;
+  const wall = loanWallSql('f', 'd.key_kind', sight);
   return db
     .prepare(
       `SELECT f.feed_id, d.name AS feed_name, d.view_path, d.key_kind, d.key_column, d.link_kind,
@@ -135,7 +141,7 @@ function factRows(db: DatabaseSync, sight: Sight, companyId: string): FactRow[] 
        JOIN tableau_feeds d ON d.id = f.feed_id
        JOIN tableau_columns c ON c.feed_id = f.feed_id AND c.column_key = f.column_key
        JOIN tableau_rows r ON r.feed_id = f.feed_id AND r.key_text = f.row_key
-       WHERE f.company_id = ? AND c.show_company = 1 AND NOT (${hiddenLoan})
+       WHERE f.company_id = ? AND c.show_company = 1 AND r.stale_at IS NULL AND ${wall}
        ORDER BY d.name, r.key_display, c.position`,
     )
     .all(companyId) as FactRow[];

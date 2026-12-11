@@ -84,7 +84,7 @@ function writeRow(
        key_display = excluded.key_display, company_id = excluded.company_id,
        rm_value = excluded.rm_value, rm_user_id = excluded.rm_user_id, row_sha = excluded.row_sha,
        source_record_id = excluded.source_record_id, last_seen_run_id = excluded.last_seen_run_id,
-       last_seen_at = excluded.last_seen_at, version = version + 1, updated_at = excluded.updated_at`,
+       last_seen_at = excluded.last_seen_at, stale_at = NULL, version = version + 1, updated_at = excluded.updated_at`,
   ).run(
     randomUUID(),
     feed.id,

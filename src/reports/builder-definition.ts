@@ -36,7 +36,7 @@ export const DEFAULT_ROWS = 1000;
 export const COUNT_SORT = 'count';
 
 const filterSchema = z.strictObject({
-  field: z.string().min(1).max(60),
+  field: z.string().min(1).max(100),
   op: z.enum(FILTER_OPERATORS as [string, ...string[]]),
   value: z.string().max(500).default(''),
   value2: z.string().max(100).default(''),
@@ -45,10 +45,10 @@ const filterSchema = z.strictObject({
 const definitionSchema = z.strictObject({
   schemaVersion: z.literal(1),
   object: z.string().min(1).max(40),
-  columns: z.array(z.string().min(1).max(60)).min(1).max(20),
+  columns: z.array(z.string().min(1).max(100)).min(1).max(20),
   filters: z.array(filterSchema).max(MAX_FILTERS).default([]),
-  groupBy: z.string().max(60).nullish().default(null),
-  groupBy2: z.string().max(60).nullish().default(null),
+  groupBy: z.string().max(100).nullish().default(null),
+  groupBy2: z.string().max(100).nullish().default(null),
   sort: z
     .strictObject({ field: z.string().max(60), direction: z.enum(['asc', 'desc']) })
     .nullish()

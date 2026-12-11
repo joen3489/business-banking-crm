@@ -233,6 +233,7 @@ export const UNSCOPED_COMMANDS: Record<string, string> = {
   'enrichment.applyLookup': `enrichment lookup ${runner}; the server only, never the JSON API`,
   'enrichment.abandonLookups': `enrichment lookup ${runner}; the server only, never the JSON API`,
   'company.acceptProfileFact': enrichment,
+  'tableau.prune': `tableau housekeeping ${runner}; the server only, never the JSON API`,
   'accessSettings.update': setting,
   'export.csv': 'a download record carrying the route, filters and row count only',
   'branch.create': setting,

@@ -3,6 +3,7 @@ import { YES_NO, customFields, customVocabulary } from '../domain/custom-fields.
 import type { CustomField, CustomObject } from '../domain/custom-fields.ts';
 import { builderObject } from './builder-fields.ts';
 import type { BuilderField, BuilderObject } from './builder-fields.ts';
+import { TABLEAU_KEY_PREFIX, tableauFields } from './builder-tableau.ts';
 
 export const CUSTOM_KEY_PREFIX = 'custom:';
 
@@ -17,8 +18,9 @@ const CUSTOM_OF_REPORT: Record<string, CustomObject> = {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
+/** A custom field or a Tableau column: checked against the database when the report runs. */
 export function isCustomKey(key: string): boolean {
-  return key.startsWith(CUSTOM_KEY_PREFIX);
+  return key.startsWith(CUSTOM_KEY_PREFIX) || key.startsWith(TABLEAU_KEY_PREFIX);
 }
 
 /** The field's value for the row being reported on. The id is checked to be a UUID before it enters SQL. */
@@ -67,8 +69,9 @@ export function resolveObject(db: DatabaseSync, key: string): BuilderObject | un
   if (!object || !customObject) {
     return object;
   }
+  const tableau = key === 'companies' ? tableauFields(db) : [];
   const extra = customFields(db, customObject, true)
     .filter((field) => UUID.test(field.id))
     .map((field) => reportField(field, object.idSql));
-  return { ...object, fields: [...object.fields, ...extra] };
+  return { ...object, fields: [...object.fields, ...extra, ...tableau] };
 }

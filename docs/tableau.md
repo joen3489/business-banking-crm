@@ -1,6 +1,6 @@
 # Tableau
 
-Settings, Tableau (admins only) pulls chosen Tableau reports into the CRM on a schedule. A report row is matched to a client by an exact key, its kept columns become facts on the client's page, and the relationship manager in Tableau becomes the official relationship manager in the CRM. The code is in `src/tableau/`, the commands in `src/commands/tableau-*.ts`, the pages in `src/http/pages/tableau-*.ts`, the tables in migration `0040_tableau.sql` (run status `partial` in `0041_tableau_partial.sql`). It uses Tableau's REST API with the built-in `fetch`, so it works the same against Tableau Server and Tableau Cloud, and it needs no new dependency and no AI.
+Settings, Tableau (admins only) pulls chosen Tableau reports into the CRM on a schedule. A report row is matched to a client by an exact key, its kept columns become facts on the client's page, and the relationship manager in Tableau becomes the official relationship manager in the CRM. The code is in `src/tableau/`, the commands in `src/commands/tableau-*.ts`, the pages in `src/http/pages/tableau-*.ts`, the tables in migration `0040_tableau.sql` (run status `partial` in `0041_tableau_partial.sql`, stale rows in `0043_tableau_stale.sql`). It uses Tableau's REST API with the built-in `fetch`, so it works the same against Tableau Server and Tableau Cloud, and it needs no new dependency and no AI.
 
 ## Connecting
 
@@ -25,11 +25,17 @@ Cells are screened as they arrive, and a cell that fails is never stored or quot
 
 ## What a sync does
 
-A sync is a run: one import batch, with every row linked to `source_records`. The run page shows rows read, matched, changed, unchanged, unmatched, manager unknown, manager changed and errors, with times in the configured time zone; the last 20 runs are kept. A row that did not change since the last run is skipped. A changed value keeps the one before it and the date it was first seen (in the configured time zone). A duplicate key in one report is a row error; on a manager feed both rows are refused. A report that lost a kept column, or has a column the feed reads twice, stops the run and names the column. Only one run per feed at a time.
+A sync is a run: one import batch, with every row linked to `source_records`. The run page shows rows read, matched, changed, unchanged, unmatched, manager unknown, manager changed and errors, with times in the configured time zone; the page lists the last 20 runs and housekeeping keeps the newest 200 of each feed. A row that did not change since the last run is skipped. A changed value keeps the one before it and the date it was first seen (in the configured time zone). A duplicate key in one report is a row error; on a manager feed both rows are refused. A report that lost a kept column, or has a column the feed reads twice, stops the run and names the column. Only one run per feed at a time.
 
 Rows are stored in chunks of 400, each its own transaction. A run that stops after some chunks were committed ends as `partial` ("Stopped partway; the rows before the problem were applied") with the counts of what was applied; one that stops before any chunk is `failed` with zero counts. At startup, runs still `running` are marked failed ("Stopped when the CRM restarted"). A scheduled run that failed is retried once, an hour or more later the same day; a successful or partial scheduled run is done for the day. Sync now answers 409 for a paused feed.
 
 Matching is exact. Member numbers match `memberships.member_number`; loan numbers match `loans.loan_number` and then the borrower company. Tax IDs and account numbers match only through a link the CRM learned from a link column or an admin. Names and emails are never used to match a client. A row with no match is listed under "Unmatched"; an admin picks the company and the `tableauRow.link` command remembers it, and the next sync fills its facts.
+
+## Rows that leave the report
+
+After a successful run (`ok`, not `partial` or `failed`), every row of that feed that the run did not see is marked stale, and the run's note says how many. A row refused for a bad key or manager cell counts as not seen. Stale rows stop showing on the company and contact pages, in the Book of business and drift reports, in the report builder and in the lists on the feed page, and the manager lock lapses for a company whose only live row of its source feed went stale: the manager stays as last set, the page says "Not in the last Tableau sync (date)", and it can be changed by hand. A stale row that returns in a later run is live again, with its facts. A partial or failed run marks nothing.
+
+The daily housekeeping runner (the one that prunes mail receipts) deletes stale rows after `CRM_TABLEAU_STALE_DAYS` (default 30; a value that is not a whole number from 1 to 3650 means 30), with their facts. Their `source_records` stay. It also deletes runs beyond the newest 200 of each feed; a row or manager source that pointed at a deleted run is moved to the oldest run kept. Both are the `tableau.prune` command, run as `system:tableau`.
 
 ## Sensitive keys
 
@@ -43,6 +49,24 @@ Tableau wins. The manager of a row on a manager feed becomes `companies.owner_id
 
 The company page has a "Book of business (Tableau)" panel with the latest value of each kept column, the change since last time and the as-of date, and an "Open in Tableau" link. A contact page shows a one-line summary of its company. Facts from a feed keyed by member number or tax ID are directory data, open to everyone who can see the company, like the company itself. Facts from a loan-keyed feed follow the loan's wall: a viewer who cannot see the loan (it sits in a team they cannot see) sees neither its facts nor its Open in Tableau link, on the company page or the contact page (see `docs/teams.md`).
 
+## Reports
+
+The report builder offers each feed's kept columns marked "show in reports" on Companies, labelled "Tableau: Total deposits" (with the feed's name added when two feeds keep the same label). A client's value is the sum of its live rows for money and numbers, the average for a percent, and the latest for text and dates. Companies, Deals and Loans also offer "Relationship manager" (the company's official manager, `companies.owner_id`) as a column, filter and grouping.
+
+The built-in Book of business report (`/reports/book-of-business`) has one row per relationship manager over their clients: the number of clients, the sum of each money column the feeds keep, open pipeline (deals, amount and weighted amount) and activity in the last 30 days. A client is a member company, or a company a live Tableau row lists; archived companies are left out. Clicking a manager adds that manager's clients (`?rm=<user id>`, or `unassigned`). Its CSV is `/reports/book-of-business.csv` (`?section=clients&rm=...` for the drill), downloaded and logged through the same export rules as every other CSV.
+
+Sums follow the loan wall: facts from a loan-keyed feed leave out any loan in a team the viewer cannot see, in the builder and in Book of business, by the same rule as the company page (`src/tableau/facts-sql.ts`). Open pipeline counts only deals the viewer sees, and activity counts only activities the viewer sees, so two viewers can see different totals for the same manager.
+
+## Drift report
+
+`/reports/tableau-drift` (managers and admins; others get 403 and do not see it listed) shows where the CRM and Tableau disagree about who is in charge, with a CSV per section (`?section=deal-owner`, `not-in-feed`, `unmapped`, `changed`, `kept`). It is linked from Settings, Tableau and the manager guide.
+
+- Open deals owned by someone other than the client's official manager, for companies whose manager Tableau set and that are not managed in the CRM. Only deals the viewer sees are listed.
+- Clients with open deals that no live row of an active manager feed lists. Empty while no manager feed is active.
+- Tableau manager values with no CRM user, by feed, with the number of rows.
+- Companies whose manager the feed's latest sync (ok or partial) changed, from whom to whom.
+- Companies whose manager is set in Tableau (the lock holds) and that stayed with a person whose book was handed over after Tableau named them, with the date of the handover.
+
 ## Commands
 
-`tableauFeed.create`, `tableauFeed.update`, `tableauRow.link`, `tableauCompany.manageRm`, `tableauRm.map` and `tableauRm.unmap` are admin only. `tableau.startRun`, `tableau.applyRows`, `tableau.finishRun` and `tableau.abandonRuns` (run at startup) are internal: the sync runs them as `system:tableau`, and the JSON API refuses them.
+`tableauFeed.create`, `tableauFeed.update`, `tableauRow.link`, `tableauCompany.manageRm`, `tableauRm.map` and `tableauRm.unmap` are admin only. `tableau.startRun`, `tableau.applyRows`, `tableau.finishRun`, `tableau.abandonRuns` (run at startup) and `tableau.prune` (daily housekeeping) are internal: the sync runs them as `system:tableau`, and the JSON API refuses them.

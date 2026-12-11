@@ -45,7 +45,7 @@ function unmatchedCard(db: DatabaseSync, feed: FeedRow, columns: ColumnRow[]): S
     .prepare(
       `SELECT r.id, r.key_display, s.payload, r.version FROM tableau_rows r
        JOIN source_records s ON s.id = r.source_record_id
-       WHERE r.feed_id = ? AND r.company_id IS NULL AND r.last_seen_run_id = ?
+       WHERE r.feed_id = ? AND r.company_id IS NULL AND r.last_seen_run_id = ? AND r.stale_at IS NULL
        ORDER BY r.key_display LIMIT 50`,
     )
     .all(feed.id, run?.id ?? '') as OpenRow[];
@@ -77,7 +77,7 @@ function unmappedCard(db: DatabaseSync, feed: FeedRow): SafeHtml {
   const rows = db
     .prepare(
       `SELECT rm_value, count(*) AS n FROM tableau_rows
-       WHERE feed_id = ? AND rm_value IS NOT NULL AND rm_user_id IS NULL
+       WHERE feed_id = ? AND rm_value IS NOT NULL AND rm_user_id IS NULL AND stale_at IS NULL
        GROUP BY rm_value ORDER BY rm_value LIMIT 50`,
     )
     .all(feed.id) as Unmapped[];

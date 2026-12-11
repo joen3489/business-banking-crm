@@ -43,6 +43,8 @@ export type ReportDefinition = {
   controls: Control[];
   /** Months the date range covers when none is chosen; this quarter when absent. */
   defaultMonths?: number;
+  /** Who may open it: every signed-in role when absent. */
+  access?: 'manager';
   build: (context: ReportContext) => Section[];
 };
 

@@ -64,5 +64,16 @@ journey('Admin (Dana)', async (env) => {
   await page.getByRole('link', { name: 'Cobalt Ridge Machining' }).first().click();
   await expect(page.getByText('Book of business (Tableau)')).toBeVisible();
   await expect(page.getByText('Set in Tableau').first()).toBeVisible();
+
+  await page.goto(`${env.origin}/admin/tableau`);
+  await page.getByRole('link', { name: 'Drift report' }).click();
+  await expect(page.getByRole('heading', { name: 'Tableau drift', level: 1 })).toBeVisible();
+  const mismatch = page.locator('tr', { hasText: 'Cobalt Ridge Machining' });
+  await expect(mismatch.filter({ hasText: 'Tom Reyes' })).toBeVisible();
+  await expect(mismatch.filter({ hasText: 'Priya Nair' })).toBeVisible();
+  await page.goto(`${env.origin}/reports/book-of-business`);
+  await expect(page.getByRole('heading', { name: 'Book of business', level: 1 })).toBeVisible();
+  await page.getByRole('link', { name: 'Tom Reyes' }).first().click();
+  await expect(page.getByText('Clients of Tom Reyes')).toBeVisible();
   assertClean();
 });

@@ -1,4 +1,5 @@
 import { activitySections } from './activity.ts';
+import { bookOfBusinessSections } from './book-of-business.ts';
 import { conversionSections } from './conversion.ts';
 import { cycleTimeSections } from './cycle-time.ts';
 import { forecastSections } from './forecast.ts';
@@ -6,6 +7,7 @@ import { maturitySections } from './maturities.ts';
 import { missingFieldSections } from './missing-fields.ts';
 import { pipelineSections } from './pipeline.ts';
 import { referralSections } from './referrals.ts';
+import { tableauDriftSections } from './tableau-drift.ts';
 import type { ReportDefinition } from './table.ts';
 
 export const REPORTS: readonly ReportDefinition[] = [
@@ -59,6 +61,23 @@ export const REPORTS: readonly ReportDefinition[] = [
       'Closed won, commit, best case and pipeline against goal by month and quarter, and changes since an earlier week.',
     controls: ['period', 'team', 'compare'],
     build: forecastSections,
+  },
+  {
+    slug: 'book-of-business',
+    title: 'Book of business',
+    summary:
+      'Per relationship manager: clients, Tableau figures, open pipeline and activity in the last 30 days. Click a manager for their clients.',
+    controls: [],
+    build: bookOfBusinessSections,
+  },
+  {
+    slug: 'tableau-drift',
+    title: 'Tableau drift',
+    summary:
+      'Where the CRM and Tableau disagree about who is in charge of a client. Managers and admins only.',
+    controls: [],
+    access: 'manager',
+    build: tableauDriftSections,
   },
   {
     slug: 'missing-fields',
