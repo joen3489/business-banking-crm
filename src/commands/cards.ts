@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
+import { MAX_CARD_NOTE } from '../domain/card-parse.ts';
 import { normalizeEmail, normalizePhone } from '../domain/normalize.ts';
 import { AppError } from '../errors.ts';
 import { eventFields } from './events.ts';
@@ -39,7 +40,7 @@ const schema = z
       .strictObject({ name: eventFields.name, heldOn: isoDate, location: optionalText(120) })
       .nullish()
       .transform((value) => value ?? null),
-    note: optionalText(4000),
+    note: optionalText(MAX_CARD_NOTE),
     followUpOn: optionalDate,
     followUpTitle: optionalText(200),
     confirmDuplicate: z.boolean().default(false),

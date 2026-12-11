@@ -30,7 +30,7 @@ Reading text from the photo is off unless IT sets `CRM_OCR=1`. The program is `C
 
 ## The reader
 
-Limits: the reader takes at most 8,192 characters of card text, whether pasted, posted in a multipart form or read from a photo; the rest is cut and the review page says "Only the first 8,192 characters of the card text were read." A line longer than 200 characters is not searched for emails, websites or phones; it goes whole to the unused text and the note. Every pattern is bounded so a line takes a fixed amount of work, and the known companies' comparison keys are built once per parse. A pasted page against a directory of 2,000 companies is read in well under 200 ms.
+Limits: the reader takes at most 8,192 characters of card text, whether pasted, posted in a multipart form or read from a photo; the rest is cut and the review page says "Only the first 8,192 characters of the card text were read." A line longer than 200 characters is not searched for emails, websites or phones; it goes whole to the unused text and the note. Every pattern is bounded so a line takes a fixed amount of work, and the known companies' comparison keys are built once per parse. A pasted page against a directory of 2,000 companies is read in well under 200 ms. The prefilled note is kept within the 4,000 characters a save takes; a longer one is cut and ends "(Card text shortened to fit the note.)".
 
 `src/domain/card-parse.ts` (plain text), `card-vcard.ts` (vCard 2.1, 3.0, 4.0: folded lines, N, FN, ORG, TITLE, EMAIL, TEL with types, URL, ADR, NOTE, quoted-printable), `card-lines.ts` and `card-types.ts`. Pure functions with no I/O.
 

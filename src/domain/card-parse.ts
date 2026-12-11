@@ -216,11 +216,24 @@ function parsePlain(text: string, companies: CompanyIndex): ParsedCard {
   return card;
 }
 
+/** The longest note `card.save` takes. */
+export const MAX_CARD_NOTE = 4000;
+
+const SHORTENED = '\n(Card text shortened to fit the note.)';
+
+/** Keeps the prefilled note within what `card.save` takes, so a long card never fails at save. */
+function fitNote(note: string): string {
+  if (note.length <= MAX_CARD_NOTE) {
+    return note;
+  }
+  return note.slice(0, MAX_CARD_NOTE - SHORTENED.length).trimEnd() + SHORTENED;
+}
+
 /** Reads card text; a vCard (what a card's QR code gives) is read field by field, anything else line by line. */
 export function parseCard(text: string, known: readonly KnownCompany[] = []): ParsedCard {
   const read = text.slice(0, MAX_CARD_CHARS);
   const companies = companyIndex(known);
   const card = looksLikeVCard(read) ? parseVCard(read) : parsePlain(read, companies);
-  card.note = [card.note, ...card.unused].filter(Boolean).join('\n');
+  card.note = fitNote([card.note, ...card.unused].filter(Boolean).join('\n'));
   return matchCompany(card, known, companies);
 }

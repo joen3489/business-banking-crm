@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MAX_CARD_CHARS, parseCard } from '../src/domain/card-parse.ts';
+import { MAX_CARD_CHARS, MAX_CARD_NOTE, parseCard } from '../src/domain/card-parse.ts';
 import { MAX_LINE_CHARS } from '../src/domain/card-lines.ts';
 
 const CAP = MAX_CARD_CHARS;
@@ -74,4 +74,14 @@ test('a long paste against a directory of 2,000 companies stays under 200 ms', (
     assert.ok(millis(text, known) < 200);
   }
   assert.equal(parseCard('Company Number 1999 Holdings\nAnn Lee', known).companyId, '1999');
+});
+
+test('a card with many unused lines still fits the note card.save takes', () => {
+  const lines = Array.from(
+    { length: 150 },
+    (_line, index) => `Branch office number ${index} on Main`,
+  );
+  const card = parseCard(['Wes Hartigan', ...lines].join('\n'));
+  assert.ok(card.note.length <= MAX_CARD_NOTE, `note is ${card.note.length} characters`);
+  assert.match(card.note, /Card text shortened to fit the note\./);
 });
