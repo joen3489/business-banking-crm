@@ -5,6 +5,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../src/auth/actor.ts';
 import { commandRegistry, isInternalCommand, runCommand } from '../src/commands/index.ts';
 import { openDatabase } from '../src/db/connection.ts';
+import { loadFingerprintSecret, useFingerprintSecret } from '../src/domain/fingerprint.ts';
 import { migrate } from '../src/db/migrate.ts';
 import { DEMO_TABLEAU_CONFIG, demoTableau } from '../src/demo/tableau.ts';
 import { seedDemo } from '../src/demo/seed.ts';
@@ -19,6 +20,7 @@ const SET_IN_TABLEAU = 'Set in Tableau. Change it there; the CRM follows on the 
 type Demo = { db: DatabaseSync; admin: Actor; bookId: string; loanId: string };
 
 function setup(): Demo {
+  useFingerprintSecret(loadFingerprintSecret({}, false));
   const db = openDatabase(':memory:');
   migrate(db);
   seedDemo(db);

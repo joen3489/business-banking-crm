@@ -114,6 +114,9 @@ export const tableauRoutes: Route[] = [
     access: 'admin',
     handler: async (context) => {
       const feed = feedOf(context);
+      if (!feed.active) {
+        throw new AppError(409, 'This feed is paused. Resume it in its settings before syncing.');
+      }
       const client = clientFor(runtimeOf(context));
       await syncFeed(context.db, client, feed.id, 'manual', context.actor.id);
       return redirect(feedPath(feed.id));

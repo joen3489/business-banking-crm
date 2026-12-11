@@ -2,10 +2,12 @@ import { createHash } from 'node:crypto';
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import { fingerprintOf, maskedKey } from '../domain/fingerprint.ts';
 import type { SensitiveKind } from '../domain/fingerprint.ts';
+import { sensitiveReason } from '../domain/sensitive.ts';
 import { CellError } from '../import/mappings.ts';
 import type { CsvRow } from '../import/csv.ts';
 import { isSensitiveKind } from './feeds.ts';
 import type { ColumnRow, FeedRow, KeyKind } from './feeds.ts';
+import { settleManagers } from './managers.ts';
 import { resolveCompany, rmLookup } from './match.ts';
 import { readFact } from './values.ts';
 
@@ -22,6 +24,8 @@ export type PlannedRow = {
   learn: { kind: KeyKind; companyId: string } | null;
   rmValue: string | null;
   rmUserId: string | null;
+  /** True for the one row of a company whose manager may set the owner; false when rows disagree. */
+  rmApply: boolean;
   sha: string;
   payload: Record<string, unknown>;
   facts: PlannedFact[];
@@ -33,19 +37,28 @@ export type Plan = {
   problems: string[];
   /** Rows refused or values dropped; counted, never quoted. */
   errors: number;
-  matched: number;
-  unmatched: number;
-  rmUnknown: number;
 };
 
 type Key = { text: string; display: string; last4: string };
+
+/** The longest key or manager cell the commands accept; a longer one is a row error, not a failed run. */
+const MAX_CELL = 200;
+
+/** Why a cell may not be stored, without quoting it; null when it is fine. */
+function refuseCell(what: string, cell: string): string | null {
+  if (cell.length > MAX_CELL) {
+    return `${what} is longer than ${MAX_CELL} characters`;
+  }
+  const reason = sensitiveReason(cell);
+  return reason ? `${what} looks like an account, routing or Social Security number` : null;
+}
 
 function readKey(feed: FeedRow, raw: string): Key | string {
   if (raw === '') {
     return 'the key is empty';
   }
   if (!isSensitiveKind(feed.key_kind)) {
-    return { text: raw, display: raw, last4: '' };
+    return refuseCell('the key', raw) ?? { text: raw, display: raw, last4: '' };
   }
   const print = fingerprintOf(feed.key_kind as SensitiveKind, raw);
   return print
@@ -97,6 +110,8 @@ type Context = {
   lookup: (value: string) => string | null;
   known: StatementSync;
   seen: Set<string>;
+  /** On a manager feed, keys that appear more than once: every one of those rows is refused. */
+  duplicated: Set<string>;
   db: DatabaseSync;
 };
 
@@ -110,6 +125,10 @@ function buildRow(
 ): Outcome {
   const { feed } = ctx;
   const rmValue = feed.rm_column ? (csvRow.cells[feed.rm_column] ?? '').trim() : '';
+  const refused = refuseCell('the manager cell', rmValue);
+  if (refused) {
+    return { refusal: refused };
+  }
   const problems: string[] = [];
   const facts = readFacts(ctx.columns, csvRow.cells, problems, csvRow.number);
   const payload = {
@@ -128,6 +147,7 @@ function buildRow(
     learn: found.learn,
     rmValue: rmValue || null,
     rmUserId: ctx.lookup(rmValue),
+    rmApply: false,
     sha: createHash('sha256').update(JSON.stringify(payload)).digest('hex'),
     payload,
     facts,
@@ -140,12 +160,26 @@ function planOne(ctx: Context, csvRow: CsvRow): Outcome {
   const { feed } = ctx;
   const raw = (csvRow.cells[feed.key_column] ?? '').trim();
   const key = csvRow.error ? csvRow.error : readKey(feed, raw);
-  if (typeof key === 'string' || ctx.seen.has(key.text)) {
+  if (typeof key === 'string' || ctx.seen.has(key.text) || ctx.duplicated.has(key.text)) {
     return { refusal: typeof key === 'string' ? key : 'the key appears twice' };
   }
   ctx.seen.add(key.text);
   const found = resolveCompany(ctx.db, feed, { text: key.text, cells: csvRow.cells });
   return 'problem' in found ? { refusal: found.problem } : buildRow(ctx, csvRow, key, found);
+}
+
+/** Keys that appear in more than one row of a manager feed: neither row may set a manager. */
+function duplicatedKeys(feed: FeedRow, rows: CsvRow[]): Set<string> {
+  const counts = new Map<string, number>();
+  for (const csvRow of rows) {
+    const key = csvRow.error
+      ? csvRow.error
+      : readKey(feed, (csvRow.cells[feed.key_column] ?? '').trim());
+    if (typeof key !== 'string') {
+      counts.set(key.text, (counts.get(key.text) ?? 0) + 1);
+    }
+  }
+  return new Set([...counts].filter(([, count]) => count > 1).map(([text]) => text));
 }
 
 /** Reads every report row into a decision, without writing anything. */
@@ -158,8 +192,10 @@ export function planRows(
   const known = db.prepare(
     'SELECT row_sha, company_id, rm_user_id FROM tableau_rows WHERE feed_id = ? AND key_text = ?',
   );
-  const ctx: Context = { db, feed, columns, lookup: rmLookup(db), known, seen: new Set() };
-  const plan: Plan = { rows: [], problems: [], errors: 0, matched: 0, unmatched: 0, rmUnknown: 0 };
+  const duplicated = feed.role === 'rm_source' ? duplicatedKeys(feed, rows) : new Set<string>();
+  const lookup = rmLookup(db);
+  const ctx: Context = { db, feed, columns, lookup, known, seen: new Set(), duplicated };
+  const plan: Plan = { rows: [], problems: [], errors: 0 };
   for (const csvRow of rows) {
     const outcome = planOne(ctx, csvRow);
     if ('refusal' in outcome) {
@@ -171,9 +207,9 @@ export function planRows(
     plan.rows.push(row);
     plan.errors += outcome.problems.length;
     plan.problems.push(...outcome.problems);
-    plan.matched += row.companyId ? 1 : 0;
-    plan.unmatched += row.companyId ? 0 : 1;
-    plan.rmUnknown += row.rmValue !== null && row.rmUserId === null ? 1 : 0;
+  }
+  if (feed.role === 'rm_source') {
+    settleManagers(plan);
   }
   return plan;
 }

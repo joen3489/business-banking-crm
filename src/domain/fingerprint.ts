@@ -10,18 +10,46 @@ const MIN_SECRET_LENGTH = 32;
 
 let secret: string | null = null;
 
-/** The secret for hashing keys: `CRM_FINGERPRINT_SECRET`, required in production. */
-export function loadFingerprintSecret(env: Record<string, string | undefined>): string {
+/** What the server knows when it decides whether a real secret is needed. */
+export type SecretNeed = { mode: string; remoteOrigin: boolean; tableauOn: boolean };
+
+/**
+ * Whether `CRM_FINGERPRINT_SECRET` must be set: in production, with Entra sign-in, behind a
+ * public (not localhost) address, or with a real Tableau server. Demo mode holds fictional data
+ * and keeps the fixed development secret.
+ */
+export function fingerprintSecretRequired(
+  env: Record<string, string | undefined>,
+  need: SecretNeed,
+): boolean {
+  if (need.mode === 'demo') {
+    return false;
+  }
+  return (
+    env.NODE_ENV === 'production' || need.mode === 'entra' || need.remoteOrigin || need.tableauOn
+  );
+}
+
+/**
+ * The secret for hashing keys: `CRM_FINGERPRINT_SECRET`. When it is `required` it must be set; a
+ * value that is set but too short is refused either way. Only an unset secret, not required,
+ * falls back to the fixed development secret.
+ */
+export function loadFingerprintSecret(
+  env: Record<string, string | undefined>,
+  required: boolean,
+): string {
   const given = env.CRM_FINGERPRINT_SECRET?.trim() ?? '';
   if (given.length >= MIN_SECRET_LENGTH) {
     return given;
   }
-  if (given !== '' || env.NODE_ENV === 'production') {
+  if (given !== '' || required) {
     throw new Error(`CRM_FINGERPRINT_SECRET must be set, at least ${MIN_SECRET_LENGTH} characters`);
   }
   return DEV_SECRET;
 }
 
+/** Sets the secret every fingerprint uses. The server calls it once at start; nothing else may hash a key before. */
 export function useFingerprintSecret(value: string): void {
   secret = value;
 }
@@ -42,8 +70,10 @@ export function fingerprintOf(kind: SensitiveKind, raw: string): Fingerprint | n
   if (normalized === null) {
     return null;
   }
-  const key = secret ?? loadFingerprintSecret(process.env);
-  const value = createHmac('sha256', key).update(`${kind}:${normalized}`).digest('hex');
+  if (secret === null) {
+    throw new Error('The fingerprint secret has not been set');
+  }
+  const value = createHmac('sha256', secret).update(`${kind}:${normalized}`).digest('hex');
   return { value, last4: normalized.slice(-4) };
 }
 

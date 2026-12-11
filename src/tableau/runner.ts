@@ -1,7 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
+import { runCommand } from '../commands/index.ts';
+import { tableauActor } from '../commands/tableau-rm.ts';
 import { todayIn } from '../dates.ts';
 import { configuredTimeZone, utcToLocalInput } from '../domain/time-zone.ts';
-import { TableauError, createTableauClient } from './client.ts';
+import { TableauError, createTableauClient, tableauOrigin } from './client.ts';
 import type { TableauClient, TableauConfig } from './client.ts';
 import { listFeeds } from './feeds.ts';
 import type { FeedRow } from './feeds.ts';
@@ -22,7 +25,24 @@ function isWorkingDay(db: DatabaseSync, date: string): boolean {
   return weekday !== 0 && weekday !== 6 && !holiday;
 }
 
-/** Whether the feed's daily sync is due: its time has passed today and no scheduled run started today. */
+const RETRY_AFTER_MS = 60 * 60_000;
+
+type ScheduledRun = { status: string; started_at: string };
+
+/** A scheduled run that failed is retried once, an hour later; one that finished (or is running) is done for the day. */
+function dueAgain(runs: ScheduledRun[], now: Date): boolean {
+  if (runs.length === 0) {
+    return true;
+  }
+  const [latest] = runs;
+  const finished = runs.some((run) => run.status !== 'failed');
+  if (finished || runs.length > 1 || !latest) {
+    return false;
+  }
+  return now.getTime() - Date.parse(latest.started_at) >= RETRY_AFTER_MS;
+}
+
+/** Whether the feed's daily sync is due: its time has passed and today's scheduled runs call for another. */
 export function isDue(db: DatabaseSync, feed: FeedRow, now: Date): boolean {
   const zone = configuredTimeZone();
   const today = todayIn(zone, now);
@@ -33,12 +53,20 @@ export function isDue(db: DatabaseSync, feed: FeedRow, now: Date): boolean {
   if (feed.skip_non_working && !isWorkingDay(db, today)) {
     return false;
   }
-  const runs = db
+  const recent = db
     .prepare(
-      "SELECT started_at FROM tableau_runs WHERE feed_id = ? AND trigger = 'schedule' ORDER BY started_at DESC LIMIT 1",
+      `SELECT status, started_at FROM tableau_runs
+       WHERE feed_id = ? AND trigger = 'schedule' ORDER BY started_at DESC LIMIT 5`,
     )
-    .get(feed.id) as { started_at: string } | undefined;
-  return !runs || todayIn(zone, new Date(runs.started_at)) !== today;
+    .all(feed.id) as ScheduledRun[];
+  const todays = recent.filter((run) => todayIn(zone, new Date(run.started_at)) === today);
+  return dueAgain(todays, now);
+}
+
+/** Marks runs left `running` by a restart as failed. Called once at startup, before anything syncs. */
+export function abandonStaleRuns(db: DatabaseSync): void {
+  const request = { command: 'tableau.abandonRuns', idempotencyKey: randomUUID(), input: {} };
+  runCommand(db, tableauActor('', ''), request);
 }
 
 /** Runs every feed that is due, one after another. */
@@ -78,10 +106,10 @@ export async function tableauStartupLine(runtime: TableauRuntime | null): Promis
   const client = clientFor(runtime);
   try {
     await client.listViews('');
-    return `Tableau: on, reachable at ${runtime.config.baseUrl}`;
+    return `Tableau: on, reachable at ${tableauOrigin(runtime.config)}`;
   } catch (error) {
     const why = error instanceof TableauError ? error.message : 'it did not answer';
-    return `Tableau: on, NOT reachable at ${runtime.config.baseUrl}. ${why}`;
+    return `Tableau: on, NOT reachable at ${tableauOrigin(runtime.config)}. ${why}`;
   } finally {
     await client.signOut();
   }

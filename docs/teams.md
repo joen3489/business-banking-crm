@@ -211,7 +211,7 @@ Sight hides work; a few shared rules can still tell a person that something exis
 - **Archiving a stage or pipeline.** Archiving answers 409 while any team has open deals in it, so a manager can learn that some team does.
 - **Saved reports are per person, not per team.** Changing or archiving another person's private report answers 403 by the owner rule; running a shared report applies the runner's own sight.
 - **Audit log.** Admins read all of it. Analysts get no entry made by a person in a team they cannot see, and those people are not listed in the User filter.
-- **Handover.** A manager moves deals, loans, prospect lists, sequences and enrollments only from teams in their own line; a loan follows its deal's team, else the new officer's.
+- **Handover.** A manager moves deals, loans, prospect lists, sequences and enrollments only from teams in their own line; a loan follows its deal's team, else the new officer's. Companies whose manager is set in Tableau stay with that manager and are counted as kept.
 - **Another team works this company.** Prospect rows, the Converted confirmation and the new deal page say so when a team the viewer cannot see has open work on the company. They name the team and the people holding the work (or the team's manager) as the next step, never amounts, deal names or stages. This is wanted: walls protect clients from unrelated entities, not from knowing whom to ask, and the note lets bankers check before pitching and avoid friction.
 - **Changes panel.** A record's Changes panel shows only the record being viewed.
 
@@ -240,4 +240,4 @@ Priya and Tom see each other's work. Neither sees Special Assets' deals on a sha
 
 ## Tableau facts
 
-`client_facts` and the company relationship manager from Tableau belong to the shared directory, like the company. Anyone who can see the company sees the Book of business panel; no scoped work (deals, loans, tasks) is read by the sync except the loan number match, which runs as the system actor. See `docs/tableau.md`.
+`client_facts` and the company relationship manager from Tableau belong to the shared directory, like the company, with one exception: facts from a loan-keyed feed (`key_kind = 'loan_number'`) follow the loan's wall. The Book of business panel on the company page and the line on the contact page leave out a loan-keyed row when its loan exists in a team the viewer cannot see, and so does its Open in Tableau link; admins and viewers who see the loan's team see it. Only the loan number match reads a loan during the sync, and it runs as the system actor. A handover leaves companies whose manager is set in Tableau with that manager. See `docs/tableau.md`.

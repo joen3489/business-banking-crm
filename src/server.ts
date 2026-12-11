@@ -11,9 +11,13 @@ import { libraryScope } from './mail/consent.ts';
 import { loadMailKey } from './mail/seal.ts';
 import { loadStaffDomains } from './mail/staff-domains.ts';
 import { startDailyPrune, startMailSync } from './mail/sync-runner.ts';
-import { loadFingerprintSecret, useFingerprintSecret } from './domain/fingerprint.ts';
+import {
+  fingerprintSecretRequired,
+  loadFingerprintSecret,
+  useFingerprintSecret,
+} from './domain/fingerprint.ts';
 import { loadTableauConfig } from './tableau/client.ts';
-import { startTableauSchedule, tableauStartupLine } from './tableau/runner.ts';
+import { abandonStaleRuns, startTableauSchedule, tableauStartupLine } from './tableau/runner.ts';
 import type { TableauRuntime } from './tableau/runner.ts';
 
 assertTimeZone(configuredTimeZone());
@@ -26,6 +30,7 @@ if (mode === 'local') {
 }
 const db = openDatabase(process.env.CRM_DB_PATH ?? 'data/crm.db');
 migrate(db);
+abandonStaleRuns(db);
 const port = Number(process.env.CRM_PORT ?? process.env.PORT ?? 4410);
 const host = process.env.CRM_HOST ?? '127.0.0.1';
 const demo = mode === 'demo';
@@ -38,8 +43,13 @@ if (demo) {
   console.warn('DEMO MODE: anyone can sign in as a sample user. Fictional data only.');
 }
 const concept = loadConceptConfig(process.env) ?? undefined;
-useFingerprintSecret(loadFingerprintSecret(demo ? {} : process.env));
 const tableauConfig = demo ? null : loadTableauConfig(process.env);
+const secretRequired = fingerprintSecretRequired(process.env, {
+  mode,
+  remoteOrigin,
+  tableauOn: tableauConfig !== null,
+});
+useFingerprintSecret(loadFingerprintSecret(demo ? {} : process.env, secretRequired));
 const realTableau: TableauRuntime | undefined = tableauConfig
   ? { config: tableauConfig, fetch }
   : undefined;

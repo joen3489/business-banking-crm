@@ -1,5 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { visibleSql } from '../../auth/scope.ts';
+import { sightOf } from '../../auth/sight.ts';
+import type { Sight } from '../../auth/sight.ts';
+import { isRmSetInTableau } from '../../tableau/lock.ts';
 import { viewLink } from '../../tableau/links.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
@@ -9,16 +13,24 @@ import { ownerForm } from './directory-widgets.ts';
 import { longDate, summaryList } from './record-layout.ts';
 import { postForm, table } from './widgets.ts';
 
-type Source = { feed_id: string; feed_name: string; managed_in_crm: number; version: number };
+type Source = {
+  feed_id: string;
+  feed_name: string;
+  managed_in_crm: number;
+  version: number;
+  /** Whether Tableau holds the manager now: the feed is active, a manager source, and its manager is active. */
+  locked: boolean;
+};
 type Seen = { run_id: string | null; finished_at: string | null; seen: number };
 
 function sourceOf(db: DatabaseSync, companyId: string): Source | undefined {
-  return db
+  const found = db
     .prepare(
       `SELECT s.feed_id, f.name AS feed_name, s.managed_in_crm, s.version
        FROM company_rm_source s JOIN tableau_feeds f ON f.id = s.feed_id WHERE s.company_id = ?`,
     )
-    .get(companyId) as Source | undefined;
+    .get(companyId) as Omit<Source, 'locked'> | undefined;
+  return found && { ...found, locked: isRmSetInTableau(db, companyId) };
 }
 
 /** Whether the feed's last good sync listed the company, and when that sync finished. */
@@ -46,7 +58,7 @@ export function relationshipManagerValue(
 ): string | SafeHtml {
   const name = company.owner_name ?? 'Unassigned';
   const source = sourceOf(db, company.id);
-  if (!source) {
+  if (!source || (!source.locked && source.managed_in_crm === 0)) {
     return name;
   }
   if (source.managed_in_crm === 1) {
@@ -69,7 +81,7 @@ export function companyManagerControl(
   const base = companyPath(company.id);
   const source = sourceOf(db, company.id);
   const isAdmin = actor.role === 'admin';
-  if (!source) {
+  if (!source || (!source.locked && source.managed_in_crm === 0)) {
     return ownerForm(db, actor, base, company);
   }
   const toggle = postForm(
@@ -106,7 +118,14 @@ type FactRow = {
   previous_as_of: string | null;
 };
 
-function factRows(db: DatabaseSync, companyId: string): FactRow[] {
+/**
+ * A loan-keyed row carries facts about one loan, so it follows that loan's wall: it is left out
+ * when the loan exists in a team the viewer cannot see. Other rows are directory data.
+ */
+function factRows(db: DatabaseSync, sight: Sight, companyId: string): FactRow[] {
+  const hiddenLoan = `d.key_kind = 'loan_number' AND EXISTS (
+    SELECT 1 FROM loans fact_loan WHERE fact_loan.loan_number = f.row_key
+      AND NOT (${visibleSql(sight, 'loans', 'fact_loan')}))`;
   return db
     .prepare(
       `SELECT f.feed_id, d.name AS feed_name, d.view_path, d.key_kind, d.key_column, d.link_kind,
@@ -116,7 +135,7 @@ function factRows(db: DatabaseSync, companyId: string): FactRow[] {
        JOIN tableau_feeds d ON d.id = f.feed_id
        JOIN tableau_columns c ON c.feed_id = f.feed_id AND c.column_key = f.column_key
        JOIN tableau_rows r ON r.feed_id = f.feed_id AND r.key_text = f.row_key
-       WHERE f.company_id = ? AND c.show_company = 1
+       WHERE f.company_id = ? AND c.show_company = 1 AND NOT (${hiddenLoan})
        ORDER BY d.name, r.key_display, c.position`,
     )
     .all(companyId) as FactRow[];
@@ -171,10 +190,10 @@ function feedSection(db: DatabaseSync, companyId: string, rows: FactRow[]): Safe
 /** The Book of business (Tableau) panel: kept columns per feed, with what each was before it changed. */
 export function companyTableauPanel(
   db: DatabaseSync,
-  _actor: Actor,
+  actor: Actor,
   companyId: string,
 ): SafeHtml | '' {
-  const rows = factRows(db, companyId);
+  const rows = factRows(db, sightOf(db, actor), companyId);
   if (rows.length === 0) {
     return '';
   }
@@ -194,24 +213,27 @@ type ContactLine = { company_id: string; legal_name: string; manager: string | n
 /** One line per company the person works at: its official relationship manager and its first kept values. */
 export function contactTableauPanel(
   db: DatabaseSync,
-  _actor: Actor,
+  actor: Actor,
   contactId: string,
 ): SafeHtml | '' {
+  const sight = sightOf(db, actor);
   const companies = db
     .prepare(
       `SELECT c.id AS company_id, c.legal_name, u.display_name AS manager
        FROM company_contacts l JOIN companies c ON c.id = l.company_id
        LEFT JOIN users u ON u.id = c.owner_id
        WHERE l.contact_id = ? AND l.ended_on IS NULL
-         AND EXISTS (SELECT 1 FROM client_facts f WHERE f.company_id = c.id)
        ORDER BY c.legal_name COLLATE NOCASE`,
     )
     .all(contactId) as ContactLine[];
-  if (companies.length === 0) {
+  const shown = companies
+    .map((company) => ({ company, rows: factRows(db, sight, company.company_id) }))
+    .filter(({ rows }) => rows.length > 0);
+  if (shown.length === 0) {
     return '';
   }
-  const lines = companies.map((company) => {
-    const values = factRows(db, company.company_id)
+  const lines = shown.map(({ company, rows }) => {
+    const values = rows
       .slice(0, 3)
       .map((row) => `${row.label} ${row.value_text}`)
       .join(', ');

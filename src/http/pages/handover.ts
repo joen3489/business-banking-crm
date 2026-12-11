@@ -6,6 +6,7 @@ import {
   HANDOVER_LABELS,
   HANDOVER_TYPES,
   handoverItems,
+  keptForTableau,
   leftWithLeaver,
 } from '../../commands/handover-items.ts';
 import type { HandoverItems } from '../../commands/handover-items.ts';
@@ -78,6 +79,24 @@ function previewForm(actor: Actor, leaving: Leaving, toId: string, items: Handov
   ]);
 }
 
+function keptNote(kept: number): SafeHtml {
+  return kept > 0
+    ? html`<p class="sub">
+        ${kept} ${kept === 1 ? 'company' : 'companies'} kept: their manager is set in Tableau.
+      </p>`
+    : html``;
+}
+
+function stayNote(left: number, leaving: Leaving): SafeHtml {
+  return left > 0
+    ? html`<p class="sub">
+        ${left} deal, prospect list, sequence or enrollment ${left === 1 ? 'stays' : 'stay'} with
+        ${leaving.display_name}: it belongs to a team you do not manage, and only that team's
+        manager or an admin can move it.
+      </p>`
+    : html``;
+}
+
 export function handoverPage(
   db: DatabaseSync,
   actor: Actor,
@@ -97,15 +116,8 @@ export function handoverPage(
   const done = params.get('done')
     ? html`<p class="notice" role="status">Handover complete.</p>`
     : '';
-  const left = leftWithLeaver(db, sightOf(db, actor), id);
-  const leftNote =
-    left > 0
-      ? html`<p class="sub">
-          ${left} deal, prospect list, sequence or enrollment ${left === 1 ? 'stays' : 'stay'} with
-          ${leaving.display_name}: it belongs to a team you do not manage, and only that team's
-          manager or an admin can move it.
-        </p>`
-      : html``;
+  const notes = keptNote(keptForTableau(db, id));
+  const leftNote = stayNote(leftWithLeaver(db, sightOf(db, actor), id), leaving);
   const body = toId
     ? total > 0
       ? html`${previewForm(actor, leaving, toId, items)}${leftNote}`
@@ -116,6 +128,6 @@ export function handoverPage(
     'Hand over work',
     html`${breadcrumb('Users', '/admin/users', leaving.display_name)}
     ${pageHeader(`Hand over ${leaving.display_name}'s work`)} ${done}
-    ${card('Receiving person', picker)} ${card('What will move', body)}`,
+    ${card('Receiving person', picker)} ${card('What will move', html`${body}${notes}`)}`,
   );
 }

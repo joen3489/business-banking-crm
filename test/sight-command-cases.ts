@@ -227,6 +227,7 @@ export const UNSCOPED_COMMANDS: Record<string, string> = {
   'tableau.startRun': `tableau sync ${runner}; the server only, never the JSON API`,
   'tableau.applyRows': `tableau sync ${runner}; the server only, never the JSON API`,
   'tableau.finishRun': `tableau sync ${runner}; the server only, never the JSON API`,
+  'tableau.abandonRuns': `tableau sync ${runner}; the server only, never the JSON API`,
   'accessSettings.update': setting,
   'export.csv': 'a download record carrying the route, filters and row count only',
   'branch.create': setting,

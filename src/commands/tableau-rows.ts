@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
+import { configuredDateOf } from '../dates.ts';
 import type { FeedRow } from '../tableau/feeds.ts';
 import { KEY_KINDS } from '../tableau/feeds.ts';
 
@@ -14,6 +15,7 @@ export const plannedRowSchema = z.strictObject({
   learn: z.strictObject({ kind: z.enum(KEY_KINDS), companyId: z.string() }).nullable(),
   rmValue: z.string().max(200).nullable(),
   rmUserId: z.string().nullable(),
+  rmApply: z.boolean(),
   sha: z.string().length(64),
   status: z.enum(['new', 'changed', 'unchanged']),
   payload: z.record(z.string(), z.unknown()),
@@ -172,6 +174,6 @@ export function applyRow(
   writeRow(db, feed, run.id, row, source, now);
   if (row.companyId) {
     learnKey(db, feed, row, now, run.by);
-    writeFacts(db, feed, row, now.slice(0, 10), now);
+    writeFacts(db, feed, row, configuredDateOf(now), now);
   }
 }

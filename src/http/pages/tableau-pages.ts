@@ -1,14 +1,16 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { TableauError } from '../../tableau/client.ts';
+import { TableauError, tableauOrigin } from '../../tableau/client.ts';
 import type { TableauView } from '../../tableau/client.ts';
 import { KEY_KIND_LABELS, feedColumns, latestRun, listFeeds } from '../../tableau/feeds.ts';
 import type { FeedRow } from '../../tableau/feeds.ts';
 import { clientFor } from '../../tableau/runner.ts';
 import type { TableauRuntime } from '../../tableau/runner.ts';
 import { readTable } from '../../import/csv.ts';
+import { localTimeText } from '../../domain/time-zone.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { card, pageHeader, pill } from './layout-widgets.ts';
+import { runPill } from './tableau-run-pill.ts';
 import { feedForm } from './tableau-feed-form.ts';
 import { postForm, selectField, table, textField, userOptions } from './widgets.ts';
 
@@ -20,10 +22,8 @@ function runSummary(db: DatabaseSync, feed: FeedRow): SafeHtml {
   if (!run) {
     return html`Not run yet`;
   }
-  const tone = run.status === 'ok' ? 'good' : run.status === 'failed' ? 'bad' : 'neutral';
-  return html`${pill(run.status === 'ok' ? 'OK' : run.status, tone)}
-  ${run.started_at.slice(0, 16).replace('T', ' ')} · ${run.matched} matched, ${run.unmatched}
-  unmatched`;
+  return html`${runPill(run.status)} ${localTimeText(run.started_at)} · ${run.matched} matched,
+  ${run.unmatched} unmatched`;
 }
 
 function feedRow(db: DatabaseSync, feed: FeedRow): SafeHtml {
@@ -83,8 +83,8 @@ export function tableauHomePage(db: DatabaseSync, runtime: TableauRuntime | unde
   const status = runtime
     ? html`<p>
         Connected to
-        ${runtime.config.baseUrl}${runtime.config.site ? ` (site ${runtime.config.site})` : ''} as a
-        read-only service account.
+        ${tableauOrigin(runtime.config)}${runtime.config.site ? ` (site ${runtime.config.site})` : ''}
+        as a read-only service account.
       </p>`
     : html`<p>${OFF}</p>`;
   const add = runtime

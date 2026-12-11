@@ -8,7 +8,17 @@ export type FactKind = (typeof FACT_KINDS)[number];
 /** A kept value as shown (`text`) and as sorted and summed (`sort`: cents, basis points or the number). */
 export type Fact = { text: string; sort: number | null };
 
+/** A bare integer of 9 digits (a tax ID) or 12 to 17 digits (an account number) is never a figure. */
+const ID_LIKE_NUMBER = /^(?:\d{9}|\d{12,17})$/;
+
+function refuseIdLikeNumber(cell: string): void {
+  if (ID_LIKE_NUMBER.test(cell.replace(/\s/g, ''))) {
+    throw new CellError('looks like a tax ID or account number');
+  }
+}
+
 function readNumber(text: string): number {
+  refuseIdLikeNumber(text);
   const value = Number(text.replace(/,/g, ''));
   if (text.trim() === '' || Number.isNaN(value)) {
     throw new CellError('is not a number');
@@ -19,6 +29,7 @@ function readNumber(text: string): number {
 /** Reads one kept cell by its kind, or throws a CellError saying what was wrong (never the value). */
 export function readFact(kind: FactKind, cell: string): Fact {
   if (kind === 'money') {
+    refuseIdLikeNumber(cell);
     const cents = parseDollars(cell.replace(/\s/g, ''));
     if (Number.isNaN(cents)) {
       throw new CellError('is not a dollar amount');

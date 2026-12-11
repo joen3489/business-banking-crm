@@ -50,7 +50,7 @@ export type RunRow = {
   id: string;
   feed_id: string;
   trigger: string;
-  status: 'running' | 'ok' | 'failed';
+  status: 'running' | 'ok' | 'partial' | 'failed';
   started_at: string;
   finished_at: string | null;
   rows_read: number;

@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { localTimeText } from '../../domain/time-zone.ts';
 import { AppError } from '../../errors.ts';
 import {
   KEY_KIND_LABELS,
@@ -10,12 +11,12 @@ import {
 import type { ColumnRow, FeedRow, RunRow } from '../../tableau/feeds.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
-import { card, pageHeader, pill } from './layout-widgets.ts';
+import { card, pageHeader } from './layout-widgets.ts';
+import { runPill } from './tableau-run-pill.ts';
 import { summaryList } from './record-layout.ts';
 import { companyOptions, postForm, selectField, table, userOptions } from './widgets.ts';
 
 function runRow(run: RunRow): SafeHtml {
-  const tone = run.status === 'ok' ? 'good' : run.status === 'failed' ? 'bad' : 'neutral';
   const cells = [
     run.rows_read,
     run.matched,
@@ -27,9 +28,9 @@ function runRow(run: RunRow): SafeHtml {
     run.errors,
   ];
   return html`<tr>
-    <td>${run.started_at.slice(0, 16).replace('T', ' ')}</td>
+    <td>${localTimeText(run.started_at)}</td>
     <td>${run.trigger === 'schedule' ? 'Scheduled' : 'Sync now'}</td>
-    <td>${pill(run.status === 'ok' ? 'OK' : run.status, tone)}</td>
+    <td>${runPill(run.status)}</td>
     ${cells.map((cell) => html`<td>${cell}</td>`)}
     <td>${run.message}</td>
   </tr>`;

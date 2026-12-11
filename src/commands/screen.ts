@@ -4,11 +4,15 @@ import { fieldLabel } from './messages.ts';
 
 /**
  * Commands whose text is not typed by a person, or that run their own screen and skip the item
- * instead of refusing it (mail and calendar storage, the email log). Tableau commands carry report
- * column names, which may say "account number", and rows already sanitized by the sync; the feed
- * commands screen the names and labels an admin types themselves.
+ * instead of refusing it (mail and calendar storage, the email log). The three internal Tableau
+ * commands carry rows the sync already sanitized. Every other Tableau command is screened, except
+ * that a feed's report and column names (which may say "account number") are not prose.
  */
-const OWN_SCREEN = /^(?:mail|calendar|email|tableau[A-Za-z]*)\./;
+const OWN_SCREEN = /^(?:mail|calendar|email)\.|^tableau\.(?:startRun|applyRows|finishRun)$/;
+const FEED_COMMAND = /^tableauFeed\./;
+/** Names of Tableau reports and columns, chosen from the report itself, never typed text. */
+const REPORT_NAME_KEY =
+  /^(?:keyColumn|rmColumn|linkColumn|source|field|viewName|viewPath|workbookName)$/;
 
 /** Values that are identifiers, addresses or links, not prose: loan numbers may run long. */
 const STRUCTURAL_KEY = /(?:^id$|Ids?$|^email$|Email$|Url$|^loanNumber$)/;
@@ -29,17 +33,24 @@ function refusal(key: string, reason: string): AppError {
   return new AppError(400, `${label}: ${text}`, undefined, [{ path: key, text }]);
 }
 
-function screenValue(key: string, value: unknown, depth: number): void {
+function screenText(key: string, value: string, names: RegExp | null): void {
+  if (STRUCTURAL_KEY.test(key) || names?.test(key)) {
+    return;
+  }
+  const reason = sensitiveReason(value.replace(UUID, ' '));
+  if (reason) {
+    throw refusal(key, reason);
+  }
+}
+
+function screenValue(key: string, value: unknown, depth: number, names: RegExp | null): void {
   if (typeof value === 'string') {
-    const reason = STRUCTURAL_KEY.test(key) ? null : sensitiveReason(value.replace(UUID, ' '));
-    if (reason) {
-      throw refusal(key, reason);
-    }
+    screenText(key, value, names);
   } else if (depth < MAX_DEPTH && Array.isArray(value)) {
-    value.forEach((item) => screenValue(key, item, depth + 1));
+    value.forEach((item) => screenValue(key, item, depth + 1, names));
   } else if (depth < MAX_DEPTH && value !== null && typeof value === 'object') {
     for (const [name, item] of Object.entries(value)) {
-      screenValue(name, item, depth + 1);
+      screenValue(name, item, depth + 1, names);
     }
   }
 }
@@ -51,6 +62,6 @@ function screenValue(key: string, value: unknown, depth: number): void {
  */
 export function screenInput(command: string, input: unknown): void {
   if (!OWN_SCREEN.test(command)) {
-    screenValue('', input, 0);
+    screenValue('', input, 0, FEED_COMMAND.test(command) ? REPORT_NAME_KEY : null);
   }
 }

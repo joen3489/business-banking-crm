@@ -9,7 +9,7 @@ import { reassignDeal } from './deal-owner.ts';
 import type { DealRow } from './deal-support.ts';
 import { defineCommand } from './gateway.ts';
 import type { AuditEntry, CommandRegistry } from './gateway.ts';
-import { HANDOVER_TYPES, handoverItems } from './handover-items.ts';
+import { HANDOVER_TYPES, handoverItems, keptForTableau } from './handover-items.ts';
 import type { HandoverType } from './handover-items.ts';
 import { MANAGERS, idField, reload, requireRow, updateRow } from './shared.ts';
 import type { Row } from './shared.ts';
@@ -172,6 +172,7 @@ export const userHandover = defineCommand({
     const { from, to } = requirePair(db, actor, sight, input);
     const wants = (type: HandoverType) => input.include.includes(type);
     const found = handoverItems(db, sight, from.id, to.id, input.include);
+    const keptCount = keptForTableau(db, from.id);
     const related: AuditEntry[] = [];
     if (wants('deals')) {
       related.push(
@@ -205,7 +206,9 @@ export const userHandover = defineCommand({
       related.push(...disableUser(db, from.id, now));
     }
     const outcome = reload(db, 'users', 'user', from.id, from);
-    return { ...outcome, related };
+    // Counted before the person is disabled: a disabled manager no longer holds the lock.
+    const keptInTableau = wants('companies') ? keptCount : 0;
+    return { ...outcome, result: { ...(outcome.result as object), keptInTableau }, related };
   },
 });
 

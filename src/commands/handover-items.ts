@@ -3,6 +3,7 @@ import { visibleSql } from '../auth/scope.ts';
 import type { Role } from '../auth/actor.ts';
 import { loadSight, unitVisible } from '../auth/sight.ts';
 import type { Sight } from '../auth/sight.ts';
+import { tableauLockSql } from '../tableau/lock.ts';
 
 export const HANDOVER_TYPES = [
   'deals',
@@ -45,8 +46,9 @@ function queries(sight: Sight): Record<HandoverType, string> {
     loans: `SELECT l.id, coalesce(l.loan_number, l.id) AS label, l.unit_id AS unitId FROM loans l
       WHERE l.officer_id = ? AND l.status NOT IN ('paid_off', 'charged_off')
         AND ${seen('loans', 'l')} ORDER BY label`,
-    companies: `SELECT id, legal_name AS label, NULL AS unitId FROM companies
-      WHERE owner_id = ? AND archived_at IS NULL ORDER BY legal_name COLLATE NOCASE`,
+    companies: `SELECT c.id, c.legal_name AS label, NULL AS unitId FROM companies c
+      WHERE c.owner_id = ? AND c.archived_at IS NULL AND NOT ${tableauLockSql('c')}
+      ORDER BY c.legal_name COLLATE NOCASE`,
     referralSources: `SELECT id, name AS label, NULL AS unitId FROM referral_sources
       WHERE owner_id = ? AND active = 1 ORDER BY name COLLATE NOCASE`,
     prospectLists: `SELECT p.id, p.name AS label, p.unit_id AS unitId FROM prospect_lists p
@@ -61,6 +63,17 @@ function queries(sight: Sight): Record<HandoverType, string> {
       WHERE e.enrolled_by = ? AND e.status IN ('active', 'paused')
         AND ${seen('sequence_enrollments', 'e')} ORDER BY label`,
   };
+}
+
+/** How many of the person's companies stay with them because their manager is set in Tableau. */
+export function keptForTableau(db: DatabaseSync, fromId: string): number {
+  const row = db
+    .prepare(
+      `SELECT count(*) AS n FROM companies c
+       WHERE c.owner_id = ? AND c.archived_at IS NULL AND ${tableauLockSql('c')}`,
+    )
+    .get(fromId) as { n: number };
+  return row.n;
 }
 
 /** Work a manager moves only from a team in their own line (admins: every team). */

@@ -94,8 +94,29 @@ function checkTyped(input: Fields): void {
   }
 }
 
-function checkFields(db: DatabaseSync, input: Fields, keyKind: KeyKind, feedId: string | null) {
+/** A key, manager or link column named like an account, tax ID or Social Security number is never read. */
+function checkReadHeaders(input: Fields, keyColumn: string, keyKind: KeyKind): void {
+  const named = [
+    ['key', isSensitiveKind(keyKind) ? null : keyColumn],
+    ['manager', input.rmColumn],
+    ['link', input.linkColumn],
+  ] as const;
+  const blocked = named.find(([, header]) => header && isSensitiveHeader(header));
+  if (blocked) {
+    const message = `The ${blocked[0]} column "${blocked[1]}" looks like an account, tax ID or Social Security number and is never read.`;
+    throw new AppError(400, message);
+  }
+}
+
+function checkFields(
+  db: DatabaseSync,
+  input: Fields,
+  key: { column: string; kind: KeyKind },
+  feedId: string | null,
+) {
+  const keyKind = key.kind;
   checkTyped(input);
+  checkReadHeaders(input, key.column, keyKind);
   if (input.role === 'rm_source' && !input.rmColumn) {
     throw new AppError(400, 'Choose the column that holds the relationship manager.');
   }
@@ -194,7 +215,7 @@ export const tableauFeedCreate = defineCommand({
   schema: createSchema,
   roles: ADMIN_ONLY,
   handler: ({ db, actor, input, now }) => {
-    checkFields(db, input, input.keyKind, null);
+    checkFields(db, input, { column: input.keyColumn, kind: input.keyKind }, null);
     const first = !db.prepare('SELECT 1 FROM tableau_feeds WHERE is_primary = 1').get();
     const id = insertRow(db, 'tableau_feeds', now, {
       ...columnsOf(input),
@@ -219,7 +240,7 @@ export const tableauFeedUpdate = defineCommand({
   currentVersion: versionOf('tableau_feeds'),
   handler: ({ db, input, now }) => {
     const before = requireRow<FeedRow>(db, 'tableau_feeds', input.id, 'Feed');
-    checkFields(db, input, before.key_kind, input.id);
+    checkFields(db, input, { column: before.key_column, kind: before.key_kind }, input.id);
     const primary = input.role === 'rm_source' && input.isPrimary;
     updateRow(db, 'tableau_feeds', input.id, now, {
       ...columnsOf(input),

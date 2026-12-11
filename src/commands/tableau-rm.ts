@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Actor } from '../auth/actor.ts';
 import { AppError } from '../errors.ts';
 import type { FeedRow } from '../tableau/feeds.ts';
+import { isRmSetInTableau } from '../tableau/lock.ts';
 import { defineCommand } from './gateway.ts';
 import type { AuditEntry, CommandRegistry } from './gateway.ts';
 import { ADMIN_ONLY, idField, insertRow, reload, requireRow, updateRow } from './shared.ts';
@@ -28,15 +29,12 @@ type CompanyRow = Row & { owner_id: string | null };
 
 const SET_IN_TABLEAU = 'Set in Tableau. Change it there; the CRM follows on the next sync.';
 
-/** A company whose manager Tableau sets cannot be reassigned by hand, unless an admin opted it out. */
+/** A company whose manager Tableau sets cannot be reassigned by hand while the lock holds (`tableauLockSql`). */
 export function assertRmNotFromTableau(db: DatabaseSync, actor: Actor, companyId: string): void {
   if (actor.id === 'system:tableau') {
     return;
   }
-  const source = db
-    .prepare('SELECT managed_in_crm FROM company_rm_source WHERE company_id = ?')
-    .get(companyId) as { managed_in_crm: number } | undefined;
-  if (source && source.managed_in_crm === 0) {
+  if (isRmSetInTableau(db, companyId)) {
     throw new AppError(409, SET_IN_TABLEAU);
   }
 }

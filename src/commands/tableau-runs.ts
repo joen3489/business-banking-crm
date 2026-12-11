@@ -15,6 +15,7 @@ const touchSchema = z.strictObject({
   keyText: z.string().min(1),
   companyId: z.string().nullable(),
   rmUserId: z.string().nullable(),
+  rmApply: z.boolean(),
 });
 
 /** Starts a run: an import batch for the trail and a run row for the feed page. */
@@ -73,7 +74,7 @@ export const tableauApplyRows = defineCommand({
     const related: AuditEntry[] = [];
     for (const row of feed.role === 'rm_source' ? people : []) {
       const entry =
-        row.companyId && row.rmUserId
+        row.rmApply && row.companyId && row.rmUserId
           ? setOfficialRm(db, {
               feed,
               runId: run.id,
@@ -115,7 +116,7 @@ const counts = {
 export const tableauFinishRun = defineCommand({
   schema: z.strictObject({
     runId: idField,
-    status: z.enum(['ok', 'failed']),
+    status: z.enum(['ok', 'partial', 'failed']),
     message: z.string().max(2000),
     ...counts,
   }),
@@ -141,7 +142,7 @@ export const tableauFinishRun = defineCommand({
       input.errors,
       run.id,
     );
-    const status = input.status === 'ok' ? 'committed' : 'failed';
+    const status = input.status === 'failed' ? 'failed' : 'committed';
     const summary = JSON.stringify({
       rows: input.rowsRead,
       created: input.changed,
@@ -163,7 +164,46 @@ export const tableauFinishRun = defineCommand({
   },
 });
 
+export const RESTART_MESSAGE = 'Stopped when the CRM restarted';
+
+/** A run still marked running when the CRM starts was cut off; it is marked failed so the page tells the truth. */
+export const tableauAbandonRuns = defineCommand({
+  schema: z.strictObject({}),
+  roles: ADMIN_ONLY,
+  internal: true,
+  handler: ({ db, now }) => {
+    const stale = db
+      .prepare("SELECT * FROM tableau_runs WHERE status = 'running'")
+      .all() as RunRow[];
+    const entries = stale.map((run) => {
+      db.prepare(
+        `UPDATE tableau_runs SET status = 'failed', finished_at = ?, message = ?, version = version + 1
+         WHERE id = ?`,
+      ).run(now, RESTART_MESSAGE, run.id);
+      db.prepare("UPDATE import_batches SET status = 'failed', finished_at = ? WHERE id = ?").run(
+        now,
+        run.batch_id,
+      );
+      const after = requireRow<RunRow>(db, 'tableau_runs', run.id, 'Run');
+      return { recordType: 'tableau_run', recordId: run.id, before: run, after };
+    });
+    const [first, ...others] = entries;
+    const result = { id: first?.recordId ?? 'none', version: 1, abandoned: entries.length };
+    return first
+      ? { ...first, result, related: others }
+      : {
+          recordType: 'tableau_run',
+          recordId: 'none',
+          before: null,
+          after: null,
+          result,
+          skipAudit: true,
+        };
+  },
+});
+
 export const tableauRunCommands: CommandRegistry = {
+  'tableau.abandonRuns': tableauAbandonRuns,
   'tableau.startRun': tableauStartRun,
   'tableau.applyRows': tableauApplyRows,
   'tableau.finishRun': tableauFinishRun,

@@ -5,6 +5,12 @@ export const DEFAULT_API_VERSION = '3.19';
 const TIMEOUT_MS = 30_000;
 const MAX_BYTES = 50 * 1024 * 1024;
 const LIST_LIMIT = 1000;
+const MAX_LIST_PAGES = 20;
+const SLOW_SENTENCE = 'Tableau did not answer within 30 seconds.';
+const REDIRECT_SENTENCE =
+  'Tableau answered with a redirect, which the CRM does not follow. Check CRM_TABLEAU_URL.';
+const BODY_SENTENCE = 'The CRM lost the connection to Tableau while reading its answer.';
+const UNKNOWN_FORM_SENTENCE = 'Tableau answered in a form the CRM does not know.';
 
 export type TableauConfig = {
   baseUrl: string;
@@ -29,22 +35,44 @@ export type TableauView = {
 /** A failure told as one plain sentence for the feed page. It never carries the token or a response body. */
 export class TableauError extends Error {}
 
+/**
+ * The scheme, host and port of the configured address, and nothing else: no path, query or
+ * credentials travel with it into logs, pages or requests. The address is never put in an error.
+ */
+function originOf(address: string): string {
+  let url: URL;
+  try {
+    url = new URL(address);
+  } catch {
+    throw new Error('CRM_TABLEAU_URL is not a web address');
+  }
+  if (url.username || url.password) {
+    throw new Error('CRM_TABLEAU_URL must not carry a username or password');
+  }
+  if (url.protocol !== 'https:' && !isLocalOrigin(url.origin)) {
+    throw new Error('CRM_TABLEAU_URL must be https unless it is localhost');
+  }
+  return url.origin;
+}
+
+/** What pages and the log may say of the address: scheme, host and port. */
+export function tableauOrigin(config: Pick<TableauConfig, 'baseUrl'>): string {
+  return new URL(config.baseUrl).origin;
+}
+
 export function loadTableauConfig(env: Record<string, string | undefined>): TableauConfig | null {
   if (env.CRM_TABLEAU !== '1') {
     return null;
   }
   const text = (name: string) => env[name]?.trim() ?? '';
-  const baseUrl = text('CRM_TABLEAU_URL').replace(/\/+$/, '');
-  if (!baseUrl || !text('CRM_TABLEAU_TOKEN_NAME') || !text('CRM_TABLEAU_TOKEN_SECRET')) {
+  const given = text('CRM_TABLEAU_URL');
+  if (!given || !text('CRM_TABLEAU_TOKEN_NAME') || !text('CRM_TABLEAU_TOKEN_SECRET')) {
     throw new Error(
       'CRM_TABLEAU=1 requires CRM_TABLEAU_URL, CRM_TABLEAU_TOKEN_NAME and CRM_TABLEAU_TOKEN_SECRET',
     );
   }
-  if (new URL(baseUrl).protocol !== 'https:' && !isLocalOrigin(baseUrl)) {
-    throw new Error('CRM_TABLEAU_URL must be https unless it is localhost');
-  }
   return {
-    baseUrl,
+    baseUrl: originOf(given),
     site: text('CRM_TABLEAU_SITE'),
     tokenName: text('CRM_TABLEAU_TOKEN_NAME'),
     tokenSecret: text('CRM_TABLEAU_TOKEN_SECRET'),
@@ -79,12 +107,9 @@ function failureSentence(status: number): string {
   );
 }
 
-/** Reads a body up to the size cap; a larger one is refused rather than held in memory. */
-async function readCapped(response: Response, limit: number): Promise<string> {
-  const declared = Number(response.headers.get('content-length') ?? 0);
-  if (declared > limit) {
-    throw new TableauError('The report is larger than 50 MB. Filter the view in Tableau.');
-  }
+const TOO_LARGE = 'The report is larger than 50 MB. Filter the view in Tableau.';
+
+async function readChunks(response: Response, limit: number): Promise<Uint8Array[]> {
   const chunks: Uint8Array[] = [];
   let size = 0;
   const reader = response.body?.getReader();
@@ -92,11 +117,48 @@ async function readCapped(response: Response, limit: number): Promise<string> {
     size += part.value.byteLength;
     if (size > limit) {
       await reader?.cancel();
-      throw new TableauError('The report is larger than 50 MB. Filter the view in Tableau.');
+      throw new TableauError(TOO_LARGE);
     }
     chunks.push(part.value);
   }
-  return Buffer.concat(chunks).toString('utf8');
+  return chunks;
+}
+
+/** Reads a body up to the size cap; a larger one is refused rather than held in memory. */
+async function readCapped(response: Response, limit: number): Promise<string> {
+  if (Number(response.headers.get('content-length') ?? 0) > limit) {
+    throw new TableauError(TOO_LARGE);
+  }
+  try {
+    return Buffer.concat(await readChunks(response, limit)).toString('utf8');
+  } catch (error) {
+    throw error instanceof TableauError ? error : new TableauError(bodySentence(error));
+  }
+}
+
+/** A timeout or abort while the body streams in reads as the same sentence as one before it. */
+function bodySentence(error: unknown): string {
+  const name = error instanceof Error ? error.name : '';
+  return name === 'TimeoutError' || name === 'AbortError' ? SLOW_SENTENCE : BODY_SENTENCE;
+}
+
+/** Parses an answer; a malformed one is a fixed sentence, never the parser's message (it can quote the text). */
+function parseJson(text: string): Json {
+  try {
+    return asRecord(JSON.parse(text));
+  } catch {
+    throw new TableauError(UNKNOWN_FORM_SENTENCE);
+  }
+}
+
+function sendSentence(error: unknown): string {
+  if (error instanceof Error && error.name === 'TimeoutError') {
+    return SLOW_SENTENCE;
+  }
+  const cause = error instanceof Error && error.cause instanceof Error ? error.cause.message : '';
+  return /redirect/i.test(cause)
+    ? REDIRECT_SENTENCE
+    : 'The CRM could not reach Tableau. Check the address and the network path.';
 }
 
 function asRecord(value: unknown): Json {
@@ -122,20 +184,22 @@ class Rest {
     return `${this.config.baseUrl}/api/${this.config.apiVersion}${path}`;
   }
 
+  /** One request. A redirect is refused: following it would hand the token to another address. */
   private async send(url: string, init: RequestInit): Promise<Response> {
+    let response: Response;
     try {
-      return await this.fetcher(url, {
+      response = await this.fetcher(url, {
         ...init,
+        redirect: 'error',
         signal: AbortSignal.timeout(this.config.timeoutMs ?? TIMEOUT_MS),
       });
     } catch (error) {
-      const timedOut = error instanceof Error && error.name === 'TimeoutError';
-      throw new TableauError(
-        timedOut
-          ? 'Tableau did not answer within 30 seconds.'
-          : 'The CRM could not reach Tableau. Check the address and the network path.',
-      );
+      throw new TableauError(sendSentence(error));
     }
+    if (response.status >= 300 && response.status < 400) {
+      throw new TableauError(REDIRECT_SENTENCE);
+    }
+    return response;
   }
 
   private async signIn(): Promise<Session> {
@@ -153,9 +217,7 @@ class Rest {
     if (!response.ok) {
       throw new TableauError(failureSentence(response.status));
     }
-    const answer = asRecord(
-      asRecord(JSON.parse(await readCapped(response, this.limit()))).credentials,
-    );
+    const answer = asRecord(parseJson(await readCapped(response, this.limit())).credentials);
     const token = String(answer.token ?? '');
     const siteId = String(asRecord(answer.site).id ?? '');
     if (!token || !siteId) {
@@ -181,11 +243,21 @@ class Rest {
     throw new TableauError(failureSentence(401));
   }
 
+  /** Every view or workbook, a page of 1000 at a time, up to a cap of 20 pages. */
   async list(path: 'views' | 'workbooks'): Promise<Json[]> {
-    const url = (siteId: string) => `/sites/${siteId}/${path}?pageSize=${LIST_LIMIT}`;
-    const inner = asRecord(asRecord(JSON.parse(await this.get(url, 'application/json')))[path]);
-    const items = inner[path === 'views' ? 'view' : 'workbook'];
-    return Array.isArray(items) ? items.map(asRecord) : [];
+    const found: Json[] = [];
+    for (let page = 1; page <= MAX_LIST_PAGES; page += 1) {
+      const url = (siteId: string) =>
+        `/sites/${siteId}/${path}?pageSize=${LIST_LIMIT}&pageNumber=${page}`;
+      const inner = asRecord(parseJson(await this.get(url, 'application/json'))[path]);
+      const items = inner[path === 'views' ? 'view' : 'workbook'];
+      const onPage = Array.isArray(items) ? items.map(asRecord) : [];
+      found.push(...onPage);
+      if (onPage.length < LIST_LIMIT) {
+        break;
+      }
+    }
+    return found;
   }
 
   async signOut(): Promise<void> {
