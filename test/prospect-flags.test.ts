@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { runCommand } from '../src/commands/index.ts';
-import { OTHER_TEAM_NOTE } from '../src/http/pages/prospect-flag.ts';
+import { otherTeamNote } from '../src/http/pages/prospect-flag.ts';
 import { close, get, post, signIn, start } from './files-harness.ts';
 import type { Browser, Harness } from './files-harness.ts';
 
@@ -28,22 +28,29 @@ function listWith(harness: Harness, browser: Browser, companyId: string) {
   return { listId: list.id, entryId: entry.id };
 }
 
-test('a walled team shows only the generic warning, with no names, amounts or team', async () => {
+const TEAM_NOTE =
+  /Special Assets also works this company \(Omar Haddad\)\. Talk to Omar Haddad before pitching new credit\./;
+
+test('a walled team is named with the person to talk to, but never amounts or deal names', async () => {
   const harness = await start();
   const priya = await signIn(harness, 'priya');
   const amberlight = companyNamed(harness, 'Amberlight Property Partners');
   const { listId, entryId } = listWith(harness, priya, amberlight);
   const text = await (await get(harness, priya, `/prospecting/${listId}`)).text();
-  assert.ok(text.includes(OTHER_TEAM_NOTE));
-  assert.doesNotMatch(text, /Omar|Renee|Special Assets/);
+  assert.match(text, TEAM_NOTE);
+  const hidden = harness.db
+    .prepare("SELECT name, amount_cents FROM deals WHERE company_id = ? AND status = 'open'")
+    .all(amberlight) as { name: string; amount_cents: number | null }[];
+  for (const deal of hidden) {
+    assert.ok(!text.includes(deal.name), `deal name ${deal.name} leaked`);
+  }
   assert.doesNotMatch(text, /Already a relationship/);
   const confirm = await post(harness, priya, `/prospecting/${listId}/entries/${entryId}/status`, {
     status: 'converted',
   });
   assert.equal(confirm.status, 200);
   const confirmText = await confirm.text();
-  assert.ok(confirmText.includes(OTHER_TEAM_NOTE));
-  assert.doesNotMatch(confirmText, /Omar|Renee|Special Assets/);
+  assert.match(confirmText, TEAM_NOTE);
   const entry = () =>
     harness.db.prepare('SELECT status FROM prospect_entries WHERE id = ?').get(entryId);
   assert.notEqual(entry()?.status, 'converted');
@@ -55,7 +62,7 @@ test('a walled team shows only the generic warning, with no names, amounts or te
   assert.equal(done.status, 303);
   assert.equal(entry()?.status, 'converted');
   const newDeal = await (await get(harness, priya, `/deals/new?companyId=${amberlight}`)).text();
-  assert.ok(newDeal.includes(OTHER_TEAM_NOTE));
+  assert.match(newDeal, TEAM_NOTE);
   await close(harness);
 });
 
@@ -67,7 +74,7 @@ test('a visible deal and loan of another banker is named, and your own work is n
   const { listId } = listWith(harness, priya, ashgrove);
   const text = await (await get(harness, priya, `/prospecting/${listId}`)).text();
   assert.match(text, /Already a relationship: Tom Reyes has an open deal and a booked loan/);
-  assert.doesNotMatch(text, /Another team works this company/);
+  assert.doesNotMatch(text, /also works this company/);
   const own = listWith(harness, tom, ashgrove);
   const mine = await (await get(harness, tom, `/prospecting/${own.listId}`)).text();
   assert.doesNotMatch(mine, /Already a relationship/);
@@ -92,4 +99,15 @@ test('a company-only prospect email opens with the company contact in To', async
     .get(ashgrove) as { v: string };
   assert.ok(compose.includes(`value="${address.v}"`));
   await close(harness);
+});
+
+test('the other-team note falls back to the manager, then to your own manager', () => {
+  assert.equal(
+    otherTeamNote({ team: 'Special Assets', holders: null, manager: 'Omar Haddad' }),
+    'Special Assets also works this company. Talk to Omar Haddad before pitching new credit.',
+  );
+  assert.equal(
+    otherTeamNote({ team: 'Special Assets', holders: null, manager: null }),
+    'Special Assets also works this company. Check with your manager before pitching new credit.',
+  );
 });

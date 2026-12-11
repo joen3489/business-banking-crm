@@ -211,7 +211,7 @@ Sight hides work; a few shared rules can still tell a person that something exis
 - **Saved reports are per person, not per team.** Changing or archiving another person's private report answers 403 by the owner rule; running a shared report applies the runner's own sight.
 - **Audit log.** Admins read all of it. Analysts get no entry made by a person in a team they cannot see, and those people are not listed in the User filter.
 - **Handover.** A manager moves deals, loans, prospect lists, sequences and enrollments only from teams in their own line; a loan follows its deal's team, else the new officer's.
-- **Another team works this company.** Prospect rows, the Converted confirmation and the new deal page say so when a team the viewer cannot see has open work on the company, with no names, amounts or team. This is wanted: it lets bankers check before pitching and avoid friction.
+- **Another team works this company.** Prospect rows, the Converted confirmation and the new deal page say so when a team the viewer cannot see has open work on the company. They name the team and the people holding the work (or the team's manager) as the next step, never amounts, deal names or stages. This is wanted: walls protect clients from unrelated entities, not from knowing whom to ask, and the note lets bankers check before pitching and avoid friction.
 - **Changes panel.** A record's Changes panel shows only the record being viewed.
 
 ## Guards
