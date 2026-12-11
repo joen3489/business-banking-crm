@@ -1,0 +1,126 @@
+/* iPhone page layouts: the card page, Today and record pages on phones. Loaded after phone.css. */
+
+@media (max-width: 559px) {
+  /* Card page: the photo button is big, the paste box is short. */
+  .photo-button {
+    min-height: 56px;
+    margin: 0 0 var(--space-3);
+  }
+
+  textarea[name='cardText'] {
+    height: 8.5em;
+  }
+
+  .sample-link {
+    margin: 0 0 var(--space-3);
+    font-size: var(--fs-sm);
+  }
+
+  /* Today: the tiles are a compact two-column grid so the work queue shows on the first screen. */
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+  }
+
+  .tiles .tile {
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .tiles .tile .value {
+    margin: 0;
+    font-size: 26px;
+  }
+
+  .tiles .tile .note:not(.warn) {
+    display: none;
+  }
+
+  /* The work queue leads: overdue and due-today first, the goal tiles after the task lists. */
+  .today-queue {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .today-queue > .tiles:first-child > :nth-child(n + 4) {
+    order: -1;
+  }
+
+  .today-queue > .tiles + .tiles {
+    order: 9;
+  }
+
+  /* Record pages: a tighter header and a two-column summary, so the facts and actions show first. */
+  .record-symbol {
+    display: none;
+  }
+
+  .page-head {
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+  }
+
+  .record-header .page-head {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+  }
+
+  .breadcrumb {
+    margin-bottom: var(--space-2);
+  }
+
+  .card {
+    margin-bottom: var(--space-3);
+  }
+
+  .card > h2 {
+    padding: var(--space-2) var(--space-4);
+  }
+
+  .card-body {
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-1) var(--space-4);
+  }
+
+  .summary > div {
+    flex-direction: column;
+    gap: 0;
+    padding-bottom: 2px;
+  }
+
+  .summary dt {
+    font-size: var(--fs-xs);
+  }
+
+  .summary > div:has(> dd:empty) {
+    display: none;
+  }
+
+  .summary dd {
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  .topbar {
+    flex-wrap: nowrap;
+    gap: var(--space-2);
+    padding-right: max(var(--space-4), env(safe-area-inset-right));
+  }
+
+  .topbar .search {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .topbar .menu.account {
+    margin-left: 0;
+  }
+
+  main {
+    padding-right: max(var(--space-4), env(safe-area-inset-right));
+  }
+}
