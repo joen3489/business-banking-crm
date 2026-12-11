@@ -19,5 +19,5 @@ export function sweepEnrichment(
     idempotencyKey: randomUUID(),
     input: { retainDays, asOf: now.toISOString() },
   }) as Removed & { id: string; version: number };
-  return removed.facts + removed.sources + removed.batches;
+  return removed.facts + removed.sources + removed.batches + removed.contacts;
 }

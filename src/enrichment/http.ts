@@ -95,15 +95,14 @@ function parseBody(text: string): Record<string, unknown> | null {
 
 async function send(
   fetcher: typeof fetch,
-  url: string,
-  headers: Record<string, string>,
+  request: { method: 'GET' | 'POST'; url: string; headers: Record<string, string> },
   who: string,
   timeoutMs: number,
 ): Promise<Response> {
   try {
-    return await fetcher(url, {
-      method: 'GET',
-      headers: { ...headers, Accept: 'application/json' },
+    return await fetcher(request.url, {
+      method: request.method,
+      headers: { ...request.headers, Accept: 'application/json' },
       redirect: 'error',
       signal: AbortSignal.timeout(timeoutMs),
     });
@@ -132,7 +131,27 @@ export async function getJson(
   who: string,
   limits: HttpLimits = {},
 ): Promise<Reply> {
-  const response = await send(fetcher, url, headers, who, limits.timeoutMs ?? TIMEOUT_MS);
+  return requestJson(fetcher, { method: 'GET', url, headers }, who, limits);
+}
+
+/** The same as `getJson` for a POST whose parameters are in the query string and which has no body. */
+export async function postJson(
+  fetcher: typeof fetch,
+  url: string,
+  headers: Record<string, string>,
+  who: string,
+  limits: HttpLimits = {},
+): Promise<Reply> {
+  return requestJson(fetcher, { method: 'POST', url, headers }, who, limits);
+}
+
+async function requestJson(
+  fetcher: typeof fetch,
+  request: { method: 'GET' | 'POST'; url: string; headers: Record<string, string> },
+  who: string,
+  limits: HttpLimits,
+): Promise<Reply> {
+  const response = await send(fetcher, request, who, limits.timeoutMs ?? TIMEOUT_MS);
   if (response.status >= 300 && response.status < 400) {
     throw new EnrichmentError(`${who} answered with a redirect, which the CRM does not follow.`);
   }

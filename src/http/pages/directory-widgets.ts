@@ -119,6 +119,17 @@ export function createAnywayField(action: string): SafeHtml[] {
 }
 
 /** "Not contacted in N days", shared by the contacts and companies lists. */
+/** The contact list's filter for people Apollo found who have not been met. */
+export function foundFilter(filters: ListFilters): SafeHtml {
+  return selectField(
+    'Found by',
+    'found',
+    [['apollo', 'Found by Apollo, not yet met']],
+    filters.found,
+    'Anyone',
+  );
+}
+
 export function notContactedFilter(filters: ListFilters): SafeHtml {
   const days: Option[] = CONTACT_DAY_CHOICES.map((count) => [String(count), `${count} days`]);
   return selectField('Not contacted in', 'days', days, String(filters.days || ''), 'Any');

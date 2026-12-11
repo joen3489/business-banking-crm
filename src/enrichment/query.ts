@@ -47,3 +47,14 @@ export function unitsUsed(db: DatabaseSync, provider: string, month: string): nu
     .get(provider, month) as { units: number } | undefined;
   return row?.units ?? 0;
 }
+
+/** The Apollo organization id a company lookup kept, which a people lookup is made by. */
+export function apolloOrganizationId(db: DatabaseSync, companyId: string): string | null {
+  const row = db
+    .prepare(
+      `SELECT value_text FROM company_profile_facts
+       WHERE company_id = ? AND provider = 'apollo' AND field = 'organization_id'`,
+    )
+    .get(companyId) as { value_text: string } | undefined;
+  return row?.value_text ?? null;
+}

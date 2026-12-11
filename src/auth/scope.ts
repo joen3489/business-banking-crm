@@ -257,6 +257,7 @@ export const RECORD_TYPES: Record<string, string | null> = {
   tableau_rm_map: null,
   tableau_key_link: null,
   enrichment_lookup: null,
+  enrichment_run: null,
   company_profile_fact: null,
   company_rm_source: null,
 };

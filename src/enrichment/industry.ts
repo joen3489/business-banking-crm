@@ -4,7 +4,7 @@ import { ENRICHMENT_ACTOR } from '../commands/enrichment.ts';
 import { sensitiveReason } from '../domain/sensitive.ts';
 import { AppError } from '../errors.ts';
 import type { EnrichmentRuntime } from './config.ts';
-import { failure, send } from './lookup.ts';
+import { failure, send } from './call.ts';
 import { EnrichmentError } from './types.ts';
 import type { IndustryResult } from './types.ts';
 

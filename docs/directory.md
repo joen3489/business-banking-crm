@@ -26,6 +26,15 @@ Duplicates are allowed but never silent: `company.create` refuses with 409 when 
 
 Company and contact pages are the only place that draw `companyPanels` and `contactPanels`. Styles are in `src/http/static/directory.css`.
 
+## Contacts found by Apollo
+
+A contact created by a people lookup (`docs/enrichment.md`) has `found_by = 'apollo'`, who started the lookup, the lookup id, the Apollo person id, and optional LinkedIn URL, city and state (migration `0046_apollo_people.sql`). The list rows, the contact page and the company's people table show the pill "Found by Apollo, not yet met" until `met_at` is set. The Contacts list has a "Found by" filter for Apollo contacts not yet met. The contact page's Found by Apollo card shows who found them, who marked them met and when, and any business purpose with who wrote it and when.
+
+- `contact.markMet` (admins, managers, bankers): sets who and when and removes the pill. A second mark is refused (409).
+- `contact.recordBusinessPurpose` (the same roles): a reason of 10 to 500 characters, trimmed and screened like any typed text, kept with who and when. It can be replaced.
+- Both refuse a contact Apollo did not find (409) and take the contact's version.
+- Possible match: when a person Apollo finds has the work email or Apollo id of an existing contact, that contact's page lists a note with the company and the date. Nothing is created or merged.
+
 ## New relationship
 
 `GET /relationships/new` and `POST /relationships` (admins, managers, bankers), linked from the header's New menu and from Today. One form takes a company (pick an existing one, or name a new one; the duplicate check and "Create anyway" are the company form's), a main contact (pick or type, with the role at the company and the role on the deal), an optional second person such as a guarantor, and an optional deal (pipeline, name, product, amount, expected close).

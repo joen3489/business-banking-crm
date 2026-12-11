@@ -10,7 +10,12 @@ import type { ProviderId } from '../src/enrichment/types.ts';
 import { setup } from './tableau-harness.ts';
 import type { Demo } from './tableau-harness.ts';
 
-export type Seen = { method: string; url: URL; headers: http.IncomingHttpHeaders };
+export type Seen = {
+  method: string;
+  url: URL;
+  headers: http.IncomingHttpHeaders;
+  body: string;
+};
 export type Behavior = (request: Seen, response: http.ServerResponse) => boolean | void;
 
 /**
@@ -21,17 +26,23 @@ export async function fakeApollo(behavior?: Behavior) {
   const seen: Seen[] = [];
   const answer = demoApolloFetch();
   const server = http.createServer((req, res) => {
-    const url = new URL(req.url ?? '/', 'http://127.0.0.1');
-    const request = { method: req.method ?? '', url, headers: req.headers };
-    seen.push(request);
-    if (behavior?.(request, res)) {
-      return;
-    }
-    const headers = { 'x-api-key': String(req.headers['x-api-key'] ?? '') };
-    void answer(`${DEMO_APOLLO_URL}${req.url}`, { headers }).then(async (reply) => {
-      res.statusCode = reply.status;
-      res.setHeader('content-type', 'application/json');
-      res.end(await reply.text());
+    const chunks: Buffer[] = [];
+    req.on('data', (chunk: Buffer) => chunks.push(chunk));
+    req.on('end', () => {
+      const url = new URL(req.url ?? '/', 'http://127.0.0.1');
+      const body = Buffer.concat(chunks).toString('utf8');
+      const request = { method: req.method ?? '', url, headers: req.headers, body };
+      seen.push(request);
+      if (behavior?.(request, res)) {
+        return;
+      }
+      const headers = { 'x-api-key': String(req.headers['x-api-key'] ?? '') };
+      const init = { headers, method: req.method };
+      void answer(`${DEMO_APOLLO_URL}${req.url}`, init).then(async (reply) => {
+        res.statusCode = reply.status;
+        res.setHeader('content-type', 'application/json');
+        res.end(await reply.text());
+      });
     });
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -58,6 +69,7 @@ export function apolloOnly(
   const { monthlyCap = 500, ...limits } = options;
   const client = createApolloProvider({ apiKey: DEMO_APOLLO_KEY, baseUrl, ...limits });
   return {
+    pauseMs: 0,
     providers: {
       apollo: { info: infoOf('apollo', true, monthlyCap), client },
       relpro: { info: infoOf('relpro', false), client: null },

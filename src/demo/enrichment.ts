@@ -16,6 +16,7 @@ import type {
   Outlook,
   ProviderId,
 } from '../enrichment/types.ts';
+import { demoPeopleMatch, demoPeopleSearch } from './enrichment-people.ts';
 import { SEED_COMPANIES } from './seed-data.ts';
 
 export const DEMO_APOLLO_URL = 'https://apollo.demo.test';
@@ -120,18 +121,31 @@ export function demoApolloFetch(): typeof fetch {
   const respond = (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const url = new URL(String(input));
     const key = new Headers(init?.headers).get('x-api-key');
-    if (
-      !String(input).startsWith(DEMO_APOLLO_URL) ||
-      url.pathname !== '/api/v1/organizations/enrich'
-    ) {
+    const answer = answerFor(url, init?.method ?? 'GET');
+    if (!String(input).startsWith(DEMO_APOLLO_URL) || answer === null) {
       return Promise.resolve(new Response('', { status: 404 }));
     }
     if (key !== DEMO_APOLLO_KEY) {
       return Promise.resolve(Response.json({ error_code: 'INVALID_API_KEY' }, { status: 401 }));
     }
-    return Promise.resolve(Response.json({ organization: findOrganization(url.searchParams) }));
+    return Promise.resolve(Response.json(answer()));
   };
   return respond as typeof fetch;
+}
+
+/** What the fake answers on each of Apollo's paths, or null for a path or method it does not know. */
+function answerFor(url: URL, method: string): (() => unknown) | null {
+  const params = url.searchParams;
+  if (method === 'GET' && url.pathname === '/api/v1/organizations/enrich') {
+    return () => ({ organization: findOrganization(params) });
+  }
+  if (method === 'POST' && url.pathname === '/api/v1/mixed_people/api_search') {
+    return () => demoPeopleSearch(params);
+  }
+  if (method === 'POST' && url.pathname === '/api/v1/people/match') {
+    return () => demoPeopleMatch(params);
+  }
+  return null;
 }
 
 function fakeProvider(
@@ -226,6 +240,8 @@ export function demoEnrichmentRuntime(): EnrichmentRuntime {
     client,
   });
   return {
+    // The demo needs no pause between the companies of a bulk run.
+    pauseMs: 0,
     providers: {
       apollo: slot('apollo', apollo, 500),
       relpro: slot('relpro', relpro, 0),

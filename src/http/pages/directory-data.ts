@@ -30,6 +30,8 @@ export type ContactListRow = {
   companies: string | null;
   email: string | null;
   phone: string | null;
+  found_by: string | null;
+  met_at: string | null;
 };
 
 export type ListFilters = {
@@ -40,6 +42,8 @@ export type ListFilters = {
   /** Not contacted in this many days; 0 for no filter. */
   days: number;
   archived: boolean;
+  /** `apollo` lists contacts Apollo found who have not been marked met. */
+  found: string;
 };
 
 export function readFilters(url: URL): ListFilters {
@@ -51,6 +55,7 @@ export function readFilters(url: URL): ListFilters {
     branch: get('branch'),
     days: contactDaysFrom(get('days')),
     archived: get('archived') === '1',
+    found: get('found') === 'apollo' ? 'apollo' : '',
   };
 }
 
@@ -137,10 +142,14 @@ export function listContacts(
       likePattern(filters.q.toLowerCase()),
     );
   }
+  if (filters.found === 'apollo') {
+    where.clauses.push("t.found_by = 'apollo' AND t.met_at IS NULL");
+  }
   const conditions = where.clauses.length ? `WHERE ${where.clauses.join(' AND ')}` : '';
   return db
     .prepare(
       `SELECT t.id, t.display_name, t.title, u.display_name AS owner_name, t.archived_at,
+        t.found_by, t.met_at,
         (SELECT group_concat(c.legal_name, ', ') FROM company_contacts l
           JOIN companies c ON c.id = l.company_id
           WHERE l.contact_id = t.id AND l.ended_on IS NULL) AS companies,
@@ -163,6 +172,8 @@ export type PersonRow = {
   version: number;
   email: string | null;
   phone: string | null;
+  found_by: string | null;
+  met_at: string | null;
 };
 
 /** The people at a company, current first, with their primary email and phone. */
@@ -170,7 +181,7 @@ export function peopleAtCompany(db: DatabaseSync, companyId: string): PersonRow[
   return db
     .prepare(
       `SELECT l.id AS link_id, t.id AS contact_id, t.display_name, l.role, l.ownership_bps,
-        l.started_on, l.ended_on, l.version,
+        l.started_on, l.ended_on, l.version, t.found_by, t.met_at,
         ${PRIMARY_METHOD.replace('%KIND%', 'email')} AS email,
         ${PRIMARY_METHOD.replace('%KIND%', 'phone')} AS phone
        FROM company_contacts l JOIN contacts t ON t.id = l.contact_id

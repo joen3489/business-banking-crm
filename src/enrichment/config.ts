@@ -23,7 +23,11 @@ export type ProviderInfo = {
 };
 
 export type ProviderRuntime = { info: ProviderInfo; client: EnrichmentProvider | null };
-export type EnrichmentRuntime = { providers: Record<ProviderId, ProviderRuntime> };
+export type EnrichmentRuntime = {
+  providers: Record<ProviderId, ProviderRuntime>;
+  /** Milliseconds between the companies of a bulk run; 1000 when not set. */
+  pauseMs?: number;
+};
 
 const DEFAULT_RETAIN_DAYS = 365;
 const DEFAULT_CAPS: Record<ProviderId, number> = { apollo: 500, relpro: 0, viq: 0 };

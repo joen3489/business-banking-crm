@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import type { Actor } from '../auth/actor.ts';
 import { AppError } from '../errors.ts';
-import { notReadyReason, planEnrollment } from '../sequences/plan.ts';
+import { apolloGuardSentence, notReadyReason, planEnrollment } from '../sequences/plan.ts';
 import { defineCommand } from './gateway.ts';
 import type { AuditEntry } from './gateway.ts';
 import { ownEnrollment, stopEnrollment } from './sequence-store.ts';
@@ -57,6 +57,11 @@ export const sequenceEnroll = defineCommand({
       requireRow(db, 'deals', input.dealId, 'Deal');
     }
     const plan = planEnrollment(db, sequence.id, actor, input.contactIds);
+    // A contact Apollo found is refused outright, not skipped: the sentence names the ways forward.
+    const guarded = plan.find((entry) => entry.skip === apolloGuardSentence(entry.name));
+    if (guarded?.skip) {
+      throw new AppError(409, guarded.skip);
+    }
     const related: AuditEntry[] = [];
     for (const entry of plan.filter((candidate) => candidate.skip === null)) {
       const id = insertRow(db, TABLE, now, {

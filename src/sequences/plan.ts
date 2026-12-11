@@ -79,7 +79,24 @@ export type PlanEntry = {
   skip: string | null;
 };
 
-type Candidate = { id: string; display_name: string; archived_at: string | null };
+type Candidate = {
+  id: string;
+  display_name: string;
+  archived_at: string | null;
+  found_by: string | null;
+  met_at: string | null;
+  business_purpose: string | null;
+};
+
+/** The sentence a contact found by Apollo gets until a banker has met them or recorded a purpose. */
+export function apolloGuardSentence(name: string): string {
+  return `${name} was found by Apollo and has not been met. Mark them as met, or record a business purpose for contacting them, before enrolling them in a sequence.`;
+}
+
+/** True for a contact Apollo found who is neither marked met nor given a business purpose. */
+export function isGuarded(contact: Candidate): boolean {
+  return contact.found_by === 'apollo' && !contact.met_at && !contact.business_purpose;
+}
 
 function primaryEmail(db: DatabaseSync, contactId: string): string | null {
   const row = db
@@ -111,6 +128,9 @@ function skipReason(
   if (contact.archived_at) {
     return 'Contact is archived';
   }
+  if (isGuarded(contact)) {
+    return apolloGuardSentence(contact.display_name);
+  }
   if (!email) {
     return 'No email address';
   }
@@ -138,7 +158,9 @@ export function planEnrollment(
   sender: Actor,
   contactIds: string[],
 ): PlanEntry[] {
-  const lookup = db.prepare('SELECT id, display_name, archived_at FROM contacts WHERE id = ?');
+  const lookup = db.prepare(
+    'SELECT id, display_name, archived_at, found_by, met_at, business_purpose FROM contacts WHERE id = ?',
+  );
   return [...new Set(contactIds)].flatMap((contactId) => {
     const contact = lookup.get(contactId) as Candidate | undefined;
     if (!contact) {

@@ -38,6 +38,9 @@ import { cardCommands } from './cards.ts';
 import { eventCommands } from './events.ts';
 import { enrichmentCommands } from './enrichment.ts';
 import { enrichmentIndustryCommands } from './enrichment-industry.ts';
+import { enrichmentPeopleCommands } from './enrichment-people.ts';
+import { enrichmentRunCommands } from './enrichment-runs.ts';
+import { contactMetCommands } from './contact-met.ts';
 import { tableauFeedCommands } from './tableau-feeds.ts';
 import { tableauRmCommands } from './tableau-rm.ts';
 import { tableauRunCommands } from './tableau-runs.ts';
@@ -85,6 +88,9 @@ export const commandRegistry: CommandRegistry = {
   ...accessCommands,
   ...enrichmentCommands,
   ...enrichmentIndustryCommands,
+  ...enrichmentPeopleCommands,
+  ...enrichmentRunCommands,
+  ...contactMetCommands,
   ...tableauFeedCommands,
   ...tableauRmCommands,
   ...tableauRunCommands,

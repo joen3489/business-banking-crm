@@ -1,6 +1,6 @@
 # Business enrichment
 
-Managers and admins can look a company up at Apollo and see what the provider says about it beside the CRM's own figures. The code is in `src/enrichment/`, the commands in `src/commands/enrichment*.ts`, the panel and settings page in `src/http/pages/enrichment-*.ts`, the tables in migration `0042_enrichment.sql`. There is no AI: values are shown as the vendor wrote them. A company lookup happens only when a manager or admin presses Look up; the only scheduled work is the weekly industry refresh below.
+Managers and admins can look a company up at Apollo and see what the provider says about it beside the CRM's own figures. The code is in `src/enrichment/`, the commands in `src/commands/enrichment*.ts`, the panel and settings page in `src/http/pages/enrichment-*.ts`, the tables in migrations `0042_enrichment.sql` and `0046_apollo_people.sql`. There is no AI: values are shown as the vendor wrote them. A lookup happens only when a manager or admin presses Look up or starts a bulk run; the only scheduled work is the weekly industry refresh below.
 
 ## Providers
 
@@ -28,6 +28,25 @@ Every outbound lookup is a row in `enrichment_lookups`: provider, company, who s
 
 What comes back is kept as the latest value per company, provider and field in `company_profile_facts` (text, cents or a whole number), each linked to a source record in `source_records` (source system `enrichment:<provider>`, one import batch per lookup). A changed value replaces the latest one and bumps its version; the earlier value lives on in its source record until retention removes it. A fact the provider no longer returns is removed. Text that looks like an account, routing or Social Security number is dropped and counted in the log message.
 
+## People
+
+Ticking **People (Apollo)** on a company lookup finds the decision-makers there and adds them as contacts. It needs Apollo's organization id for the company: the company lookup supplies it (Apollo is added to the lookup when no id is stored yet). `enrichment.lookupCompany` takes `people` and logs a second pending row, with `people = 1` in `enrichment_lookups`, that reserves 10 units; `enrichment.planPeople` records the ids to be sent and `enrichment.applyPeople` (both internal, run as `system:enrichment`) writes the result, the units actually charged and the log outcome.
+
+1. **Search (0 credits).** `POST /api/v1/mixed_people/api_search` with `organization_ids[]`, the seniorities owner, founder, c_suite, partner, vp, head and director, the titles CFO, controller, treasurer and finance director, `page=1` and `per_page=25`, all in the query string. It returns an id, first name, obfuscated last name, title and whether an email exists.
+2. **Choose.** `people-rank.ts` drops people Apollo says have no email, ranks the rest by title (owner, founder, C-suite, partner, finance titles, VP, head, director, then others) keeping Apollo's order within a rank, and takes 10.
+3. **Match (1 credit each).** `POST /api/v1/people/match?id=<id>&reveal_personal_emails=false`, one call at a time. A person Apollo cannot match (`match_confidence` none) costs nothing. A person whose Apollo id is already on a contact is noted instead of matched.
+4. **Keep.** First and last name, title, LinkedIn URL, city and state, and the work email only when Apollo calls it `verified`. Values that look like an account, routing or Social Security number are dropped and counted. Nothing is sent but the organization id and the person ids.
+
+Each kept person becomes a contact linked to the company (role from the title: owner, cfo, controller, officer or employee), with `found_by = 'apollo'`, who started the lookup, the lookup id and the Apollo person id, and a source record (`enrichment:apollo`, key `person:<id>`, linked back through `contacts.source_record_id`). The contact shows "Found by Apollo, not yet met" until someone marks it met (`docs/directory.md`) and cannot be put in a sequence before then (`docs/sequences.md`).
+
+Nothing is merged. A person whose work email or Apollo id is already on a contact adds a "Possible match" note to that contact (`contact_possible_matches`) and creates nothing; the same name alone never blocks and never merges. If Apollo reports a rate limit partway, the people matched so far are kept, the rest are not tried and Apollo is paused. The people row's message counts the contacts added, the matches noted and the values dropped.
+
+Retention: the daily housekeeping deletes Possible match notes older than the Apollo period and archives Apollo-found contacts older than it that nobody has acted on: not marked met, no business purpose, never edited (version 1), no activity, deal role or prospect list entry, and no email, phone or company link added since. Their source records stay while a contact points to them.
+
+## Bulk runs
+
+Managers and admins can look up to 50 companies in one run, from **Look up these companies** on the companies list (the current filters, first 50) or from a prospect list they may see (`/enrichment/bulk`). The page shows the units each provider would use against what is left this month and offers a checkbox for each provider and for People. `enrichment.startRun` (internal) checks every company exists, checks the caps for the whole run and writes an `enrichment_runs` row; a run over the cap is refused with 409 and nothing starts. The server then looks the companies up one after another (`src/enrichment/bulk.ts`), pausing `pauseMs` (1 second) between companies, each lookup with the same checks and log rows as a single lookup, tagged with the run. A run stops, with a plain message, at a rate limit or when a cap or pause is reached; a company that has gone is skipped. Runs left running by a restart are ended at startup. The run page (`/enrichment/runs/:id`) shows each company's state and lookup lines, with a Refresh link. Submitting the form twice with the same key makes one run.
+
 ## Industry content
 
 Vertical IQ is asked for a NAICS code and nothing else (`industry(naics)` on the provider interface). It returns an outlook (`growing`, `stable` or `declining`), a profile title and reference, and up to five talking points, kept in `industry_profiles` (migration `0045_prep_industry.sql`) with the fetch date and a source record (`enrichment:viq`, key `industry:<naics>`). Points are capped at 300 characters, titles at 200 and screened by `sensitiveReason`; the meeting prep sheet shows them escaped (`docs/insights.md`).
@@ -43,7 +62,7 @@ Vertical IQ is asked for a NAICS code and nothing else (`industry(naics)` on the
 
 ## Who may do what
 
-- Start a lookup (`enrichment.lookupCompany`): managers and admins. The command checks the actor's role, that the provider is on, the rate-limit pause, that no lookup of the company at that provider is running, and the cap (checked and reserved with the provider's `unitsPerLookup`), and writes the pending log rows. The server then makes the network calls outside any transaction and writes each result with `enrichment.applyLookup`, run as `system:enrichment`. These two commands, `enrichment.abandonLookups` and `enrichment.sweep` are internal: the JSON API refuses them.
+- Start a lookup (`enrichment.lookupCompany`): managers and admins. The command checks the actor's role, that the provider is on, the rate-limit pause, that no lookup of the company at that provider is running, and the cap (checked and reserved with the provider's `unitsPerLookup`), and writes the pending log rows. The server then makes the network calls outside any transaction and writes each result with `enrichment.applyLookup`, run as `system:enrichment`. These two commands, `enrichment.abandonLookups`, `enrichment.sweep`, `enrichment.planPeople`, `enrichment.applyPeople` and `enrichment.finishRun` are internal: the JSON API refuses them. Starting a bulk run (`enrichment.startRun`, also internal) is for managers and admins; bankers get 403 on the bulk page, the run form and the People tick.
 - Accept a value (`company.acceptProfileFact`): anyone who may edit the company (admins, managers and bankers). It takes the company's version and the version of the provider value the page showed, copies the value into the company field and audits both: the company's before and after, and a second entry naming the provider, field and source record. A stale company or a suggestion that changed answers 409. It never overwrites silently: the panel shows the CRM value beside the suggestion and offers Accept only where they differ.
 - See the panel: everyone who can see the company. Provider facts are directory data (`docs/teams.md`). A banker sees what was looked up but no Look up form.
 
@@ -51,5 +70,5 @@ Accepting writes through the same field rules `company.update` uses, plus: a web
 
 ## Pages
 
-- The company page's "Business profile" panel groups facts by provider ("Apollo, Dec 11, 2026"), with the provider's value, the CRM's value and Accept side by side, and for managers and admins a Look up form: a checkbox per provider that is on with its units left this month, and the exact fields that will be sent. Its tables use the usual phone stacking.
-- Settings, Enrichment (admins): each provider's state, whether its key is set (never the key), the mapping status, this month's use against the cap, the retention period, and the last 50 lookups with who started them and the fields sent.
+- The company page's "Business profile" panel groups facts by provider ("Apollo, Dec 11, 2026"), with the provider's value, the CRM's value and Accept side by side, and for managers and admins a Look up form: a checkbox per provider that is on with its units left this month, and the exact fields that will be sent. The form also has the People (Apollo) tick and what it sends. Its tables use the usual phone stacking.
+- Settings, Enrichment (admins): each provider's state, whether its key is set (never the key), the mapping status, this month's use against the cap, the retention period, this month's Apollo people units, the last 5 bulk runs and the last 50 lookups with who started them and the fields sent (people lookups are marked).

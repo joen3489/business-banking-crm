@@ -13,8 +13,9 @@ Journeys:
 7. [Coach with activity reports](#7-coach-with-activity-reports)
 8. [Approve and review vendors](#8-approve-and-review-vendors)
 9. [See down your line](#9-see-down-your-line)
-8. [Approve and review vendors](#8-approve-and-review-vendors)
-9. [See down your line](#9-see-down-your-line)
+10. [Set goals and read the forecast](#10-set-goals-and-read-the-forecast)
+11. [Find who changed a deal](#11-find-who-changed-a-deal)
+12. [Look up companies and find their people](#12-look-up-companies-and-find-their-people)
 
 ## 1. See the team pipeline
 
@@ -211,6 +212,22 @@ Journeys:
 **Tips.**
 
 - If your CSV buttons are missing, an admin has turned CSV downloads off for your role.
+
+## 12. Look up companies and find their people
+
+**Goal.** See what Apollo says about a company, add the decision-makers there as contacts, or do this for many companies at once.
+
+**Steps.**
+
+1. Open a company and find **Business profile**. Tick the providers, and **People (Apollo)** to add its decision-makers as contacts, then press **Look up**. People cost up to 10 units of this month's Apollo allowance.
+2. The people appear on the company and in Contacts with the pill "Found by Apollo, not yet met". Open one to **Mark as met** after you have spoken, or **Record a business purpose** (10 to 500 characters) for contacting them.
+3. For many companies, press **Look up these companies** on the Companies list (it takes the first 50 of what is shown) and tick what to look up. The page shows the units it will use. Press Look up and watch the run page; it stops if a limit is reached.
+
+**Tips.**
+
+- A contact Apollo found cannot be put in a sequence until you mark them met or record a business purpose. The enrolment preview says so.
+- If Apollo finds someone already in the CRM with the same work email, that contact shows a Possible match note. Nothing is merged.
+- Only managers and admins see these forms.
 
 ## On your iPhone
 

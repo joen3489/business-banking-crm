@@ -155,6 +155,11 @@ export const directoryRoutes: Route[] = [
   post('/contacts/:id/owner', recordAction('contact.setOwner', OWNER, contactPath)),
   post('/contacts/:id/archive', recordAction('contact.archive', {}, contactPath)),
   post('/contacts/:id/restore', recordAction('contact.restore', {}, contactPath)),
+  post('/contacts/:id/met', recordAction('contact.markMet', {}, contactPath)),
+  post(
+    '/contacts/:id/purpose',
+    recordAction('contact.recordBusinessPurpose', { reason: 'text' }, contactPath),
+  ),
   post(
     '/contacts/:id/methods',
     addChild('contactMethod.add', METHOD_ADD, 'contactId', contactPath),

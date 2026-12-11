@@ -44,7 +44,32 @@ export type IndustryResult = {
   code: string | null;
 };
 
-/** A company lookup, and for Vertical IQ an industry lookup. People lookups are added by a later slice. */
+/** One person Apollo's free search found: no email or phone, and the last name is obfuscated. */
+export type PersonHit = { id: string; title: string; hasEmail: boolean };
+
+/** What a people match brings back, already cut to the fields the CRM keeps. */
+export type PersonFound = {
+  apolloId: string;
+  firstName: string;
+  lastName: string;
+  title: string;
+  /** The work email, only when Apollo verified it; otherwise null. */
+  email: string | null;
+  linkedinUrl: string;
+  city: string;
+  state: string;
+};
+
+/** Apollo people: a free search by organization id, then one match by person id for the work email. */
+export type PeopleLookup = {
+  /** What a search sends, for the log: the organization id only. */
+  searchSent: (organizationId: string) => Record<string, string>;
+  search: (organizationId: string) => Promise<PersonHit[]>;
+  /** One credit when Apollo has the person; `person` is null when it has not. */
+  match: (personId: string) => Promise<{ person: PersonFound | null; units: number }>;
+};
+
+/** A company lookup, and for Vertical IQ an industry lookup, for Apollo people. */
 export type EnrichmentProvider = {
   id: ProviderId;
   /** Units a lookup is reserved at before it is made; the monthly cap is checked with this amount. */
@@ -57,6 +82,8 @@ export type EnrichmentProvider = {
   /** Industry lookups (Vertical IQ only): exactly what leaves the credit union, which is the NAICS code. */
   industrySent?: (naics: string) => Record<string, string>;
   industry?: (naics: string) => Promise<IndustryResult>;
+  /** Apollo only. */
+  people?: PeopleLookup;
 };
 
 export type ErrorKind = 'failed' | 'rate_limited';

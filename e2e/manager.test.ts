@@ -69,5 +69,42 @@ journey('Manager (Marcus)', async (env) => {
   await expect(page.getByRole('heading', { name: 'Business profile' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Accept' })).toHaveCount(before - 1);
 
+  await page.getByLabel(/People \(Apollo/).check();
+  await page.getByRole('button', { name: 'Look up' }).click();
+  await expect(page.getByText('Found by Apollo, not yet met').first()).toBeVisible();
+  await page.getByRole('link', { name: 'Riley Testcase' }).click();
+  await expect(page.getByRole('heading', { name: 'Found by Apollo' })).toBeVisible();
+  const riley = page.url();
+
+  await page.goto(`${env.origin}/me/outlook`);
+  await page.getByRole('button', { name: 'Connect Outlook' }).click();
+  await expect(page.getByText('Left out in the last 14 days')).toBeVisible();
+
+  const enrollOn = async (url: string) => {
+    await page.goto(url);
+    const form = page.locator('form[action="/sequences/enroll/preview"]');
+    await form
+      .locator('select[name="sequenceId"]')
+      .selectOption({ label: 'Broker intro, 3 touches' });
+    await form.getByRole('button', { name: 'Preview enrollment' }).click();
+  };
+  await enrollOn(riley);
+  await expect(page.getByText(/found by Apollo and has not been met/).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Enroll \d/ })).toHaveCount(0);
+
+  await page.goto(riley);
+  await page.getByText('Record a business purpose', { exact: true }).click();
+  await page
+    .getByLabel(/Why we are contacting them/)
+    .fill('Referred by the owner to discuss a treasury management review');
+  await page.getByRole('button', { name: 'Save purpose' }).click();
+  await expect(page.getByText(/Business purpose recorded by Marcus Oyelaran/)).toBeVisible();
+  await enrollOn(riley);
+  await expect(page.getByText('Will be enrolled')).toBeVisible();
+  await page.getByRole('button', { name: 'Enroll 1 person' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Broker intro, 3 touches', level: 1 }),
+  ).toBeVisible();
+
   assertClean();
 });

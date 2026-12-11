@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
-import { notReadyReason, planEnrollment } from '../../sequences/plan.ts';
+import { apolloGuardSentence, notReadyReason, planEnrollment } from '../../sequences/plan.ts';
 import type { PlanEntry } from '../../sequences/plan.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
@@ -108,12 +108,20 @@ export type PreviewInput = {
 export function enrollPreviewPage(db: DatabaseSync, actor: Actor, input: PreviewInput): SafeHtml {
   const plan = planEnrollment(db, input.sequenceId, actor, input.contactIds);
   const going = plan.filter((entry) => entry.skip === null).length;
+  // Contacts Apollo found who have not been met are left out of the confirm form, which would refuse them.
+  const guardedIds = new Set(
+    plan
+      .filter((entry) => entry.skip === apolloGuardSentence(entry.name))
+      .map((entry) => entry.contactId),
+  );
   const problem = notReadyReason(db, input.sequenceId) ?? input.senderProblem;
   const hidden = [
     hiddenInput('sequenceId', input.sequenceId),
     hiddenInput('dealId', input.dealId),
     hiddenInput('companyId', input.companyId),
-    ...input.contactIds.map((id) => hiddenInput('contactId', id)),
+    ...input.contactIds
+      .filter((id) => !guardedIds.has(id))
+      .map((id) => hiddenInput('contactId', id)),
   ];
   const confirm =
     going > 0 && !problem

@@ -49,6 +49,8 @@ import type { Option } from './widgets.ts';
 import { pageOf, pager } from './paging.ts';
 import { listCompanies, peopleAtCompany, readFilters } from './directory-data.ts';
 import { emailLink, phoneLink } from './contact-links.ts';
+import { apolloMarker } from './contact-apollo.ts';
+import { bulkLookupLink } from './enrichment-bulk.ts';
 import type { CompanyListRow, PersonRow } from './directory-data.ts';
 import {
   archiveForm,
@@ -190,7 +192,7 @@ export function companiesPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtm
     : html``;
   return layout(
     'Companies',
-    html`${pageHeader('Companies', undefined, [csvButton(`/companies.csv?${filterQuery(filters)}${customQuery(url.searchParams)}`), add])}
+    html`${pageHeader('Companies', undefined, [csvButton(`/companies.csv?${filterQuery(filters)}${customQuery(url.searchParams)}`), bulkLookupLink(actor, `source=companies&${filterQuery(filters)}${customQuery(url.searchParams)}`), add])}
     ${listCard(
       html`${bulkAddForm(db, actor, table(pick ? ['', ...headers] : headers, rows, 'No companies match.'))}${pager(slice, url.searchParams)}`,
       filterForm(db, filters, [
@@ -261,7 +263,9 @@ function personRow(company: CompanyRow, person: PersonRow, writable: boolean): S
   const edit = writable ? roleEditForm(`${base}/update`, person) : '';
   const period = person.ended_on ? `Ended ${person.ended_on}` : (person.started_on ?? '');
   return html`<tr>
-    <td>${recordIdentity(contactPath(person.contact_id), person.display_name)}</td>
+    <td>
+      ${recordIdentity(contactPath(person.contact_id), person.display_name)}${apolloMarker(person)}
+    </td>
     <td>${labelOf(COMPANY_ROLES, person.role)}</td>
     <td>${person.ownership_bps === null ? '' : formatRate(person.ownership_bps)}</td>
     <td>${period}</td>

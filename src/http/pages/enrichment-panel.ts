@@ -5,6 +5,7 @@ import { DOES_NOT_FIT, wouldBeRefused } from '../../enrichment/accept.ts';
 import { currentEnrichment } from '../../enrichment/config.ts';
 import type { ProviderRuntime } from '../../enrichment/config.ts';
 import { FIELD_ORDER, PROFILE_FIELDS, domainOf, stateCode } from '../../enrichment/fields.ts';
+import { PEOPLE_MAX_UNITS } from '../../commands/enrichment-start.ts';
 import { companyQuery, monthOf, unitsUsed } from '../../enrichment/query.ts';
 import { outboundRefusal } from '../../enrichment/screen.ts';
 import { PROVIDER_IDS, PROVIDER_LABELS } from '../../enrichment/types.ts';
@@ -29,7 +30,13 @@ type Fact = {
   version: number;
 };
 type Company = Record<string, string | number | null> & { id: string; version: number };
-type LastLookup = { provider: ProviderId; outcome: string; message: string; started_at: string };
+type LastLookup = {
+  provider: ProviderId;
+  people: number;
+  outcome: string;
+  message: string;
+  started_at: string;
+};
 
 function rawValue(fact: Fact): string | number {
   return fact.value_text ?? fact.value_cents ?? fact.value_int ?? '';
@@ -173,6 +180,21 @@ function industryForm(slots: ProviderRuntime[], company: Company): SafeHtml | ''
     )}`;
 }
 
+/** The Apollo people checkbox: contacts are created, so it says so and what is sent. */
+function peopleBox(slots: ProviderRuntime[]): SafeHtml {
+  if (!slots.some((slot) => slot.client?.people)) {
+    return html``;
+  }
+  return html`<label
+      ><input type="checkbox" name="people" value="1" /> People (Apollo, up to ${PEOPLE_MAX_UNITS}
+      units)</label
+    >
+    <p class="muted">
+      People sends only Apollo's organization id and the ids of the people it found. The
+      decision-makers it matches become contacts here, marked "Found by Apollo, not yet met".
+    </p>`;
+}
+
 function lookupForm(db: DatabaseSync, company: Company): SafeHtml {
   const runtime = currentEnrichment();
   const slots = PROVIDER_IDS.map((id) => runtime?.providers[id]).filter(
@@ -190,7 +212,7 @@ function lookupForm(db: DatabaseSync, company: Company): SafeHtml {
   );
   const sent = slots.map((slot) => html`<li>${sentLine(slot, db, company.id)}</li>`);
   return html`<h3>Look up</h3>
-    ${postForm(`${companyPath(company.id)}/enrich`, 'Look up', boxes)}
+    ${postForm(`${companyPath(company.id)}/enrich`, 'Look up', [...boxes, peopleBox(slots)])}
     <ul class="muted">
       ${sent}
     </ul>
@@ -204,12 +226,12 @@ function lookupForm(db: DatabaseSync, company: Company): SafeHtml {
 function lastLookups(db: DatabaseSync, companyId: string): LastLookup[] {
   return db
     .prepare(
-      `SELECT provider, outcome, message, started_at FROM enrichment_lookups
+      `SELECT provider, people, outcome, message, started_at FROM enrichment_lookups
        WHERE company_id = ? AND outcome <> 'pending' AND started_at = (
          SELECT MAX(started_at) FROM enrichment_lookups l
          WHERE l.company_id = enrichment_lookups.company_id AND l.provider = enrichment_lookups.provider
-           AND l.outcome <> 'pending')
-       ORDER BY provider`,
+           AND l.people = enrichment_lookups.people AND l.outcome <> 'pending')
+       ORDER BY provider, people`,
     )
     .all(companyId) as LastLookup[];
 }
@@ -240,8 +262,8 @@ export function companyEnrichmentPanel(
   const history = last.map(
     (item) =>
       html`<li>
-        ${PROVIDER_LABELS[item.provider]}, ${longDate(configuredDateOf(item.started_at))}:
-        ${item.message || item.outcome}
+        ${PROVIDER_LABELS[item.provider]}${item.people ? ' people' : ''},
+        ${longDate(configuredDateOf(item.started_at))}: ${item.message || item.outcome}
       </li>`,
   );
   const form = mayLookUp ? lookupForm(db, company) : '';

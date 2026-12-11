@@ -3,18 +3,25 @@ import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import type { Actor } from '../auth/actor.ts';
 import { configuredDateOf } from '../dates.ts';
-import { currentEnrichment } from '../enrichment/config.ts';
 import { PROFILE_FIELDS } from '../enrichment/fields.ts';
-import { companyQuery, monthOf, unitsUsed } from '../enrichment/query.ts';
-import { deleteExpired } from '../enrichment/retention.ts';
-import { outboundRefusal } from '../enrichment/screen.ts';
+import { currentEnrichment } from '../enrichment/config.ts';
+import { apolloOrganizationId, companyQuery, monthOf } from '../enrichment/query.ts';
 import { PROVIDER_IDS, PROVIDER_LABELS } from '../enrichment/types.ts';
-import type { CompanyQuery, ProviderId } from '../enrichment/types.ts';
+import type { ProviderId } from '../enrichment/types.ts';
 import { AppError } from '../errors.ts';
 import { enrichmentAcceptCommands } from './enrichment-accept.ts';
+import {
+  PEOPLE_MAX_UNITS,
+  assertMayLookUp,
+  assertNotRunning,
+  logLookup,
+  logPeople,
+} from './enrichment-start.ts';
+import type { Started } from './enrichment-start.ts';
+import { enrichmentUpkeepCommands } from './enrichment-upkeep.ts';
 import { defineCommand } from './gateway.ts';
 import type { CommandRegistry } from './gateway.ts';
-import { ADMIN_ONLY, MANAGERS, idField, requireRow } from './shared.ts';
+import { ADMIN_ONLY, MANAGERS, idField, optionalId, requireRow } from './shared.ts';
 import type { Row } from './shared.ts';
 
 /** The actor that writes a lookup's result; the commands it runs are refused over HTTP. */
@@ -33,134 +40,81 @@ export type LookupRow = Row & {
   company_id: string | null;
   outcome: string;
   started_by: string;
+  people: number;
 };
 
-function usedUnits(db: DatabaseSync, provider: ProviderId, month: string): number {
-  const held = db
-    .prepare(
-      `SELECT COALESCE(SUM(units_reserved), 0) AS held FROM enrichment_lookups
-       WHERE provider = ? AND outcome = 'pending'`,
-    )
-    .get(provider) as { held: number };
-  return unitsUsed(db, provider, month) + held.held;
+type LookupInput = { companyId: string; providers: ProviderId[]; people: boolean };
+
+/** The providers to look the company up at: those asked for, and Apollo's company lookup when people need an organization id. */
+function providersFor(db: DatabaseSync, input: LookupInput): ProviderId[] {
+  const providers = new Set(input.providers);
+  if (input.people && !apolloOrganizationId(db, input.companyId)) {
+    providers.add('apollo');
+  }
+  return [...providers];
 }
 
-/** Refuses a lookup that is not switched on, is paused by a rate limit, or would pass the monthly cap. */
-export function assertMayLookUp(
-  db: DatabaseSync,
-  provider: ProviderId,
-  month: string,
-  now: string,
-): void {
-  const label = PROVIDER_LABELS[provider];
-  const slot = currentEnrichment()?.providers[provider];
-  if (!slot?.info.enabled || !slot.client) {
-    throw new AppError(409, `${label} is not turned on.`);
+/** What a provider may use for this lookup: Apollo's company lookup and its people reserve; the others one lookup. */
+function unitsAt(input: LookupInput, providers: ProviderId[], provider: ProviderId) {
+  if (provider !== 'apollo') {
+    return undefined;
   }
-  const paused = db
-    .prepare(
-      `SELECT retry_after_at FROM enrichment_lookups
-       WHERE provider = ? AND outcome = 'rate_limited' AND retry_after_at > ?
-       ORDER BY retry_after_at DESC LIMIT 1`,
-    )
-    .get(provider, now) as { retry_after_at: string } | undefined;
-  if (paused) {
-    throw new AppError(409, `${label}'s rate limit was reached; try again later.`);
-  }
-  const cap = slot.info.monthlyCap;
-  if (cap > 0 && usedUnits(db, provider, month) + slot.client.unitsPerLookup > cap) {
-    throw new AppError(409, `${label}'s monthly limit of ${cap} would be passed. Try next month.`);
-  }
+  const each = currentEnrichment()?.providers.apollo.client?.unitsPerLookup ?? 1;
+  return (providers.includes('apollo') ? each : 0) + (input.people ? PEOPLE_MAX_UNITS : 0);
 }
 
-type Started = { id: string; provider: ProviderId; pending: boolean };
-
-const STALE_MINUTES = 10;
-
-/** Refuses a second lookup of a company at a provider while one started in the last minutes still runs. */
-function assertNotRunning(db: DatabaseSync, companyId: string, provider: ProviderId, now: string) {
-  const since = new Date(Date.parse(now) - STALE_MINUTES * 60_000).toISOString();
-  const running = db
-    .prepare(
-      `SELECT 1 FROM enrichment_lookups
-       WHERE company_id = ? AND provider = ? AND outcome = 'pending' AND started_at > ?`,
-    )
-    .get(companyId, provider, since);
-  if (running) {
-    throw new AppError(409, 'A lookup for this company is already running');
+/** Checks every provider the lookup reaches, and Apollo for the units its people lookup reserves. */
+function assertAllowed(db: DatabaseSync, input: LookupInput, providers: ProviderId[], now: string) {
+  const month = monthOf(configuredDateOf(now));
+  if (input.people && !currentEnrichment()?.providers.apollo.client?.people) {
+    throw new AppError(409, 'Apollo is not turned on.');
   }
-}
-
-/** What a lookup would send, or why it sends nothing: the outbound screen first, then what the provider needs. */
-function planOf(db: DatabaseSync, companyId: string, provider: ProviderId, query: CompanyQuery) {
-  const client = currentEnrichment()?.providers[provider].client;
-  const refusal = outboundRefusal(db, companyId, query);
-  const sent = refusal ? {} : (client?.sent(query) ?? {});
-  const needs = client?.requires ?? 'more detail';
-  const lacking = `Not looked up: ${PROVIDER_LABELS[provider]} needs ${needs} on the company.`;
-  const message = refusal ?? (Object.keys(sent).length > 0 ? '' : lacking);
-  return { sent: sent as Record<string, string>, message };
-}
-
-/** Writes the log row of one provider's lookup: pending with its sent fields, or skipped with the reason. */
-function logLookup(
-  db: DatabaseSync,
-  start: { companyId: string; actorId: string; now: string },
-  provider: ProviderId,
-  query: CompanyQuery,
-): Started {
-  const client = currentEnrichment()?.providers[provider].client;
-  const { sent, message } = planOf(db, start.companyId, provider, query);
-  const pending = Object.keys(sent).length > 0;
-  const id = randomUUID();
-  db.prepare(
-    `INSERT INTO enrichment_lookups
-       (id, provider, company_id, started_by, started_at, finished_at, sent_json, outcome, message, units_reserved)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(
-    id,
-    provider,
-    start.companyId,
-    start.actorId,
-    start.now,
-    pending ? null : start.now,
-    JSON.stringify(sent),
-    pending ? 'pending' : 'skipped',
-    message,
-    pending ? (client?.unitsPerLookup ?? 1) : 0,
-  );
-  return { id, provider, pending };
+  providers.forEach((provider) => assertNotRunning(db, input.companyId, provider, now));
+  if (input.people) {
+    assertNotRunning(db, input.companyId, 'apollo', now, true);
+  }
+  const reached = input.people ? [...new Set([...providers, 'apollo' as const])] : providers;
+  for (const provider of reached) {
+    assertMayLookUp(db, provider, month, now, unitsAt(input, providers, provider));
+  }
 }
 
 /**
  * Starts a lookup of one company at chosen providers: checks the caps, and writes a pending log row
- * for each with exactly the fields that will be sent. The call itself is made by the server outside
- * this transaction, and its result is written by `enrichment.applyLookup`.
+ * for each with exactly the fields that will be sent. With `people` it also writes the Apollo
+ * people row, reserving up to 10 units. The calls themselves are made by the server outside this
+ * transaction, and each result is written by an internal command.
  */
 export const enrichmentLookupCompany = defineCommand({
-  schema: z.strictObject({
-    companyId: idField,
-    providers: z.array(providerSchema).min(1).max(3),
-  }),
+  schema: z
+    .strictObject({
+      companyId: idField,
+      providers: z.array(providerSchema).max(3),
+      people: z.boolean().default(false),
+      runId: optionalId,
+    })
+    .refine((input) => input.providers.length > 0 || input.people, {
+      message: 'Choose at least one provider',
+      path: ['providers'],
+    }),
   roles: MANAGERS,
   internal: true,
   handler: ({ db, actor, input, now }) => {
     requireRow<Row>(db, 'companies', input.companyId, 'Company');
     const query = companyQuery(db, input.companyId);
-    const month = monthOf(configuredDateOf(now));
-    const providers = [...new Set(input.providers)];
-    providers.forEach((provider) => {
-      assertNotRunning(db, input.companyId, provider, now);
-      assertMayLookUp(db, provider, month, now);
-    });
-    const start = { companyId: input.companyId, actorId: actor.id, now };
-    const lookups = providers.map((provider) => logLookup(db, start, provider, query));
+    const providers = providersFor(db, input);
+    assertAllowed(db, input, providers, now);
+    const start = { companyId: input.companyId, actorId: actor.id, now, runId: input.runId };
+    const lookups: Started[] = providers.map((provider) => logLookup(db, start, provider, query));
+    if (input.people) {
+      lookups.push(logPeople(db, start, query));
+    }
     const first = lookups[0]?.id ?? '';
     return {
       recordType: 'enrichment_lookup',
       recordId: first,
       before: null,
-      after: { companyId: input.companyId, providers, by: actor.id },
+      after: { companyId: input.companyId, providers, people: input.people, by: actor.id },
       result: { id: first, version: 1, query, lookups },
     };
   },
@@ -256,7 +210,7 @@ function writeFacts(
 
 export function startBatch(db: DatabaseSync, lookup: LookupRow, now: string): string {
   const id = randomUUID();
-  const kind = lookup.company_id ? 'company' : 'industry';
+  const kind = lookup.people ? 'people' : lookup.company_id ? 'company' : 'industry';
   const label = `${PROVIDER_LABELS[lookup.provider]} ${kind} lookup`;
   db.prepare(
     `INSERT INTO import_batches (id, label, source_dir_name, started_at, finished_at, status, actor_id)
@@ -318,7 +272,7 @@ export const enrichmentApplyLookup = defineCommand({
   internal: true,
   handler: ({ db, input, now }) => {
     const lookup = requireRow<LookupRow>(db, 'enrichment_lookups', input.lookupId, 'Lookup');
-    if (lookup.outcome !== 'pending' || lookup.company_id === null) {
+    if (lookup.outcome !== 'pending' || lookup.company_id === null || lookup.people === 1) {
       throw new AppError(409, 'That lookup has finished');
     }
     input.facts.forEach(assertKnownFact);
@@ -339,57 +293,11 @@ export const enrichmentApplyLookup = defineCommand({
   },
 });
 
-/** Ends lookups left pending by a restart or for longer than the given minutes, so their reserved units are freed. */
-export const enrichmentAbandonLookups = defineCommand({
-  schema: z.strictObject({ olderThanMinutes: z.number().int().min(0).max(1440).default(0) }),
-  roles: ADMIN_ONLY,
-  internal: true,
-  handler: ({ db, input, now }) => {
-    const before = new Date(Date.parse(now) - input.olderThanMinutes * 60_000).toISOString();
-    const done = db
-      .prepare(
-        `UPDATE enrichment_lookups SET outcome = 'error', finished_at = ?, units_reserved = 0,
-           message = 'Stopped when the CRM restarted' WHERE outcome = 'pending' AND started_at <= ?`,
-      )
-      .run(now, before);
-    return {
-      recordType: 'enrichment_lookup',
-      recordId: 'restart',
-      before: null,
-      after: { abandoned: Number(done.changes) },
-      result: { id: 'restart', version: 1 },
-    };
-  },
-});
-
-/** The retention sweep: deletes expired provider data and records the counts in the audit entry. */
-export const enrichmentSweep = defineCommand({
-  schema: z.strictObject({
-    retainDays: z.strictObject({
-      apollo: z.number().int().min(1).max(36_500),
-      relpro: z.number().int().min(1).max(36_500),
-      viq: z.number().int().min(1).max(36_500),
-    }),
-    asOf: z.iso.datetime().optional(),
-  }),
-  roles: ADMIN_ONLY,
-  internal: true,
-  handler: ({ db, input, now }) => {
-    const removed = deleteExpired(db, input.retainDays, new Date(input.asOf ?? now));
-    return {
-      recordType: 'enrichment_lookup',
-      recordId: 'sweep',
-      before: null,
-      after: removed,
-      result: { id: 'sweep', version: 1, ...removed },
-    };
-  },
-});
+export { assertMayLookUp } from './enrichment-start.ts';
 
 export const enrichmentCommands: CommandRegistry = {
-  'enrichment.sweep': enrichmentSweep,
+  ...enrichmentUpkeepCommands,
   ...enrichmentAcceptCommands,
   'enrichment.lookupCompany': enrichmentLookupCompany,
   'enrichment.applyLookup': enrichmentApplyLookup,
-  'enrichment.abandonLookups': enrichmentAbandonLookups,
 };

@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { configuredToday } from '../../dates.ts';
+import { configuredDateOf, configuredToday } from '../../dates.ts';
 import { currentEnrichment } from '../../enrichment/config.ts';
 import type { ProviderInfo } from '../../enrichment/config.ts';
 import { monthOf, unitsUsed } from '../../enrichment/query.ts';
@@ -9,6 +9,7 @@ import { localTimeText } from '../../domain/time-zone.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath } from '../paths.ts';
+import { runPath } from './enrichment-bulk.ts';
 import { card, pageHeader, pill } from './layout-widgets.ts';
 import { table } from './widgets.ts';
 
@@ -47,6 +48,7 @@ type LookupLine = {
   started_by: string;
   display_name: string | null;
   sent_json: string;
+  people: number;
   outcome: string;
   message: string;
   units: number;
@@ -69,12 +71,52 @@ function lookupRow(line: LookupLine): SafeHtml {
   return html`<tr>
     <td>${localTimeText(line.started_at)}</td>
     <td>${companyCell(line)}</td>
-    <td>${PROVIDER_LABELS[line.provider]}</td>
+    <td>${PROVIDER_LABELS[line.provider]}${line.people ? ' (people)' : ''}</td>
     <td>${line.display_name ?? line.started_by}</td>
     <td>${sentText(line.sent_json)}</td>
     <td>${line.message ? `${line.outcome}: ${line.message}` : line.outcome}</td>
     <td>${line.units}</td>
   </tr>`;
+}
+
+/** Apollo's units this month that went to people lookups, counted from the log. */
+function peopleUsage(db: DatabaseSync, month: string): SafeHtml {
+  const rows = db
+    .prepare('SELECT finished_at, units FROM enrichment_lookups WHERE people = 1 AND units > 0')
+    .all() as { finished_at: string; units: number }[];
+  const units = rows
+    .filter((row) => monthOf(configuredDateOf(row.finished_at)) === month)
+    .reduce((sum, row) => sum + row.units, 0);
+  return html`<p class="muted">Apollo people lookups used ${units} of this month's units.</p>`;
+}
+
+type RunLine = {
+  id: string;
+  started_at: string;
+  status: string;
+  message: string;
+  starter: string | null;
+};
+
+/** The ten latest bulk runs, each linking to its status page. */
+function recentRuns(db: DatabaseSync): SafeHtml {
+  const runs = db
+    .prepare(
+      `SELECT r.id, r.started_at, r.status, r.message, u.display_name AS starter
+       FROM enrichment_runs r LEFT JOIN users u ON u.id = r.started_by
+       ORDER BY r.started_at DESC, r.rowid DESC LIMIT 10`,
+    )
+    .all() as RunLine[];
+  const rows = runs.map(
+    (run) =>
+      html`<tr>
+        <td><a href="${runPath(run.id)}">${localTimeText(run.started_at)}</a></td>
+        <td>${run.starter ?? ''}</td>
+        <td>${run.status}</td>
+        <td>${run.message}</td>
+      </tr>`,
+  );
+  return card('Bulk runs', table(['Started', 'By', 'Status', 'Note'], rows, 'No bulk run yet.'));
 }
 
 /** Settings, Enrichment: each provider's state (never its key), this month's use, and the last 50 lookups. */
@@ -83,7 +125,7 @@ export function enrichmentSettingsPage(db: DatabaseSync): SafeHtml {
   const lines = db
     .prepare(
       `SELECT l.started_at, l.provider, l.company_id, c.legal_name, l.started_by, u.display_name,
-              l.sent_json, l.outcome, l.message, l.units
+              l.sent_json, l.people, l.outcome, l.message, l.units
        FROM enrichment_lookups l LEFT JOIN companies c ON c.id = l.company_id
        LEFT JOIN users u ON u.id = l.started_by
        ORDER BY l.started_at DESC, l.rowid DESC LIMIT 50`,
@@ -97,7 +139,7 @@ export function enrichmentSettingsPage(db: DatabaseSync): SafeHtml {
   return layout(
     'Enrichment',
     html`${pageHeader('Enrichment', 'Company facts from Apollo, RelPro and Vertical IQ. Only managers and admins start a lookup.')}
-    ${card('Providers', providers)}
+    ${card('Providers', html`${providers}${peopleUsage(db, month)}`)} ${recentRuns(db)}
     ${card(
       'Last 50 lookups',
       table(

@@ -49,6 +49,7 @@ import {
   readFilters,
 } from './directory-data.ts';
 import { emailLink, methodLink, phoneLink } from './contact-links.ts';
+import { apolloContactCard, apolloMarker } from './contact-apollo.ts';
 import type { ContactListRow, MethodRow } from './directory-data.ts';
 import {
   archiveForm,
@@ -56,6 +57,7 @@ import {
   createAnywayField,
   filterForm,
   filterQuery,
+  foundFilter,
   lifecyclePill,
   notContactedFilter,
   ownerForm,
@@ -73,6 +75,8 @@ type ContactRow = {
   owner_id: string | null;
   owner_name: string | null;
   archived_at: string | null;
+  found_by: string | null;
+  met_at: string | null;
   version: number;
 };
 
@@ -105,11 +109,12 @@ function contactFields(contact?: ContactRow): SafeHtml[] {
 
 function contactRow(contact: ContactListRow, pick: boolean, extra: string[]): SafeHtml {
   const archived = contact.archived_at ? pill('Archived', 'warn') : '';
+  const found = apolloMarker(contact);
   return html`<tr>
     ${pick ? pickBox('contactId', contact.id, contact.display_name) : ''}
     <td>
       ${recordIdentity(contactPath(contact.id), contact.display_name, contact.title ?? '')}
-      ${archived}
+      ${archived}${found}
     </td>
     <td>${contact.companies ?? ''}</td>
     <td>${emailLink(contact.email)}</td>
@@ -149,6 +154,7 @@ export function contactsPage(
       html`${bulkAddForm(db, actor, table(pick ? ['', ...headers] : headers, rows, 'No contacts match.'), enroll)}${pager(slice, url.searchParams)}`,
       filterForm(db, filters, [
         notContactedFilter(filters),
+        foundFilter(filters),
         ...customFilterInputs(db, 'contact', url.searchParams),
       ]),
     )}`,
@@ -353,7 +359,7 @@ export function contactPage(
   extras: PanelExtras = {},
 ): SafeHtml {
   const contact = loadContact(db, id);
-  const badges = html`${lifecyclePill(contact.lifecycle)}${contact.archived_at ? pill('Archived', 'warn') : ''}`;
+  const badges = html`${lifecyclePill(contact.lifecycle)}${contact.archived_at ? pill('Archived', 'warn') : ''}${apolloMarker(contact)}`;
   const panels = contactPanels.map((draw) => html`${draw(db, actor, id, extras)}`);
   return layout(
     contact.display_name,
@@ -368,6 +374,7 @@ export function contactPage(
     ${recordColumns(
       [
         contactMethodsCard(db, actor, contact),
+        apolloContactCard(db, actor, id),
         ...panels.slice(0, 1),
         companiesCard(db, actor, contact),
         ...panels.slice(1),

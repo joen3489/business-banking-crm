@@ -1,4 +1,5 @@
 import type { AddressInfo } from 'node:net';
+import type { EnrichmentRuntime } from '../src/enrichment/config.ts';
 import { createApp } from '../src/http/app.ts';
 import { DEMO_USERS } from '../src/demo/seed-data.ts';
 import { DEMO_TABLEAU_CONFIG } from '../src/demo/tableau.ts';
@@ -16,8 +17,9 @@ export async function startApp(
     config: DEMO_TABLEAU_CONFIG,
     fetch: fetchWith(override),
   },
+  enrichment?: EnrichmentRuntime,
 ) {
-  const server = createApp(demo.db, 'demo', { tableau });
+  const server = createApp(demo.db, 'demo', { tableau, enrichment });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
@@ -45,8 +47,13 @@ export async function startApp(
   const get = (browser: Browser, path: string) =>
     fetch(`${base}${path}`, { redirect: 'manual', headers: { cookie: browser.cookie } });
 
-  const post = (browser: Browser, path: string, fields: Record<string, string> = {}) =>
-    fetch(`${base}${path}`, {
+  /** A field given as a list is sent once for each value, like a group of checkboxes. */
+  const post = (browser: Browser, path: string, fields: Record<string, string | string[]> = {}) => {
+    const body = new URLSearchParams({ _csrf: browser.csrf });
+    for (const [name, value] of Object.entries(fields)) {
+      [value].flat().forEach((item) => body.append(name, item));
+    }
+    return fetch(`${base}${path}`, {
       method: 'POST',
       redirect: 'manual',
       headers: {
@@ -54,8 +61,9 @@ export async function startApp(
         'sec-fetch-site': 'same-origin',
         'content-type': 'application/x-www-form-urlencoded',
       },
-      body: new URLSearchParams({ _csrf: browser.csrf, ...fields }).toString(),
+      body: body.toString(),
     });
+  };
 
   return { signIn, get, post, close: () => server.close() };
 }
