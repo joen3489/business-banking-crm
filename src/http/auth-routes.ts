@@ -1,3 +1,4 @@
+import { demoAccessCodeMatches, demoAccessCodeRequired } from '../demo/hosted.ts';
 import {
   beginLogin,
   completeLogin,
@@ -49,7 +50,8 @@ function requireEntra(context: RouteContext) {
 
 function signInRoute(context: RouteContext): RouteResult {
   if (context.auth.mode === 'demo') {
-    return page(demoSignInPage(demoPeople(context.db)));
+    const wrongCode = context.url.searchParams.get('code') === 'wrong';
+    return page(demoSignInPage(demoPeople(context.db), demoAccessCodeRequired(), wrongCode));
   }
   if (context.auth.mode === 'local' || !context.auth.entra) {
     return redirect('/');
@@ -143,7 +145,11 @@ async function demoSignInRoute(context: RouteContext): Promise<RouteResult> {
   if (context.auth.mode !== 'demo') {
     throw new AppError(404, 'Not found');
   }
-  const chosen = new URLSearchParams(await context.readBody()).get('user');
+  const form = new URLSearchParams(await context.readBody());
+  if (!demoAccessCodeMatches(form.get('code'))) {
+    return redirect('/sign-in?code=wrong');
+  }
+  const chosen = form.get('user');
   const person = demoPeople(context.db).find((candidate) => candidate.id === chosen);
   if (!person) {
     throw new AppError(400, 'Choose one of the demo users');

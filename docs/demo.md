@@ -57,6 +57,10 @@ Try it in three steps:
 
 `src/demo/microsoft.ts` exports a provider whose `fetch` answers the token endpoint and the Graph `/me` and mail delta endpoints from the built-in mailboxes in `src/demo/mailboxes.ts`. Nothing leaves the process. "Connect Outlook" connects at once, without leaving the CRM, for the signed-in user's own mailbox, and runs one sync so mail appears on timelines immediately; the normal five-minute sync runs afterwards. Each demo banker's mailbox holds a message with a routing and account number, and one from a sender who is no contact; the sensitive-number filter and matching rules skip them, as in production. A banker sees only their own connection.
 
+## Hosted demo
+
+A demo can run on a server for people to try, for example on Railway with the same image (`deploy/Dockerfile`): set `CRM_AUTH_MODE=demo`, `CRM_ALLOW_DEMO=1`, `CRM_DEMO_REBUILD=1`, `LITESTREAM_DISABLED=1` and `CRM_DEMO_ACCESS_CODE`. Each start (each deploy or restart) rebuilds the fictional data, so changes visitors make last until then. The sign-in page then asks for the access code beside the sample user. Nothing connects to Microsoft, Tableau or the enrichment services: the built-in fakes answer.
+
 ## Refused in production
 
 The server refuses `CRM_AUTH_MODE=demo` when `NODE_ENV=production`, unless `CRM_ALLOW_DEMO=1` is set for a deliberate demo VM. It always refuses to start when `ENTRA_CLIENT_SECRET` is set, so demo mode never runs beside a real tenant.

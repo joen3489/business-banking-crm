@@ -32,12 +32,22 @@ export function refusalPage(message: string): SafeHtml {
 type DemoPerson = { id: string; name: string; role: string };
 
 /** Demo mode's sign-in: pick a sample user. Nothing here is a real account. */
-export function demoSignInPage(people: DemoPerson[]): SafeHtml {
+export function demoSignInPage(
+  people: DemoPerson[],
+  needsCode = false,
+  wrongCode = false,
+): SafeHtml {
+  const codeField = needsCode
+    ? html`<label class="field"
+        >Access code
+        <input type="password" name="code" required autocomplete="off" />
+      </label>`
+    : '';
   const choices = people.map(
     (person) =>
       html`<li>
         <form method="post" action="/sign-in/demo">
-          ${csrfField()}
+          ${csrfField()} ${codeField}
           <input type="hidden" name="user" value="${person.id}" />
           <button class="button" type="submit">${person.name}</button>
           <span class="muted">${person.role}</span>
@@ -49,6 +59,14 @@ export function demoSignInPage(people: DemoPerson[]): SafeHtml {
     panel(
       html`<h1>Business CRM demo</h1>
         <p>Pick a sample user. Everything here is fictional test data.</p>
+        ${
+          needsCode
+            ? html`<p class="muted">
+                Enter the access code you were given beside the user you pick.
+              </p>`
+            : ''
+        }
+        ${wrongCode ? html`<p class="error" role="alert">That access code is not right.</p>` : ''}
         <ul class="demo-users">
           ${choices}
         </ul>`,

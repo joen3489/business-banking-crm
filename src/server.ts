@@ -1,3 +1,5 @@
+import { buildDemoDatabase } from './demo/build.ts';
+import { demoRebuildOn, useDemoAccessCode } from './demo/hosted.ts';
 import { isLocalOrigin, loadEntraConfig, resolveAuthMode } from './auth/actor.ts';
 import { demoRuntime, demoSyncDeps } from './demo/runtime.ts';
 import { openDatabase, scheduleOptimize } from './db/connection.ts';
@@ -33,7 +35,13 @@ if (mode === 'local') {
     'WARNING: local auth mode is ON. Every request is a signed-in admin. Never expose this server.',
   );
 }
-const db = openDatabase(process.env.CRM_DB_PATH ?? 'data/crm.db');
+const databasePath = process.env.CRM_DB_PATH ?? 'data/crm.db';
+if (mode === 'demo' && demoRebuildOn(process.env)) {
+  const built = buildDemoDatabase(databasePath);
+  console.log(`Demo data rebuilt: ${built.companies} companies, ${built.deals} deals.`);
+}
+useDemoAccessCode(mode === 'demo' ? process.env.CRM_DEMO_ACCESS_CODE : undefined);
+const db = openDatabase(databasePath);
 migrate(db);
 abandonStaleRuns(db);
 abandonStaleLookups(db);

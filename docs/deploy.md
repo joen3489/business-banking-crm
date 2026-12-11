@@ -21,6 +21,8 @@ The pilot runs as its own Railway service (root directory `crm`, separate from t
 | `CRM_STAFF_EMAIL_DOMAINS` | yes | Comma-separated credit union email domains; mail only among these is internal and never logged. The service refuses to start in Entra mode without it. |
 | `CRM_TIME_ZONE` | no | IANA time zone for form times, timelines and "today"; default `America/New_York`. An unknown name stops the service at startup. |
 | `CRM_ALLOW_DEMO` | no | `1` lets `CRM_AUTH_MODE=demo` run when `NODE_ENV=production`, for a demo VM only; refused whenever `ENTRA_CLIENT_SECRET` is set (see `docs/demo.md`). |
+| `CRM_DEMO_REBUILD` | no | `1` (demo mode only) rebuilds the fictional demo database at `CRM_DB_PATH` from the seed at every start, so a hosted demo always starts clean and current. |
+| `CRM_DEMO_ACCESS_CODE` | no | Demo mode only: the code visitors type beside the sample user they pick (at least 8 characters; shorter stops the service). Only its hash is kept in memory. |
 | `CRM_MAIL_SYNC` | no | `1` starts the five-minute Outlook sync. Also runs the sequence runner (`docs/sequences.md`). |
 | `CRM_MS_FILES` | no | `1` turns on OneDrive files: consent also asks for `Files.ReadWrite` (see `docs/files.md`). |
 | `CRM_MS_LIBRARY` | no | `1` turns on the team library: consent also asks for `Sites.Selected`, or for `Files.ReadWrite.All` when `CRM_MS_LIBRARY_SCOPE=Files.ReadWrite.All`. No other scope value is accepted and the service refuses to start with one (see `docs/files.md`). |
