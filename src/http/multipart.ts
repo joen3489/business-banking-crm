@@ -150,12 +150,12 @@ export class MultipartReader {
   }
 
   /** A small text field's value. */
-  async text(part: Part): Promise<string> {
+  async text(part: Part, limit: number = MAX_TEXT_BYTES): Promise<string> {
     const chunks: Uint8Array[] = [];
     let total = 0;
     for await (const chunk of part.body) {
       total += chunk.length;
-      if (total > MAX_TEXT_BYTES) {
+      if (total > limit) {
         throw badUpload();
       }
       chunks.push(chunk);

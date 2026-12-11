@@ -155,6 +155,8 @@ export type FormOptions = {
   small?: boolean;
   /** Ask "Are you sure?" first. Default for Archive, Remove, End role and Disconnect. */
   confirm?: boolean;
+  /** Post as `multipart/form-data`, for a form with a file field. */
+  multipart?: boolean;
 };
 
 const PRIMARY_LABEL = /^(New|Save|Create|Log|Add|Open)\b/;
@@ -209,7 +211,13 @@ export function postForm(
   const grid = fields.length >= 4 && fields.every((field) => field instanceof FieldHtml);
   const { classes, confirm } = resolveButton(button, options);
   const label = confirm ? `Yes, ${button.charAt(0).toLowerCase()}${button.slice(1)}` : button;
-  const form = html`<form method="post" action="${action}" ${grid ? html`class="field-grid"` : ''}>
+  const encoding = options.multipart ? html`enctype="multipart/form-data"` : '';
+  const form = html`<form
+    method="post"
+    action="${action}"
+    ${encoding}
+    ${grid ? html`class="field-grid"` : ''}
+  >
     ${parts.hidden} ${parts.fields}
     <div class="actions">
       <button type="submit" ${classes ? html`class="${classes}"` : ''}>${label}</button>

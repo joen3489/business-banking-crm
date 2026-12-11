@@ -38,7 +38,14 @@ test('the card form works for writers only, and the sample card appears in demo 
   assert.equal((await get(harness, lena, '/cards/new')).status, 403);
   assert.equal((await readCard(harness, lena, SAMPLE)).status, 403);
   const db = freshDatabase();
-  const plain = newCardPage(db, { today: '2026-12-11', companyId: '', sample: false, demo: false });
+  const plain = newCardPage(db, {
+    today: '2026-12-11',
+    companyId: '',
+    sample: false,
+    demo: false,
+    filesOn: false,
+    ocrOn: false,
+  });
   assert.doesNotMatch(plain.toString(), /sample card/);
   await close(harness);
 });

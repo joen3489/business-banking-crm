@@ -2,6 +2,8 @@ import { isLocalOrigin, loadEntraConfig, resolveAuthMode } from './auth/actor.ts
 import { demoRuntime, demoSyncDeps } from './demo/runtime.ts';
 import { openDatabase, scheduleOptimize } from './db/connection.ts';
 import { migrate } from './db/migrate.ts';
+import { ocrStartupLine } from './cards/ocr.ts';
+import { sweepPhotos } from './cards/photo-store.ts';
 import { assertTimeZone, configuredTimeZone } from './domain/time-zone.ts';
 import { createApp } from './http/app.ts';
 import { loadConceptConfig } from './intake/concept-signature.ts';
@@ -36,6 +38,10 @@ const log = (line: string) => console.log(line);
 const server = createApp(db, mode, { entra, mailKey, staffDomains, concept, log });
 const stopOptimize = scheduleOptimize(db);
 const stopPrune = startDailyPrune(db);
+sweepPhotos();
+const photoSweep = setInterval(() => sweepPhotos(), 10 * 60 * 1000);
+photoSweep.unref();
+void ocrStartupLine().then(log);
 let stopMailSync: () => Promise<void> = () => Promise.resolve();
 if (entra && mailKey && process.env.CRM_MAIL_SYNC === '1') {
   stopMailSync = startMailSync(db, { entra, fetch, mailKey, staffDomains });
@@ -58,6 +64,7 @@ function closeServer(): Promise<void> {
 async function shutDown(): Promise<void> {
   stopOptimize();
   stopPrune();
+  clearInterval(photoSweep);
   await stopMailSync();
   await closeServer();
   db.exec('PRAGMA wal_checkpoint(TRUNCATE)');

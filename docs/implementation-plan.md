@@ -45,6 +45,7 @@ These items are not code. They are approvals, setup and checks that a real deplo
 | Data retention and records policy | Compliance | How long logged mail, activities and closed deals are kept |
 | Import mapping | Product owner with one banker | Which spreadsheets and HubSpot exports come in, and how their columns map |
 | Accessibility check | Product owner | A keyboard and screen-reader pass on the main pages |
+| Business card photo reading (`CRM_OCR`) | IT, with information security | IT installs Tesseract on the server and turns the setting on; information security approves storing card photos in staff OneDrives. Pasting card text works without either |
 | Support and maintenance owner | AI lab or IT | Who fixes issues, applies upgrades and reviews code changes |
 
 ## Plan and timeline

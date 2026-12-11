@@ -37,7 +37,38 @@ export function eventFields(db: DatabaseSync, today: string, selected = ''): Saf
   ]);
 }
 
-type NewCardOptions = { today: string; companyId: string; sample: boolean; demo: boolean };
+type NewCardOptions = {
+  today: string;
+  companyId: string;
+  sample: boolean;
+  demo: boolean;
+  filesOn: boolean;
+  ocrOn: boolean;
+  /** A photo already received, kept while the banker pastes the text. */
+  photoToken?: string;
+};
+
+/** The photo field goes last in the form, so every text field is read before the photo streams in. */
+function photoField(options: NewCardOptions): SafeHtml {
+  const keeps = options.filesOn
+    ? "The photo is saved to the contact's OneDrive folder when you save the card."
+    : 'The photo is not kept because OneDrive files are off.';
+  const reads = options.ocrOn
+    ? 'If the card text above is empty, the photo is read for it.'
+    : 'The photo is not read for text; paste the text above.';
+  const waiting = options.photoToken
+    ? html`<input type="hidden" name="photoToken" value="${options.photoToken}" />
+        <p class="muted">A photo is waiting. Choose another to replace it.</p>`
+    : '';
+  return html`<div>
+    <label
+      >Photo of the card (optional)
+      <input type="file" name="photo" accept="image/*" capture="environment" />
+    </label>
+    <p class="muted">${keeps} ${reads}</p>
+    ${waiting}
+  </div>`;
+}
 
 function sampleLink(options: NewCardOptions): SafeHtml | '' {
   if (!options.demo) {
@@ -63,8 +94,12 @@ export function newCardPage(db: DatabaseSync, options: NewCardOptions): SafeHtml
       'Not sure',
     ),
     eventFields(db, options.today),
+    photoField(options),
   ];
-  const form = postForm(CARD_READ_ACTION, 'Read card', fields, undefined, { variant: 'primary' });
+  const form = postForm(CARD_READ_ACTION, 'Read card', fields, undefined, {
+    variant: 'primary',
+    multipart: true,
+  });
   return layout(
     'Scan a business card',
     html`${breadcrumb('Contacts', '/contacts', 'Scan a business card')}
@@ -80,5 +115,10 @@ export function cardSavedNotice(url: URL): SafeHtml | undefined {
     return undefined;
   }
   const due = /^\d{4}-\d{2}-\d{2}$/.test(saved) ? ` Follow-up due ${longDate(saved)}.` : '';
-  return html`<p class="notice" role="status">Card saved.${due}</p>`;
+  const photo = url.searchParams.get('cardPhoto') ?? '';
+  const kept = photo === 'kept' ? " The photo is in the contact's OneDrive folder." : '';
+  const failed = photo.startsWith('failed:')
+    ? ` The photo was not kept: ${photo.slice('failed:'.length)}`
+    : '';
+  return html`<p class="notice" role="status">Card saved.${due}${kept}${failed}</p>`;
 }

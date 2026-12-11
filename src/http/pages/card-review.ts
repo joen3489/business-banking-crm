@@ -150,6 +150,19 @@ function companyFields(db: DatabaseSync, values: URLSearchParams): SafeHtml {
   ]);
 }
 
+/** What the page says about the photo: it waits for the save, or OneDrive files are off. */
+function photoNotice(values: URLSearchParams): SafeHtml {
+  if (values.get('photoToken')) {
+    return html`<input type="hidden" name="photoToken" value="${values.get('photoToken')}" />
+      <p class="muted">The photo is saved to this contact's OneDrive folder when you save.</p>`;
+  }
+  if (values.get('photoNotKept')) {
+    return html`<input type="hidden" name="photoNotKept" value="1" />
+      <p class="muted">The photo is not kept because OneDrive files are off.</p>`;
+  }
+  return html``;
+}
+
 /** The review page: every field read from the card, editable, with the follow-up on by default. */
 export function reviewPage(db: DatabaseSync, today: string, values: URLSearchParams): SafeHtml {
   const get = (name: string) => values.get(name) ?? '';
@@ -172,6 +185,7 @@ export function reviewPage(db: DatabaseSync, today: string, values: URLSearchPar
     eventFields(db, today, get('eventId')),
     textAreaField('Note (text the reader did not use is kept here)', 'note', get('note'), 4000, 5),
     followUp,
+    photoNotice(values),
   ];
   const form = postForm(CARD_SAVE_ACTION, 'Save card', fields, undefined, { variant: 'primary' });
   return layout(

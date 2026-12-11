@@ -9,6 +9,21 @@ A banker turns a business card into a contact, the event where they met, and a f
 - Likely existing contacts are listed on the review page (same email, same phone, or same name at the same company). Each is an "Add to this contact" choice. The default is "Create a new contact", except when the email matches exactly, which defaults to that contact. Nothing is merged unless the banker submits that choice.
 - `POST /cards` runs `card.save` and lands on the contact with "Card saved. Follow-up due <date>." A refused save (for example a duplicate company name, which shows "Create anyway", or a number the sensitive screen refuses) shows the review page again with the banker's input kept and the reason in the banner.
 
+## Photo and optional text reading
+
+`/cards/new` also has a "Photo of the card" file field (`accept="image/*" capture="environment"`, so a phone opens its camera). The form posts as `multipart/form-data`; `POST /cards/read` is a raw route that checks the CSRF field before it writes any file.
+
+- The photo is streamed to a temporary file under `CRM_CARD_PHOTOS_DIR`, default a `card-photos` folder beside the database (the ignored `data/` folder), in a folder of the uploader's own, named by a random 32-character token that the review form carries as `photoToken`. Only JPEG, PNG, WebP and HEIC are accepted, judged by the file's first bytes, up to 15 MB. The photo is never in the database. It is deleted after the card is saved, and a file older than one hour is deleted when any photo is stored or read, every ten minutes while the server runs, and at startup. A token works only for the person who uploaded it.
+- On save, with files on (`CRM_MS_FILES=1`, or demo mode), the photo goes to the contact's OneDrive folder as `Business card <name> <date>.<ext>`: the folder is the contact's linked folder, or is created under `CRM_MS_FILES_PARENT` and linked first, the way the files module does it (see `docs/files.md`). The name is screened for account, routing and Social Security numbers before any Microsoft call, and the upload is logged on the timeline as a normal file entry. If OneDrive refuses (for example the banker has not connected Outlook), the card is still saved and the contact page says "The photo was not kept" and why.
+- With files off the photo is not kept. The review page says "The photo is not kept because OneDrive files are off", and the rest of the flow works.
+
+Reading text from the photo is off unless IT sets `CRM_OCR=1`. The program is `CRM_OCR_COMMAND` (default `tesseract`), run as `<command> <image path> stdout` through `node:child_process` `execFile` with an argument list, so no shell sees the file path. It has a 20 second limit, a 256 KB output limit, and the environment `LANG` and `OMP_THREAD_LIMIT=1`. Tesseract is a system program that IT installs (see `docs/self-hosting.md`); the CRM bundles nothing.
+
+- When reading is on, a photo is posted and the Card text box is empty, the text found fills Card text and the reader runs as usual. The banker still reviews every field.
+- When reading is off, the program is missing, it fails, times out or finds no text, the page says why and asks for pasted text, with the photo kept for the save. It never answers 500.
+- Startup logs "Card photo text reading is on, using ..." or says the program was not found; `/healthz` is unaffected either way.
+- In demo mode reading stays off unless the environment says otherwise. Tests use the stand-in programs in `test/fixtures/fake-ocr*.mjs`.
+
 ## The reader
 
 `src/domain/card-parse.ts` (plain text), `card-vcard.ts` (vCard 2.1, 3.0, 4.0: folded lines, N, FN, ORG, TITLE, EMAIL, TEL with types, URL, ADR, NOTE, quoted-printable), `card-lines.ts` and `card-types.ts`. Pure functions with no I/O.

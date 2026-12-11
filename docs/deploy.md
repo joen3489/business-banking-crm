@@ -26,6 +26,9 @@ The pilot runs as its own Railway service (root directory `crm`, separate from t
 | `CRM_MS_LIBRARY` | no | `1` turns on the team library: consent also asks for `Sites.Selected`, or for `Files.ReadWrite.All` when `CRM_MS_LIBRARY_SCOPE=Files.ReadWrite.All`. No other scope value is accepted and the service refuses to start with one (see `docs/files.md`). |
 | `CRM_SHARE_NOTIFY` | no | `1` lets Graph email the person a folder is shared with at reassignment; default off. |
 | `CRM_MS_CALENDAR` | no | `1` turns on calendar sync: consent also asks for `Calendars.Read` (see `docs/calendar.md`). |
+| `CRM_OCR` | no | `1` lets bankers fill a business card from a photo, using Tesseract installed on the server (see `docs/self-hosting.md`). Default off. |
+| `CRM_OCR_COMMAND` | no | The text-reading program; default `tesseract`. |
+| `CRM_CARD_PHOTOS_DIR` | no | Where card photos wait, at most an hour, before they are saved to OneDrive; default a `card-photos` folder beside the database. |
 | `CRM_MS_FILES_PARENT` | no | The OneDrive path new record folders go under; default `CRM Deals`. |
 | `CRM_MS_SEND` | no | `1` turns on sending email from the CRM: consent also asks for `Mail.Send` (see `docs/email.md`). Also required for sequences. |
 | `CRM_CONCEPT_SECRET` | for intake | At least 32 bytes; shared with the concept app as its `CRM_INTAKE_SECRET`. Without it `/api/intake/concept` answers 503. |

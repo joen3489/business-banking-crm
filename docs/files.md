@@ -42,6 +42,10 @@ What the viewer sees comes from the viewer's own token: "Connect Outlook to see 
 
 `POST /deals|companies|contacts/:id/files/link`, `/create`, `/unlink` (writers) and `/upload` (writers; a raw route that checks the CSRF field first, and answers with a redirect carrying `files=<outcome>`).
 
+## Business card photos
+
+A card saved from `/cards/new` with a photo puts the photo in the contact's folder as `Business card <name> <date>.<ext>` (see `docs/cards.md`). The contact's folder is created under `CRM_MS_FILES_PARENT` and linked when the contact has none. The name is screened before any Microsoft call, the upload uses the banker's own token, and the timeline gets the normal "uploaded" entry. The CRM holds the photo only in a temporary file for up to an hour before the save.
+
 ## Demo
 
 `src/demo/drive.ts` answers the same Graph URLs from an in-memory drive for each demo user (names and sizes only, no contents, reset with the process). A drive answers only its owner, so another banker opening the deal sees "No access in OneDrive". The seed links Cobalt Ridge Machining's equipment deal to a seeded folder in Priya Nair's drive; connect Outlook as Priya to see it.

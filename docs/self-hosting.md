@@ -162,6 +162,16 @@ Every variable, required or optional, is in [deploy.md](deploy.md); `deploy/crm.
 
 The feature variables `CRM_MAIL_SYNC`, `CRM_MS_FILES`, `CRM_MS_CALENDAR` and `CRM_MS_SEND` all start at `0` (off). Leave them off until section 6 says the matching permission is approved. Restart the service after changing any variable.
 
+### Optional: reading text from business card photos
+
+Bankers can paste a card's text, or attach a photo. To fill the text from the photo, IT installs Tesseract on the server and sets `CRM_OCR=1`. Nothing is bundled and no cloud service is used.
+
+- Debian or Ubuntu: `sudo apt-get install -y tesseract-ocr`. The Docker image does not include it; add the same line to a derived image.
+- Windows: install the Tesseract installer from the UB Mannheim builds, then either add its folder to `PATH` or set `CRM_OCR_COMMAND` to the full path of `tesseract.exe`.
+- Restart the service. The startup log says "Card photo text reading is on, using ..." or that the program was not found, and `/healthz` stays green either way. If the program is missing or fails, bankers see a message and paste the text instead.
+
+Saving the photo itself needs OneDrive files on (`CRM_MS_FILES=1`) and information security's approval to store card photos in staff OneDrives. Photos wait on the server for up to an hour, in `CRM_CARD_PHOTOS_DIR` (default beside the database), and are deleted after the save.
+
 ## 6. Register the app in Entra
 
 An Entra administrator does this once, in the Microsoft Entra admin center (entra.microsoft.com).

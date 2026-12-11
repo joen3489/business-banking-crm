@@ -301,6 +301,7 @@ Every activity from every record is listed at `/activities`, newest first, with 
 
 1. Click **Scan a card** on Today (or **New**, then **Business card**; on a company page, **Add a card for this company**).
 2. Copy the card's text: on an iPhone point the camera at the card and tap Live Text, on Android use Google Lens, and if the card has a QR code scan it and paste what it shows. Paste it into **Card text**.
+   Or take a photo: the **Photo of the card** field opens your phone's camera. The photo is saved in the contact's OneDrive folder when you save the card. If your credit union has turned on text reading, leave **Card text** empty and the text on the photo is filled in for you; if not, or if it fails, the page says so and you paste the text.
 3. Pick the **Event** where you met (recent events come first), or type a new event name and date. Click **Read card**.
 4. Check the page that follows: name, title, company, emails, phones and the note, which holds any text the reader could not place. If the person may already be in the CRM, the likely contacts are listed. Choose **Add to this contact** to add what is missing to them, or leave **Create a new contact**.
 5. Leave **Add a follow-up task** ticked (due in two business days, or change the date) and click **Save card**. You land on the contact with "Card saved".
