@@ -115,15 +115,42 @@ const counts = {
   errors: z.number().int().min(0),
 };
 
+/** A run that would leave less than half of a feed's live rows is held back: a broken or filtered report is more likely than half the book leaving. */
+export const STALE_GUARD_MIN_ROWS = 10;
+
+export const STALE_HELD_NOTE =
+  'rows were not in the report; none were marked stale because the report lost more than half its rows. Check the report in Tableau.';
+
+type StaleOutcome = { stale: number; held: number };
+
 /** A successful run marks the rows of its feed that it did not see as stale; they stop showing in pages and reports. */
-function markStaleRows(db: DatabaseSync, run: RunRow, now: string): number {
+function markStaleRows(db: DatabaseSync, run: RunRow, now: string): StaleOutcome {
+  const counts = db
+    .prepare(
+      `SELECT count(*) AS live, sum(CASE WHEN last_seen_run_id <> ? THEN 1 ELSE 0 END) AS unseen
+       FROM tableau_rows WHERE feed_id = ? AND stale_at IS NULL`,
+    )
+    .get(run.id, run.feed_id) as { live: number; unseen: number | null };
+  const unseen = counts.unseen ?? 0;
+  if (unseen >= STALE_GUARD_MIN_ROWS && unseen * 2 > counts.live) {
+    return { stale: 0, held: unseen };
+  }
   const marked = db
     .prepare(
       `UPDATE tableau_rows SET stale_at = ?, version = version + 1, updated_at = ?
        WHERE feed_id = ? AND last_seen_run_id <> ? AND stale_at IS NULL`,
     )
     .run(now, now, run.feed_id, run.id);
-  return Number(marked.changes);
+  return { stale: Number(marked.changes), held: 0 };
+}
+
+function staleNote(outcome: StaleOutcome): string {
+  if (outcome.held > 0) {
+    return ` ${outcome.held} ${STALE_HELD_NOTE}`;
+  }
+  return outcome.stale > 0
+    ? ` ${outcome.stale} rows were not in the report and are now stale.`
+    : '';
 }
 
 export const tableauFinishRun = defineCommand({
@@ -137,8 +164,8 @@ export const tableauFinishRun = defineCommand({
   internal: true,
   handler: ({ db, input, now }) => {
     const run = requireRow<RunRow>(db, 'tableau_runs', input.runId, 'Run');
-    const stale = input.status === 'ok' ? markStaleRows(db, run, now) : 0;
-    const note = stale > 0 ? ` ${stale} rows were not in the report and are now stale.` : '';
+    const outcome = input.status === 'ok' ? markStaleRows(db, run, now) : { stale: 0, held: 0 };
+    const note = staleNote(outcome);
     db.prepare(
       `UPDATE tableau_runs SET status = ?, finished_at = ?, message = ?, rows_read = ?, matched = ?,
          changed = ?, unchanged = ?, unmatched = ?, rm_unknown = ?, rm_changed = ?, errors = ?,
@@ -169,7 +196,7 @@ export const tableauFinishRun = defineCommand({
       'UPDATE import_batches SET status = ?, finished_at = ?, summary = ? WHERE id = ?',
     ).run(status, now, summary, run.batch_id);
     const { runId, ...counted } = input;
-    const after = { ...counted, stale };
+    const after = { ...counted, stale: outcome.stale, staleHeld: outcome.held };
     return {
       recordType: 'tableau_run',
       recordId: runId,

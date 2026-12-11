@@ -51,16 +51,21 @@ test('the drift report names a manager change, a client the feed dropped, and a 
   try {
     const dana = await app.signIn('dana');
     const tail = 'Gold,1,1,3,2026-11-01,Main';
+    // Every client but M-1002 stays in the report (dropping more than half would hold the stale marking back).
+    const stayed = demo.db
+      .prepare("SELECT key_text FROM tableau_rows WHERE feed_id = ? AND key_text <> 'M-1002'")
+      .all(demo.bookId) as { key_text: string }[];
     const csv = [
       'Member Number,RM Email,Relationship Tier,Total Deposits,Total Loans,Deposit Accounts,Last Review Date,Branch',
-      `M-1001,${TOM},${tail}`,
+      ...stayed.map((row) => `${row.key_text},${TOM},${tail}`),
     ].join('\n');
     const view = 'view-commercial-book';
     await sync(demo, demo.bookId, { [view]: csv });
     const read = async (section: string) =>
       table(await (await app.get(dana, `/reports/tableau-drift.csv?section=${section}`)).text());
     const changed = await read('changed');
-    const first = changed.find((row) => row.To === 'Tom Reyes');
+    const m1001 = nameOf(demo, companyOfMember(demo.db, 'M-1001'));
+    const first = changed.find((row) => row.Client === m1001);
     assert.ok(first, 'M-1001 moved to Tom in the last sync');
     assert.equal(first.From, 'Priya Nair');
     assert.ok(first.Client);

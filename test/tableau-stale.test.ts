@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
+import { STALE_GUARD_MIN_ROWS } from '../src/commands/tableau-runs.ts';
 import { isRmSetInTableau } from '../src/tableau/lock.ts';
 import { KEEP_RUNS, pruneTableau, staleDays } from '../src/tableau/prune.ts';
 import {
@@ -21,6 +22,13 @@ const TAIL = 'Gold,1,1,3,2026-11-01,Main';
 const only = (...members: string[]) =>
   [BOOK_HEADER, ...members.map((member) => `${member},${TOM},${TAIL}`)].join('\n');
 
+function membersBut(demo: Demo, left: string): string[] {
+  const rows = demo.db
+    .prepare('SELECT key_text FROM tableau_rows WHERE feed_id = ? AND key_text <> ?')
+    .all(demo.bookId, left) as { key_text: string }[];
+  return rows.map((row) => row.key_text);
+}
+
 function staleOf(demo: Demo, member: string): unknown {
   const sql = 'SELECT stale_at FROM tableau_rows WHERE key_text = ?';
   return scalar(demo.db, sql, member);
@@ -35,17 +43,38 @@ test('a successful run marks the rows it did not see as stale, and they stop sho
     const priya = await app.signIn('priya');
     const before = await (await app.get(priya, `/companies/${company}`)).text();
     assert.match(before, /Book of business \(Tableau\)/);
-    const result = await sync(demo, demo.bookId, { [BOOK_VIEW]: only('M-1001') });
+    const result = await sync(demo, demo.bookId, {
+      [BOOK_VIEW]: only(...membersBut(demo, 'M-1002')),
+    });
     assert.equal(result.status, 'ok');
     assert.equal(staleOf(demo, 'M-1001'), null);
     assert.notEqual(staleOf(demo, 'M-1002'), null);
-    assert.match(String(runRow(demo.db, result.runId).message), /14 rows were not in the report/);
+    assert.match(String(runRow(demo.db, result.runId).message), /1 rows were not in the report/);
     const after = await (await app.get(priya, `/companies/${company}`)).text();
     assert.doesNotMatch(after, /Book of business \(Tableau\)/);
     assert.match(after, /Not in the last Tableau sync/);
   } finally {
     app.close();
   }
+});
+
+test('a report that lost more than half its rows marks nothing stale and says so', async () => {
+  const demo = setup();
+  await sync(demo, demo.bookId);
+  const live = Number(
+    scalar(demo.db, 'SELECT count(*) FROM tableau_rows WHERE feed_id = ?', demo.bookId),
+  );
+  assert.ok(live >= STALE_GUARD_MIN_ROWS + 1, 'the demo book is big enough to test the guard');
+  for (const csv of [only('M-1001'), BOOK_HEADER]) {
+    const result = await sync(demo, demo.bookId, { [BOOK_VIEW]: csv });
+    assert.equal(result.status, 'ok');
+    assert.equal(
+      scalar(demo.db, 'SELECT count(*) FROM tableau_rows WHERE stale_at IS NOT NULL'),
+      0,
+    );
+    assert.match(String(runRow(demo.db, result.runId).message), /none were marked stale/);
+  }
+  assert.equal(staleOf(demo, 'M-1002'), null);
 });
 
 test('a partial run marks nothing stale', async () => {
@@ -73,7 +102,7 @@ test('the manager lock lapses when the row that set it goes stale, and returns w
   await sync(demo, demo.bookId);
   const company = companyOfMember(demo.db, 'M-1002');
   assert.equal(isRmSetInTableau(demo.db, company), true);
-  await sync(demo, demo.bookId, { [BOOK_VIEW]: only('M-1001') });
+  await sync(demo, demo.bookId, { [BOOK_VIEW]: only(...membersBut(demo, 'M-1002')) });
   assert.equal(isRmSetInTableau(demo.db, company), false);
   await sync(demo, demo.bookId);
   assert.equal(staleOf(demo, 'M-1002'), null);
@@ -83,7 +112,7 @@ test('the manager lock lapses when the row that set it goes stale, and returns w
 test('housekeeping deletes stale rows and their facts after the days set, and keeps source records', async () => {
   const demo = setup();
   await sync(demo, demo.bookId);
-  await sync(demo, demo.bookId, { [BOOK_VIEW]: only('M-1001') });
+  await sync(demo, demo.bookId, { [BOOK_VIEW]: only(...membersBut(demo, 'M-1002')) });
   const sources = scalar(demo.db, 'SELECT count(*) FROM source_records');
   const company = companyOfMember(demo.db, 'M-1002');
   const facts = (id: string) =>
@@ -94,7 +123,8 @@ test('housekeeping deletes stale rows and their facts after the days set, and ke
   const old = new Date(Date.now() - 31 * 86_400_000).toISOString();
   demo.db.prepare('UPDATE tableau_rows SET stale_at = ? WHERE stale_at IS NOT NULL').run(old);
   pruneTableau(demo.db, {});
-  assert.equal(scalar(demo.db, 'SELECT count(*) FROM tableau_rows'), 1);
+  assert.equal(scalar(demo.db, 'SELECT count(*) FROM tableau_rows'), 14, 'only M-1002 was deleted');
+  assert.equal(staleOf(demo, 'M-1002'), undefined);
   assert.equal(facts(company), 0);
   assert.ok(Number(facts(companyOfMember(demo.db, 'M-1001'))) > 0);
   assert.equal(scalar(demo.db, 'SELECT count(*) FROM source_records'), sources);
