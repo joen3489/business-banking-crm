@@ -58,6 +58,31 @@ function dealAction(
   };
 }
 
+/** A board move that says which stage it left leaves the marks the board's "Moved ... Undo" line reads. */
+function withMoveMarks(path: string, dealId: string, fromStageId: string, version: number): string {
+  if (!isBoardPath(path) || fromStageId === '') {
+    return path;
+  }
+  const url = new URL(path, 'http://local');
+  url.searchParams.set('moved', dealId);
+  url.searchParams.set('from', fromStageId);
+  url.searchParams.set('mv', String(version));
+  return `${url.pathname}${url.search}`;
+}
+
+const moveRoute: Route = {
+  method: 'POST',
+  pattern: '/deals/:id/move',
+  access: 'writer',
+  handler: async (context: RouteContext) => {
+    const id = context.params.id ?? '';
+    const moved = await runForm(context, 'deal.move', { stageId: 'text' }, { id });
+    const form = await readForm(context);
+    const back = afterAction(form.get('returnTo') ?? '', id);
+    return redirect(withMoveMarks(back, id, form.get('fromStageId') ?? '', moved.version));
+  },
+};
+
 /** The page a Win or Lose button opens: it shows the figures, and only its own form closes the deal. */
 function closeConfirmation(outcome: CloseOutcome): Route {
   return {
@@ -176,7 +201,7 @@ export const dealRoutes: Route[] = [
   },
   dealAction('deal.update', 'update', UPDATE_FIELDS),
   ownerRoute,
-  dealAction('deal.move', 'move', { stageId: 'text' }),
+  moveRoute,
   closeConfirmation('win'),
   closeConfirmation('lose'),
   dealAction('deal.setForecast', 'forecast', { forecastCategory: 'text' }),

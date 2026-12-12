@@ -23,6 +23,15 @@ journey('Manager (Marcus)', async (env) => {
   await expect(page.getByRole('heading', { name: 'Boards', level: 1 })).toBeVisible();
   await expect(page.getByRole('link', { name: 'SBA lending' })).toBeVisible();
   await expect(page.getByText('Foxglove Landscaping Line of credit')).toBeVisible();
+  const foxgloveCard = page.locator('.board-card', { hasText: 'Foxglove Landscaping' });
+  await foxgloveCard.getByRole('button', { name: 'Next stage ›' }).click();
+  await expect(
+    page.getByText('Moved Foxglove Landscaping Line of credit to Discovery'),
+  ).toBeVisible();
+  await page.locator('.board-notice').getByRole('button', { name: 'Undo' }).click();
+  await expect(
+    page.getByText('Moved Foxglove Landscaping Line of credit back to Lead'),
+  ).toBeVisible();
 
   await page.getByRole('link', { name: 'Reports', exact: true }).first().click();
   await expect(page.getByRole('heading', { name: 'Reports', level: 1 })).toBeVisible();

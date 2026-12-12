@@ -176,7 +176,8 @@ test('the board card shows the next step, overdue in the warning style', async (
     const text = await (await client(harness, BANKER).get('/boards/commercial')).text();
     assert.match(text, /Chase the appraisal/);
     assert.match(text, /Sign the note/);
-    assert.equal(text.match(/Overdue/g)?.length, 1);
+    assert.equal(text.match(/board-next-step overdue/g)?.length, 1);
+    assert.match(text, /title="Next: Chase the appraisal, [^"]*\(overdue\)"/);
     assert.ok(configuredToday() < '2099-02-02');
   } finally {
     harness.server.close();

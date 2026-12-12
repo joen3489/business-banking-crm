@@ -86,7 +86,7 @@ test('the board shows a column per open stage with counts, totals and filters', 
     assert.doesNotMatch(body, /<h2>Booked<\/h2>/);
     assert.match(body, /3 deals/);
     assert.match(body, /Past due/);
-    assert.match(body, /days in stage/);
+    assert.match(body, />Stuck</);
     assert.match(body, /Unassigned/);
     assert.match(body, /Won, last 30 days/);
     assert.match(body, /\/deals\?status=won&amp;pipelineId=/);

@@ -129,7 +129,7 @@ test('the changes card shows names, hides ids, versions and mail text', async ()
   }
 });
 
-test('the board pluralises counts and shows a new deal as new in stage', async () => {
+test('the board pluralises counts', async () => {
   const harness = await start();
   try {
     setup(harness.db);
@@ -138,8 +138,6 @@ test('the board pluralises counts and shows a new deal as new in stage', async (
     assert.doesNotMatch(body, /1 deals/);
     assert.match(body, /0 deals ·/);
     assert.match(body, /board-scroll/);
-    assert.match(body, /New in stage/);
-    assert.doesNotMatch(body, /0 days in stage/);
   } finally {
     harness.server.close();
   }

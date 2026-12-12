@@ -130,7 +130,7 @@ New, then Relationship (or the button on Today) takes the company, the main cont
 
 - Lost reasons describe what the member did: Chose another lender, Withdrew, Referred elsewhere, Stopped responding, Duplicate or test, Other. Never record a credit decision here. Credit decisions stay in the loan system.
 - Only a manager can reopen a closed deal.
-- The **Pipeline boards** page shows every stage as a column. On each card, choose a stage and click **Move**; **Win** and **Lose** open the same confirmation page. Filters narrow by owner, product and expected close. Wins and losses of the last 30 days sit at the right.
+- The **Pipeline boards** page shows every stage as a column. Each card shows the name, amount, your initials, the expected close, the next step and a **Stuck** flag when the deal has gone quiet. Click **Next stage ›** or **‹ Back** to move it one stage; the board says "Moved Foxglove to Discovery" with **Undo** beside it. **More** on the card holds any other stage, the forecast, **Win** and **Lose** (which open the same confirmation page). **Compact** hides the next steps. Filters narrow by owner, product and expected close. Wins and losses of the last 30 days are on one line above the columns.
 
 ![The commercial lending pipeline board](img/board.png)
 
@@ -347,7 +347,7 @@ Every activity from every record is listed at `/activities`, newest first, with 
 
 **Steps.**
 
-1. On a deal, click **Edit details** and set **Forecast** to pipeline, best case, commit or omitted. On a pipeline board, each card has a **Forecast** list and a **Set** button.
+1. On a deal, click **Edit details** and set **Forecast** to pipeline, best case, commit or omitted. On a pipeline board, open **More** on a card for its **Forecast** list and **Set** button.
 2. Open **Goals** under Insights to see the targets your manager set for you and how far you are.
 3. On **Today**, the goal tiles show booked this month and quarter against your goal, and calls and meetings this week against the weekly pace.
 
@@ -365,4 +365,4 @@ Open the CRM in Safari and sign in as usual. On a phone the bottom bar holds Tod
 - **Filters.** On a list, tap the Filters line to open the filters in place; it says how many are on, for example Filters · 2 on. The list stays first on the screen when they are closed.
 - **The top bar** is one row: search, New and your account. More in the bottom bar opens the menu.
 - **Call or email.** A phone number on a contact or company calls when you tap it, and an email address opens Mail.
-- **Lists** show one card per record, with the name first and each detail labelled. The board scrolls sideways one stage at a time.
+- **Lists** show one card per record, with the name first and each detail labelled. The board shows one stage at a time; swipe to the next.

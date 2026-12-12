@@ -87,7 +87,7 @@ tbody tr:active > td {
 
   .small,
   .segmented button,
-  .board-card form select,
+  .board-more form select,
   td .actions details.add > summary {
     min-height: var(--control-h-touch);
   }
@@ -125,8 +125,7 @@ tbody tr:active > td {
     min-height: var(--control-h-touch);
   }
 
-  .attention-title,
-  .board-card-line a {
+  .attention-title {
     display: inline-block;
     min-height: var(--control-h-touch);
   }
@@ -314,8 +313,24 @@ tbody tr:active > td {
     scroll-padding-left: 0;
   }
 
+  .board {
+    grid-auto-columns: calc(100vw - 4.5rem);
+  }
+
   .board-column {
-    flex-basis: calc(100vw - 4.5rem);
     scroll-snap-stop: always;
+  }
+
+  .board-card-name,
+  .board-compact-toggle,
+  .board-more summary,
+  .board-close-links a {
+    min-height: var(--control-h-small);
+  }
+
+  .board-card-name {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
   }
 }

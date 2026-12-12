@@ -35,7 +35,7 @@ Journeys:
 
 - Pipeline and Forecast under Reports open on everything you see; a banker opening them sees their own deals first. Report tables show whole dollars, and CSV downloads keep cents.
 - The Team view counts every deal and activity you can see. The Mine view counts only deals you own; a manager who owns none sees zeros there.
-- Won and lost columns at the right of a board count the last 30 days and link to the matching deal lists.
+- Each column header shows the deals, amount and weighted amount. The won and lost counts above the columns cover the last 30 days and link to the matching deal lists. A **Stuck** flag on a card uses the same rule as Today. **Compact** hides next steps for a faster read in the pipeline meeting.
 
 ## 2. Reassign owners
 
@@ -249,4 +249,4 @@ Journeys:
 
 ## On your iPhone
 
-The bottom bar (Today, Deals, Contacts, Scan card, More) works for managers too; Pipeline boards, Reports, Forecast, Goals and Teams are under More. Boards scroll sideways one stage at a time, and report tables become one labelled card per row. On every list and report, tap the Filters line to open its filters in place. To keep the CRM on your Home Screen, tap Share in Safari, then Add to Home Screen.
+The bottom bar (Today, Deals, Contacts, Scan card, More) works for managers too; Pipeline boards, Reports, Forecast, Goals and Teams are under More. Boards show one stage at a time, swiped sideways, and report tables become one labelled card per row. On every list and report, tap the Filters line to open its filters in place. To keep the CRM on your Home Screen, tap Share in Safari, then Add to Home Screen.

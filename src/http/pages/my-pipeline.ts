@@ -20,6 +20,7 @@ import { card, pageHeader, pill, statTiles } from './layout-widgets.ts';
 import { TERMS, glossary } from './terms.ts';
 import { seenUserOptions } from './user-pickers.ts';
 import { selectField, table } from './widgets.ts';
+import { recencyTag } from './when.ts';
 
 /** Whose deals the page shows: one banker's, or the whole team the viewer sees (`ownerId` null). */
 export type PipelineScope = { ownerId: string | null; title: string; canPick: boolean };
@@ -36,7 +37,7 @@ function dealRow(deal: PipelineDeal, today: string, showOwner: boolean): SafeHtm
   const flag = reasons.length
     ? html`${pill('Stuck', 'warn')}<small class="pipe-why">${reasons.join('; ')}</small>`
     : '';
-  const touched = deal.last_activity ? shortDate(deal.last_activity.slice(0, 10)) : 'None yet';
+  const touched = deal.last_activity ? recencyTag(deal.last_activity) : 'None yet';
   const owner = showOwner ? html`<td>${deal.owner_name ?? 'Unassigned'}</td>` : '';
   return html`<tr>
     <td><a href="${dealPath(deal.id)}">${deal.name}</a></td>

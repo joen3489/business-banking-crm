@@ -21,6 +21,8 @@ export type BoardDeal = {
   next_step: string | null;
   next_step_on: string | null;
   forecast_category: string;
+  created_at: string;
+  last_activity: string | null;
 };
 
 export type BoardPipeline = { id: string; key: string; name: string };
@@ -84,7 +86,11 @@ export function openBoardDeals(
     .prepare(
       `SELECT d.id, d.name, d.stage_id, d.version, d.company_id, c.legal_name AS company_name,
               d.amount_cents, d.probability_bps, u.display_name AS owner_name,
-              d.stage_entered_at, d.expected_close_on, d.next_step, d.next_step_on, d.forecast_category
+              d.stage_entered_at, d.expected_close_on, d.next_step, d.next_step_on, d.forecast_category, d.created_at,
+              (SELECT max(a.occurred_at) FROM activities a
+                 JOIN activity_links l ON l.activity_id = a.id
+                WHERE l.deal_id = d.id AND a.hidden_at IS NULL
+                  AND ${visibleSql(sight, 'activities', 'a')}) AS last_activity
        FROM deals d JOIN companies c ON c.id = d.company_id
        LEFT JOIN users u ON u.id = d.owner_id
        WHERE d.status = 'open' AND ${sql.join(' AND ')}
@@ -114,4 +120,30 @@ export function closedSummary(
     )
     .get(status, since, pipelineId, ...params) as ClosedSummary;
   return row;
+}
+
+export type MovedDeal = {
+  id: string;
+  name: string;
+  status: string;
+  stage_id: string;
+  stage_name: string;
+};
+
+/** A deal the viewer can see, with its current stage's name, for the line a move leaves behind. */
+export function movedDeal(db: DatabaseSync, sight: Sight, id: string): MovedDeal | undefined {
+  return db
+    .prepare(
+      `SELECT d.id, d.name, d.status, d.stage_id, s.name AS stage_name
+       FROM deals d JOIN pipeline_stages s ON s.id = d.stage_id
+       WHERE d.id = ? AND ${visibleSql(sight, 'deals', 'd')}`,
+    )
+    .get(id) as MovedDeal | undefined;
+}
+
+/** The name of a stage, or an empty string when there is no such stage. */
+export function stageName(db: DatabaseSync, id: string): string {
+  const row = db.prepare('SELECT name FROM pipeline_stages WHERE id = ?').get(id) as
+    { name: string } | undefined;
+  return row?.name ?? '';
 }

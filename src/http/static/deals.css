@@ -4,7 +4,7 @@
   font-size: var(--fs-sm);
 }
 
-/* Boards: the page uses the full width; each column is 240px and the row scrolls sideways. */
+/* Boards: the page uses the full width; six columns share it at 1440px and the row scrolls past that. */
 .board-scroll {
   overflow-x: auto;
   scroll-snap-type: x proximity;
@@ -13,15 +13,15 @@
 }
 
 .board {
-  display: flex;
-  gap: var(--space-3);
-  align-items: flex-start;
-  width: max-content;
-  min-width: 100%;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(176px, 1fr);
+  gap: var(--space-2);
+  align-items: start;
 }
 
 .board-column {
-  flex: 0 0 240px;
+  min-width: 0;
   padding: var(--space-2);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
@@ -30,13 +30,17 @@
 }
 
 .board-column h2 {
-  margin: 0 0 var(--space-1);
+  margin: 0;
   font-size: var(--fs-lg);
+}
+
+.board-column-head {
+  margin-bottom: var(--space-2);
 }
 
 /* Two lines: count and amount, then the weighted amount, muted. */
 .board-totals {
-  margin: 0 0 var(--space-2);
+  margin: 0;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -46,7 +50,44 @@
   font-weight: 400;
 }
 
+/* The compact toggle and the won and lost counts sit on one line above the columns. */
+.board-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+  margin-bottom: var(--space-2);
+  font-size: var(--fs-sm);
+}
+
+.board-compact-toggle {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h-small);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.board-compact-toggle[aria-pressed='true'] {
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+.board-notice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  margin-bottom: var(--space-2);
+}
+
+.board-notice form {
+  margin: 0;
+}
+
 .board-card {
+  position: relative;
   margin-bottom: var(--space-2);
   padding: var(--space-2);
   border: 1px solid var(--row-line);
@@ -54,41 +95,127 @@
   font-size: var(--fs-sm);
 }
 
+.board-card-head {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  justify-content: space-between;
+}
+
 .board-card-name {
+  min-width: 0;
+  overflow: hidden;
   font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .board-card-line {
   display: flex;
-  gap: var(--space-2);
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  align-items: center;
   justify-content: space-between;
   font-variant-numeric: tabular-nums;
 }
 
-/* The stage select and a small Move button share one row; the select's label is spoken, not shown. */
-.board-card form {
+.board-next-step {
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board-next-step.overdue {
+  color: var(--warn-ink);
+}
+
+.board-compact .board-next-step {
+  display: none;
+}
+
+/* Back is as wide as its label; Next stage takes the rest of the row. */
+.board-controls {
   display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  margin-top: var(--space-2);
+  gap: var(--space-1);
+  margin-top: var(--space-1);
 }
 
-.board-card form label {
+.board-controls form {
   flex: 1 1 auto;
-  min-width: 0;
   margin: 0;
-  font-size: 0;
 }
 
-.board-card form select {
+.board-controls form:first-child:not(:last-child) {
+  flex: 0 0 auto;
+}
+
+.board-controls .actions {
+  display: flex;
+  margin: 0;
+}
+
+.board-controls button {
+  flex: 1 1 auto;
+  padding-inline: var(--space-2);
+  white-space: nowrap;
+}
+
+/* More is a 32px tap target on the name line; its body floats over the cards below. */
+.board-more summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-h-small);
+  padding-inline: var(--space-1);
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.board-more-body {
+  position: absolute;
+  z-index: 2;
+  top: calc(var(--control-h-small) + var(--space-2));
+  right: 0;
+  left: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 15%);
+}
+
+.board-more form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+}
+
+.board-more form label {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+.board-more form select {
   width: 100%;
   min-height: var(--control-h-small);
   margin: 0;
   font-size: var(--fs-sm);
 }
 
-.board-card form > .actions {
+.board-more form > .actions {
   margin: 0;
+}
+
+.board-close-links {
+  display: flex;
+  gap: var(--space-4);
+}
+
+.board-close-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h-small);
 }
 
 /* Deal contacts */
