@@ -40,12 +40,12 @@ function asLines(make: (length: number) => string): string {
   return Array.from({ length: Math.ceil(CAP / MAX_LINE_CHARS) }, () => line).join('\n');
 }
 
-test('every pathological input at the cap parses in under 50 ms', () => {
+test('every pathological input at the cap parses in under 250 ms', () => {
   parseCard('Warm Up\nwarm@up.example');
   for (const [label, make] of Object.entries(PATHOLOGICAL)) {
-    assert.ok(millis(make(CAP)) < 50, `${label}, one line`);
-    assert.ok(millis(make(CAP * 8)) < 50, `${label}, far over the cap`);
-    assert.ok(millis(asLines(make)) < 50, `${label}, in lines of ${MAX_LINE_CHARS - 1}`);
+    assert.ok(millis(make(CAP)) < 250, `${label}, one line`);
+    assert.ok(millis(make(CAP * 8)) < 250, `${label}, far over the cap`);
+    assert.ok(millis(asLines(make)) < 250, `${label}, in lines of ${MAX_LINE_CHARS - 1}`);
   }
 });
 

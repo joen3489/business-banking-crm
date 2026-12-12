@@ -44,7 +44,7 @@ function factOf(field: 'sort_value' | 'value_text', kind: 'money' | 'date', word
 export function balanceDiffers(crmCents: number, tableauCents: number): boolean {
   const gap = Math.abs(crmCents - tableauCents);
   const share = (Math.max(crmCents, tableauCents) * BALANCE_TOLERANCE_BPS) / 10_000;
-  return gap > BALANCE_TOLERANCE_CENTS || gap > share;
+  return gap > BALANCE_TOLERANCE_CENTS && gap > share;
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;

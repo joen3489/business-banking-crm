@@ -57,10 +57,11 @@ async function syncDisagreement(demo: Demo): Promise<void> {
   await sync(demo, demo.loanId, { [LOAN_VIEW]: [LOAN_HEADER, ...rows].join('\n') });
 }
 
-test('the balance rule: more than $1 or more than 0.5 percent', () => {
-  assert.equal(balanceDiffers(100_000, 100_100), false);
-  assert.equal(balanceDiffers(100_000, 100_101), true);
-  assert.equal(balanceDiffers(150, 100), true);
+test('the balance rule: more than $1 and more than 0.5 percent', () => {
+  assert.equal(balanceDiffers(100_000_000, 100_400_000), false);
+  assert.equal(balanceDiffers(100_000_000, 100_600_000), true);
+  assert.equal(balanceDiffers(10_000, 10_090), false);
+  assert.equal(balanceDiffers(10_000, 10_200), true);
   assert.equal(balanceDiffers(0, 0), false);
 });
 

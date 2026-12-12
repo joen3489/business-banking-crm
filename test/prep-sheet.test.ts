@@ -141,7 +141,7 @@ test('a meeting that is not a visible meeting at this company answers 404', asyn
       companyId(demo, 'Brindle Creek Bakery'),
       'Elsewhere',
     );
-    const note = scalar(demo.db, 'SELECT id FROM activities LIMIT 1') as string;
+    const note = scalar(demo.db, "SELECT id FROM activities WHERE kind = 'note' LIMIT 1") as string;
     for (const id of [elsewhere, note, randomUUID()]) {
       const response = await app.get(priya, `/companies/${company}/prep?meeting=${id}`);
       assert.equal(response.status, 404, id);
