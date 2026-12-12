@@ -57,6 +57,8 @@ export type BuilderObject = {
   idSql: string;
   /** Where a row's record page lives and which column carries its name; absent when there is no page. */
   link?: { path: (id: string) => string; nameField: string };
+  /** Other columns that name a record with a page: the field's key, SQL for that record's id, its page. */
+  links?: { field: string; idSql: string; path: (id: string) => string }[];
   fields: BuilderField[];
 };
 
@@ -107,6 +109,7 @@ const DEALS: BuilderObject = {
   scoped: ['deals', 'd'],
   idSql: 'd.id',
   link: { path: dealPath, nameField: 'name' },
+  links: [{ field: 'company', idSql: 'c.id', path: companyPath }],
   fields: [
     field('name', 'Deal', 'd.name', 'text'),
     field('company', 'Company', 'c.legal_name', 'text'),
@@ -212,6 +215,7 @@ const LOANS: BuilderObject = {
   scoped: ['loans', 'l'],
   idSql: 'l.id',
   link: { path: loanPath, nameField: 'loan_number' },
+  links: [{ field: 'borrower', idSql: 'c.id', path: companyPath }],
   fields: [
     field('loan_number', 'Loan number', 'l.loan_number', 'text'),
     field('borrower', 'Borrower', 'c.legal_name', 'text'),
@@ -243,6 +247,7 @@ const MEMBERSHIPS: BuilderObject = {
     LEFT JOIN branches b ON b.id = m.branch_id`,
   idSql: 'm.id',
   link: { path: memberPath, nameField: 'member_number' },
+  links: [{ field: 'company', idSql: 'c.id', path: companyPath }],
   fields: [
     field('member_number', 'Member number', 'm.member_number', 'text'),
     field('company', 'Company', 'c.legal_name', 'text'),
@@ -290,6 +295,7 @@ const TASKS: BuilderObject = {
   scoped: ['tasks', 't'],
   idSql: 't.id',
   link: { path: taskPath, nameField: 'title' },
+  links: [{ field: 'company', idSql: 'c.id', path: companyPath }],
   fields: [
     field('title', 'Title', 't.title', 'text'),
     field('type', 'Type', 't.type', 'vocab', { vocab: TASK_TYPES }),
@@ -311,6 +317,7 @@ const REFERRAL_SOURCES: BuilderObject = {
     LEFT JOIN companies c ON c.id = r.company_id`,
   idSql: 'r.id',
   link: { path: referralSourcePath, nameField: 'name' },
+  links: [{ field: 'company', idSql: 'c.id', path: companyPath }],
   fields: [
     field('name', 'Name', 'r.name', 'text'),
     field('kind', 'Kind', 'r.kind', 'vocab', { vocab: REFERRAL_KINDS }),

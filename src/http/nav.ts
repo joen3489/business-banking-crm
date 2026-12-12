@@ -197,6 +197,7 @@ export function sidebar(session: CurrentSession, path: string, counts: NavCounts
 }
 
 const NEW_ITEMS: [href: string, label: string][] = [
+  ['/activities/new', 'Log a call or note'],
   ['/relationships/new', 'Relationship'],
   ['/cards/new', 'Business card'],
   ['/deals/new', 'Deal'],

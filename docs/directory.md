@@ -13,7 +13,7 @@ All writes need admin, manager or banker; analysts read only. Updates take `expe
 - `contactMethod.add`, `.update`, `.remove`, `.makePrimary`: emails (validated) and phones, stored with a normalized value. The first of a kind is primary; at most one primary per contact and kind; removing the primary promotes the oldest remaining one. The same value twice on one contact is a 409.
 - `companyContact.add`, `.update`, `.end`: a contact's role at a company (choice list), optional ownership in basis points, start date; `.end` sets `ended_on`. One current row per company, contact and role.
 
-Duplicates are allowed but never silent: `company.create` refuses with 409 when a non-archived company has the same normalized name, and `contact.create` when a non-archived contact has the same normalized email, unless `confirmDuplicate` is true. Records are never merged.
+Managers and admins have a "Possible duplicates" button on the Companies list (`/companies/duplicates`). Duplicates are allowed but never silent: `company.create` refuses with 409 when a non-archived company has the same normalized name, and `contact.create` when a non-archived contact has the same normalized email, unless `confirmDuplicate` is true. Records are never merged.
 
 ## Pages
 
@@ -37,9 +37,9 @@ A contact created by a people lookup (`docs/enrichment.md`) has `found_by = 'apo
 
 ## New relationship
 
-`GET /relationships/new` and `POST /relationships` (admins, managers, bankers), linked from the header's New menu and from Today. One form takes a company (pick an existing one, or name a new one; the duplicate check and "Create anyway" are the company form's), a main contact (pick or type, with the role at the company and the role on the deal), an optional second person such as a guarantor, and an optional deal (pipeline, name, product, amount, expected close).
+`GET /relationships/new` and `POST /relationships` (admins, managers, bankers), linked from the header's New menu and from Today. One form takes a company (pick an existing one, or name a new one; the duplicate check and "Create anyway" are the company form's), a main contact (pick or type, with the role at the company and the role on the deal), an optional second person such as a guarantor or the CPA who referred the client, and an optional deal (pipeline, name, product, amount, expected close, referral source). The main contact's role at the company starts as Owner; the second person's starts empty and saves as Other.
 
-`relationship.create` runs `company.create`, `contact.create` or `companyContact.add`, `deal.create` and `dealContact.add` inside one transaction, so every row has its audit entry and a failure leaves nothing behind. The main contact becomes the deal's primary contact. The page lands on the deal, or on the company when no deal was asked for.
+`relationship.create` runs `company.create`, `contact.create` or `companyContact.add`, `deal.create` and `dealContact.add` inside one transaction, so every row has its audit entry and a failure leaves nothing behind. The main contact becomes the deal's primary contact. A picked existing contact who already works at another company (a CPA, an attorney) is added to the deal with their deal role and is not added to this company. A referral source runs `deal.setReferral` in the same transaction (and needs a deal; without one the form answers 400). A new company's relationship manager is the person creating it, for managers and admins as well as bankers; an existing company's is left as it is. The page lands on the deal, or on the company when no deal was asked for.
 
 ## Business cards
 

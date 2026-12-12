@@ -16,6 +16,7 @@ import { card } from './layout-widgets.ts';
 import { customDetailsCard } from './custom-details.ts';
 import { dealPanels } from './panels.ts';
 import type { PanelExtras } from './panels.ts';
+import { relationshipBanner } from './prospect-flag.ts';
 import { longDate, money, recordColumns, recordHeader, summaryList } from './record-layout.ts';
 import type { SummaryItem } from './record-layout.ts';
 
@@ -145,6 +146,6 @@ export function dealPage(
           >Meeting prep</a
         >`,
     })}
-    ${recordColumns(main, side)}`,
+    ${relationshipBanner(db, actor, deal.company_id)} ${recordColumns(main, side)}`,
   );
 }

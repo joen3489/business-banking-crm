@@ -20,6 +20,7 @@ import {
 
 import { companyManagerControl, relationshipManagerValue } from './tableau-panel.ts';
 import { companyPanels } from './panels.ts';
+import { relationshipBanner } from './prospect-flag.ts';
 import type { PanelExtras } from './panels.ts';
 import { bulkAddForm, bulkEnabled, pickBox } from './prospect-panel.ts';
 import { card, csvButton, listCard, pageHeader, pill } from './layout-widgets.ts';
@@ -58,6 +59,7 @@ import {
   createAnywayField,
   filterForm,
   filterQuery,
+  isManager,
   lifecycleFilter,
   notContactedFilter,
   lifecyclePill,
@@ -190,9 +192,12 @@ export function companiesPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtm
   const add = canWrite(actor)
     ? html`<a class="button primary" href="/companies/new">New company</a>`
     : html``;
+  const duplicates = isManager(actor)
+    ? html`<a class="button" href="/companies/duplicates">Possible duplicates</a>`
+    : html``;
   return layout(
     'Companies',
-    html`${pageHeader('Companies', undefined, [csvButton(`/companies.csv?${filterQuery(filters)}${customQuery(url.searchParams)}`), bulkLookupLink(actor, `source=companies&${filterQuery(filters)}${customQuery(url.searchParams)}`), add])}
+    html`${pageHeader('Companies', undefined, [duplicates, csvButton(`/companies.csv?${filterQuery(filters)}${customQuery(url.searchParams)}`), bulkLookupLink(actor, `source=companies&${filterQuery(filters)}${customQuery(url.searchParams)}`), add])}
     ${listCard(
       html`${bulkAddForm(db, actor, table(pick ? ['', ...headers] : headers, rows, 'No companies match.'))}${pager(slice, url.searchParams)}`,
       filterForm(db, filters, [
@@ -376,6 +381,7 @@ export function companyPage(
           >Meeting prep</a
         >`,
     })}
+    ${relationshipBanner(db, actor, id)}
     ${recordColumns(
       [
         summaryCard(company),

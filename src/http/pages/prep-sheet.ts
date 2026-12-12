@@ -17,6 +17,7 @@ import {
   profileSection,
   talkingPointsSection,
 } from './prep-sections.ts';
+import { relationshipNotes } from './prospect-flag.ts';
 import { companyTableauPanel } from './tableau-panel.ts';
 
 /**
@@ -32,13 +33,14 @@ export function prepSheetPage(
 ): SafeHtml {
   const prep = loadPrep(db, sightOf(db, actor), companyId, meetingId, configuredToday());
   const { company } = prep;
+  const notes = relationshipNotes(db, actor, companyId);
   const book = companyTableauPanel(db, actor, companyId);
   const back = html`<a class="button small" href="${companyPath(company.id)}">Company page</a>`;
   return layout(
     `Prep: ${company.legal_name}`,
     html`${pageHeader(`Prep: ${company.legal_name}`, prep.meeting?.subject, back)}
       <div class="prep">
-        ${headerSection(prep)} ${talkingPointsSection(prep)} ${profileSection(prep)} ${book}
+        ${headerSection(prep)} ${talkingPointsSection(prep, notes)} ${profileSection(prep)} ${book}
         ${dealsSection(prep)} ${activitySection(prep)} ${peopleSection(prep)}
         <div id="industry">${industrySection(prep, isManager(actor))}</div>
       </div>`,

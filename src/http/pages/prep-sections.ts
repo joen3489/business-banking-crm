@@ -47,10 +47,13 @@ export function headerSection(prep: Prep): SafeHtml {
 }
 
 /** Each flag with the numbers that raised it and where they came from. */
-export function talkingPointsSection(prep: Prep): SafeHtml {
-  if (prep.insights.length === 0) {
+export function talkingPointsSection(prep: Prep, notes: string[] = []): SafeHtml {
+  if (prep.insights.length === 0 && notes.length === 0) {
     return emptyRow('Talking points: nothing stands out from the data on file.');
   }
+  const first = notes.map(
+    (note) => html`<li class="prep-flag prep-warning"><strong>${note}</strong></li>`,
+  );
   const items = prep.insights.map(
     (flag) =>
       html`<li class="prep-flag">
@@ -62,7 +65,7 @@ export function talkingPointsSection(prep: Prep): SafeHtml {
   return card(
     'Talking points',
     html`<ol class="prep-flags">
-      ${items}
+      ${first}${items}
     </ol>`,
   );
 }

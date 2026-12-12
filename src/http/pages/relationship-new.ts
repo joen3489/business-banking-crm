@@ -13,6 +13,7 @@ import {
   dateField,
   moneyField,
   postForm,
+  referralSourceOptions,
   selectField,
   textField,
   vocabOptions,
@@ -32,7 +33,11 @@ function companyFields(db: DatabaseSync): SafeHtml[] {
 }
 
 /** Fields for one person: pick a contact or type a new one, and their roles. */
-function personFields(db: DatabaseSync, prefix: string, dealRole: string): SafeHtml[] {
+function personFields(
+  db: DatabaseSync,
+  prefix: string,
+  defaults: { dealRole: string; companyRole: string },
+): SafeHtml[] {
   const text = (label: string, name: string, max = 80) =>
     textField(label, `${prefix}${name}`, '', { max });
   return [
@@ -46,9 +51,15 @@ function personFields(db: DatabaseSync, prefix: string, dealRole: string): SafeH
       'Role at the company',
       `${prefix}CompanyRole`,
       vocabOptions(COMPANY_ROLES),
-      'owner',
+      defaults.companyRole,
+      'Not set',
     ),
-    selectField('Role on the deal', `${prefix}DealRole`, vocabOptions(DEAL_ROLES), dealRole),
+    selectField(
+      'Role on the deal',
+      `${prefix}DealRole`,
+      vocabOptions(DEAL_ROLES),
+      defaults.dealRole,
+    ),
   ];
 }
 
@@ -59,6 +70,7 @@ function dealFields(db: DatabaseSync): SafeHtml[] {
     selectField('Product', 'dealProduct', vocabOptions(PRODUCTS), 'term_loan'),
     moneyField('Requested amount', 'dealRequestedAmountDollars', null),
     dateField('Expected close', 'dealExpectedCloseOn'),
+    selectField('Referral source', 'referralSourceId', referralSourceOptions(db), '', 'None'),
   ];
 }
 
@@ -88,14 +100,18 @@ export function newRelationshipPage(db: DatabaseSync): SafeHtml {
     fieldset(
       'Main contact',
       "The person you work with. They become the deal's primary contact.",
-      personFields(db, 'primary', 'decision_maker'),
+      personFields(db, 'primary', { dealRole: 'decision_maker', companyRole: 'owner' }),
     ),
     fieldset(
       'Second person (optional)',
-      'For example a guarantor. Leave empty to skip.',
-      personFields(db, 'second', 'guarantor'),
+      'For example a guarantor, or the CPA who referred you. Someone who already works at another company joins the deal only.',
+      personFields(db, 'second', { dealRole: 'guarantor', companyRole: '' }),
     ),
-    fieldset('Deal (optional)', 'Choose a pipeline to open a deal now.', dealFields(db)),
+    fieldset(
+      'Deal (optional)',
+      'Choose a pipeline to open a deal now. A referral source needs a deal.',
+      dealFields(db),
+    ),
   ];
   const form = postForm(RELATIONSHIP_ACTION, 'Create relationship', fields);
   return layout(

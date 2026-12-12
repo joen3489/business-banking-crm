@@ -81,7 +81,14 @@ function spokeWithField(db: DatabaseSync, actor: Actor, dealId: string): SafeHtm
     )
     .all(dealId, dealId) as { id: string; display_name: string }[];
   const options: Option[] = rows.map((row) => [row.id, row.display_name] as const);
-  return selectField('Spoke with', 'contactId', options, '', 'No one in particular');
+  const primary = db
+    .prepare(
+      `SELECT d.primary_contact_id AS id FROM deals d
+       WHERE d.id = ? AND ${visibleSql(sight, 'deals', 'd')}`,
+    )
+    .get(dealId) as { id: string | null } | undefined;
+  const chosen = rows.some((row) => row.id === primary?.id) ? primary!.id : '';
+  return selectField('Spoke with', 'contactId', options, chosen, 'No one in particular');
 }
 
 type LogContext = { db: DatabaseSync; actor: Actor; key: LinkKey; recordId: string };

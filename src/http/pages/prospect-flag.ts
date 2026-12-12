@@ -110,6 +110,17 @@ export function relationshipFlag(db: DatabaseSync, actor: Actor, companyId: stri
   </div>`;
 }
 
+/** The same notes as a banner under a record's title; empty when there is nothing to say. */
+export function relationshipBanner(db: DatabaseSync, actor: Actor, companyId: string | null) {
+  const notes = relationshipNotes(db, actor, companyId);
+  if (notes.length === 0) {
+    return html``;
+  }
+  return html`<div class="relationship-banner" role="note">
+    ${notes.map((note): SafeHtml => html`<p>${note}</p>`)}
+  </div>`;
+}
+
 /** The company a prospect entry would make a deal for: its own, or its contact's current one. */
 export function entryCompanyId(db: DatabaseSync, entryId: string): string | null {
   const row = db

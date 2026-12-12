@@ -186,7 +186,9 @@ test('owner pickers and the banker activity report leave out walled teams', asyn
   const { actors, work } = world;
   const name = actors.eastBanker.name;
   await withClient(world, actors.northManager, async (client) => {
-    const deal = await (await client.get(`/deals/${work.north.deal}`)).text();
+    const page = await (await client.get(`/deals/${work.north.deal}`)).text();
+    // The other-team banner names who holds walled work on purpose; the owner picker must not.
+    const deal = page.replace(/<div class="relationship-banner"[\s\S]*?<\/div>/, '');
     assert.doesNotMatch(deal, new RegExp(name));
     assert.match(deal, new RegExp(actors.southBanker.name));
     const report = await (await client.get('/reports/activity')).text();

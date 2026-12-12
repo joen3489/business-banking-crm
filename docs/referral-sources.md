@@ -12,7 +12,7 @@ Writers (admin, manager, banker) unless noted. Updates take `expectedVersion`.
 - `deal.setReferral` (versioned on the deal): an active source and the referral date (default today). If the company has no first referral source, the same transaction sets it to this source and audits the company change.
 - `company.setFirstReferral` (managers, versioned on the company): corrects or clears the first referral source.
 
-`deal.win` calls `openReferralThanks` (in `src/commands/referrals.ts`): when the won deal's source kind is not `website`, `campaign` or `event`, it opens one `referral_thanks` task, "Thank <source> for referring <company>", for the deal owner (the actor when unassigned), due three days after the closed date, with `system_key = referral_thanks:<deal id>` so a reopen and a second win adds none. The task is audited with the deal.
+`deal.setReferral` opens the same task the day the referral is recorded, due that day (the referred date), so the banker can thank the source when the referral arrives; recording it again adds none, and if the open task names another source it is renamed. New relationship uses this command for its Referral source field. `deal.win` calls `openReferralThanks` (in `src/commands/referrals.ts`): when the won deal's source kind is not `website`, `campaign` or `event`, it opens one `referral_thanks` task, "Thank <source> for referring <company>", for the deal owner (the actor when unassigned), due three days after the closed date, with `system_key = referral_thanks:<deal id>` so a reopen and a second win adds none, and neither does a win after the task opened at referral (that task keeps its referral-day due date). The task is audited with the deal.
 
 ## Pages
 

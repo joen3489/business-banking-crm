@@ -67,10 +67,16 @@ const schema = z
     primary: person,
     second: person.nullish().transform((value) => value ?? null),
     deal: dealFields.nullish().transform((value) => value ?? null),
+    referralSourceId: optionalId,
+    referredOn: optionalDate,
   })
   .refine((input) => (input.companyId === null) !== (input.company === null), {
     message: 'Pick a company or enter a new one',
     path: ['companyId'],
+  })
+  .refine((input) => input.referralSourceId === null || input.deal !== null, {
+    message: 'A referral source needs a deal to attach to. Choose a pipeline or clear the source',
+    path: ['referralSourceId'],
   });
 
 type Input = z.output<typeof schema>;
@@ -80,19 +86,31 @@ type Created = { id: string; version: number };
 type Steps = { entries: AuditEntry[]; context: Context };
 
 /** Runs one existing command inside this transaction and keeps its audit rows. */
-function nested(steps: Steps, command: string, input: unknown): Created {
+function nested(steps: Steps, command: string, input: unknown, version?: number): Created {
   const { db, actor, now, registry } = steps.context;
-  const done = runNested(db, actor, command, registry!, input, undefined, now);
+  const done = runNested(db, actor, command, registry!, input, version, now);
   const { recordType, recordId, before, after } = done;
   steps.entries.push({ recordType, recordId, before, after }, ...(done.related ?? []));
   return done.result as Created;
 }
 
+/** A new company is managed by whoever creates it; company.create already does that for bankers. */
 function companyIdOf(steps: Steps, input: Input): string {
+  const { db, actor } = steps.context;
   if (input.companyId) {
-    return requireRow<Row>(steps.context.db, 'companies', input.companyId, 'Company').id;
+    return requireRow<Row>(db, 'companies', input.companyId, 'Company').id;
   }
-  return nested(steps, 'company.create', input.company).id;
+  const created = nested(steps, 'company.create', input.company);
+  const owner = requireRow<Row & { owner_id: string | null }>(
+    db,
+    'companies',
+    created.id,
+    'Company',
+  );
+  if (owner.owner_id === null) {
+    nested(steps, 'company.setOwner', { id: created.id, ownerId: actor.id }, created.version);
+  }
+  return created.id;
 }
 
 function isCurrentlyLinked(db: DatabaseSync, companyId: string, contactId: string): boolean {
@@ -101,6 +119,17 @@ function isCurrentlyLinked(db: DatabaseSync, companyId: string, contactId: strin
       'SELECT 1 FROM company_contacts WHERE company_id = ? AND contact_id = ? AND ended_on IS NULL',
     )
     .get(companyId, contactId);
+  return found !== undefined;
+}
+
+/** True when the contact currently works at some company other than this one. */
+function worksElsewhere(db: DatabaseSync, companyId: string, contactId: string): boolean {
+  const found = db
+    .prepare(
+      `SELECT 1 FROM company_contacts
+       WHERE contact_id = ? AND company_id <> ? AND ended_on IS NULL`,
+    )
+    .get(contactId, companyId);
   return found !== undefined;
 }
 
@@ -120,7 +149,12 @@ function contactIdOf(steps: Steps, companyId: string, who: Person): string {
   if (found.archived_at) {
     throw new AppError(409, 'This contact is archived');
   }
-  if (!isCurrentlyLinked(steps.context.db, companyId, who.contactId)) {
+  // A contact from another firm (a CPA, an attorney) joins the deal only, never this company.
+  const db = steps.context.db;
+  if (
+    !isCurrentlyLinked(db, companyId, who.contactId) &&
+    !worksElsewhere(db, companyId, who.contactId)
+  ) {
     nested(steps, 'companyContact.add', { companyId, contactId: who.contactId, role });
   }
   return who.contactId;
@@ -142,6 +176,10 @@ function requireTwoPeople(input: Input): void {
 /** Opens the deal and gives the people their roles on it; the first person is its primary contact. */
 function openDeal(steps: Steps, input: Input, people: { companyId: string; ids: string[] }) {
   const deal = nested(steps, 'deal.create', { ...input.deal, companyId: people.companyId });
+  if (input.referralSourceId) {
+    const { referralSourceId, referredOn } = input;
+    nested(steps, 'deal.setReferral', { id: deal.id, referralSourceId, referredOn }, deal.version);
+  }
   const [primaryId, secondId] = people.ids;
   const primaryRole = input.primary.dealRole ?? DEFAULT_PRIMARY_DEAL_ROLE;
   addToDeal(steps, {

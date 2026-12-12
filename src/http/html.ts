@@ -1,5 +1,5 @@
 import { STYLESHEET_URL } from './static-assets.ts';
-import { currentBanner } from './form-state.ts';
+import { currentBanner, currentPagePath } from './form-state.ts';
 import {
   MANIFEST_URL,
   SMALL_ICON_URL,
@@ -73,6 +73,12 @@ function formBanner(): SafeHtml | string {
   return html`<p class="error" role="alert">${banner.message}${discard}</p>`;
 }
 
+/** A page reached right after a call, meeting or note was logged says so (`?saved=log`). */
+function savedNotice(): SafeHtml | string {
+  const query = new URL(currentPagePath() ?? '/', 'http://local').searchParams;
+  return query.get('saved') === 'log' ? html`<p class="notice" role="status">Saved.</p>` : '';
+}
+
 let demoBanner = false;
 
 /** Demo mode puts a strip on every page; createApp sets it once at start. */
@@ -109,7 +115,7 @@ export function layout(title: string, body: SafeHtml): SafeHtml {
       <body>
         <a class="skip-link" href="#main">Skip to main content</a>
         ${new SafeHtml(SESSION_CONTROLS_MARKER)}
-        <main id="main" tabindex="-1">${formBanner()}${body}</main>
+        <main id="main" tabindex="-1">${formBanner()}${savedNotice()}${body}</main>
         </div></div>
         ${demoStrip()}
       </body>

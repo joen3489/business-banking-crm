@@ -4,6 +4,7 @@ import { page, readForm, redirect, runForm } from './forms.ts';
 import type { FieldSpec } from './forms.ts';
 import { storedMessagePage } from './pages/mail-message.ts';
 import { unlinkEmailPage } from './pages/mail-unlink.ts';
+import { newLogPage } from './pages/activity-new.ts';
 import { activityPage } from './pages/activity.ts';
 import { activitiesPage } from './pages/activity-list.ts';
 import { activityPath } from './pages/timeline.ts';
@@ -42,8 +43,13 @@ async function logActivity(context: RouteContext) {
     kind: context.params.kind,
     completeTaskIds,
   });
-  const first = linkedRecords(context.db, sightOf(context.db, context.actor), [id])[0];
-  return redirect(first ? `${first.path}#timeline` : '/');
+  const linked = linkedRecords(context.db, sightOf(context.db, context.actor), [id]);
+  // Back to the record the form was opened on: the deal, loan or contact it named, in that order.
+  const named = (['dealId', 'loanId', 'contactId', 'companyId'] as const).flatMap((key) =>
+    linked.filter((link) => link.key === key && link.recordId === form.get(key)),
+  );
+  const target = named[0] ?? linked[0];
+  return redirect(target ? `${target.path}?saved=log#timeline` : '/');
 }
 
 type ExtraInput = (context: RouteContext) => Record<string, unknown>;
@@ -85,6 +91,12 @@ export const activityRoutes: Route[] = [
     method: 'GET',
     pattern: '/activities',
     handler: (context) => page(activitiesPage(context.db, context.actor, context.url)),
+  },
+  {
+    method: 'GET',
+    pattern: '/activities/new',
+    access: 'writer',
+    handler: (context) => page(newLogPage(context.db, context.actor, context.url)),
   },
   {
     method: 'GET',

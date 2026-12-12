@@ -68,6 +68,39 @@ function holidaysLink(actor: Actor): SafeHtml | string {
     : '';
 }
 
+/** Managers manage the shared sequences in Settings; everyone else reads them here. */
+function sharedCard(db: DatabaseSync, actor: Actor): SafeHtml {
+  if (isManager(actor)) {
+    return card(
+      'Shared sequences',
+      html`<p><a href="/admin/sequences">Open the shared sequences</a></p>`,
+    );
+  }
+  const rows = visibleSequences(db, actor, 'shared')
+    .filter((row) => !row.archived_at)
+    .map((row) => {
+      const maker = db
+        .prepare(
+          `SELECT ${SIGHT_CHECKED} u.display_name FROM sequences s JOIN users u ON u.id = s.created_by WHERE s.id = ?`,
+        )
+        .get(row.id) as { display_name: string } | undefined;
+      const steps = db
+        .prepare(`SELECT ${SIGHT_CHECKED} count(*) AS n FROM sequence_steps WHERE sequence_id = ?`)
+        .get(row.id) as { n: number };
+      return html`<tr>
+        <td><a href="${sequencePath(row.id)}">${row.name}</a></td>
+        <td>${steps.n}</td>
+        <td>${maker?.display_name ?? 'The system'}</td>
+      </tr>`;
+    });
+  const body = table(['Sequence', 'Steps', 'Made by'], rows, 'No shared sequences yet.');
+  return card(
+    'Shared sequences',
+    html`<p class="muted">Managers keep these up to date.</p>
+      ${body}`,
+  );
+}
+
 export function sequencesPage(
   db: DatabaseSync,
   actor: Actor,
@@ -85,13 +118,7 @@ export function sequencesPage(
   const add = writable
     ? card('Add a sequence', postForm(base, 'Add sequence', settingsFields(null)))
     : '';
-  const shared =
-    scope === 'personal'
-      ? card(
-          'Shared sequences',
-          html`<p><a href="/admin/sequences">Open the shared sequences</a></p>`,
-        )
-      : holidaysLink(actor);
+  const shared = scope === 'personal' ? sharedCard(db, actor) : holidaysLink(actor);
   return layout(
     title,
     html`${pageHeader(title, subtitle)}

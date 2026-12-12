@@ -258,6 +258,10 @@ tbody tr:active > td {
     position: static;
   }
 
+  body:has(.demo-banner) {
+    --strip-h: 0px;
+  }
+
   .tabbar {
     position: fixed;
     right: 0;

@@ -149,10 +149,22 @@ tr.report-total td {
 
 .builder-columns {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
+  flex-direction: column;
+  gap: var(--space-3);
   border: 1px solid var(--row-line);
   padding: var(--space-2) var(--space-3);
+}
+
+.builder-column-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
+.builder-column-group h4 {
+  flex: 0 0 100%;
+  margin: 0;
+  font-size: var(--fs-sm);
 }
 
 .builder-column {

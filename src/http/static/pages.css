@@ -231,3 +231,29 @@ nav.record-tabs a[aria-current='page'] {
     display: block;
   }
 }
+
+/* The other-team and other-banker note under a record's title. */
+.relationship-banner {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--warn-line);
+  border-radius: var(--radius);
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  font-weight: 600;
+}
+
+.relationship-banner p {
+  margin: 0;
+}
+
+.relationship-banner p + p {
+  margin-top: var(--space-1);
+}
+
+.kind-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: baseline;
+}

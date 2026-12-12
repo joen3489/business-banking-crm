@@ -4,7 +4,7 @@ The CRM is built to work on an iPhone 17 in Safari and as a Home Screen web app.
 
 ## What works on the phone
 
-- **Layout.** The page fills the screen edge to edge (`viewport-fit=cover`), and padding from `env(safe-area-inset-*)` keeps the top bar, the sidebar, the page bottom and the demo strip clear of the Dynamic Island, the rounded corners and the home indicator, in portrait and landscape. Zoom is never disabled.
+- **Layout.** The page fills the screen edge to edge (`viewport-fit=cover`), and padding from `env(safe-area-inset-*)` keeps the top bar, the sidebar (padded by the strip's height on desktop), the page bottom and the demo strip clear of the Dynamic Island, the rounded corners and the home indicator, in portrait and landscape. Zoom is never disabled.
 - **Bottom tab bar** (screens under 560px wide, a `nav` labelled "Quick"): Today (with the overdue task count), Deals, Contacts, Scan card and More. The current tab has `aria-current="page"`. More is the label of the same checkbox as the top Menu button; it opens the full menu as a sheet above the bar, and "Close menu" closes it. Wider screens show the sidebar and no bar.
 - **Lists.** On screens under 900px wide, every table built by the `table()` helper becomes a stack of cards. The first cell is the title, and every other cell shows its column heading, taken from the `data-label` the helper writes on each cell. Cells with a spanning `colspan` row are left as a table. The sequence tables use the same helper, so they stack too.
 - **Boards.** The pipeline board scrolls sideways inside its own area, one stage column at a time (`scroll-snap-type: x mandatory`), each column almost the screen wide.

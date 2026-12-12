@@ -187,7 +187,7 @@ const setReferral = defineCommand({
   schema: z.strictObject({ id: idField, referralSourceId: idField, referredOn: optionalDate }),
   roles: WRITERS,
   currentVersion: versionOf('deals'),
-  handler: ({ db, input, now }) => {
+  handler: ({ db, actor, input, now }) => {
     const before = requireRow<DealRow>(db, 'deals', input.id, 'Deal');
     activeSource(db, input.referralSourceId);
     updateRow(db, 'deals', input.id, now, {
@@ -196,7 +196,9 @@ const setReferral = defineCommand({
     });
     const outcome = reload(db, 'deals', 'deal', input.id, before);
     const adopted = adoptFirstReferral(db, now, before.company_id, input.referralSourceId);
-    return adopted ? { ...outcome, related: [adopted] } : outcome;
+    const thanks = openThanksOnReferral(db, input.id, actor.id, now);
+    const related = [adopted, thanks].filter((entry): entry is AuditEntry => entry !== null);
+    return related.length > 0 ? { ...outcome, related } : outcome;
   },
 });
 
@@ -243,24 +245,20 @@ const setFirstReferral = defineCommand({
 
 type ThanksDeal = DealRow & { closed_on: string | null; referral_source_id: string | null };
 
-/**
- * Opens the "thank the referrer" task for a deal that was just won with an outside referral source
- * (not website, campaign or event). It opens once per deal: a reopened and re-won deal adds none.
- * Returns the task as an audit entry, or null when none was opened.
- */
-export function openReferralThanks(
-  db: DatabaseSync,
-  dealId: string,
-  actorId: string,
-  now: string,
-): AuditEntry | null {
-  const deal = requireRow<ThanksDeal>(db, 'deals', dealId, 'Deal');
+function thankableSource(db: DatabaseSync, deal: ThanksDeal): ReferralSourceRow | null {
   const source = deal.referral_source_id
     ? findRow<ReferralSourceRow>(db, 'referral_sources', deal.referral_source_id)
     : undefined;
-  if (!source || UNTHANKED_KINDS.includes(source.kind) || !deal.closed_on) {
-    return null;
-  }
+  return source && !UNTHANKED_KINDS.includes(source.kind) ? source : null;
+}
+
+const thanksTitle = (source: string, company: string) => `Thank ${source} for referring ${company}`;
+
+type Thanks = { deal: ThanksDeal; source: ReferralSourceRow; dueOn: string };
+
+/** Inserts the one thank-you task a deal can have; null when it already exists. */
+function insertThanks(db: DatabaseSync, thanks: Thanks, actorId: string, now: string) {
+  const { deal, source, dueOn } = thanks;
   const company = requireRow<{ legal_name: string } & Row>(
     db,
     'companies',
@@ -277,12 +275,12 @@ export function openReferralThanks(
     )
     .run(
       id,
-      `Thank ${source.name} for referring ${company.legal_name}`,
+      thanksTitle(source.name, company.legal_name),
       deal.owner_id ?? actorId.replace(/^import:/, ''),
-      addDays(deal.closed_on, THANK_YOU_DAYS),
+      dueOn,
       deal.company_id,
-      dealId,
-      `referral_thanks:${dealId}`,
+      deal.id,
+      `referral_thanks:${deal.id}`,
       actorId,
       now,
       now,
@@ -292,6 +290,64 @@ export function openReferralThanks(
   }
   const task = requireRow<Row>(db, 'tasks', id, 'Task');
   return { recordType: 'task', recordId: id, before: null, after: task };
+}
+
+/**
+ * Opens the "thank the referrer" task for a deal that was just won with an outside referral source
+ * (not website, campaign or event). It opens once per deal: a reopened and re-won deal adds none,
+ * and neither does a deal whose task opened when the referral was recorded.
+ * Returns the task as an audit entry, or null when none was opened.
+ */
+export function openReferralThanks(
+  db: DatabaseSync,
+  dealId: string,
+  actorId: string,
+  now: string,
+): AuditEntry | null {
+  const deal = requireRow<ThanksDeal>(db, 'deals', dealId, 'Deal');
+  const source = thankableSource(db, deal);
+  if (!source || !deal.closed_on) {
+    return null;
+  }
+  const dueOn = addDays(deal.closed_on, THANK_YOU_DAYS);
+  return insertThanks(db, { deal, source, dueOn }, actorId, now);
+}
+
+/**
+ * Opens the same task the day a referral is recorded, due that day. When the deal already has one
+ * that is still open and names another source, it is renamed instead of duplicated.
+ */
+function openThanksOnReferral(
+  db: DatabaseSync,
+  dealId: string,
+  actorId: string,
+  now: string,
+): AuditEntry | null {
+  const deal = requireRow<ThanksDeal & { referred_on: string | null }>(db, 'deals', dealId, 'Deal');
+  const source = thankableSource(db, deal);
+  if (!source) {
+    return null;
+  }
+  const existing = db
+    .prepare('SELECT * FROM tasks WHERE system_key = ?')
+    .get(`referral_thanks:${dealId}`) as (Row & { status: string; title: string }) | undefined;
+  if (!existing) {
+    const dueOn = deal.referred_on ?? configuredToday();
+    return insertThanks(db, { deal, source, dueOn }, actorId, now);
+  }
+  const company = requireRow<{ legal_name: string } & Row>(
+    db,
+    'companies',
+    deal.company_id,
+    'Company',
+  );
+  const title = thanksTitle(source.name, company.legal_name);
+  if (existing.status !== 'open' || existing.title === title) {
+    return null;
+  }
+  updateRow(db, 'tasks', existing.id, now, { title });
+  const after = requireRow<Row>(db, 'tasks', existing.id, 'Task');
+  return { recordType: 'task', recordId: existing.id, before: existing, after };
 }
 
 /** B4: this module's commands, spread into the registry in index.ts. */

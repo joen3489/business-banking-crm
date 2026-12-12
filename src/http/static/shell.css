@@ -292,9 +292,10 @@ body > main {
     display: none;
   }
 
+  /* Right-aligned under New, so a long item such as "Log a call or note" stays on the screen. */
   .topbar .menu:not(.account) .menu-items {
-    left: 0;
-    right: auto;
+    right: 0;
+    left: auto;
   }
 
   main {
@@ -379,7 +380,13 @@ body > main {
 }
 
 body:has(.demo-banner) {
+  --strip-h: 2rem;
   padding-bottom: var(--space-6);
+}
+
+/* The sidebar's last links stay clear of the fixed strip. */
+body:has(.demo-banner) .sidebar {
+  padding-bottom: calc(var(--space-5) + var(--strip-h));
 }
 
 .demo-users {

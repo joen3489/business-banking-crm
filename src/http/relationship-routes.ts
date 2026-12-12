@@ -66,6 +66,7 @@ async function createRelationship(context: RouteContext) {
       primary: personInput(form, 'primary') ?? {},
       second: personInput(form, 'second'),
       deal: dealInput(form),
+      referralSourceId: text(form, 'referralSourceId'),
     },
   }) as { dealId: string | null; companyId: string };
   return redirect(result.dealId ? dealPath(result.dealId) : companyPath(result.companyId));

@@ -18,6 +18,7 @@ import type { Actor } from '../../auth/actor.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { card, csvButton, pageHeader, words } from './layout-widgets.ts';
+import { columnGroups, nameChoices } from './report-columns.ts';
 import { sectionTable } from './report-shell.ts';
 import {
   checkboxField,
@@ -30,12 +31,22 @@ import {
 import type { Option } from './widgets.ts';
 import type { Vocabulary } from '../../domain/vocab.ts';
 
+/** How each operator reads to a banker. */
+const OPERATOR_WORDS: Record<string, string> = {
+  eq: 'is',
+  neq: 'is not',
+  in: 'is one of',
+  gte: 'at least',
+  lte: 'at most',
+  between: 'between',
+  contains: 'contains',
+  empty: 'is empty',
+  not_empty: 'is not empty',
+  relative: 'is in the period',
+};
+
 const OPERATOR_OPTIONS: Option[] = FILTER_OPERATORS.map(
-  (operator) =>
-    [
-      operator,
-      operator === 'relative' ? 'Relative date' : words(operator.replace('_', ' ')),
-    ] as const,
+  (operator) => [operator, OPERATOR_WORDS[operator] ?? words(operator)] as const,
 );
 
 const RELATIVE_OPTIONS: Option[] = RELATIVE_RANGES.map(([key, label]) => [key, label] as const);
@@ -60,21 +71,27 @@ function fieldOptions(object: BuilderObject): Option[] {
 }
 
 function columnBoxes(object: BuilderObject, chosen: string[]): SafeHtml {
-  const boxes = object.fields.map(
-    (item) =>
-      html`<label class="builder-column"
-        ><input
-          type="checkbox"
-          name="col"
-          value="${item.key}"
-          ${chosen.includes(item.key) ? 'checked' : ''}
-        />
-        ${item.label}</label
-      >`,
+  const sections = columnGroups(object).map(
+    ({ heading, fields }) =>
+      html`<div class="builder-column-group">
+        <h4>${heading}</h4>
+        ${fields.map(
+          (item) =>
+            html`<label class="builder-column"
+              ><input
+                type="checkbox"
+                name="col"
+                value="${item.key}"
+                ${chosen.includes(item.key) ? 'checked' : ''}
+              />
+              ${item.label}</label
+            >`,
+        )}
+      </div>`,
   );
   return html`<fieldset class="builder-columns">
     <legend>Columns</legend>
-    ${boxes}
+    ${sections}
   </fieldset>`;
 }
 
@@ -98,15 +115,28 @@ function filterValue(filter: ReportFilter | undefined, index: number): FilterVal
   return { name: `f${index}value`, value: filter?.value ?? '', op: filter?.op ?? 'eq' };
 }
 
+/** The choice list for a filter on a field with fixed choices, or null when it takes free text. */
+function choiceControl(db: DatabaseSync, field: BuilderField | undefined, current: FilterValue) {
+  const single = SINGLE_VALUE_OPERATORS.includes(current.op);
+  const names = single && field ? nameChoices(db, field.key) : null;
+  if (names) {
+    return selectField('Value', current.name, names, current.value, 'Choose');
+  }
+  if (field?.vocab && (single || current.op === 'in')) {
+    return vocabControl(field.vocab, current);
+  }
+  return null;
+}
+
 function valueControl(db: DatabaseSync, field: BuilderField | undefined, current: FilterValue) {
   if (current.op === 'relative') {
     return selectField('Value', current.name, RELATIVE_OPTIONS, current.value, 'Choose');
   }
-  const single = SINGLE_VALUE_OPERATORS.includes(current.op);
-  if (field?.vocab && (single || current.op === 'in')) {
-    return vocabControl(field.vocab, current);
+  const choice = choiceControl(db, field, current);
+  if (choice) {
+    return choice;
   }
-  return single && field?.type === 'user'
+  return SINGLE_VALUE_OPERATORS.includes(current.op) && field?.type === 'user'
     ? userControl(db, current)
     : textField('Value', current.name, current.value, { max: 500 });
 }

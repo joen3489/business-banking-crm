@@ -24,7 +24,7 @@ A contact's timeline also holds activities linked to any deal the contact is on 
 
 ## Calls and notes from a deal
 
-The log forms on a deal page have a "Spoke with" picker (the deal's people, then the company's current contacts); the choice is saved as the activity's contact link next to the deal link. The form also lists the deal's open tasks, and the open follow-ups of its primary contact, as "Mark done" checkboxes: follow-ups start ticked, other tasks start unticked. Ticked tasks are completed in the same transaction.
+The log forms on a deal page have a "Spoke with" picker (the deal's people, then the company's current contacts) that starts on the deal's primary contact; the choice is saved as the activity's contact link next to the deal link. The form also lists the deal's open tasks, and the open follow-ups of its primary contact, as "Mark done" checkboxes: follow-ups start ticked, other tasks start unticked. Ticked tasks are completed in the same transaction.
 
 ## Changes card
 
@@ -45,3 +45,7 @@ The timeline is registered as a panel in `companyPanels`, `contactPanels`, `deal
 ## Teams
 
 Activities are stamped with a team (`unit_id`; `docs/teams.md`). A timeline, `/activities`, an activity page, the last-contact column and the "not contacted in N days" filter read only activities the viewer's team can see (`visibleSql`); another team's activity is a 404. A note logged on a shared company or contact is therefore private to the team that logged it. The first deal or loan link moves a note, call or meeting to that deal's or loan's team, so a note written on another team's deal is handed to that team; a logged email never moves and keeps its mailbox owner's team. `activity.link` is a 404 for someone who sees an email only because it is in their own mailbox. System notes (sequence stops) are stamped with the owning enrollment's team. Link chips, the "via" label, the link and unlink forms and deal history leave out any deal or loan the viewer cannot see. Hidden activities open only for managers whose own line includes the activity's team, and unhide needs the same. `linkedRecords` lives in `src/http/pages/timeline-links.ts` and takes the viewer's sight.
+
+## Log a call or note from anywhere
+
+`GET /activities/new` (admins, managers, bankers) is first in the New menu, on desktop and phone. "What kind" links choose Call, Meeting or Note (`?kind=`); the form has a "Who with" contact picker and a Company picker, each listing the viewer's own records first, then the same When, Subject, Notes and Follow up fields as the deal log form. It posts to `POST /activities/log/:kind` (`activity.log`) and lands on the first linked record with `?saved=log`, which every page draws as a "Saved." notice. The same redirect and notice follow the log forms on record pages.

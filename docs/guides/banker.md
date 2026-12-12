@@ -53,6 +53,8 @@ Journeys:
 **Tips.**
 
 - **Log a meeting** and **Log a note** work the same way. Notes have no direction or minutes.
+- No record open yet? Click **New**, then **Log a call or note**, choose Call, Meeting or Note, pick who it was with (your own contacts come first), and save. You land on that record with "Saved.".
+- On a deal, "Spoke with" starts on the deal's primary contact.
 - On a deal, open follow-up tasks for the primary contact show as checked "Mark done" boxes in the form, so one log can finish the old task and start the next.
 - Follow-up dates that fall on a weekend move to Monday.
 - Calls, meetings and notes you log appear on the contact, the company and the deal that you pick, once each.
@@ -78,11 +80,11 @@ Journeys:
 
 ### New relationship in one form
 
-New, then Relationship (or the button on Today) takes the company, the main contact, a second person such as a guarantor and the first deal on one page. You land on the deal.
+New, then Relationship (or the button on Today) takes the company, the main contact, a second person such as a guarantor and the first deal on one page. You land on the deal. If a CPA or attorney referred the client, pick them as the second person with the deal role Referrer and choose them under **Referral source**: they join the deal, not the client's company, and the "Thank ... for referring" task is on your list the same day. The new company's relationship manager is you.
 
 ### Calls from a deal
 
-"Spoke with" on the log forms saves who you talked to, and the open tasks of the deal can be ticked done in the same step. In prospecting lists a note under a name says when another banker already works the company; marking such a prospect Converted asks once more. In an email, "Share a file with the recipients" makes a link only the people in To can open, and "Add as contact and send" adds a new Cc address as a contact.
+"Spoke with" on the log forms starts on the deal's primary contact and saves who you talked to, and the open tasks of the deal can be ticked done in the same step. A yellow note under the title of a company or deal, and the first talking point on Meeting prep, says when another banker or a team you cannot see already works the company, and whom to talk to before pitching credit. In prospecting lists a note under a name says the same; marking such a prospect Converted asks once more. In an email, "Share a file with the recipients" makes a link only the people in To can open, and "Add as contact and send" adds a new Cc address as a contact.
 
 ## 4. Put people on a deal in roles
 
@@ -179,7 +181,7 @@ New, then Relationship (or the button on Today) takes the company, the main cont
 
 A delivery failure report for a sequence email stops that enrollment ("Stopped: bounced") and puts an "Email bounced" warning on the contact's address. Enrolling that contact is skipped until the address is replaced, or until you press **Email works again** beside the warning on the contact page and type a short note (for example, "Confirmed by phone"). An out-of-office reply shows on the timeline as "Out of office reply" and does not stop the sequence.
 
-Sequences: see [sequences](../sequences.md).
+Sequences: see [sequences](../sequences.md). Your own are under **My sequences**; the shared ones are listed there too, read-only, with their step count and who made them.
 
 **Mail logged from Outlook.** The search box at the top of every page finds companies, contacts, deals and loans. On a timeline entry logged from your Outlook you can click **View message** to read the stored subject, text and people on it (only you and administrators can). If it landed on the wrong record, click **Unlink from this record**. The next page lists the company and deal links that came with that email, ticked; untick any you want to keep and press **Unlink**; the email stays in your Outlook, and if that was its only record it leaves the CRM timeline entirely. The owner of the record can unlink it too. If your Outlook connection is paused, the notice on **Outlook connection** says why.
 
@@ -233,7 +235,7 @@ Sequences: see [sequences](../sequences.md).
 
 1. Open **Referral sources** to see each source with deals referred, won and booked in the last 12 months. Click **New source** to add one (CPA, attorney, broker, existing member and so on) and optionally link it to a contact or company.
 2. On a deal, find **Referral source** and click **Set referral source** (or **Change referral source**). Choose the source and the date.
-3. When you click **Win** on a referred deal, the CRM adds a task "Thank <source> for referring <company>", due three days after the close. It appears on Today and Tasks.
+3. As soon as you set the referral source (also from New relationship), the CRM adds a task "Thank <source> for referring <company>", due that day. It appears on Today and Tasks. Winning the deal adds no second one.
 4. Finish it with **Done**, or log the call or note you used to thank them.
 
 **Tips.**

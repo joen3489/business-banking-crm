@@ -149,6 +149,8 @@ type Plan = {
   groupCount?: number;
   /** List reports: the shown column that links to each row's record page, and the page's path. */
   link?: { index: number; path: (id: string) => string };
+  /** List reports: other shown columns that link to a record, read from the row's `lN` column. */
+  links?: { index: number; path: (id: string) => string }[];
 };
 
 const BUCKET_SQL: Record<string, (sql: string) => string> = {
@@ -231,10 +233,19 @@ function listPlan(definition: BuilderDefinition, object: BuilderObject): Plan {
   const direction = definition.sort?.direction === 'desc' ? 'DESC' : 'ASC';
   const leading = sorted ? `${sorted.sql} ${direction}, ` : '';
   const named = shown.findIndex((field) => field.key === object.link?.nameField);
+  const others = (object.links ?? []).flatMap((link) => {
+    const index = shown.findIndex((field) => field.key === link.field);
+    return index < 0 ? [] : [{ index, idSql: link.idSql, path: link.path }];
+  });
   return {
     groupSql: '',
     grouped: false,
-    select: [...shown.map((field, index) => `${field.sql} AS c${index}`), `${object.idSql} AS rid`],
+    select: [
+      ...shown.map((field, index) => `${field.sql} AS c${index}`),
+      `${object.idSql} AS rid`,
+      ...others.map((link) => `${link.idSql} AS l${link.index}`),
+    ],
+    links: others,
     link: object.link ? { index: Math.max(named, 0), path: object.link.path } : undefined,
     order: `ORDER BY ${leading}${object.idSql}`,
     headers: shown.map((field) => field.label),
@@ -273,16 +284,29 @@ function numericColumns(plan: Plan): number[] {
     : columns;
 }
 
+/** Where a list row's cell links to: the record named by its own link column, or the row itself. */
+function cellHref(plan: Plan, row: Record<string, unknown>, index: number): string | null {
+  const other = plan.links?.find((link) => link.index === index);
+  const id = other ? row[`l${index}`] : row.rid;
+  const path = other?.path ?? (plan.link?.index === index ? plan.link.path : undefined);
+  return path && typeof id === 'string' ? path(id) : null;
+}
+
+/** One cell of a list row; the name column and the other record columns link to their pages. */
+function linkedCell(
+  plan: Plan,
+  row: Record<string, unknown>,
+  field: BuilderField,
+  index: number,
+): Cell {
+  const cell = toCell(field, row[`c${index}`]);
+  const href = cell === null || typeof cell === 'object' ? null : cellHref(plan, row, index);
+  return href ? { text: String(cell), href } : cell;
+}
+
 function rowCells(plan: Plan, row: Record<string, unknown>): Cell[] {
   if (!plan.grouped) {
-    return plan.shown.map((field, index) => {
-      const cell = toCell(field, row[`c${index}`]);
-      const id = row.rid;
-      if (plan.link?.index !== index || cell === null || typeof id !== 'string') {
-        return cell;
-      }
-      return typeof cell === 'object' ? cell : { text: String(cell), href: plan.link.path(id) };
-    });
+    return plan.shown.map((field, index) => linkedCell(plan, row, field, index));
   }
   const groupCount = plan.groupCount ?? 1;
   const groupCells = plan.shown

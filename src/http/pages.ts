@@ -18,6 +18,7 @@ export function forbiddenPage(): SafeHtml {
     panel(
       html`<h1>No access</h1>
         <p class="error">You don't have access to this page.</p>
+        <p><a class="button primary" href="/">Back to Today</a></p>
         <form method="post" action="/sign-out">
           ${csrfField()}
           <button type="submit">Sign out</button>
