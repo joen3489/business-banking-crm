@@ -256,6 +256,8 @@ export function staffBar(
   recents: string[] = [],
 ) {
   const settings = isManager(session) ? html`<a href="/admin/users">Settings</a>` : '';
+  const digestLink =
+    session.actor.role === 'analyst' ? '' : html`<a href="/me/digest">Daily digest</a>`;
   const newMenu =
     session.actor.role === 'analyst'
       ? ''
@@ -288,6 +290,7 @@ export function staffBar(
       <div class="menu-items">
         <div class="user-role">${ROLE_LABELS[session.actor.role] ?? ''}</div>
         <a href="/me/outlook">Outlook connection</a>
+        ${digestLink}
         <a href="/email/templates">My email templates</a>
         <a href="/sequences">My sequences</a>
         ${themeChoice}${settings}${signOut}

@@ -32,6 +32,7 @@ import { emailTemplateCommands } from './email-templates.ts';
 import { sequenceCommands } from './sequences.ts';
 import { sequenceEnrollmentCommands } from './sequence-enroll.ts';
 import { sequenceRunCommands } from './sequence-run.ts';
+import { digestCommands } from './digest.ts';
 import { prospectListCommands } from './prospect-lists.ts';
 import { prospectEntryCommands } from './prospect-entries.ts';
 import { relationshipCommands } from './relationship.ts';
@@ -93,6 +94,7 @@ export const commandRegistry: CommandRegistry = {
   ...vendorCommands,
   ...relationshipCommands,
   ...userPreferenceCommands,
+  ...digestCommands,
   ...savedViewCommands,
   ...redactionCommands,
   ...recordViewCommands,

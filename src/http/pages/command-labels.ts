@@ -294,6 +294,9 @@ const LABEL_GROUPS: [group: string, entries: Entry[]][] = [
       ['tableau.prune', 'Deleted old Tableau data'],
       ['recordView.log', 'Opened a record page'],
       ['recordView.prune', 'Deleted old record views'],
+      ['digest.setPreference', 'Changed their daily digest setting'],
+      ['digest.claimSend', 'Started a daily digest email'],
+      ['digest.settleSend', 'Finished a daily digest email'],
     ],
   ],
 ];

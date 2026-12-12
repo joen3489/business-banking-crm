@@ -262,6 +262,8 @@ export const RECORD_TYPES: Record<string, string | null> = {
   unit_link: null,
   user: null,
   user_preference: null,
+  digest_preference: null,
+  digest_send: null,
   vendor: null,
   vendor_review_sweep: null,
   tableau_feed: null,

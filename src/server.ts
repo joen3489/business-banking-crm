@@ -13,6 +13,7 @@ import { loadConceptConfig } from './intake/concept-signature.ts';
 import { libraryScope } from './mail/consent.ts';
 import { loadMailKey } from './mail/seal.ts';
 import { loadStaffDomains } from './mail/staff-domains.ts';
+import { startDigestRunner } from './digest/runner.ts';
 import { startDailyPrune, startMailSync } from './mail/sync-runner.ts';
 import {
   fingerprintSecretRequired,
@@ -101,6 +102,11 @@ if (entra && mailKey && process.env.CRM_MAIL_SYNC === '1') {
 if (demo) {
   stopMailSync = startMailSync(db, demoSyncDeps(demoRuntime(db)));
 }
+// Digests are real email: never in demo mode, and only with sending on.
+const stopDigests =
+  entra && mailKey && process.env.CRM_MAIL_SYNC === '1' && process.env.CRM_MS_SEND === '1'
+    ? startDigestRunner(db, { entra, fetch, mailKey, origin: entra.publicOrigin })
+    : () => Promise.resolve();
 const tableau = demo ? demoRuntime(db).tableau : realTableau;
 void tableauStartupLine(tableau ?? null).then(log);
 const stopTableau = tableau ? startTableauSchedule(db, tableau) : () => Promise.resolve();
@@ -134,6 +140,7 @@ async function shutDown(): Promise<void> {
   stopPrune();
   clearInterval(photoSweep);
   await stopMailSync();
+  await stopDigests();
   await stopTableau();
   await settleEnrichment(ENRICHMENT_SETTLE_MS);
   await stopIndustry();

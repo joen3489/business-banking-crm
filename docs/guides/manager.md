@@ -37,6 +37,8 @@ Journeys:
 - The Team view counts every deal and activity you can see. The Mine view counts only deals you own; a manager who owns none sees zeros there.
 - Each column header shows the deals, amount and weighted amount. The won and lost counts above the columns cover the last 30 days and link to the matching deal lists. A **Stuck** flag on a card uses the same rule as Today. **Compact** hides next steps for a faster read in the pipeline meeting.
 
+**Email digests.** Under your name, **Daily digest** also offers "Also email me the executive summary on Monday at 7 AM": the quarter's figures and the top 10 open deals as plain text, with a link to the page, sent from your own Outlook to you. See [daily digest](../digest.md).
+
 ## 2. Reassign owners
 
 **Goal.** Give a deal to the right banker.

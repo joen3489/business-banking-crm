@@ -40,6 +40,8 @@ Journeys:
 - The **Tasks** page has tabs Mine, Team, Created by me and Done (30 days), with filters and a CSV download. The number beside Tasks in the sidebar is how many of your tasks are overdue.
 - Snoozing to a weekend day moves the task to Monday.
 
+**Daily digest (optional).** If you would rather get the day in your inbox, open your name at the top right, then **Daily digest**, tick "Email me this digest every weekday morning", choose 6, 7 or 8 AM and click **Save**. The email comes from your own Outlook to your own address, needs Outlook connected with sending turned on, and lists overdue and due tasks, today's meetings, deals handed to you since yesterday, stuck deals and loan maturities in the next 30 days. The same page shows what it would hold right now. See [daily digest](../digest.md).
+
 ## 2. Log a call with a follow-up
 
 **Goal.** Record a conversation and never forget the next step.

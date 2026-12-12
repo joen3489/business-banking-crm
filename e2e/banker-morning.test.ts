@@ -73,5 +73,15 @@ journey('Banker morning (Priya)', async (env) => {
   ).toBeVisible();
   await expect(page.getByText('tessa.moriarty@foxglove-landscaping.test')).toBeVisible();
   await expect(page.getByText('0 of 3 sent')).toBeVisible();
+
+  await page.goto(`${env.origin}/me/digest`);
+  await expect(page.getByText('Demo: digests are shown here instead of sent.')).toBeVisible();
+  const tick = page.getByLabel('Email me this digest every weekday morning');
+  assert.equal(await tick.isChecked(), false, 'off by default');
+  await tick.check();
+  await page.getByLabel(/Send it at/).selectOption('8');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Saved.')).toBeVisible();
+  assert.equal(await tick.isChecked(), true);
   assertClean();
 });

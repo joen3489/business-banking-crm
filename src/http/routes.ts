@@ -26,6 +26,7 @@ import { loanRoutes } from './loan-routes.ts';
 import { keyDateRoutes } from './key-date-routes.ts';
 import { mailRoutes } from './mail-routes.ts';
 import { mailUnloggedRoutes } from './mail-unlogged-routes.ts';
+import { digestRoutes } from './digest-routes.ts';
 import { conceptRoutes } from './concept-routes.ts';
 import { reportRoutes } from './report-routes.ts';
 import { importRoutes } from './import-routes.ts';
@@ -139,6 +140,7 @@ export const routes: Route[] = [
   ...keyDateRoutes,
   ...mailRoutes,
   ...mailUnloggedRoutes,
+  ...digestRoutes,
   ...conceptRoutes,
   ...reportRoutes,
   ...importRoutes,

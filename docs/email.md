@@ -58,3 +58,7 @@ Replaced the same way every time when a template is applied: `{{contact.first_na
 ## Demo
 
 `src/demo/send.ts` answers create, send, discard and read of `/me/messages` in memory and never contacts the network. A sent message is put in the sender's demo Sent Items, so the next sync (Sync now on `/me/outlook`) sees it and de-duplicates it. The demo seed adds the shared templates "Intro to business banking" and "Document request" (by Marcus Oyelaran) and Priya Nair's personal "Quick check-in".
+
+## Digest
+
+The daily digest and the Monday summary are emails a person asks for themselves, sent through the same Graph code to their own address (`docs/digest.md`).

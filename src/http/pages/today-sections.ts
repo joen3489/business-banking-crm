@@ -120,12 +120,30 @@ function queueRow(task: TaskListRow, actor: Actor, today: string): SafeHtml {
 
 type Queue = { title: string; empty: string; where: string; params: string[]; fold?: boolean };
 
-function queueSection(db: DatabaseSync, actor: Actor, today: string, queue: Queue): SafeHtml {
-  const tasks = db
+/** The user's own open tasks matching a Today queue's rule, in the order Today lists them. */
+function queueTasks(db: DatabaseSync, actor: Actor, queue: Pick<Queue, 'where' | 'params'>) {
+  return db
     .prepare(
       `${taskSelect(sightOf(db, actor))} WHERE t.status = 'open' AND t.owner_id = ? AND ${queue.where} ${OPEN_ORDER}`,
     )
     .all(actor.id, ...queue.params) as TaskListRow[];
+}
+
+const OVERDUE_RULE = { where: 't.due_on < ?' };
+const DUE_TODAY_RULE = { where: 't.due_on = ?' };
+
+/** The tasks the Overdue block lists: the user's open tasks due before `today`. */
+export function overdueTasks(db: DatabaseSync, actor: Actor, today: string): TaskListRow[] {
+  return queueTasks(db, actor, { ...OVERDUE_RULE, params: [today] });
+}
+
+/** The tasks the Due today block lists. */
+export function dueTodayTasks(db: DatabaseSync, actor: Actor, today: string): TaskListRow[] {
+  return queueTasks(db, actor, { ...DUE_TODAY_RULE, params: [today] });
+}
+
+function queueSection(db: DatabaseSync, actor: Actor, today: string, queue: Queue): SafeHtml {
+  const tasks = queueTasks(db, actor, queue);
   if (tasks.length === 0) {
     return emptyRow(queue.empty);
   }
@@ -142,7 +160,7 @@ export function overdueSection(db: DatabaseSync, actor: Actor, today: string): S
   return queueSection(db, actor, today, {
     title: 'Overdue',
     empty: 'Overdue: nothing is overdue.',
-    where: 't.due_on < ?',
+    ...OVERDUE_RULE,
     params: [today],
   });
 }
@@ -152,7 +170,7 @@ export function dueTodaySection(db: DatabaseSync, actor: Actor, today: string): 
   return queueSection(db, actor, today, {
     title: 'Due today',
     empty: 'Due today: nothing is due today.',
-    where: 't.due_on = ?',
+    ...DUE_TODAY_RULE,
     params: [today],
   });
 }

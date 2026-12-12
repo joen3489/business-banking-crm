@@ -47,7 +47,7 @@ export function stuckDealCount(db: DatabaseSync, sight: Sight, teamId: string, t
   return flaggedIn(openDealsOf(db, sight, undefined, teamId), 'stuck', today).length;
 }
 
-type Flagged = { deal: AttentionDeal; reasons: string[] };
+export type Flagged = { deal: AttentionDeal; reasons: string[] };
 
 function flaggedIn(deals: AttentionDeal[], group: DealGroup, today: string): Flagged[] {
   return deals
@@ -106,6 +106,14 @@ function teamStuck(flagged: Flagged[]): SafeHtml {
 
 function isManager(actor: Actor): boolean {
   return (MANAGERS as readonly string[]).includes(actor.role);
+}
+
+/** The user's own deals Today lists as stuck, the most reasons first. */
+export function ownStuckDeals(db: DatabaseSync, actor: Actor, today: string): Flagged[] {
+  const deals = openDealsOf(db, sightOf(db, actor), actor.id);
+  return flaggedIn(deals, 'stuck', today).sort(
+    (left, right) => right.reasons.length - left.reasons.length,
+  );
 }
 
 /** Deals with no recent activity, no next step, too long in a stage or past their close date. */

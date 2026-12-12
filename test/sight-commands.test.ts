@@ -52,7 +52,7 @@ test('every registered command is aimed at hidden work or documented as unscoped
   assert.deepEqual(
     registered.filter((name) => !scoped.includes(name) && !unscoped.includes(name)),
     [],
-    'classify the new command in test/sight-command-cases.ts',
+    'classify the new command in test/sight-command-cases.ts (scoped) or test/sight-command-unscoped.ts',
   );
   assert.deepEqual(
     [...scoped, ...unscoped].filter((name) => !registered.includes(name)),
