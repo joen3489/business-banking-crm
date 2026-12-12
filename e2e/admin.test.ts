@@ -75,5 +75,19 @@ journey('Admin (Dana)', async (env) => {
   await expect(page.getByRole('heading', { name: 'Book of business', level: 1 })).toBeVisible();
   await page.getByRole('link', { name: 'Tom Reyes' }).first().click();
   await expect(page.getByText('Clients of Tom Reyes')).toBeVisible();
+  // Merge the consultant's duplicate pair by hand, then undo.
+  await page.goto(`${env.origin}/companies`);
+  await page.getByRole('link', { name: 'Possible duplicates' }).click();
+  await expect(page.getByRole('heading', { name: 'Possible duplicates', level: 1 })).toBeVisible();
+  const copy = page.locator('tr', { hasText: 'Harborview Marine Supply LLC' });
+  await copy.getByRole('link', { name: 'Merge into…' }).click();
+  await page.getByRole('link', { name: 'Harborview Marine Supply, LLC' }).click();
+  await expect(page.getByText('Choose what to keep')).toBeVisible();
+  await expect(page.getByText('Moves to the kept record')).toBeVisible();
+  await page.getByRole('button', { name: 'Merge', exact: true }).click();
+  await expect(page.getByText('was merged into Harborview Marine Supply, LLC')).toBeVisible();
+  await expect(page.getByText('Renata Okafor').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Undo merge' }).click();
+  await expect(page.getByText('Merge undone')).toBeVisible();
   assertClean();
 });

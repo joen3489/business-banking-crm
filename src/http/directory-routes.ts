@@ -22,8 +22,10 @@ import {
   newContactPage,
 } from './pages/contacts.ts';
 import { duplicatesPage } from './pages/duplicates.ts';
+import { COMPANY_MERGE, CONTACT_MERGE, mergeNotice, mergedRedirect } from './merge-routes.ts';
 import { cardSavedNotice } from './pages/card-new.ts';
 import { AppError } from '../errors.ts';
+import type { SafeHtml } from './html.ts';
 import type { Route, RouteContext } from './router.ts';
 
 type Parent = { table: string; column: string; paramName: string; path: (id: string) => string };
@@ -89,6 +91,8 @@ const post = (pattern: string, handler: Route['handler']): Route => ({
 const get = (pattern: string, handler: Route['handler'], access: Route['access'] = 'staff') =>
   ({ method: 'GET', pattern, access, handler }) satisfies Route;
 
+const noticeOf = (notice: SafeHtml | undefined) => (notice ? { notice } : {});
+
 const OWNER: FieldSpec = { ownerId: 'text' };
 const METHOD_ADD: FieldSpec = { kind: 'text', value: 'text', label: 'text' };
 const METHOD_EDIT: FieldSpec = { value: 'text', label: 'text' };
@@ -106,13 +110,18 @@ export const directoryRoutes: Route[] = [
   get('/companies.csv', (c) => companiesCsv(c.db, c.actor, c.url)),
   get('/contacts.csv', (c) => contactsCsv(c.db, c.actor, c.url)),
   get('/companies/new', (c) => page(newCompanyPage(c.db)), 'writer'),
-  get('/companies/duplicates', (c) => page(duplicatesPage(c.db)), 'manager'),
+  get('/companies/duplicates', (c) => page(duplicatesPage(c.db, c.actor)), 'manager'),
   get('/companies/:id', async (c) => {
     const id = c.params.id ?? '';
+    const moved = mergedRedirect(c.db, COMPANY_MERGE, id);
+    if (moved) {
+      return moved;
+    }
     return page(
       companyPage(c.db, c.actor, id, {
         ...(await filesExtras(c, 'company', id)),
         ...emailExtras(c, 'company', id),
+        ...noticeOf(mergeNotice(c.db, c.actor, c.url, COMPANY_MERGE)),
       }),
     );
   }),
@@ -142,11 +151,15 @@ export const directoryRoutes: Route[] = [
   get('/contacts/new', (c) => page(newContactPage(c.db, c.url)), 'writer'),
   get('/contacts/:id', async (c) => {
     const id = c.params.id ?? '';
+    const moved = mergedRedirect(c.db, CONTACT_MERGE, id);
+    if (moved) {
+      return moved;
+    }
     return page(
       contactPage(c.db, c.actor, id, {
         ...(await filesExtras(c, 'contact', id)),
         ...emailExtras(c, 'contact', id),
-        notice: cardSavedNotice(c.url),
+        notice: cardSavedNotice(c.url) ?? mergeNotice(c.db, c.actor, c.url, CONTACT_MERGE),
       }),
     );
   }),

@@ -1,78 +1,69 @@
 import type { DatabaseSync } from 'node:sqlite';
+import type { Actor } from '../../auth/actor.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath, contactPath } from '../paths.ts';
+import { canMergeSome, duplicateGroups } from './duplicates-data.ts';
+import type { Candidate, Group, Kind } from './duplicates-data.ts';
 import { card, pageHeader } from './layout-widgets.ts';
+import { longDate } from './record-layout.ts';
+import { table } from './widgets.ts';
 
-type Member = { id: string; name: string };
-type Group = { key: string; members: Member[] };
+const PATHS = { company: companyPath, contact: contactPath };
+const LINKS_HEADER = { company: 'People', contact: 'Companies' };
 
-function grouped(rows: { key: string; id: string; name: string }[]): Group[] {
-  const groups = new Map<string, Group>();
-  for (const row of rows) {
-    const group = groups.get(row.key) ?? { key: row.key, members: [] };
-    group.members.push({ id: row.id, name: row.name });
-    groups.set(row.key, group);
-  }
-  return [...groups.values()];
+function sourceText(source: string | null): string {
+  return source ? (source.split(/[\\/]/).pop() ?? source) : 'Typed in';
 }
 
-export function duplicateCompanies(db: DatabaseSync): Group[] {
-  return grouped(
-    db
-      .prepare(
-        `SELECT name_normalized AS key, id, legal_name AS name FROM companies
-         WHERE archived_at IS NULL AND name_normalized IN (
-           SELECT name_normalized FROM companies WHERE archived_at IS NULL
-           GROUP BY name_normalized HAVING count(*) > 1)
-         ORDER BY name_normalized, legal_name COLLATE NOCASE, id`,
-      )
-      .all() as { key: string; id: string; name: string }[],
-  );
+function memberRow(kind: Kind, member: Candidate, others: number): SafeHtml {
+  const merge =
+    others > 0 && member.mergeable
+      ? html`<a class="button small" href="${PATHS[kind](member.id, '/merge')}">Merge into…</a>`
+      : '';
+  return html`<tr>
+    <td><a href="${PATHS[kind](member.id)}">${member.name}</a></td>
+    <td>${member.owner ?? 'Unowned'}</td>
+    <td>${member.city ?? ''}</td>
+    <td>${member.deals}</td>
+    <td>${member.links}</td>
+    <td>${member.loans}</td>
+    <td>${member.membership ? `Member ${member.membership}` : 'Not a member'}</td>
+    <td>${longDate(member.createdAt.slice(0, 10))}</td>
+    <td>${sourceText(member.source)}</td>
+    <td>${merge}</td>
+  </tr>`;
 }
 
-export function duplicateContacts(db: DatabaseSync): Group[] {
-  return grouped(
-    db
-      .prepare(
-        `SELECT m.value_normalized AS key, t.id, t.display_name AS name
-         FROM contact_methods m JOIN contacts t ON t.id = m.contact_id
-         WHERE m.kind = 'email' AND t.archived_at IS NULL AND m.value_normalized IN (
-           SELECT m2.value_normalized FROM contact_methods m2
-           JOIN contacts t2 ON t2.id = m2.contact_id
-           WHERE m2.kind = 'email' AND t2.archived_at IS NULL
-           GROUP BY m2.value_normalized HAVING count(DISTINCT t2.id) > 1)
-         ORDER BY m.value_normalized, t.display_name COLLATE NOCASE, t.id`,
-      )
-      .all() as { key: string; id: string; name: string }[],
-  );
+function groupTable(kind: Kind, group: Group): SafeHtml {
+  const headers = ['Name', 'Owner', 'City', 'Deals', LINKS_HEADER[kind], 'Loans', 'Membership'];
+  const rows = group.members.map((member) => memberRow(kind, member, group.members.length - 1));
+  return html`<h3>${group.key}</h3>
+    ${table([...headers, 'Created', 'Source', ''], rows, 'Nothing here.', [3, 4, 5])}`;
 }
 
-function groupList(groups: Group[], path: (id: string) => string, empty: string): SafeHtml {
-  if (groups.length === 0) {
-    return html`<p>${empty}</p>`;
-  }
-  const items = groups.map((group) => {
-    const links = group.members.map(
-      (member) => html`<li><a href="${path(member.id)}">${member.name}</a></li>`,
-    );
-    return html`<li>
-      <strong>${group.key}</strong>
-      <ul>
-        ${links}
-      </ul>
-    </li>`;
-  });
-  return html`<ul>
-    ${items}
-  </ul>`;
+function groupCard(kind: Kind, title: string, groups: Group[], empty: string): SafeHtml {
+  const body = groups.length
+    ? groups.map((group) => groupTable(kind, group))
+    : html`<p>${empty}</p>`;
+  return card(title, html`${body}`);
 }
 
-export function duplicatesPage(db: DatabaseSync): SafeHtml {
+export function duplicatesPage(db: DatabaseSync, actor: Actor): SafeHtml {
+  const subtitle =
+    'Listed for review. Nothing is merged unless a person chooses to, and a merge can be undone for 7 days.';
   return layout(
     'Possible duplicates',
-    html`${pageHeader('Possible duplicates', 'Listed for review. Nothing is merged.')}
-    ${card('Companies with the same name', groupList(duplicateCompanies(db), companyPath, 'No duplicate company names.'))}
-    ${card('People sharing an email', groupList(duplicateContacts(db), contactPath, 'No shared emails.'))}`,
+    html`${pageHeader('Possible duplicates', subtitle)}
+    ${groupCard('company', 'Companies with the same name', duplicateGroups(db, actor, 'company'), 'No duplicate company names.')}
+    ${groupCard('contact', 'People sharing an email', duplicateGroups(db, actor, 'contact'), 'No shared emails.')}`,
   );
+}
+
+/** The "Possible duplicates" button on the Companies and Contacts lists: admins always, managers when they could merge. */
+export function duplicatesLink(db: DatabaseSync, actor: Actor, kind: Kind): SafeHtml {
+  const shown = actor.role === 'admin' || canMergeSome(db, actor, kind);
+  return shown
+    ? html`<a class="button small" href="/companies/duplicates">Possible duplicates</a>`
+    : html``;
 }

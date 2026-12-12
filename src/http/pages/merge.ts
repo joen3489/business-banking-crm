@@ -1,0 +1,171 @@
+import type { DatabaseSync } from 'node:sqlite';
+import type { Actor } from '../../auth/actor.ts';
+import { sightOf } from '../../auth/sight.ts';
+import { differingFields, survivorLacks } from '../../commands/merge-fields.ts';
+import type { MergeField } from '../../commands/merge-fields.ts';
+import type { Move } from '../../commands/merge-moves.ts';
+import { countLinks, hasHiddenLinks } from '../../commands/merge-moves.ts';
+import { AppError } from '../../errors.ts';
+import { formatCents } from '../../money.ts';
+import { html, layout } from '../html.ts';
+import type { SafeHtml } from '../html.ts';
+import { formParts, table } from './widgets.ts';
+import { card, pageHeader } from './layout-widgets.ts';
+
+/** What differs between the two company or contact records, drawn by one set of pages. */
+export type MergeKind = {
+  type: 'company' | 'contact';
+  table: 'companies' | 'contacts';
+  plural: string;
+  nameColumn: string;
+  path: (id: string, suffix?: string) => string;
+  fields: readonly MergeField[];
+  moves: readonly Move[];
+};
+
+type Row = Record<string, unknown> & { id: string; version: number };
+
+export function loadRow(db: DatabaseSync, kind: MergeKind, id: string): Row {
+  const row = db.prepare(`SELECT * FROM ${kind.table} WHERE id = ?`).get(id) as Row | undefined;
+  if (!row) {
+    throw new AppError(404, `${kind.type === 'company' ? 'Company' : 'Contact'} not found`);
+  }
+  return row;
+}
+
+const nameOf = (kind: MergeKind, row: Row): string => String(row[kind.nameColumn]);
+
+function lookup(db: DatabaseSync, field: MergeField, value: unknown): string {
+  if (field.ref === 'user') {
+    const user = db
+      .prepare('SELECT display_name AS name FROM users WHERE id = ?')
+      .get(String(value));
+    return (user as { name: string } | undefined)?.name ?? '';
+  }
+  const branch = db.prepare('SELECT name FROM branches WHERE id = ?').get(String(value));
+  return (branch as { name: string } | undefined)?.name ?? '';
+}
+
+function shownValue(db: DatabaseSync, field: MergeField, row: Row): string {
+  const value = row[field.columns[field.shown ?? 0] ?? ''];
+  if (value === null || value === undefined || value === '') {
+    return '(empty)';
+  }
+  if (field.ref) {
+    return lookup(db, field, value);
+  }
+  return field.key === 'revenue' ? formatCents(Number(value)) : String(value);
+}
+
+function radio(name: string, value: string, checked: boolean, text: string): SafeHtml {
+  return html`<label class="choice"
+    ><input type="radio" name="${name}" value="${value}" ${checked ? html`checked` : ''} />
+    ${text}</label
+  >`;
+}
+
+function fieldRow(db: DatabaseSync, field: MergeField, survivor: Row, loser: Row): SafeHtml {
+  const name = `take_${field.key}`;
+  const other = survivorLacks(field, survivor, loser);
+  return html`<tr>
+    <td>${field.label}</td>
+    <td>${radio(name, 'survivor', !other, shownValue(db, field, survivor))}</td>
+    <td>${radio(name, 'loser', other, shownValue(db, field, loser))}</td>
+  </tr>`;
+}
+
+function movingCard(kind: MergeKind, loser: Row, db: DatabaseSync): SafeHtml {
+  const counts = countLinks(db, kind.moves, loser.id);
+  const items = kind.moves
+    .filter((move) => (counts[`${move.table}.${move.column}`] ?? 0) > 0)
+    .map(
+      (move) =>
+        html`<li>${counts[`${move.table}.${move.column}`]} ${move.label.toLowerCase()}</li>`,
+    );
+  const body = items.length
+    ? html`<ul>
+        ${items}
+      </ul>`
+    : html`<p>Nothing is linked to it.</p>`;
+  return card(`Moves to the kept record`, html`${body}`);
+}
+
+/** Step 2: every difference, with a choice for each, and what will move. */
+export function mergePreviewPage(
+  db: DatabaseSync,
+  actor: Actor,
+  kind: MergeKind,
+  ids: { survivor: string; loser: string },
+): SafeHtml {
+  const survivor = loadRow(db, kind, ids.survivor);
+  const loser = loadRow(db, kind, ids.loser);
+  const sight = sightOf(db, actor);
+  const hidden = [ids.survivor, ids.loser].some((id) => hasHiddenLinks(db, sight, kind.moves, id));
+  const title = `Merge ${nameOf(kind, loser)} into ${nameOf(kind, survivor)}`;
+  const note = hidden
+    ? html`<p class="notice" role="alert">
+        Part of one record belongs to a team you cannot see, so an admin has to merge it.
+      </p>`
+    : '';
+  const differing = differingFields(kind.fields, survivor, loser);
+  const rows = differing.map((field) => fieldRow(db, field, survivor, loser));
+  const action = kind.path(ids.loser, '/merge');
+  const parts = formParts(action, [], survivor.version);
+  const headers = ['Field', 'Keep', 'Take from the other'];
+  const button = hidden
+    ? ''
+    : html`<div class="actions"><button type="submit" class="primary">Merge</button></div>`;
+  return layout(
+    title,
+    html`${pageHeader(title, `${nameOf(kind, loser)} is archived and points to the kept record. It can be undone for 7 days.`)}
+      ${note}
+      <form method="post" action="${action}">
+        ${parts.hidden}<input type="hidden" name="survivorId" value="${ids.survivor}" />
+        ${card('Choose what to keep', table(headers, rows, 'The records match in every field.'))}
+        ${movingCard(kind, loser, db)} ${button}
+      </form>`,
+  );
+}
+
+type Match = { id: string; name: string; city: string | null };
+
+function matchesFor(db: DatabaseSync, kind: MergeKind, loser: Row, query: string): Match[] {
+  const sql = `SELECT id, ${kind.nameColumn} AS name, city FROM ${kind.table}
+    WHERE archived_at IS NULL AND id <> ? AND (name_normalized = ? OR ${kind.nameColumn} LIKE ?)
+    ORDER BY ${kind.nameColumn} COLLATE NOCASE LIMIT 20`;
+  const text = String(loser.name_normalized);
+  return db.prepare(sql).all(loser.id, text, `%${query.replace(/[%_]/g, '')}%`) as Match[];
+}
+
+/** Step 1: choose the record to keep. Same-name records come first; a search finds the rest. */
+export function mergePickerPage(
+  db: DatabaseSync,
+  kind: MergeKind,
+  id: string,
+  query: string,
+): SafeHtml {
+  const loser = loadRow(db, kind, id);
+  const matches = matchesFor(db, kind, loser, query);
+  const items = matches.map(
+    (match) =>
+      html`<li>
+        <a href="${kind.path(id, '/merge')}?into=${encodeURIComponent(match.id)}">${match.name}</a>
+        ${match.city ? `(${match.city})` : ''}
+      </li>`,
+  );
+  const list = items.length
+    ? html`<ul>
+        ${items}
+      </ul>`
+    : html`<p>No other ${kind.plural} match.</p>`;
+  const search = html`<form method="get" action="${kind.path(id, '/merge')}">
+    <label>Search by name <input type="search" name="q" value="${query}" maxlength="100" /></label>
+    <button type="submit">Search</button>
+  </form>`;
+  const title = `Merge ${nameOf(kind, loser)} into…`;
+  return layout(
+    title,
+    html`${pageHeader(title, 'Choose the record to keep. The next step shows what will change.')}
+    ${card('Find the record to keep', html`${search}${list}`)}`,
+  );
+}

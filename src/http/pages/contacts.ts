@@ -22,6 +22,7 @@ import type { PanelExtras } from './panels.ts';
 import { bulkEnrollControls } from './sequence-enroll.ts';
 import { bulkAddForm, bulkEnabled, pickBox } from './prospect-panel.ts';
 import { pageOf, pager } from './paging.ts';
+import { duplicatesLink } from './duplicates.ts';
 import { card, csvButton, listCard, pageHeader, pill } from './layout-widgets.ts';
 import {
   addDetails,
@@ -149,7 +150,7 @@ export function contactsPage(
     : html``;
   return layout(
     'Contacts',
-    html`${pageHeader('Contacts', undefined, [csvButton(`/contacts.csv?${filterQuery(filters)}${customQuery(url.searchParams)}`), add])}
+    html`${pageHeader('Contacts', undefined, [csvButton(`/contacts.csv?${filterQuery(filters)}${customQuery(url.searchParams)}`), duplicatesLink(db, actor, 'contact'), add])}
     ${listCard(
       html`${bulkAddForm(db, actor, table(pick ? ['', ...headers] : headers, rows, 'No contacts match.'), enroll)}${pager(slice, url.searchParams)}`,
       filterForm(db, filters, [

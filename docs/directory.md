@@ -13,7 +13,7 @@ All writes need admin, manager or banker; analysts read only. Updates take `expe
 - `contactMethod.add`, `.update`, `.remove`, `.makePrimary`: emails (validated) and phones, stored with a normalized value. The first of a kind is primary; at most one primary per contact and kind; removing the primary promotes the oldest remaining one. The same value twice on one contact is a 409.
 - `companyContact.add`, `.update`, `.end`: a contact's role at a company (choice list), optional ownership in basis points, start date; `.end` sets `ended_on`. One current row per company, contact and role.
 
-Managers and admins have a "Possible duplicates" button on the Companies list (`/companies/duplicates`). Duplicates are allowed but never silent: `company.create` refuses with 409 when a non-archived company has the same normalized name, and `contact.create` when a non-archived contact has the same normalized email, unless `confirmDuplicate` is true. Records are never merged.
+Duplicates are allowed but never silent: `company.create` refuses with 409 when a non-archived company has the same normalized name, and `contact.create` when a non-archived contact has the same normalized email, unless `confirmDuplicate` is true. Records are never merged automatically; see Merging duplicates.
 
 ## Pages
 
@@ -56,3 +56,14 @@ Companies, contacts and memberships are one shared directory: every list, record
 ## Relationship manager from Tableau
 
 Company lists, search and the company CSV call the owner the relationship manager. When a Tableau feed sets it, `company.setOwner` answers 409 "Set in Tableau. Change it there; the CRM follows on the next sync." unless an admin switched that company to "manage RM in the CRM". See `docs/tableau.md`.
+
+## Merging duplicates
+
+A merge is always a person's choice, never a rule on a shared name or email. Admins and managers use `Merge into…` on a company or contact page, or on `/companies/duplicates`: pick the record to keep, then read the preview. The preview lists every field where the two differ with a choice of the kept record's value (the default) or the other's, preselecting the other's only when the kept record has nothing; it also counts what will move.
+
+- `company.merge` and `contact.merge` (admins and managers, taking the kept record's version) move the other record's links in one transaction, then archive it with `merged_into_id`. Moved: people and roles, deals, loans, guarantees, memberships, activity links, tasks, referral sources, prospect entries, sequence enrollments, vendor records, Tableau rows, links and figures, enrichment facts and lookups, possible matches, custom field values, linked folders and `source_records`. A contact also moves deal roles, deals as primary contact, vendor orders and Apollo details the kept contact lacks; emails and phones are unioned, a value the kept contact has stays on the other, and a moved primary becomes secondary when the kept contact already has one.
+- A row that would duplicate one the kept record already has (the same role, member number, fact or custom field) stays with the archived record. Moves are table driven (`src/commands/merge-moves.ts`); `test/merge-coverage.test.ts` fails when a table that references a company or contact is not listed.
+- The audit holds both records. `merges` lists the rows that moved, the kept record's replaced values and its link counts after the merge. The other record's address redirects to the kept record with "was merged into".
+- Teams: a manager is refused (403) when either record carries deals, loans, tasks or other work in a team the manager cannot see; an admin merges. Moved rows keep their own team stamp, so every wall still holds afterwards.
+- `company.undoMerge` and `contact.undoMerge` (admins, and managers who see every team) restore the archived record, the replaced values and exactly the recorded rows, within 7 days and only while nothing was added to or changed on the kept record. The notice after a merge carries Undo.
+- `/companies/duplicates` lists each group with owner, city, deals, people or companies, loans, membership, created date and source (import file or typed). Deal and loan counts are only those the viewer can see. It is linked from the Companies and Contacts lists for admins, and for managers when they could merge a pair.

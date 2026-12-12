@@ -17,6 +17,7 @@ import { seedGoals } from './seed-goals.ts';
 import { seedImportMappings } from './seed-import-mappings.ts';
 import { seedProspecting } from './seed-prospects.ts';
 import { seedSpecialAssets, seedTeams } from './seed-teams.ts';
+import { seedDuplicates } from './seed-duplicates.ts';
 import { seedEvents } from './seed-events.ts';
 import { seedSequences } from './seed-sequences.ts';
 import { seedTableau } from './seed-tableau.ts';
@@ -347,5 +348,6 @@ export function seedDemo(db: DatabaseSync, today: string = configuredToday()): D
   seedEvents(db, seeder.people, today, seed);
   seedGoals(db, person(seeder, 'dana'), seeder.people, today);
   seedTableau(db, person(seeder, 'dana'), [person(seeder, 'priya'), person(seeder, 'tom')]);
+  seedDuplicates(db, person(seeder, 'priya'), person(seeder, 'tom'), person(seeder, 'dana'));
   return seed;
 }

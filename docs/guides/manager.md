@@ -229,6 +229,21 @@ Journeys:
 - If Apollo finds someone already in the CRM with the same work email, that contact shows a Possible match note. Nothing is merged.
 - Only managers and admins see these forms.
 
+## 13. Merge two records for the same company or person
+
+**Goal.** Join a duplicate pair into one record without losing the history.
+
+**Steps.**
+
+1. Open **Possible duplicates** from Companies or Contacts. Each row shows the owner, city, deals, people, loans, membership, created date and where it came from.
+2. Click **Merge into…** on the record to retire, then pick the record to keep.
+3. For each field that differs, choose the value to keep, then click **Merge**. The notice says "was merged into" and offers **Undo merge** for 7 days.
+
+**Tips.**
+
+- You only see counts for deals and loans you can see. If either record carries another team's work you are told an admin has to merge it.
+- Undo stops working once something is added to the kept record.
+
 ## On your iPhone
 
 The bottom bar (Today, Deals, Contacts, Scan card, More) works for managers too; Pipeline boards, Reports, Forecast, Goals and Teams are under More. Boards scroll sideways one stage at a time, and report tables become one labelled card per row. On every list and report, tap the Filters line to open its filters in place. To keep the CRM on your Home Screen, tap Share in Safari, then Add to Home Screen.

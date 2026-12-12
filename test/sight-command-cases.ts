@@ -215,6 +215,8 @@ const setting = 'setting';
 const adminOnly = 'teams admin, admin only';
 const runner = 'runner, admin and system sight';
 const tableau = 'tableau directory data (feeds, facts, managers), admin only';
+const merge =
+  'moves directory links; refused (403) when either record carries work the actor cannot see (test/merge-walls.test.ts)';
 const enrichment = 'provider facts on a company: directory data, like the company';
 
 /** Commands that touch no team's work, each with the reason. */
@@ -257,6 +259,10 @@ export const UNSCOPED_COMMANDS: Record<string, string> = {
   'company.archive': directory,
   'company.restore': directory,
   'company.setFirstReferral': directory,
+  'company.merge': merge,
+  'company.undoMerge': merge,
+  'contact.merge': merge,
+  'contact.undoMerge': merge,
   'contact.create': directory,
   'contact.update': directory,
   'contact.setOwner': directory,

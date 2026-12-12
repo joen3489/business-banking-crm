@@ -48,6 +48,7 @@ Try it in three steps:
 ## What is fictional
 
 - 25 companies and 50 contacts with made-up names; email domains end in `.test`.
+- A duplicate pair, "Harborview Marine Supply, LLC" and "Harborview Marine Supply LLC" (one typed by Priya with a deal, one by an admin with a note and a task, each with a Renata Okafor at the same email), for trying Merge into… from Possible duplicates (`src/demo/seed-duplicates.ts`).
 - 34 deals (four in Special Assets) across every stage of the commercial pipeline (plus two SBA deals), four won and three lost with member-outcome reasons.
 - 18 loans (one in Special Assets) with maturity and review dates (two not yet linked to a borrower company), 14 memberships, 6 referral sources, open and overdue tasks per banker, logged calls, meetings and notes, and two saved reports.
 - Two events, "Chamber of Commerce breakfast" and "Builders' association mixer", with seven "met at" meetings across Commercial, SBA and Special Assets (`src/demo/seed-events.ts`): sign in as Priya and as Renee to see the event page filtered by team. On Scan a business card, "Try a sample card" fills a fictional card.

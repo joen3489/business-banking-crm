@@ -28,7 +28,12 @@ function companyData(context: ResolveContext, values: Values): Resolved {
   const { ownerEmail, ...fields } = values;
   const name = String(values.legalName);
   const existing = ids(
-    db.prepare('SELECT id FROM companies WHERE name_normalized = ?').all(normalizeName(name)),
+    db
+      .prepare(
+        // A merged-away company stands for its survivor: the duplicate list points at the live record.
+        'SELECT DISTINCT COALESCE(merged_into_id, id) AS id FROM companies WHERE name_normalized = ?',
+      )
+      .all(normalizeName(name)),
   );
   return {
     data: { ...fields, ownerId: userId(context, ownerEmail, warnings) },
@@ -56,8 +61,9 @@ function contactData(context: ResolveContext, values: Values): Resolved {
     ? ids(
         db
           .prepare(
-            `SELECT DISTINCT contact_id AS id FROM contact_methods
-             WHERE kind = 'email' AND value_normalized = ?`,
+            `SELECT DISTINCT COALESCE(c.merged_into_id, c.id) AS id FROM contact_methods m
+             JOIN contacts c ON c.id = m.contact_id
+             WHERE m.kind = 'email' AND m.value_normalized = ?`,
           )
           .all(address),
       )

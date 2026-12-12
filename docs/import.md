@@ -97,13 +97,15 @@ npm run import -- prospects <list name> <path> --as <owner email> --actor <admin
 
 Columns: `Company name` (required), `Contact name` and `Contact email` (optional; an email needs a name). Others are dropped and listed. The list belongs to the user with the `--as` email (an active admin, manager or banker) and is created through `prospectList.create` when that user has no active list of the name; an archived list of that name is an error. Each row:
 
-- A company is matched by normalized name only when exactly one company has it; none or several creates a new company, linked to its `source_records` row through `import.row`. Companies are never merged.
+- A company is matched by normalized name only when exactly one company has it; none or several creates a new company, linked to its `source_records` row through `import.row`. Companies are never merged by an import.
 - A contact is matched by email when one is given, otherwise by normalized name, only when exactly one contact has it; otherwise a new contact is created at the company. The row adds the contact to the list, or the company when there is no contact (`prospectEntry.add`). A record already on the list is counted as already on the list.
 - Like other imports it is a dry run unless `--commit` is given, runs in one transaction, keeps nothing when any row has an error, and writes a batch and a report. The summary counts companies and contacts created and matched, entries added and records already on the list.
 
 ## Duplicates and sensitive columns
 
-A row whose normalized company name or email matches an existing record, or an earlier row of the same file, is still created as its own record. It is listed under duplicates with the existing records by name, each linked to its company or contact page, and the earlier row numbers so a person can review it. `/companies/duplicates` lists them all. Nothing is merged.
+After two records are merged, `source_records` that pointed at the archived one point at the kept one, so a changed row for either source key updates the kept record and nothing recreates the archived one.
+
+A row whose normalized company name or email matches an existing record, or an earlier row of the same file, is still created as its own record. It is listed under duplicates with the existing records by name, each linked to its company or contact page, and the earlier row numbers so a person can review it. `/companies/duplicates` lists them all. Nothing is merged unless an admin or manager merges them there (see [directory](directory.md)). A duplicate that matches a merged-away record is listed against the record it was merged into.
 
 Only the key column and the mapped columns are read, hashed and stored (in `source_records.payload` and the report). Every other column is dropped and named under `droppedColumns`; the admin page marks the ones whose header looks like an SSN, TIN, tax ID, account number or routing number.
 

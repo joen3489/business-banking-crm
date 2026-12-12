@@ -51,6 +51,7 @@ import { pageOf, pager } from './paging.ts';
 import { listCompanies, peopleAtCompany, readFilters } from './directory-data.ts';
 import { emailLink, phoneLink } from './contact-links.ts';
 import { apolloMarker } from './contact-apollo.ts';
+import { duplicatesLink } from './duplicates.ts';
 import { bulkLookupLink } from './enrichment-bulk.ts';
 import type { CompanyListRow, PersonRow } from './directory-data.ts';
 import {
@@ -59,7 +60,6 @@ import {
   createAnywayField,
   filterForm,
   filterQuery,
-  isManager,
   lifecycleFilter,
   notContactedFilter,
   lifecyclePill,
@@ -192,12 +192,9 @@ export function companiesPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtm
   const add = canWrite(actor)
     ? html`<a class="button primary" href="/companies/new">New company</a>`
     : html``;
-  const duplicates = isManager(actor)
-    ? html`<a class="button" href="/companies/duplicates">Possible duplicates</a>`
-    : html``;
   return layout(
     'Companies',
-    html`${pageHeader('Companies', undefined, [duplicates, csvButton(`/companies.csv?${filterQuery(filters)}${customQuery(url.searchParams)}`), bulkLookupLink(actor, `source=companies&${filterQuery(filters)}${customQuery(url.searchParams)}`), add])}
+    html`${pageHeader('Companies', undefined, [csvButton(`/companies.csv?${filterQuery(filters)}${customQuery(url.searchParams)}`), bulkLookupLink(actor, `source=companies&${filterQuery(filters)}${customQuery(url.searchParams)}`), duplicatesLink(db, actor, 'company'), add])}
     ${listCard(
       html`${bulkAddForm(db, actor, table(pick ? ['', ...headers] : headers, rows, 'No companies match.'))}${pager(slice, url.searchParams)}`,
       filterForm(db, filters, [
@@ -371,7 +368,7 @@ export function companyPage(
   const panels = companyPanels.map((draw) => html`${draw(db, actor, id, extras)}`);
   return layout(
     company.legal_name,
-    html`${recordHeader({
+    html`${extras.notice ?? ''}${recordHeader({
       collection: { label: 'Companies', href: '/companies' },
       title: company.legal_name,
       subtitle: company.dba_name ?? undefined,
