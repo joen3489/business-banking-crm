@@ -14,7 +14,7 @@ export type FormState = {
   labels: Map<string, string>;
 };
 
-type RequestScope = { pagePath: string; form?: FormState };
+type RequestScope = { pagePath: string; form?: FormState; phone?: boolean };
 
 const scope = new AsyncLocalStorage<RequestScope>();
 
@@ -22,8 +22,19 @@ export function withScope<Result>(
   pagePath: string,
   form: FormState | undefined,
   run: () => Result,
+  phone = false,
 ): Result {
-  return scope.run({ pagePath, form }, run);
+  return scope.run({ pagePath, form, phone }, run);
+}
+
+/** Whether the request came from a phone browser, which gets shorter pages of a list. */
+export function isPhoneRequest(): boolean {
+  return scope.getStore()?.phone === true;
+}
+
+/** A browser that calls itself mobile (iPhone Safari, Android Chrome). */
+export function phoneAgent(userAgent: string | undefined): boolean {
+  return /\bMobile\b/.test(userAgent ?? '');
 }
 
 /**

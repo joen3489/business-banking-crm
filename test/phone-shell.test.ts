@@ -132,7 +132,7 @@ test('a list card folds its filters behind a Filters summary, and a list without
   const folded = listCard(html`<table></table>`, html`<form class="filters"></form>`).value;
   assert.match(
     folded,
-    /<details class="filter-fold">\s*<summary>Filters<\/summary>\s*<form class="filters">/,
+    /<details class="filter-fold idle">\s*<summary>Filters<\/summary>\s*<form class="filters">/,
   );
   assert.doesNotMatch(listCard(html`<table></table>`).value, /filter-fold/);
 });

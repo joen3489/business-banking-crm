@@ -28,6 +28,7 @@ const STYLESHEET_PARTS = [
   'stack.css',
   'phone.css',
   'phone-pages.css',
+  'lists.css',
   'prep.css',
 ];
 

@@ -7,23 +7,13 @@ import type { FieldSpec } from '../forms.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath, contactPath } from '../paths.ts';
-import { applyCustomFilters } from '../../domain/custom-filters.ts';
 import { customDetailsCard, newRecordInputs } from './custom-details.ts';
-import {
-  customFilterInputs,
-  customQuery,
-  listColumnCells,
-  listColumnFields,
-  listColumnHeaders,
-  listColumnValues,
-} from './custom-list.ts';
 
 import { companyManagerControl, relationshipManagerValue } from './tableau-panel.ts';
 import { companyPanels } from './panels.ts';
 import { relationshipBanner } from './prospect-flag.ts';
 import type { PanelExtras } from './panels.ts';
-import { bulkAddForm, bulkEnabled, pickBox } from './prospect-panel.ts';
-import { card, csvButton, listCard, pageHeader, pill } from './layout-widgets.ts';
+import { card, pageHeader, pill } from './layout-widgets.ts';
 import {
   addDetails,
   money,
@@ -36,7 +26,6 @@ import {
 } from './record-layout.ts';
 import {
   contactOptions,
-  csvResult,
   dateField,
   moneyField,
   postForm,
@@ -47,21 +36,14 @@ import {
   vocabOptions,
 } from './widgets.ts';
 import type { Option } from './widgets.ts';
-import { pageOf, pager } from './paging.ts';
-import { listCompanies, peopleAtCompany, readFilters } from './directory-data.ts';
+import { peopleAtCompany } from './directory-data.ts';
 import { emailLink, phoneLink } from './contact-links.ts';
 import { apolloMarker } from './contact-apollo.ts';
-import { duplicatesLink } from './duplicates.ts';
-import { bulkLookupLink } from './enrichment-bulk.ts';
-import type { CompanyListRow, PersonRow } from './directory-data.ts';
+import type { PersonRow } from './directory-data.ts';
 import {
   archiveForm,
   canWrite,
   createAnywayField,
-  filterForm,
-  filterQuery,
-  lifecycleFilter,
-  notContactedFilter,
   lifecyclePill,
   roleEditForm,
 } from './directory-widgets.ts';
@@ -149,86 +131,6 @@ function companyFields(db: DatabaseSync, existing?: CompanyRow): SafeHtml[] {
     selectField('Branch', 'branchId', branchOptions(db), company.branch_id ?? '', 'No branch'),
     textAreaField('Notes', 'notes', company.notes, 4000),
   ];
-}
-
-function companyRow(company: CompanyListRow, pick: boolean, extra: string[]): SafeHtml {
-  const archived = company.archived_at ? pill('Archived', 'warn') : '';
-  return html`<tr>
-    ${pick ? pickBox('companyId', company.id, company.legal_name) : ''}
-    <td>
-      ${recordIdentity(companyPath(company.id), company.legal_name, company.dba_name ?? '')}
-      ${archived}
-    </td>
-    <td>${lifecyclePill(company.lifecycle)}</td>
-    <td>${company.owner_name ?? ''}</td>
-    <td>${company.branch_name ?? ''}</td>
-    <td>${company.city ?? ''}</td>
-    ${listColumnCells(extra)}
-  </tr>`;
-}
-
-export function companiesPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtml {
-  const filters = readFilters(url);
-  const branch = selectField('Branch', 'branch', branchOptions(db), filters.branch, 'Any');
-  const found = applyCustomFilters(
-    db,
-    'company',
-    url.searchParams,
-    listCompanies(db, actor, filters),
-  );
-  const slice = pageOf(found, url.searchParams);
-  const columns = listColumnFields(db, 'company');
-  const columnTexts = listColumnValues(db, columns);
-  const pick = bulkEnabled(db, actor);
-  const rows = slice.rows.map((company) => companyRow(company, pick, columnTexts(company.id)));
-  const headers = [
-    'Company',
-    'Lifecycle',
-    'Relationship manager',
-    'Branch',
-    'City',
-    ...listColumnHeaders(columns),
-  ];
-  const add = canWrite(actor)
-    ? html`<a class="button primary" href="/companies/new">New company</a>`
-    : html``;
-  return layout(
-    'Companies',
-    html`${pageHeader('Companies', undefined, [csvButton(`/companies.csv?${filterQuery(filters)}${customQuery(url.searchParams)}`), bulkLookupLink(actor, `source=companies&${filterQuery(filters)}${customQuery(url.searchParams)}`), duplicatesLink(db, actor, 'company'), add])}
-    ${listCard(
-      html`${bulkAddForm(db, actor, table(pick ? ['', ...headers] : headers, rows, 'No companies match.'))}${pager(slice, url.searchParams)}`,
-      filterForm(db, filters, [
-        lifecycleFilter(filters),
-        branch,
-        notContactedFilter(filters),
-        ...customFilterInputs(db, 'company', url.searchParams),
-      ]),
-    )}`,
-  );
-}
-
-export function companiesCsv(db: DatabaseSync, actor: Actor, url: URL) {
-  const found = listCompanies(db, actor, readFilters(url));
-  const columns = listColumnFields(db, 'company');
-  const columnTexts = listColumnValues(db, columns);
-  const rows = applyCustomFilters(db, 'company', url.searchParams, found).map((company) => [
-    company.legal_name,
-    company.dba_name,
-    labelOf(ENTITY_TYPES, company.entity_type),
-    company.industry,
-    company.lifecycle,
-    company.owner_name,
-    company.branch_name,
-    company.city,
-    company.state,
-    company.archived_at ? 'archived' : '',
-    ...columnTexts(company.id),
-  ]);
-  const header = ['Name', 'DBA', 'Entity type', 'Industry', 'Lifecycle', 'Relationship manager'];
-  return csvResult('companies.csv', [
-    [...header, 'Branch', 'City', 'State', 'Archived', ...listColumnHeaders(columns)],
-    ...rows,
-  ]);
 }
 
 export function newCompanyPage(db: DatabaseSync): SafeHtml {

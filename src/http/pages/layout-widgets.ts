@@ -1,6 +1,7 @@
 import { csvLinksHidden } from '../export-policy.ts';
 import { currentPagePath } from '../form-state.ts';
 import { SafeHtml, html } from '../html.ts';
+import { NOTICE_PARAMS } from './sorting.ts';
 
 export type Tone = 'neutral' | 'warn' | 'good' | 'bad' | 'info';
 export type StatTile = {
@@ -106,7 +107,7 @@ export function csvButton(href: string): SafeHtml {
 }
 
 /** Query parameters that pick a view, not a filter: they survive Clear and do not count as set. */
-const VIEW_PARAMS = ['tab', 'page', 'add', 'remember'];
+const VIEW_PARAMS = ['tab', 'page', 'add', 'remember', 'sort', 'dir', ...NOTICE_PARAMS];
 
 /** How many filters the current address sets. */
 export function activeFilterCount(): number {
@@ -117,13 +118,14 @@ export function activeFilterCount(): number {
 }
 
 /**
- * A filter form folded behind a one-line "Filters · 2 on" control on phones; on wider screens the
- * summary is hidden and the form shows as it always did (see phone.css).
+ * A filter form behind a one-line "Filters · 2 on" control on every screen. On a wide screen it
+ * stays open while no filter is set (the `idle` class) and folds away once one is, so the table
+ * comes first on a filtered list; a phone keeps it folded.
  */
 export function foldFilters(form: SafeHtml): SafeHtml {
   const count = activeFilterCount();
   const label = count > 0 ? `Filters · ${count} on` : 'Filters';
-  return html`<details class="filter-fold">
+  return html`<details class="${count > 0 ? 'filter-fold' : 'filter-fold idle'}">
     <summary>${label}</summary>
     ${form}
   </details>`;

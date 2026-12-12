@@ -7,23 +7,10 @@ import type { FieldSpec } from '../forms.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath, contactPath } from '../paths.ts';
-import { applyCustomFilters } from '../../domain/custom-filters.ts';
 import { customDetailsCard, newRecordInputs } from './custom-details.ts';
-import {
-  customFilterInputs,
-  customQuery,
-  listColumnCells,
-  listColumnFields,
-  listColumnHeaders,
-  listColumnValues,
-} from './custom-list.ts';
 import { contactPanels } from './panels.ts';
 import type { PanelExtras } from './panels.ts';
-import { bulkEnrollControls } from './sequence-enroll.ts';
-import { bulkAddForm, bulkEnabled, pickBox } from './prospect-panel.ts';
-import { pageOf, pager } from './paging.ts';
-import { duplicatesLink } from './duplicates.ts';
-import { card, csvButton, listCard, pageHeader, pill } from './layout-widgets.ts';
+import { card, pageHeader, pill } from './layout-widgets.ts';
 import {
   addDetails,
   emptyRow,
@@ -35,7 +22,6 @@ import {
 } from './record-layout.ts';
 import {
   companyOptions,
-  csvResult,
   postForm,
   selectField,
   table,
@@ -43,24 +29,15 @@ import {
   textField,
   vocabOptions,
 } from './widgets.ts';
-import {
-  companiesOfContact,
-  listContacts,
-  methodsOfContact,
-  readFilters,
-} from './directory-data.ts';
-import { emailLink, methodLink, phoneLink } from './contact-links.ts';
+import { companiesOfContact, methodsOfContact } from './directory-data.ts';
+import { methodLink } from './contact-links.ts';
 import { apolloContactCard, apolloMarker } from './contact-apollo.ts';
-import type { ContactListRow, MethodRow } from './directory-data.ts';
+import type { MethodRow } from './directory-data.ts';
 import {
   archiveForm,
   canWrite,
   createAnywayField,
-  filterForm,
-  filterQuery,
-  foundFilter,
   lifecyclePill,
-  notContactedFilter,
   ownerForm,
   roleEditForm,
 } from './directory-widgets.ts';
@@ -106,78 +83,6 @@ function contactFields(contact?: ContactRow): SafeHtml[] {
     }),
     textAreaField('Notes', 'notes', contact?.notes, 4000),
   ];
-}
-
-function contactRow(contact: ContactListRow, pick: boolean, extra: string[]): SafeHtml {
-  const archived = contact.archived_at ? pill('Archived', 'warn') : '';
-  const found = apolloMarker(contact);
-  return html`<tr>
-    ${pick ? pickBox('contactId', contact.id, contact.display_name) : ''}
-    <td>
-      ${recordIdentity(contactPath(contact.id), contact.display_name, contact.title ?? '')}
-      ${archived}${found}
-    </td>
-    <td>${contact.companies ?? ''}</td>
-    <td>${emailLink(contact.email)}</td>
-    <td>${phoneLink(contact.phone)}</td>
-    <td>${contact.owner_name ?? ''}</td>
-    ${listColumnCells(extra)}
-  </tr>`;
-}
-
-export function contactsPage(
-  db: DatabaseSync,
-  actor: Actor,
-  url: URL,
-  canEnroll = false,
-): SafeHtml {
-  const filters = readFilters(url);
-  const found = applyCustomFilters(
-    db,
-    'contact',
-    url.searchParams,
-    listContacts(db, actor, filters),
-  );
-  const slice = pageOf(found, url.searchParams);
-  const columns = listColumnFields(db, 'contact');
-  const columnTexts = listColumnValues(db, columns);
-  const enroll = canEnroll && canWrite(actor) ? bulkEnrollControls(db, actor) : '';
-  const pick = bulkEnabled(db, actor, enroll !== '');
-  const rows = slice.rows.map((contact) => contactRow(contact, pick, columnTexts(contact.id)));
-  const headers = ['Contact', 'Company', 'Email', 'Phone', 'Owner', ...listColumnHeaders(columns)];
-  const add = canWrite(actor)
-    ? html`<a class="button primary" href="/contacts/new">New contact</a>`
-    : html``;
-  return layout(
-    'Contacts',
-    html`${pageHeader('Contacts', undefined, [csvButton(`/contacts.csv?${filterQuery(filters)}${customQuery(url.searchParams)}`), duplicatesLink(db, actor, 'contact'), add])}
-    ${listCard(
-      html`${bulkAddForm(db, actor, table(pick ? ['', ...headers] : headers, rows, 'No contacts match.'), enroll)}${pager(slice, url.searchParams)}`,
-      filterForm(db, filters, [
-        notContactedFilter(filters),
-        foundFilter(filters),
-        ...customFilterInputs(db, 'contact', url.searchParams),
-      ]),
-    )}`,
-  );
-}
-
-export function contactsCsv(db: DatabaseSync, actor: Actor, url: URL) {
-  const found = listContacts(db, actor, readFilters(url));
-  const columns = listColumnFields(db, 'contact');
-  const columnTexts = listColumnValues(db, columns);
-  const rows = applyCustomFilters(db, 'contact', url.searchParams, found).map((contact) => [
-    contact.display_name,
-    contact.title,
-    contact.companies,
-    contact.email,
-    contact.phone,
-    contact.owner_name,
-    contact.archived_at ? 'archived' : '',
-    ...columnTexts(contact.id),
-  ]);
-  const header = ['Name', 'Title', 'Companies', 'Email', 'Phone', 'Owner', 'Archived'];
-  return csvResult('contacts.csv', [[...header, ...listColumnHeaders(columns)], ...rows]);
 }
 
 export function newContactPage(db: DatabaseSync, url: URL): SafeHtml {

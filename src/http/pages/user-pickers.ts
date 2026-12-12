@@ -16,26 +16,43 @@ export function seenUserIds(db: DatabaseSync, sight: Sight): Set<string> {
   return new Set(seen.map((user) => user.id));
 }
 
-/** Owner and officer pickers: only people in teams the viewer can see, so a walled team's names stay hidden. */
-export function seenUserOptions(db: DatabaseSync, sight: Sight): Option[] {
-  const everyone = userOptions(db);
-  if (sight.all) {
-    return everyone;
-  }
-  const seen = seenUserIds(db, sight);
-  const filtered = everyone.filter(([id]) => seen.has(id));
+/** The same options, cut down to the people in `allowed`; the typeahead only suggests or names them. */
+function narrowOptions(everyone: Option[], allowed: Set<string>): Option[] {
+  const filtered = everyone.filter(([id]) => allowed.has(id));
   const { picker } = everyone as PickerOptions;
   if (!picker) {
     return filtered;
   }
-  // Keep the typeahead, but only ever suggest or name people the viewer sees.
   const narrowed: Picker = {
     ...picker,
     total: filtered.length > 0 ? filtered.length : picker.total,
-    matches: (term) => picker.matches(term).filter(([id]) => seen.has(id)),
-    labelOf: (id) => (seen.has(id) ? picker.labelOf(id) : undefined),
+    matches: (term) => picker.matches(term).filter(([id]) => allowed.has(id)),
+    labelOf: (id) => (allowed.has(id) ? picker.labelOf(id) : undefined),
   };
   return Object.assign(filtered, { picker: narrowed });
+}
+
+/** Owner and officer pickers: only people in teams the viewer can see, so a walled team's names stay hidden. */
+export function seenUserOptions(db: DatabaseSync, sight: Sight): Option[] {
+  const everyone = userOptions(db);
+  return sight.all ? everyone : narrowOptions(everyone, seenUserIds(db, sight));
+}
+
+/** People on the teams the viewer manages: who a bulk "Set owner" may give records to. */
+export function managedUserOptions(db: DatabaseSync, actor: Actor): Option[] {
+  const { manages } = sightOf(db, actor);
+  const everyone = userOptions(db);
+  if (manages === 'all') {
+    return everyone;
+  }
+  const users = db.prepare('SELECT id, unit_id FROM users').all() as {
+    id: string;
+    unit_id: string;
+  }[];
+  const allowed = new Set(
+    users.filter((user) => manages.includes(user.unit_id)).map((user) => user.id),
+  );
+  return narrowOptions(everyone, allowed);
 }
 
 export function seenUserOptionsFor(db: DatabaseSync, actor: Actor): Option[] {

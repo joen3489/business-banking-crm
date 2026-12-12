@@ -23,7 +23,7 @@ import { assertCsrf, fillPage } from './csrf.ts';
 import { navCounts } from './nav.ts';
 import { rerenderForm } from './form-errors.ts';
 import { gateExport, withCsvPolicyFor } from './export-log.ts';
-import { withScope } from './form-state.ts';
+import { phoneAgent, withScope } from './form-state.ts';
 import { redirect } from './forms.ts';
 import { errorPage, forbiddenPage } from './pages.ts';
 import { routes } from './routes.ts';
@@ -139,7 +139,8 @@ function runRoute(route: Route, context: RouteContext): Promise<RouteResult> {
   const { url } = context;
   if (route.method !== 'POST' || isApiPath(url.pathname)) {
     const scoped = async () => gateExport(route, context, await route.handler(context));
-    return Promise.resolve(withScope(`${url.pathname}${url.search}`, undefined, scoped));
+    const phone = phoneAgent(context.req.headers['user-agent']);
+    return Promise.resolve(withScope(`${url.pathname}${url.search}`, undefined, scoped, phone));
   }
   return Promise.resolve(route.handler(context)).catch((error: unknown) =>
     rerenderForm(error, context, compiled).catch((failure: unknown) => {

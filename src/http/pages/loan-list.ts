@@ -22,6 +22,8 @@ import { csvButton, listCard, pageHeader, pill, statTiles, words } from './layou
 import type { Tone } from './layout-widgets.ts';
 import { pageOf, pager, csvQuery } from './paging.ts';
 import { longDate } from './record-layout.ts';
+import { readSort, sortRows } from './sorting.ts';
+import type { SortColumns, SortState } from './sorting.ts';
 import {
   csvResult,
   filterActions,
@@ -154,6 +156,31 @@ function borrowerCell(loan: LoanListRow): SafeHtml {
   return html`<a href="${companyPath(loan.borrower_company_id)}">${loan.legal_name}</a>`;
 }
 
+/** The sort keys of the loans list; the default is maturity, soonest first. */
+export const LOAN_SORT: SortColumns<LoanListRow> = {
+  loan: (loan) => loan.loan_number,
+  borrower: (loan) => loan.legal_name,
+  product: (loan) => labelOf(PRODUCTS, loan.product),
+  balance: (loan) => outstanding(loan),
+  rate: (loan) => loan.rate_bps,
+  maturity: (loan) => loan.maturity_on,
+  officer: (loan) => loan.officer_name,
+  status: (loan) => loan.status,
+};
+
+export const LOAN_DEFAULT_SORT: SortState = { key: 'maturity', dir: 'asc' };
+
+const LOAN_HEADINGS: Array<[string, string]> = [
+  ['Loan', 'loan'],
+  ['Borrower', 'borrower'],
+  ['Product', 'product'],
+  ['Balance', 'balance'],
+  ['Rate', 'rate'],
+  ['Maturity', 'maturity'],
+  ['Officer', 'officer'],
+  ['Status', 'status'],
+];
+
 function loanRow(loan: LoanListRow, extra: string[]): SafeHtml {
   return html`<tr>
     <td>
@@ -202,24 +229,24 @@ export function loansPage(
 ): SafeHtml {
   const filters = loanFilters(url.searchParams);
   const found = listLoans(db, filters, actor, today);
-  const loans = applyCustomFilters(db, 'loan', url.searchParams, found);
+  const current = readSort(url.searchParams, LOAN_SORT, LOAN_DEFAULT_SORT);
+  const loans = sortRows(
+    applyCustomFilters(db, 'loan', url.searchParams, found),
+    LOAN_SORT,
+    current,
+  );
   const totals = loanTotals(loans);
   const csv = csvButton(`/loans.csv${csvQuery(url.searchParams)}`);
   const slice = pageOf(loans, url.searchParams);
   const add = canWrite ? html`<a class="button primary" href="/loans/new">New loan</a>` : '';
   const columns = listColumnFields(db, 'loan');
   const columnTexts = listColumnValues(db, columns);
-  const headers = [
-    'Loan',
-    'Borrower',
-    'Product',
-    'Balance',
-    'Rate',
-    'Maturity',
-    'Officer',
-    'Status',
-    ...listColumnHeaders(columns),
-  ];
+  const headers = [...LOAN_HEADINGS.map(([heading]) => heading), ...listColumnHeaders(columns)];
+  const sort = {
+    current,
+    params: url.searchParams,
+    keys: LOAN_HEADINGS.map(([, key]) => key),
+  };
   return layout(
     'Loans',
     html`${pageHeader('Loans', undefined, [csv, html`${add}`])}
@@ -238,6 +265,8 @@ export function loansPage(
         slice.rows.map((loan) => loanRow(loan, columnTexts(loan.id))),
         'No loans match.',
         [4, 5],
+        [],
+        { sort },
       )}${pager(slice, url.searchParams)}`,
       filterForm(db, filters, url.searchParams),
     )}`,

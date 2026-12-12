@@ -44,6 +44,7 @@ Journeys:
 1. Open the deal. In the **Owner** card at the right, choose a person in **Owner** (or clear it to make the deal Unassigned) and click **Set owner**.
 2. The change appears in the deal's Changes card.
 3. Companies and contacts have an owner in the same place (**Details**, then **Owner**).
+   To move several at once, tick the rows on **Deals**, **Companies** or **Contacts**, choose a person (only people on teams you manage are offered) and click **Set owner**. The page says "Moved 5 deals to Tom Reyes"; click **Undo** to put them back. Records that could not move, such as a company whose manager Tableau sets, are listed with the reason.
 4. For a single task, open it and use its reassign form; the task goes to the person you choose.
 
 **Tips.**

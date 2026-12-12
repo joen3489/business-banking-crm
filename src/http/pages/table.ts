@@ -1,5 +1,7 @@
 import { SafeHtml, escapeHtml, html } from '../html.ts';
 import { icon } from '../icons.ts';
+import { ariaSortOf, sortHeader } from './sorting.ts';
+import type { TableSort } from './sorting.ts';
 
 /**
  * Gives each cell its column heading as `data-label`, so a phone can stack the row as a card. A row
@@ -19,6 +21,13 @@ function labelCells(row: SafeHtml, headers: string[], notes: readonly string[]):
   return new SafeHtml(labelled);
 }
 
+export type TableOptions = {
+  /** Header links that sort the list; see sorting.ts. */
+  sort?: TableSort;
+  /** An extra class on the table, for CSS that targets one list. */
+  className?: string;
+};
+
 /**
  * A table of ready-made `<tr>` rows, or the empty text when there are none. `numericColumns` are
  * 1-based column positions to right-align with tabular figures (up to column 8), header and cells alike.
@@ -30,6 +39,7 @@ export function table(
   emptyText: string,
   numericColumns: readonly number[] = [],
   headerNotes: readonly string[] = [],
+  options: TableOptions = {},
 ): SafeHtml {
   if (!rows.length) {
     return html`<div class="table-empty">
@@ -39,11 +49,16 @@ export function table(
   }
   const head = headers.map((header, index) => {
     const note = headerNotes[index];
-    return note
-      ? html`<th scope="col">${header}<small class="header-note">${note}</small></th>`
-      : html`<th scope="col">${header}</th>`;
+    const label = options.sort ? sortHeader(header, options.sort, index) : header;
+    const sorted = ariaSortOf(options.sort, index);
+    const small = note ? html`<small class="header-note">${note}</small>` : '';
+    return sorted
+      ? html`<th scope="col" aria-sort="${sorted}">${label}${small}</th>`
+      : html`<th scope="col">${label}${small}</th>`;
   });
-  const marks = numericColumns.map((column) => `num-${column}`).join(' ');
+  const marks = [...numericColumns.map((column) => `num-${column}`), options.className ?? '']
+    .filter(Boolean)
+    .join(' ');
   return html`<table class="${marks}">
     <thead>
       <tr>

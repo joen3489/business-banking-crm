@@ -200,7 +200,13 @@ export function filterActions(): SafeHtml {
   );
   const href = keep.size > 0 ? `${page.pathname}?${keep.toString()}` : page.pathname;
   const clear = active ? html`<a class="button tertiary small" href="${href}">Clear</a>` : '';
-  return html`<div class="filter-actions"><button type="submit">Filter</button>${clear}</div>`;
+  const order = ['sort', 'dir'].filter((name) => page.searchParams.has(name));
+  const keepOrder = order.map(
+    (name) => html`<input type="hidden" name="${name}" value="${page.searchParams.get(name)}" />`,
+  );
+  return html`<div class="filter-actions">
+    ${keepOrder}<button type="submit">Filter</button>${clear}
+  </div>`;
 }
 
 function resolveButton(label: string, options: FormOptions) {

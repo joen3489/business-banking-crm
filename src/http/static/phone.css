@@ -41,19 +41,6 @@ tbody tr:active > td {
   display: none;
 }
 
-/* Folding filters: on wide screens the summary is hidden and the form shows as it always did.
-   A browser without ::details-content keeps the "Filters" line, so the form can still be opened. */
-@supports selector(::details-content) {
-  details.filter-fold > summary {
-    display: none;
-  }
-
-  details.filter-fold::details-content {
-    content-visibility: visible;
-    display: contents;
-  }
-}
-
 .photo-button {
   position: relative;
   display: flex;
@@ -209,27 +196,6 @@ tbody tr:active > td {
 
   .topbar {
     padding-left: calc(var(--space-4) + 32px + var(--space-1));
-  }
-
-  /* Filters fold behind one line that opens in place. */
-  details.filter-fold > summary {
-    display: flex;
-    align-items: center;
-    min-height: var(--control-h-touch);
-    padding: 0 var(--space-4);
-    border-bottom: 1px solid var(--line);
-    color: var(--accent);
-    font-weight: 600;
-    cursor: pointer;
-  }
-
-  details.filter-fold::details-content {
-    content-visibility: hidden;
-    display: block;
-  }
-
-  details.filter-fold[open]::details-content {
-    content-visibility: visible;
   }
 
   main > details.filter-fold {

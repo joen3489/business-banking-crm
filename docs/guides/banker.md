@@ -33,6 +33,7 @@ Journeys:
 
 **Tips.**
 
+- Click a column heading on Deals, Companies, Contacts, Loans or Tasks to sort by it; click again to reverse. Filters sit under a **Filters** line that stays open until you set one.
 - The **Tasks** page has tabs Mine, Team, Created by me and Done (30 days), with filters and a CSV download. The number beside Tasks in the sidebar is how many of your tasks are overdue.
 - Snoozing to a weekend day moves the task to Monday.
 

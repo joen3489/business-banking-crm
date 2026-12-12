@@ -80,7 +80,7 @@ test('the deals list shows pace columns, filters and CSV columns', async () => {
   ]);
   const body = (path: string) => pages[path]?.text ?? '';
   const list = body('/deals');
-  for (const heading of ['Days in stage', 'Last activity', 'Next task', 'Weighted']) {
+  for (const heading of ['Next task', 'Weighted', 'days in stage']) {
     assert.ok(list.includes(heading), heading);
   }
   assert.match(list, /Chase the appraisal \(2026-12-31\)/);

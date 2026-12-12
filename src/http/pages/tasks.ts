@@ -11,6 +11,8 @@ import { TASK_HEADERS, taskRow, typeLabel } from './task-widgets.ts';
 import { csvButton, listCard, pageHeader } from './layout-widgets.ts';
 import { filterActions, selectField, table, userOptions, vocabOptions } from './widgets.ts';
 import type { Option } from './widgets.ts';
+import { readSort, sortRows } from './sorting.ts';
+import type { SortColumns, SortState, TableSort } from './sorting.ts';
 
 const PRIORITY_OPTIONS: Option[] = [
   ['high', 'High'],
@@ -24,6 +26,23 @@ const EMPTY_TEXT: Record<string, string> = {
   created: 'You have not created any open tasks.',
   done: 'Nothing was completed in the last 30 days.',
 };
+
+const PRIORITY_RANK: Record<string, number> = { high: 0, normal: 1, low: 2 };
+
+/** The sort keys of the tasks lists. Open tasks default to due date; Done keeps the latest first. */
+export const TASK_SORT: SortColumns<TaskListRow> = {
+  task: (task) => task.title,
+  due: (task) => task.due_on,
+  priority: (task) => PRIORITY_RANK[task.priority] ?? 1,
+  owner: (task) => task.owner_name,
+  completed: (task) => task.completed_at,
+};
+
+export function taskDefaultSort(tab: string): SortState {
+  return tab === 'done' ? { key: 'completed', dir: 'desc' } : { key: 'due', dir: 'asc' };
+}
+
+const TASK_KEYS = [undefined, 'task', 'due', 'priority', 'owner', undefined];
 
 function tabLinks(filters: TaskFilters): SafeHtml {
   const links = TASK_TABS.map(([key, label]) => {
@@ -43,7 +62,12 @@ function filterForm(db: DatabaseSync, filters: TaskFilters): SafeHtml {
   </form>`;
 }
 
-function groupedTables(tasks: TaskListRow[], actor: Actor, today: string): SafeHtml {
+function groupedTables(
+  tasks: TaskListRow[],
+  actor: Actor,
+  today: string,
+  sort: TableSort,
+): SafeHtml {
   const groups = groupByDue(tasks, today).map(
     (group) =>
       html`<h2 class="task-group">${group.label} (${group.tasks.length})</h2>
@@ -51,6 +75,9 @@ function groupedTables(tasks: TaskListRow[], actor: Actor, today: string): SafeH
           TASK_HEADERS,
           group.tasks.map((task) => taskRow(task, actor, today)),
           '',
+          [],
+          [],
+          { sort },
         )}`,
   );
   return html`${groups}`;
@@ -63,16 +90,23 @@ export function tasksPage(
   today: string,
 ): SafeHtml {
   const filters = taskFilters(params);
-  const slice = pageOf(listTasks(db, filters, sightOf(db, actor), today), params);
+  const current = readSort(params, TASK_SORT, taskDefaultSort(filters.tab));
+  const sorted = sortRows(listTasks(db, filters, sightOf(db, actor), today), TASK_SORT, current);
+  const slice = pageOf(sorted, params);
   const tasks = slice.rows;
+  const sort = { current, params, keys: TASK_KEYS };
+  const grouped = filters.tab !== 'done' && current.key === 'due' && current.dir === 'asc';
   const body =
-    filters.tab === 'done' || tasks.length === 0
+    !grouped || tasks.length === 0
       ? table(
           TASK_HEADERS,
           tasks.map((task) => taskRow(task, actor, today)),
           EMPTY_TEXT[filters.tab] ?? '',
+          [],
+          [],
+          { sort },
         )
-      : groupedTables(tasks, actor, today);
+      : groupedTables(tasks, actor, today, sort);
   const csv = new URLSearchParams(params);
   csv.set('tab', filters.tab);
   const add = html`<a class="button primary" href="/tasks/new">New task</a>`;

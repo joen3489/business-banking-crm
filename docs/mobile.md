@@ -34,3 +34,5 @@ The CRM is built to work on an iPhone 17 in Safari and as a Home Screen web app.
 
 - The manifest has one `theme_color` and `background_color` (the light ones); it does not follow the in-app theme choice.
 - The menu sheet cannot lock the page behind it from scrolling, because there is no script.
+
+On a phone the Tasks tabs are one row that scrolls sideways, a deal is two lines (name and stage; amount, close date and next task), and lists page at 25 rows instead of 50.

@@ -6,21 +6,10 @@ import { filesExtras } from './files-routes.ts';
 import type { FieldSpec } from './forms.ts';
 import { page, redirect, runForm } from './forms.ts';
 import { companyPath, contactPath } from './paths.ts';
-import {
-  companiesCsv,
-  companiesPage,
-  companyPage,
-  COMPANY_SPEC,
-  newCompanyPage,
-} from './pages/companies.ts';
-import {
-  contactPage,
-  contactsCsv,
-  contactsPage,
-  CONTACT_SPEC,
-  NEW_CONTACT_SPEC,
-  newContactPage,
-} from './pages/contacts.ts';
+import { companiesCsv, companiesPage } from './pages/company-list.ts';
+import { companyPage, COMPANY_SPEC, newCompanyPage } from './pages/companies.ts';
+import { contactsCsv, contactsPage } from './pages/contact-list.ts';
+import { contactPage, CONTACT_SPEC, NEW_CONTACT_SPEC, newContactPage } from './pages/contacts.ts';
 import { duplicatesPage } from './pages/duplicates.ts';
 import { COMPANY_MERGE, CONTACT_MERGE, mergeNotice, mergedRedirect } from './merge-routes.ts';
 import { cardSavedNotice } from './pages/card-new.ts';

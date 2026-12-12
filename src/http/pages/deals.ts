@@ -2,10 +2,8 @@ import { rememberField } from '../list-defaults.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { sightOf } from '../../auth/sight.ts';
-import { formatCents } from '../../money.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
-import { companyPath, dealPath } from '../paths.ts';
 import { applyCustomFilters } from '../../domain/custom-filters.ts';
 import { percentText } from './deal-terms.ts';
 import {
@@ -18,21 +16,27 @@ import {
 import { configuredToday } from '../../dates.ts';
 import {
   customFilterInputs,
-  listColumnCells,
   listColumnFields,
   listColumnHeaders,
   listColumnValues,
 } from './custom-list.ts';
-
 import type { DealFilters, DealListRow } from './deal-data.ts';
-import { csvButton, listCard, pageHeader, pill } from './layout-widgets.ts';
-import type { Tone } from './layout-widgets.ts';
+import { bulkOwnerEnabled, bulkOwnerForm, bulkOwnerNotice } from './bulk-owner.ts';
+import {
+  DEAL_DEFAULT_SORT,
+  DEAL_NUMBER_COLUMNS,
+  DEAL_SORT,
+  dealHeaders,
+  dealRowHtml,
+  dealTotalsRow,
+} from './deal-list-table.ts';
+import { csvButton, listCard, pageHeader } from './layout-widgets.ts';
 import { pageOf, pager, csvQuery } from './paging.ts';
-import { recordIdentity, subline } from './record-layout.ts';
+import { readSort, sortRows } from './sorting.ts';
+import { stageSelect } from './stage-select.ts';
 import {
   checkboxField,
   filterActions,
-  stageOptions,
   selectField,
   table,
   textField,
@@ -40,19 +44,14 @@ import {
 } from './widgets.ts';
 import type { Option } from './widgets.ts';
 
+export { statusPill } from './deal-list-table.ts';
+
 const STATUS_OPTIONS: Option[] = [
   ['open', 'Open'],
   ['won', 'Won'],
   ['lost', 'Lost'],
   ['all', 'All'],
 ];
-
-const STATUS_TONES: Record<string, Tone> = { open: 'info', won: 'good', lost: 'bad' };
-
-export function statusPill(status: string): SafeHtml {
-  const label = status.charAt(0).toUpperCase() + status.slice(1);
-  return pill(label, STATUS_TONES[status] ?? 'neutral');
-}
 
 function wholeDays(value: string | null): number {
   const days = Number(value ?? '');
@@ -80,7 +79,7 @@ function filterForm(db: DatabaseSync, filters: DealFilters, params: URLSearchPar
   return html`<form class="filters" method="get" action="/deals">
     ${rememberField} ${textField('Search', 'q', filters.text, { max: 100 })}
     ${selectField('Pipeline', 'pipelineId', pipelineOptions(db), filters.pipelineId, 'All pipelines')}
-    ${selectField('Stage', 'stageId', stageOptions(db), filters.stageId, 'All stages')}
+    ${stageSelect(db, filters.stageId)}
     ${selectField('Owner', 'owner', ownerOptions(db), filters.owner, 'Anyone')}
     ${selectField('Status', 'status', STATUS_OPTIONS, filters.status)}
     ${checkboxField('Show loan terms', 'terms', params.get('terms') === '1')}
@@ -91,63 +90,18 @@ function filterForm(db: DatabaseSync, filters: DealFilters, params: URLSearchPar
   </form>`;
 }
 
-const TERM_HEADERS = ['Rate', 'Term', 'Next step', 'Next step on'];
-
-/** The optional loan-terms columns of the list, in the same order as TERM_HEADERS. */
-function termTexts(deal: DealListRow): string[] {
-  const rate = deal.rate_bps === null ? '' : `${percentText(deal.rate_bps)}%`;
-  const term = deal.term_months === null ? '' : `${deal.term_months} mo`;
-  return [rate, term, deal.next_step ?? '', deal.next_step_on ?? ''];
-}
-
-function nextTaskText(deal: DealListRow): string {
-  if (!deal.next_task_title) {
-    return '';
-  }
-  return deal.next_task_due
-    ? `${deal.next_task_title} (${deal.next_task_due})`
-    : deal.next_task_title;
-}
-
-function probabilityText(bps: number): string {
-  return `${(bps / 100).toFixed(bps % 100 === 0 ? 0 : 1)}%`;
-}
-
-function dealRowHtml(
-  deal: DealListRow,
-  extra: string[],
-  today: string,
-  withTerms: boolean,
-): SafeHtml {
-  return html`<tr>
-    <td>${recordIdentity(dealPath(deal.id), deal.name)}</td>
-    <td><a href="${companyPath(deal.company_id)}">${deal.company_name}</a></td>
-    <td>${deal.stage_name}${subline(deal.pipeline_name)}</td>
-    <td>${deal.amount_cents === null ? '' : formatCents(deal.amount_cents)}</td>
-    <td>${deal.owner_name ?? 'Unassigned'}</td>
-    <td>${deal.expected_close_on ?? ''}</td>
-    <td>${probabilityText(deal.probability_bps)}</td>
-    <td>${weightedCents(deal) === null ? '' : formatCents(weightedCents(deal) ?? 0)}</td>
-    <td>${deal.status === 'open' ? daysInStage(deal, today) : ''}</td>
-    <td>${deal.last_activity?.slice(0, 10) ?? ''}</td>
-    <td>${nextTaskText(deal)}</td>
-    <td>${statusPill(deal.status)}</td>
-    ${withTerms ? listColumnCells(termTexts(deal)) : ''} ${listColumnCells(extra)}
-  </tr>`;
-}
-
-export function totalCents(deals: DealListRow[]): number {
-  return deals.reduce((sum, deal) => sum + (deal.amount_cents ?? 0), 0);
-}
-
 function visibleDeals(db: DatabaseSync, actor: Actor, params: URLSearchParams, today: string) {
   const filters = filtersFrom(params);
   const listed = listDeals(db, filters, actor.id, sightOf(db, actor));
-  return applyCustomFilters(db, 'deal', params, filterByPace(listed, filters, today));
+  const found = applyCustomFilters(db, 'deal', params, filterByPace(listed, filters, today));
+  return sortRows(found, DEAL_SORT, readSort(params, DEAL_SORT, DEAL_DEFAULT_SORT));
 }
 
-function totalWeighted(deals: DealListRow[]): number {
-  return deals.reduce((sum, deal) => sum + (weightedCents(deal) ?? 0), 0);
+/** Deal rows with a checkbox column for a manager's bulk "Set owner". */
+function dealPickBox(deal: DealListRow): SafeHtml {
+  return html`<td class="pick">
+    <input type="checkbox" name="dealId" value="${deal.id}" aria-label="${`Select ${deal.name}`}" />
+  </td>`;
 }
 
 export function dealsPage(db: DatabaseSync, actor: Actor, params: URLSearchParams): SafeHtml {
@@ -157,50 +111,44 @@ export function dealsPage(db: DatabaseSync, actor: Actor, params: URLSearchParam
   const slice = pageOf(deals, params);
   const columns = listColumnFields(db, 'deal');
   const columnTexts = listColumnValues(db, columns);
-  const withTerms = params.get('terms') === '1';
-  const rows = slice.rows.map((deal) => dealRowHtml(deal, columnTexts(deal.id), today, withTerms));
-  const totals = html`<tr class="total">
-    <td><strong>Total (${deals.length})</strong></td>
-    <td></td>
-    <td></td>
-    <td><strong>${formatCents(totalCents(deals))}</strong></td>
-    <td></td>
-    <td></td>
-    <td></td>
-    <td><strong>${formatCents(totalWeighted(deals))}</strong></td>
-    <td></td>
-    <td></td>
-    <td></td>
-    <td></td>
-    ${withTerms ? TERM_HEADERS.map(() => html`<td></td>`) : ''}
-    ${columns.map(() => html`<td></td>`)}
-  </tr>`;
-  const headers = [
-    'Deal',
-    'Company',
-    'Stage',
-    'Amount',
-    'Owner',
-    'Expected close',
-    'Probability',
-    'Weighted',
-    'Days in stage',
-    'Last activity',
-    'Next task',
-    'Status',
-    ...(withTerms ? TERM_HEADERS : []),
-    ...listColumnHeaders(columns),
-  ];
-  const canWrite = actor.role !== 'analyst';
-  const actions = canWrite
-    ? html`<a class="button primary" href="/deals/new">New deal</a>`
-    : undefined;
+  const show = { status: filters.status === 'all', terms: params.get('terms') === '1' };
+  const pick = bulkOwnerEnabled(actor);
+  const rows = slice.rows.map((deal) =>
+    dealRowHtml(deal, pick ? dealPickBox(deal) : '', show, today, columnTexts(deal.id)),
+  );
+  const heads = dealHeaders(show);
+  const custom = listColumnHeaders(columns);
+  const headers = [...(pick ? [''] : []), ...heads.map(([heading]) => heading), ...custom];
+  const keys = [...(pick ? [undefined] : []), ...heads.map(([, key]) => key)];
+  const sort = { current: readSort(params, DEAL_SORT, DEAL_DEFAULT_SORT), params, keys };
+  const numeric = DEAL_NUMBER_COLUMNS.map((column) => column + (pick ? 1 : 0));
+  const totals = dealTotalsRow(deals, pick, show, columns.length);
+  const body = table(
+    headers,
+    deals.length ? [...rows, totals] : [],
+    'No deals match.',
+    numeric,
+    [],
+    {
+      sort,
+      className: 'deal-rows',
+    },
+  );
+  const actions =
+    actor.role === 'analyst'
+      ? undefined
+      : html`<a class="button primary" href="/deals/new">New deal</a>`;
+  const handedOff = params.get('handedOff')
+    ? html`<p class="notice" role="status">
+        The deal was handed over. It now belongs to a team you cannot see.
+      </p>`
+    : '';
   return layout(
     'Deals',
-    html`${params.get('handedOff') ? html`<p class="notice" role="status">The deal was handed over. It now belongs to a team you cannot see.</p>` : ''}
+    html`${handedOff}${bulkOwnerNotice(db, actor, 'deals', params)}
     ${pageHeader('Deals', undefined, [csvButton(`/deals.csv${csvQuery(params)}`), html`${actions ?? ''}`])}
     ${listCard(
-      html`${table(headers, deals.length ? [...rows, totals] : [], 'No deals match.', [4, 8])}${pager(slice, params)}`,
+      html`${bulkOwnerForm(db, actor, 'deals', body)}${pager(slice, params)}`,
       filterForm(db, filters, params),
     )}`,
   );
