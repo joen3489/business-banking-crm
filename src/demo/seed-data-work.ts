@@ -115,6 +115,11 @@ export const SEED_LOANS: readonly SeedLoan[] = [
   loan(24, 'commercial_real_estate', 6200, 610, 1800, 1700, 180, 'tom'),
 ];
 
+/** A demo loan's outstanding balance in cents: 85% of its original amount. The fake Tableau loan report uses the same figure. */
+export function demoLoanBalanceCents(thousands: number): number {
+  return Math.round(thousands * 100_000 * 0.85);
+}
+
 export type SeedTask = {
   owner: Banker;
   title: string;

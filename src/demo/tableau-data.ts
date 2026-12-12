@@ -3,6 +3,8 @@
  * the columns the CRM must not keep (a balance history, deposit account numbers, tax IDs) are
  * here on purpose, so the demo shows them being dropped. Every number is made up.
  */
+import { SEED_COMPANIES } from './seed-data.ts';
+import { SEED_LOANS, demoLoanBalanceCents } from './seed-data-work.ts';
 import { addDaysIso } from './tableau-dates.ts';
 
 export const DEMO_TABLEAU_URL = 'https://tableau.demo.test';
@@ -81,15 +83,30 @@ const LOAN_HEADER = [
   'Maturity Date',
 ];
 
+/** The two loans the demo deliberately lets Tableau disagree on: a paid-down balance and a later maturity. */
+export const DEMO_PAID_DOWN_LOAN = { index: 2, paidDownCents: 12_000_000 };
+export const DEMO_LATER_MATURITY_LOAN = { index: 4, laterByDays: 210 };
+
+/**
+ * The directly written demo loans, DL-1001 on, as Tableau lists them: the CRM's own balance,
+ * maturity and the manager who owns the borrower, except for the two mismatches above.
+ */
 function loanRows(today: string): string[][] {
-  return Array.from({ length: 11 }, (_unused, index) => [
-    `DL-${1001 + index}`,
-    `82-10${String(40000 + index * 17).padStart(5, '0')}`,
-    index < 5 ? 'Priya Nair' : 'Tom Reyes',
-    `$${(310_000 + index * 205_000).toLocaleString('en-US')}.00`,
-    String(2 + (index % 4)),
-    addDaysIso(today, 200 + index * 90),
-  ]);
+  return SEED_LOANS.map((loan, index) => {
+    const paidDown = index === DEMO_PAID_DOWN_LOAN.index ? DEMO_PAID_DOWN_LOAN.paidDownCents : 0;
+    const later =
+      index === DEMO_LATER_MATURITY_LOAN.index ? DEMO_LATER_MATURITY_LOAN.laterByDays : 0;
+    const owner = SEED_COMPANIES[loan.company]?.owner;
+    const balance = (demoLoanBalanceCents(loan.thousands) - paidDown) / 100;
+    return [
+      `DL-${1001 + index}`,
+      `82-10${String(40000 + index * 17).padStart(5, '0')}`,
+      owner === 'tom' ? 'Tom Reyes' : 'Priya Nair',
+      `$${balance.toLocaleString('en-US')}.00`,
+      String(2 + (index % 4)),
+      addDaysIso(today, loan.maturesInDays + later),
+    ];
+  });
 }
 
 export function demoTable(viewId: string, today: string): string[][] | null {

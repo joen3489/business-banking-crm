@@ -28,6 +28,7 @@ import {
   SEED_ACTIVITIES,
   SEED_DEALS,
   SEED_LOANS,
+  demoLoanBalanceCents,
   SEED_REPORTS,
   SEED_TASKS,
 } from './seed-data-work.ts';
@@ -206,7 +207,7 @@ function seedLoans(seeder: Seeder, seed: DemoSeed): void {
   let number = 1001;
   const finish = (actor: Actor, loanId: string, thousands: number) => {
     seed.loans.push(loanId);
-    const balance = Math.round(cents(thousands) * 0.85);
+    const balance = demoLoanBalanceCents(thousands);
     exec(seeder, actor, 'loan.updateBalance', {
       id: loanId,
       currentBalanceCents: balance,
