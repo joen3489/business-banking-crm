@@ -60,7 +60,7 @@ const ALLOWED: Record<string, string[]> = {
   'timeline.ts': ['const nowStamp = new Date().toISOString();'],
   'prep-data.ts': ['.all(new Date().toISOString(), companyId'],
   'goals.ts': ["toLocaleString('en-US'"], // a month name for a period, not a timestamp
-  'calendar.ts': ['from.toISOString()', '.toISOString(),'],
+  'calendar.ts': ['from.toISOString()', '.toISOString(),', 'to.toISOString())'],
 };
 
 test('page modules never format a timestamp by hand', () => {

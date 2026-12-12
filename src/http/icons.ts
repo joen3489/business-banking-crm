@@ -25,6 +25,12 @@ const ICONS: Record<string, string> = {
   bank: 'M3 10h18L12 4zM5 10v8M10 10v8M14 10v8M19 10v8M3 20h18',
   camera: 'M3 8h4l2-3h6l2 3h4v12H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8',
   sliders: 'M4 6h16M4 12h16M4 18h16M8 4v4M16 10v4M10 16v4',
+  meeting: 'M4 4h16v12H9l-5 4z',
+  funnel: 'M3 4h18l-7 8v7l-4 2v-9z',
+  trend: 'M3 17l6-6 4 4 8-8M15 7h6v6',
+  flag: 'M5 21V4M5 4h12l-2 4 2 4H5',
+  columns: 'M3 4h5v16H3zM10 4h5v10h-5zM17 4h4v6h-4z',
+  pin: 'M12 21s-7-6-7-12a7 7 0 0 1 14 0c0 6-7 12-7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5',
 };
 
 export function icon(name: string): SafeHtml {

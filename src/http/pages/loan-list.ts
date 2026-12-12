@@ -34,6 +34,7 @@ import {
 import type { Option } from './widgets.ts';
 import type { RouteResult } from '../router.ts';
 import { dateTag } from './when.ts';
+import { savedViewBar } from './saved-view-tabs.ts';
 
 export type LoanListRow = {
   id: string;
@@ -249,7 +250,7 @@ export function loansPage(
   };
   return layout(
     'Loans',
-    html`${pageHeader('Loans', undefined, [csv, html`${add}`])}
+    html`${pageHeader('Loans', undefined, [csv, html`${add}`])} ${savedViewBar(db, actor, 'loans')}
     ${statTiles([
       { label: 'Loans', value: loans.length },
       { label: 'Original amount', value: formatCents(totals.original) },

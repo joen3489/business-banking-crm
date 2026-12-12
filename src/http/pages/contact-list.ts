@@ -24,6 +24,7 @@ import { listContacts, readFilters } from './directory-data.ts';
 import { emailLink, phoneLink } from './contact-links.ts';
 import { apolloMarker } from './contact-apollo.ts';
 import type { ContactListRow } from './directory-data.ts';
+import { savedViewBar } from './saved-view-tabs.ts';
 import { readSort, sortRows } from './sorting.ts';
 import type { SortColumns, SortState } from './sorting.ts';
 import {
@@ -100,6 +101,7 @@ export function contactsPage(
   return layout(
     'Contacts',
     html`${bulkOwnerNotice(db, actor, 'contacts', url.searchParams)}${pageHeader('Contacts', undefined, [csvButton(`/contacts.csv?${filterQuery(filters)}${customQuery(url.searchParams)}`), duplicatesLink(db, actor, 'contact'), add])}
+    ${savedViewBar(db, actor, 'contacts')}
     ${listCard(
       html`${bulkAddForm(db, actor, table(pick ? ['', ...headers] : headers, rows, 'No contacts match.', [], [], { sort }), enroll)}${pager(slice, url.searchParams)}`,
       filterForm(db, filters, [

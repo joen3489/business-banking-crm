@@ -1,4 +1,4 @@
-import { recentRecordNames } from './recents.ts';
+import { searchSuggestions } from './recents.ts';
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -279,7 +279,7 @@ async function dispatch(
   const theme = themeFor(db, session, req.headers.cookie);
   const recents = () => {
     try {
-      return session ? recentRecordNames(db, session.actor) : [];
+      return session ? searchSuggestions(db, session.actor) : [];
     } catch {
       return [];
     }

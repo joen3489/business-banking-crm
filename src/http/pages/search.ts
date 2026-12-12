@@ -11,6 +11,8 @@ import {
   memberQuery,
   noteQuery,
   referralQuery,
+  eventQuery,
+  taskQuery,
 } from './search-queries.ts';
 import type { Query, SearchHit } from './search-queries.ts';
 import { suggestQuery } from './search-suggest.ts';
@@ -33,6 +35,8 @@ function queries(sight: Sight, text: string): [string, Query][] {
     ['Deals', dealQuery(sight, text)],
     ['Loans', loanQuery(sight, text)],
     ['Referral sources', referralQuery(text)],
+    ['Tasks', taskQuery(sight, text)],
+    ['Networking events', eventQuery(text)],
     [NOTES_LABEL, noteQuery(sight, text)],
   ];
 }
@@ -62,8 +66,8 @@ export function groupKey(label: string): string {
   return label.toLowerCase().replaceAll(' ', '-');
 }
 
-/** The record to open straight away: an exact member or loan number that is the only hit. */
-export function directJump(text: string, groups: SearchGroup[]): string | null {
+/** An exact member or loan number that is the only hit opens even when a note mentions it. */
+function exactNumber(text: string, groups: SearchGroup[]): string | null {
   const found = groups.filter((group) => group.label !== NOTES_LABEL);
   const only = found.length === 1 ? found[0] : undefined;
   if (!only || only.hits.length !== 1 || !JUMP_LABELS.includes(only.label)) {
@@ -71,6 +75,12 @@ export function directJump(text: string, groups: SearchGroup[]): string | null {
   }
   const hit = only.hits[0];
   return hit && hit.title.toLowerCase() === text.toLowerCase() ? hit.href : null;
+}
+
+/** The record to open straight away: an exact number, or the one hit everything adds up to. */
+export function directJump(text: string, groups: SearchGroup[]): string | null {
+  const single = groups.length === 1 && groups[0]?.total === 1 ? groups[0].hits[0] : undefined;
+  return exactNumber(text, groups) ?? single?.href ?? null;
 }
 
 function groupCard(group: SearchGroup, text: string): SafeHtml {
@@ -109,17 +119,11 @@ export function searchPage(
   groups: SearchGroup[],
   suggestion?: string | null,
 ): SafeHtml {
-  const form = html`<form class="filters" method="get" action="/search">
-    <label
-      >Search
-      <input type="search" name="q" value="${text}" />
-    </label>
-    <button type="submit">Search</button>
-  </form>`;
   let body: SafeHtml | SafeHtml[] = groups.map((group) => groupCard(group, text));
   if (!text) {
     body = html`<p>
-      Search companies, people, member numbers, deals, loans, referral sources, notes and calls.
+      Type in the search box at the top. It finds companies, people, member numbers, deals, loans,
+      referral sources, tasks, networking events, notes and calls.
     </p>`;
   } else if (groups.length === 0) {
     const guess = suggestion
@@ -131,5 +135,5 @@ export function searchPage(
     body = html`<p>No results for "${text}".</p>
       ${guess}`;
   }
-  return layout('Search', html`${pageHeader('Search')}${form}${body}`);
+  return layout('Search', html`${pageHeader('Search')}${body}`);
 }

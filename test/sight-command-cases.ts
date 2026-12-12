@@ -214,6 +214,8 @@ export const SCOPED_COMMANDS: Record<string, Make> = {
 
 const perUser =
   "saved reports are per user, not per team: another user's private report is refused by its owner rule";
+const ownView =
+  'a saved view is a query string kept per user; sharing is limited to a team on the manager line, and the list it opens applies sight';
 const directory = 'shared directory';
 const setting = 'setting';
 const adminOnly = 'teams admin, admin only';
@@ -341,6 +343,10 @@ export const UNSCOPED_COMMANDS: Record<string, string> = {
   'user.enable': 'user directory, admin only',
   'user.setTheme': 'own preference',
   'user.setListOwner': 'own preference',
+  'savedView.create': ownView,
+  'savedView.rename': ownView,
+  'savedView.share': ownView,
+  'savedView.delete': ownView,
   'record.redact': 'admin only; admins see every team',
   'unit.create': adminOnly,
   'unit.rename': adminOnly,

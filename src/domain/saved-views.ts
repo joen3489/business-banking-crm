@@ -1,0 +1,120 @@
+import { AppError } from '../errors.ts';
+import { FILTER_PREFIX } from './custom-filters.ts';
+
+export const VIEW_LISTS = ['deals', 'companies', 'contacts', 'loans', 'tasks'] as const;
+export type ViewList = (typeof VIEW_LISTS)[number];
+
+type Whitelist = { filters: readonly string[]; sorts: readonly string[] };
+
+const DIRECTORY_FILTERS = ['q', 'owner', 'lifecycle', 'branch', 'days', 'archived', 'found'];
+
+/**
+ * The query-string names each list accepts in a saved view: its filters, and the sort keys of its
+ * header links. `test/saved-views.test.ts` fails when a sort list drifts from the page's own.
+ * Page numbers, notices and the remember flag are never part of a view.
+ */
+export const VIEW_WHITELISTS: Record<ViewList, Whitelist> = {
+  deals: {
+    filters: [
+      'pipelineId',
+      'stageId',
+      'owner',
+      'status',
+      'q',
+      'stageDays',
+      'quietDays',
+      'attention',
+      'terms',
+      'close',
+    ],
+    sorts: ['name', 'stage', 'amount', 'owner', 'close', 'weighted', 'next', 'status'],
+  },
+  companies: {
+    filters: DIRECTORY_FILTERS,
+    sorts: ['name', 'lifecycle', 'owner', 'branch', 'city'],
+  },
+  contacts: { filters: DIRECTORY_FILTERS, sorts: ['name', 'company', 'email', 'phone', 'owner'] },
+  loans: {
+    filters: ['status', 'product', 'officer', 'maturingWithin', 'borrower'],
+    sorts: ['loan', 'borrower', 'product', 'balance', 'rate', 'maturity', 'officer', 'status'],
+  },
+  tasks: {
+    filters: ['tab', 'type', 'priority', 'owner'],
+    sorts: ['task', 'due', 'priority', 'owner', 'completed'],
+  },
+};
+
+const MOST_VALUE = 100;
+const SORT_DIRECTIONS = ['asc', 'desc'];
+
+export function isViewList(name: string): name is ViewList {
+  return (VIEW_LISTS as readonly string[]).includes(name);
+}
+
+/** Why a name and value are not allowed in this list's view, or null when they are. */
+function refusal(list: ViewList, name: string, value: string): string | null {
+  const allowed = VIEW_WHITELISTS[list];
+  if (value.length > MOST_VALUE || [...value].some((char) => char.charCodeAt(0) < 32)) {
+    return `The value of "${name}" is not allowed in a view.`;
+  }
+  if (name === 'sort') {
+    return allowed.sorts.includes(value) ? null : 'That column is not one this list sorts by.';
+  }
+  if (name === 'dir') {
+    return SORT_DIRECTIONS.includes(value) ? null : 'A sort goes up or down.';
+  }
+  const known = allowed.filters.includes(name) || name.startsWith(FILTER_PREFIX);
+  return known ? null : `"${name}" is not a filter this list has.`;
+}
+
+/**
+ * The view's query in a fixed order, or a 400 naming the first thing the list does not accept.
+ * Empty values are dropped; a leading "?" is ignored.
+ */
+export function cleanViewQuery(list: ViewList, query: string): string {
+  const kept = new URLSearchParams();
+  for (const [name, value] of new URLSearchParams(query.replace(/^\?/, ''))) {
+    const why = value === '' ? null : refusal(list, name, value);
+    if (why) {
+      throw new AppError(400, why);
+    }
+    if (value !== '' && !kept.has(name)) {
+      kept.set(name, value);
+    }
+  }
+  kept.sort();
+  return kept.toString();
+}
+
+/**
+ * The same check when a stored view is used: whatever the list would refuse is left out, so a
+ * view saved before a filter was renamed still opens.
+ */
+export function usableViewQuery(list: ViewList, query: string): string {
+  const kept = new URLSearchParams();
+  for (const [name, value] of new URLSearchParams(query)) {
+    if (value !== '' && refusal(list, name, value) === null && !kept.has(name)) {
+      kept.set(name, value);
+    }
+  }
+  kept.sort();
+  return kept.toString();
+}
+
+/** One shipped view: a name and the query it opens. Defaults are code, not rows, so never edited. */
+export type DefaultView = { name: string; query: string };
+
+export const DEFAULT_VIEWS: Record<ViewList, DefaultView[]> = {
+  deals: [
+    { name: 'My open deals', query: 'owner=mine&status=open' },
+    { name: 'Closing this quarter', query: 'close=quarter&owner=mine&status=open' },
+    { name: 'Stuck', query: 'owner=mine&stageDays=30&status=open' },
+  ],
+  companies: [
+    { name: 'My members', query: 'lifecycle=member&owner=mine' },
+    { name: 'My prospects', query: 'lifecycle=prospect&owner=mine' },
+  ],
+  contacts: [],
+  loans: [],
+  tasks: [],
+};

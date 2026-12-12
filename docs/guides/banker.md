@@ -30,7 +30,7 @@ Journeys:
 2. Work **Overdue** first, then **Due today**. Each task has a **Done** button, a **Snooze** control (choose Tomorrow or Next week, then press Snooze) and links to the deal, company or contact it is about.
 3. Open **Stuck**: deals with no activity for 21 days, no next step, too long in one stage, or a close date that has passed. Each row says why. Then **Closing soon**: deals due to close within 14 days that are not stuck. A deal is in one list only. Click the deal.
 4. Scan **Upcoming this week** and **Key dates** (loan reviews and maturities, membership anniversaries in the next 30 days). **All key dates** opens the full list.
-5. If your Outlook is connected, **Upcoming meetings** lists your next seven days with a **Prep** link.
+5. If your Outlook is connected, **Upcoming meetings** lists your next seven days with a **Prep** link. **Meetings** in the sidebar lists your own meetings this week and next, each with **Prep** and **After the meeting**; only your own calendar is read.
 
 ![Today with upcoming meetings and their Prep links](img/today-meetings.png)
 
@@ -182,11 +182,11 @@ New, then Relationship (or the button on Today) takes the company, the main cont
 - A merge field the CRM cannot fill (for example a deal name on a contact email) is flagged, and Send is refused until you fill it in or delete it.
 - Mail with account, routing or Social Security numbers cannot be sent from here.
 - The OneDrive link opens only for people who already have access to the file. Nothing is shared by inserting it.
-- Your own templates are on **My email templates** in the sidebar. Shared ones are kept by managers.
+- Your own templates are on **My email templates** in the menu under your name at the top right. Shared ones are kept by managers.
 
 A delivery failure report for a sequence email stops that enrollment ("Stopped: bounced") and puts an "Email bounced" warning on the contact's address. Enrolling that contact is skipped until the address is replaced, or until you press **Email works again** beside the warning on the contact page and type a short note (for example, "Confirmed by phone"). An out-of-office reply shows on the timeline as "Out of office reply" and does not stop the sequence.
 
-Sequences: see [sequences](../sequences.md). Your own are under **My sequences**; the shared ones are listed there too, read-only, with their step count and who made them.
+Sequences: see [sequences](../sequences.md). Your own are under **My sequences** in the same menu; the shared ones are listed there too, read-only, with their step count and who made them.
 
 **Mail logged from Outlook.** The search box at the top of every page finds companies, contacts, deals and loans. On a timeline entry logged from your Outlook you can click **View message** to read the stored subject, text and people on it (only you and administrators can). If it landed on the wrong record, click **Unlink from this record**. The next page lists the company and deal links that came with that email, ticked; untick any you want to keep and press **Unlink**; the email stays in your Outlook, and if that was its only record it leaves the CRM timeline entirely. The owner of the record can unlink it too. If your Outlook connection is paused, the notice on **Outlook connection** says why.
 
@@ -317,13 +317,14 @@ Every activity from every record is listed at `/activities`, newest first, with 
 **Tips.**
 
 - Nothing is merged unless you choose it. A different title is noted, never written over.
-- The event page (**Events** under Relationships) lists the people met there that you can see, who met them and whether the follow-up is open, done or missing.
+- The event page (**Networking events** under More) lists the people met there that you can see, who met them and whether the follow-up is open, done or missing.
 - A card with an account, routing or Social Security number is refused; remove the number. If the number is on a photo, the photo is not kept and you paste the text without it.
 - The reader takes the first 8,192 characters of card text and one photo at a time (up to 15 MB; JPEG, PNG, HEIC or WebP). If text reading says it is busy, paste the text or try again in a moment.
 
 ## Search, lists and Undo
 
-- Search takes words in any order, each the start of a word: "dental term" finds "Larkspur Dental Group Term loan". It also searches trade names, emails, phones and the text of notes and calls you can see, and suggests a spelling ("Did you mean Harrow?") when nothing matches. Click the search box to pick one of your last ten records.
+- Search takes words in any order, each the start of a word: "dental term" finds "Larkspur Dental Group Term loan", and "marsh machining" finds both Gideon Marsh and Marsh Machining. It also searches trade names, emails, phones, task titles, networking events and the text of notes and calls you can see, and suggests a spelling ("Did you mean Harrow?") when nothing matches. Click the search box to pick one of your recent records or your own companies, contacts and open deals. When only one thing matches, Enter opens it.
+- **Saved views.** Deals, Companies, Contacts, Loans and Tasks have tabs above the table (Deals: My open deals, Closing this quarter, Stuck; Companies: My members, My prospects). Set the filters and sort you want, open **Save this view**, name it and press **Save view**; it becomes a tab. While you are on one of your views, **Rename or delete this view** replaces the save form. A manager can share a view with a team.
 - Deals, Boards, Loans and Key dates open on your own work. Change the owner filter once and the page remembers it.
 - After you click **Done** on Today, the page shows an **Undo** link for that one view.
 ## 14. Review your pipeline

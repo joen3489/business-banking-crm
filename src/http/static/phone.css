@@ -297,6 +297,15 @@ tbody tr:active > td {
     align-items: stretch;
   }
 
+  /* Managers open the menu to Insights first; the Close link stays on top. */
+  .sidebar .nav-toggle:checked ~ nav .nav-close {
+    order: -2;
+  }
+
+  .sidebar .nav-toggle:checked ~ nav [data-phone-first] {
+    order: -1;
+  }
+
   .nav-toggle:checked ~ nav .nav-close {
     display: flex;
     align-items: center;

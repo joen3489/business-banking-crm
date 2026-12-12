@@ -185,21 +185,22 @@ test('search matches literally, groups results and jumps on an exact number', as
     assert.match(acmeHits, /Deals/);
     assert.match(acmeHits, /Acme line of credit/);
     assert.match(acmeHits, /pat@acme\.test|People/);
-    const wild = (await get('/search?q=%25')).text;
-    assert.match(wild, /100% Pure_Foods/);
-    assert.doesNotMatch(wild, /100 Pure Foods/);
+    // Each finds the one company, so the search opens it: the other "100 Pure Foods" never matches.
+    const wild = await get('/search?q=%25');
+    assert.equal(wild.location, `/companies/${other}`);
     const underscore = (await get('/search?q=e_F')).text;
     assert.match(underscore, /100% Pure_Foods/);
     assert.match((await get('/search?q=zzzz')).text, /No results/);
-    assert.match((await get('/search')).text, /Search companies/);
-    const phone = (await get('/search?q=555-010')).text;
-    assert.match(phone, new RegExp(`/contacts/${pat}`));
+    assert.match((await get('/search')).text, /search box at the top/);
+    const phone = await get('/search?q=555-010');
+    assert.equal(phone.location, `/contacts/${pat}`);
     const member = await get('/search?q=00451');
     assert.equal(member.status, 303);
     assert.equal(member.location, `/companies/${acme}`);
     const loan = await get('/search?q=L-9001');
     assert.equal(loan.location, '/loans/loan-1');
-    assert.equal((await get('/search?q=0045')).status, 200);
+    // A part of a number that still finds only one membership opens it too.
+    assert.equal((await get('/search?q=0045')).location, `/companies/${acme}`);
   });
 });
 

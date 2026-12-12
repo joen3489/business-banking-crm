@@ -4,6 +4,7 @@ import { visibleSql } from '../auth/scope.ts';
 import { sightOf } from '../auth/sight.ts';
 
 export const RECENT_LIMIT = 10;
+const OWN_LIMIT = 40;
 const TABLES: Record<
   string,
   { table: string; column: string; scoped: boolean; archivable: boolean }
@@ -49,4 +50,28 @@ export function recentRecordNames(db: DatabaseSync, actor: Actor): string[] {
     }
   }
   return names.slice(0, RECENT_LIMIT);
+}
+
+function ownNames(db: DatabaseSync, sql: string, actor: Actor): string[] {
+  return (db.prepare(`${sql} LIMIT ${OWN_LIMIT}`).all(actor.id) as { name: string }[]).map(
+    (row) => row.name,
+  );
+}
+
+/**
+ * What the search box offers as you type: the records you changed last, then your own companies,
+ * contacts and open deals. Deals go through the viewer's sight like every other read of a deal.
+ */
+export function searchSuggestions(db: DatabaseSync, actor: Actor): string[] {
+  const sight = sightOf(db, actor);
+  const own = [
+    `SELECT legal_name AS name FROM companies WHERE owner_id = ? AND archived_at IS NULL
+     ORDER BY legal_name COLLATE NOCASE`,
+    `SELECT display_name AS name FROM contacts WHERE owner_id = ? AND archived_at IS NULL
+     ORDER BY display_name COLLATE NOCASE`,
+    `SELECT d.name AS name FROM deals d
+     WHERE d.owner_id = ? AND d.status = 'open' AND ${visibleSql(sight, 'deals', 'd')}
+     ORDER BY d.name COLLATE NOCASE`,
+  ].flatMap((sql) => ownNames(db, sql, actor));
+  return [...new Set([...recentRecordNames(db, actor), ...own])];
 }

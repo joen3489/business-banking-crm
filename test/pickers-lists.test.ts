@@ -217,7 +217,7 @@ test('search keeps the query, groups by type with counts and shows all of one ty
   run(db, BANKER, 'contact.create', { firstName: 'Birch', lastName: 'Person' });
   await withWeb(db, BANKER, async (web) => {
     const results = (await web.get('/search?q=birch')).text;
-    assert.match(results, /name="q" value="birch"/);
+    assert.match(results, /name="q"\s+value="birch"/);
     assert.match(results, /Companies \(20\)/);
     assert.match(results, /People \(1\)/);
     assert.match(results, /Show all 20/);
@@ -226,7 +226,7 @@ test('search keeps the query, groups by type with counts and shows all of one ty
     assert.equal([...all.matchAll(/Birch \d\d Dental/g)].length, 20);
     assert.doesNotMatch(all, /People \(/);
     const empty = (await web.get('/search?q=')).text;
-    assert.match(empty, /Search companies, people/);
+    assert.match(empty, /search box at the top/);
     assert.doesNotMatch(empty, /Companies \(/);
   });
 });

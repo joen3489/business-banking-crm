@@ -24,6 +24,7 @@ import { listCompanies, readFilters } from './directory-data.ts';
 import { duplicatesLink } from './duplicates.ts';
 import { bulkLookupLink } from './enrichment-bulk.ts';
 import type { CompanyListRow } from './directory-data.ts';
+import { savedViewBar } from './saved-view-tabs.ts';
 import { readSort, sortRows } from './sorting.ts';
 import type { SortColumns, SortState } from './sorting.ts';
 import {
@@ -95,6 +96,7 @@ export function companiesPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtm
   return layout(
     'Companies',
     html`${bulkOwnerNotice(db, actor, 'companies', url.searchParams)}${pageHeader('Companies', undefined, [csvButton(`/companies.csv?${filterQuery(filters)}${customQuery(url.searchParams)}`), bulkLookupLink(actor, `source=companies&${filterQuery(filters)}${customQuery(url.searchParams)}`), duplicatesLink(db, actor, 'company'), add])}
+    ${savedViewBar(db, actor, 'companies')}
     ${listCard(
       html`${bulkAddForm(db, actor, table(pick ? ['', ...headers] : headers, rows, 'No companies match.', [], [], { sort }), owners)}${pager(slice, url.searchParams)}`,
       filterForm(db, filters, [

@@ -31,7 +31,16 @@ type NavLink = {
   /** Shown to this role only; the page answers everyone else "No access". */
   only?: 'admin' | 'manager';
 };
-type NavGroup = { label: string; links: NavLink[]; managersOnly?: boolean; folded?: boolean };
+type NavGroup = {
+  label: string;
+  links: NavLink[];
+  managersOnly?: boolean;
+  folded?: boolean;
+  /** Folded for bankers; managers and analysts use it daily, so it stays open for them. */
+  foldedUnlessManager?: boolean;
+  /** On a phone the menu lists this group first for managers and admins. */
+  phoneFirstForManagers?: boolean;
+};
 
 const link = (href: string, label: string, iconName: string, badge?: keyof NavCounts) => ({
   href,
@@ -45,27 +54,26 @@ const adminLink = (href: string, label: string, iconName: string): NavLink => ({
   only: 'admin',
 });
 
-/** Grouped by what a banker is doing. Settings start folded. */
+/**
+ * Grouped by what a banker is doing. The first screen holds ten links; what is used less often is
+ * folded under More. Every link has an icon of its own.
+ */
 const GROUPS: NavGroup[] = [
   {
     label: '',
     links: [
       link('/', 'Today', 'home'),
       link('/tasks', 'Tasks', 'tasks', 'overdueTasks'),
+      link('/meetings', 'Meetings', 'meeting'),
       link('/key-dates', 'Key dates', 'calendar'),
-      link('/activities', 'Activities', 'list'),
     ],
   },
   {
     label: 'Sales',
     links: [
-      link('/pipeline', 'My pipeline', 'chart'),
+      link('/pipeline', 'My pipeline', 'funnel'),
       link('/deals', 'Deals', 'briefcase'),
-      link('/boards', 'Pipeline boards', 'list'),
-      link('/prospecting', 'Prospecting', 'people'),
-      link('/referral-sources', 'Referral sources', 'handshake'),
-      link('/email/templates', 'My email templates', 'list'),
-      link('/sequences', 'My sequences', 'list'),
+      link('/prospecting', 'Prospecting', 'spark'),
     ],
   },
   {
@@ -73,19 +81,30 @@ const GROUPS: NavGroup[] = [
     links: [
       link('/companies', 'Companies', 'building'),
       link('/contacts', 'Contacts', 'people'),
-      link('/members', 'Members', 'shield'),
-      link('/events', 'Events', 'calendar'),
       link('/loans', 'Loans', 'bank'),
-      link('/vendors', 'Vendors', 'handshake'),
-      link('/library', 'Team library', 'folder'),
     ],
   },
   {
     label: 'Insights',
+    foldedUnlessManager: true,
+    phoneFirstForManagers: true,
     links: [
       link('/reports', 'Reports', 'chart'),
-      link('/reports/forecast', 'Forecast', 'chart'),
-      link('/goals', 'Goals', 'chart'),
+      link('/reports/forecast', 'Forecast', 'trend'),
+      link('/goals', 'Goals', 'flag'),
+    ],
+  },
+  {
+    label: 'More',
+    folded: true,
+    links: [
+      link('/boards', 'Pipeline boards', 'columns'),
+      link('/referral-sources', 'Referral sources', 'handshake'),
+      link('/members', 'Members', 'shield'),
+      link('/activities', 'Activities', 'list'),
+      link('/vendors', 'Vendors', 'wallet'),
+      link('/events', 'Networking events', 'pin'),
+      link('/library', 'Team library', 'folder'),
     ],
   },
   {
@@ -103,8 +122,8 @@ const GROUPS: NavGroup[] = [
       link('/admin/email-templates', 'Email templates', 'sliders'),
       link('/admin/sequences', 'Sequences', 'sliders'),
       adminLink('/admin/holidays', 'Holidays', 'calendar'),
-      adminLink('/admin/events', 'Events', 'calendar'),
-      adminLink('/admin/library', 'Team library', 'sliders'),
+      adminLink('/admin/events', 'Event settings', 'calendar'),
+      adminLink('/admin/library', 'Library settings', 'sliders'),
       adminLink('/admin/imports', 'Imports', 'archive'),
       adminLink('/admin/tableau', 'Tableau', 'chart'),
       adminLink('/admin/enrichment', 'Enrichment', 'chart'),
@@ -136,7 +155,8 @@ function navGroup(group: NavGroup, path: string, counts: NavCounts | null): Safe
   }
   const holdsCurrent = group.links.some((item) => isCurrent(path, item.href));
   const open = !group.folded || holdsCurrent ? html` open` : '';
-  return html`<details class="nav-group" ${open}>
+  const phoneFirst = group.phoneFirstForManagers ? html` data-phone-first` : '';
+  return html`<details class="nav-group" ${open}${phoneFirst}>
     <summary class="nav-label">${group.label}</summary>
     <div class="nav-links">${links}</div>
   </details>`;
@@ -177,12 +197,13 @@ function tabBar(path: string, counts: NavCounts | null): SafeHtml {
 
 export function sidebar(session: CurrentSession, path: string, counts: NavCounts | null) {
   const role = session.actor.role;
-  const groups = GROUPS.filter((group) => !group.managersOnly || isManager(session)).map(
-    (group) => ({
-      ...group,
-      links: group.links.filter((item) => !item.only || item.only === role),
-    }),
-  );
+  const manager = isManager(session);
+  const groups = GROUPS.filter((group) => !group.managersOnly || manager).map((group) => ({
+    ...group,
+    folded: group.folded || (group.foldedUnlessManager && !manager && role !== 'analyst'),
+    phoneFirstForManagers: group.phoneFirstForManagers && manager,
+    links: group.links.filter((item) => !item.only || item.only === role),
+  }));
   // On a phone the nav folds behind Menu; the checkbox toggles it without script.
   return html`<aside class="sidebar">
       <input type="checkbox" id="nav-toggle" class="nav-toggle" />
@@ -257,6 +278,8 @@ export function staffBar(
       <div class="menu-items">
         <div class="user-role">${ROLE_LABELS[session.actor.role] ?? ''}</div>
         <a href="/me/outlook">Outlook connection</a>
+        <a href="/email/templates">My email templates</a>
+        <a href="/sequences">My sequences</a>
         ${themeChoice}${settings}${signOut}
       </div>
     </details>

@@ -4,6 +4,7 @@ import { configuredDateOf } from '../../dates.ts';
 import type { Sight } from '../../auth/sight.ts';
 import { ownerFilter } from './filters.ts';
 import { formatCents } from '../../money.ts';
+import { closeWindow } from './board-data.ts';
 import { attentionReasons } from './today-deals.ts';
 
 /** Deals a contact is on: as the primary contact or as one of the deal's people. Takes the contact id twice. */
@@ -58,6 +59,8 @@ export type DealFilters = {
   quietDays: number;
   /** Only open deals that the Today page would flag. */
   attention: boolean;
+  /** `month` or `quarter`: only deals whose expected close falls in the current one; empty for any. */
+  close: string;
 };
 
 /**
@@ -82,17 +85,27 @@ export function daysInStage(deal: DealListRow, today: string): number {
   return daysBetween(deal.stage_entered_at, today);
 }
 
-/** Applies the filters that need a deal's activity and time in stage. */
+function closesWithin(deal: DealListRow, [first, last]: [string, string]): boolean {
+  const closing = deal.expected_close_on;
+  return closing !== null && closing >= first && closing < last;
+}
+
+function keepsPace(deal: DealListRow, filters: DealFilters, today: string): boolean {
+  const open = deal.status === 'open';
+  const quiet = daysBetween(deal.last_activity ?? deal.created_at, today);
+  return (
+    (!filters.attention || (open && attentionReasons(deal, today).length > 0)) &&
+    (!filters.stageDays || (open && daysInStage(deal, today) >= filters.stageDays)) &&
+    (!filters.quietDays || (open && quiet >= filters.quietDays))
+  );
+}
+
+/** Applies the filters that need a deal's activity, time in stage and expected close window. */
 export function filterByPace(deals: DealListRow[], filters: DealFilters, today: string) {
-  return deals.filter((deal) => {
-    const open = deal.status === 'open';
-    const quiet = daysBetween(deal.last_activity ?? deal.created_at, today);
-    return (
-      (!filters.attention || (open && attentionReasons(deal, today).length > 0)) &&
-      (!filters.stageDays || (open && daysInStage(deal, today) >= filters.stageDays)) &&
-      (!filters.quietDays || (open && quiet >= filters.quietDays))
-    );
-  });
+  const window = closeWindow(filters.close, today);
+  return deals.filter(
+    (deal) => (!window || closesWithin(deal, window)) && keepsPace(deal, filters, today),
+  );
 }
 
 /** The amount a deal counts for: its closed amount once won, else the expected amount. */

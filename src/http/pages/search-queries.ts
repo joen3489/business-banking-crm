@@ -1,7 +1,15 @@
 import { visibleSql } from '../../auth/scope.ts';
 import type { Sight } from '../../auth/sight.ts';
 import { normalizeName, normalizePhone } from '../../domain/normalize.ts';
-import { companyPath, contactPath, dealPath, loanPath, referralSourcePath } from '../paths.ts';
+import {
+  companyPath,
+  contactPath,
+  dealPath,
+  eventPath,
+  loanPath,
+  referralSourcePath,
+  taskPath,
+} from '../paths.ts';
 import { likePattern } from './filters.ts';
 import { LIKE, wordMatch, wordsOf } from './search-match.ts';
 import type { Clause } from './search-match.ts';
@@ -33,8 +41,18 @@ export function companyQuery(query: string): Query {
   };
 }
 
+/** A person's name, and for a query of two words or more the companies they work at now. */
+function contactText(query: string): string {
+  if (wordsOf(query).length < 2) {
+    return 't.display_name';
+  }
+  return `t.display_name || ' ' || coalesce((SELECT group_concat(c.legal_name, ' ')
+    FROM company_contacts cc JOIN companies c ON c.id = cc.company_id
+    WHERE cc.contact_id = t.id AND cc.ended_on IS NULL), '')`;
+}
+
 export function contactQuery(query: string): Query {
-  const match = wordMatch('t.display_name', query);
+  const match = wordMatch(contactText(query), query);
   const email = likePattern(query.toLowerCase());
   const name = likePattern(normalizeName(query) || query.toLowerCase());
   const digits = normalizePhone(query);
@@ -103,6 +121,38 @@ export function loanQuery(sight: Sight, query: string): Query {
     clause,
     loanPath,
   );
+}
+
+/** Tasks by title, the viewer's own sight applied; open ones first, soonest due first. */
+export function taskQuery(sight: Sight, query: string): Query {
+  const match = wordMatch('t.title', query);
+  return {
+    sql: `SELECT t.id, t.title, t.status, t.due_on FROM tasks t
+          WHERE ${match.sql} AND ${visibleSql(sight, 'tasks', 't')}
+          ORDER BY t.status = 'done', t.due_on IS NULL, t.due_on, t.title COLLATE NOCASE, t.id`,
+    params: match.params,
+    hit: (row) => ({
+      href: taskPath(text(row.id)),
+      title: text(row.title),
+      detail:
+        row.status === 'done' ? 'Done' : row.due_on ? `Due ${dateText(row.due_on)}` : 'No due date',
+    }),
+  };
+}
+
+/** Networking events by name or place. Events are shared, like companies and people. */
+export function eventQuery(query: string): Query {
+  const match = wordMatch("name || ' ' || coalesce(location, '')", query);
+  return {
+    sql: `SELECT id, name AS title, held_on, coalesce(location, '') AS location FROM events
+          WHERE archived_at IS NULL AND ${match.sql} ORDER BY held_on DESC, id`,
+    params: match.params,
+    hit: (row) => ({
+      href: eventPath(text(row.id)),
+      title: text(row.title),
+      detail: [dateText(row.held_on ?? null), text(row.location)].filter(Boolean).join(' · '),
+    }),
+  };
 }
 
 export function referralQuery(query: string): Query {

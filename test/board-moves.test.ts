@@ -167,7 +167,7 @@ test('a card shows Back and Next stage buttons, a folded More, a stuck flag and 
     );
 
     const analyst = await web.get(actors.northAnalyst, BOARD);
-    assert.doesNotMatch(analyst.text, /Next stage|More<\/summary>/);
+    assert.doesNotMatch(analyst.text, /Next stage|<summary>More<\/summary>/);
   } finally {
     web.close();
   }

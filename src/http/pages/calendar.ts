@@ -30,6 +30,17 @@ export function ownMeetings(
   from: Date,
   since: string = from.toISOString(),
 ): MeetingRow[] {
+  const to = new Date(from.getTime() + UPCOMING_DAYS * DAY_MS);
+  return ownMeetingsBetween(db, actor, since, to.toISOString());
+}
+
+/** The same rows for any window: starting after `after` and at or before `until` (UTC stamps). */
+export function ownMeetingsBetween(
+  db: DatabaseSync,
+  actor: Actor,
+  after: string,
+  until: string,
+): MeetingRow[] {
   return db
     .prepare(
       `SELECT ${SIGHT_CHECKED} e.activity_id, a.subject, e.start_at
@@ -39,11 +50,7 @@ export function ownMeetings(
        WHERE e.cancelled = 0 AND a.hidden_at IS NULL AND e.start_at > ? AND e.start_at <= ?
        ORDER BY e.start_at, e.id`,
     )
-    .all(
-      actor.id,
-      since,
-      new Date(from.getTime() + UPCOMING_DAYS * DAY_MS).toISOString(),
-    ) as MeetingRow[];
+    .all(actor.id, after, until) as MeetingRow[];
 }
 
 function linkList(links: LinkedRecord[]): SafeHtml[] {
@@ -61,7 +68,7 @@ export function afterMeetingLink(meeting: MeetingRow, label: string, className: 
   return html`<a class="${className}" href="${href}">${label}</a>`;
 }
 
-function meetingRow(meeting: MeetingRow, links: LinkedRecord[]): SafeHtml {
+export function meetingRow(meeting: MeetingRow, links: LinkedRecord[], label = 'Log it'): SafeHtml {
   const mine = links.filter((link) => link.activityId === meeting.activity_id);
   const contacts = mine.filter((link) => link.key === 'contactId');
   const deals = mine.filter((link) => link.key === 'dealId');
@@ -77,7 +84,7 @@ function meetingRow(meeting: MeetingRow, links: LinkedRecord[]): SafeHtml {
       </div></span
     >
     ${prepPath ? html`<a class="meeting-prep" href="${prepPath}">Prep</a>` : ''}
-    ${afterMeetingLink(meeting, 'Log it', 'meeting-prep')}
+    ${afterMeetingLink(meeting, label, 'meeting-prep')}
   </li>`;
 }
 

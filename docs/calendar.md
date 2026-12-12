@@ -30,6 +30,7 @@ An address matches a contact only when it equals the email of exactly one non-ar
 ## Pages
 
 - Today: "Upcoming meetings" above "Stuck", the signed-in banker's own meetings in the next seven days, soonest first: time, subject, contact and deal links and a Prep link to the meeting's prep sheet (`/companies/:id/prep?meeting=<activity id>`, see `docs/insights.md`) when the meeting has a company, else to the deal (or the contact when there is none). Drawn once the banker's calendar has been read. It reads only the banker's own connection's rows.
+- `/meetings` (in the sidebar under Today and Tasks): the signed-in banker's own meetings from Monday of this week to the end of next week, in two cards, each with its Prep link (as on Today) and an **After the meeting** link to `/meetings/after?activity=<id>`. It lists meetings from the banker's own calendar connection (`ownMeetingsBetween`, keyed by `mail_connections.user_id`, never another banker's, an admin's included) and meeting activities the banker logged themselves that are not calendar rows. Records they link to are filtered by sight. Until the calendar has been read the page links to the Outlook connection. `test/meetings-page.test.ts` proves another banker's and an admin's meetings never appear.
 - Contact, company and deal timelines show future, uncancelled meetings under an "Upcoming" heading above "Past activity".
 - `/me/outlook` shows a Calendar card (status, last error, what is and is not stored) when calendar is on, and the calendar skip counts with the other counts.
 

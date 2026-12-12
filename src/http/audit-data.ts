@@ -53,6 +53,7 @@ const PRIVATE_TYPES = [
   'mail_sync_page',
   'mail_housekeeping',
   'user_preference',
+  'saved_view',
   'calendar_problem',
   'calendar_sync',
 ];

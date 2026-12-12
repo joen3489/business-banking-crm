@@ -42,7 +42,11 @@ test('the event page and counts show only the meetings the viewer may see', asyn
   const renee = await signIn(harness, 'renee');
   const hidden = specialContact(harness);
   const page = `/events/${eventId(harness, BREAKFAST)}`;
-  const priyaPage = await (await get(harness, priya, page)).text();
+  // The search box lists her own contacts; the page body is what must not show the hidden meeting.
+  const priyaPage = (await (await get(harness, priya, page)).text()).replace(
+    /<datalist[\s\S]*?<\/datalist>/,
+    '',
+  );
   assert.match(priyaPage, /Open<\/span>/);
   assert.match(priyaPage, /Missing<\/span>/, 'a person with no follow-up task is marked');
   assert.ok(!priyaPage.includes(hidden), 'Special Assets meetings are hidden from Commercial');

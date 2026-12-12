@@ -35,6 +35,7 @@ import { prospectListCommands } from './prospect-lists.ts';
 import { prospectEntryCommands } from './prospect-entries.ts';
 import { relationshipCommands } from './relationship.ts';
 import { vendorCommands } from './vendors.ts';
+import { savedViewCommands } from './saved-views.ts';
 import { userPreferenceCommands } from './user-preferences.ts';
 import { redactionCommands } from './redact.ts';
 import { goalCommands } from './goals.ts';
@@ -89,6 +90,7 @@ export const commandRegistry: CommandRegistry = {
   ...vendorCommands,
   ...relationshipCommands,
   ...userPreferenceCommands,
+  ...savedViewCommands,
   ...redactionCommands,
   ...goalCommands,
   ...cardCommands,

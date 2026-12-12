@@ -35,3 +35,32 @@ journey('Lists on a laptop (Marcus)', async (env) => {
   ).toBeVisible();
   assertClean();
 });
+
+journey('Saved views, search and Meetings (Priya)', async (env) => {
+  const { page, assertClean } = await env.signInAs('Priya Nair', LAPTOP);
+  await page.goto(`${env.origin}/deals?owner=mine&status=open&sort=amount&dir=desc`);
+  await page.locator('summary', { hasText: 'Save this view' }).click();
+  await page.locator('input[name="name"]').fill('Biggest first');
+  await page.getByRole('button', { name: 'Save view' }).click();
+  await expect(page.getByText('Biggest first: Saved.')).toBeVisible();
+  await expect(
+    page.locator('.view-tabs a[aria-current="true"]', { hasText: 'Biggest first' }),
+  ).toBeVisible();
+  await page.getByRole('link', { name: 'Closing this quarter' }).click();
+  await expect(page.getByRole('heading', { name: 'Deals', level: 1 })).toBeVisible();
+  await page.getByRole('link', { name: 'Biggest first' }).click();
+  await page.locator('summary', { hasText: 'Rename or delete this view' }).click();
+  await page.getByRole('button', { name: 'Rename' }).click();
+  await expect(page.getByText('Biggest first: Renamed.')).toBeVisible();
+  await page.locator('summary', { hasText: 'Rename or delete this view' }).click();
+  await page.locator('details.confirm > summary', { hasText: 'Delete view' }).click();
+  await page.getByRole('button', { name: 'Yes, delete view' }).click();
+  await expect(page.getByText('Deleted the view.')).toBeVisible();
+
+  await page.goto(`${env.origin}/search?q=Larkspur+Dental+Group+Term+loan`);
+  await expect(page.getByRole('heading', { name: /Larkspur/, level: 1 })).toBeVisible();
+
+  await page.goto(`${env.origin}/meetings`);
+  await expect(page.getByRole('heading', { name: 'Meetings', level: 1 })).toBeVisible();
+  assertClean();
+});

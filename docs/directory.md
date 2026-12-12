@@ -51,7 +51,7 @@ Companies, contacts and memberships are one shared directory: every list, record
 
 - Today: open deals, weighted pipeline, won this month, overdue and due-today tasks, the task queues, deals needing attention (including their last activity) and the manager Team pipeline table count only work the viewer can see.
 - The sidebar overdue-task badge counts only visible tasks.
-- Search lists and counts deals and loans the viewer can see. Companies, people, member numbers and referral sources are shared. A loan number in a hidden unit finds nothing and never jumps to the loan.
+- Search lists and counts deals, loans and tasks the viewer can see, and never redirects to or suggests one that is hidden. Companies, people, member numbers, referral sources and networking events are shared. A loan number in a hidden unit finds nothing and never jumps to the loan.
 
 ## Relationship manager from Tableau
 
@@ -73,3 +73,12 @@ A merge is always a person's choice, never a rule on a shared name or email. Adm
 `/companies`, `/contacts`, `/deals`, `/loans` and `/tasks` sort by header links (`?sort=<key>&dir=asc|desc`, filters kept; `src/http/pages/sorting.ts`). Each list has a whitelist of keys read from the loaded rows, never put in SQL; an unknown key shows the default sort. Defaults: deals by expected close, companies and contacts by name, loans by maturity, tasks by due date (Done by completion, latest first). The current column shows an arrow and `aria-sort`. No list column is under 8rem and words are not broken mid-way.
 
 Managers and admins can tick rows on `/deals`, `/companies` and `/contacts`, choose a person and press **Set owner** (`POST /owners/bulk/:kind`). The person must be on a team the manager manages. Each record runs its own owner command (`deal.setOwner`, `company.setOwner`, `contact.setOwner`) in one transaction, so each has its audit entry. A record the manager cannot see, or a deal outside their line, or one that already has that owner, or a company whose manager Tableau sets, stays as it was and the notice says why. The notice reads "Moved 5 deals to Tom Reyes" with **Undo**, which sets each record back to the owner the audit log shows it had before (`POST /owners/bulk/:kind/undo`), only for records still owned by that person.
+
+## Saved views
+
+`/deals`, `/companies`, `/contacts`, `/loans` and `/tasks` show tabs above the table: Standard (the list as it opens), the views shipped for that list, then the person's own views and those shared with their team. Shipped views are code, not rows (`DEFAULT_VIEWS` in `src/domain/saved-views.ts`): deals have My open deals, Closing this quarter (the `close=quarter` filter on expected close) and Stuck (30 or more days in stage); companies have My members and My prospects.
+
+- **Save this view** (beside the tabs) stores the address's filters and sort under a name in `saved_views` (migration `0052_saved_views.sql`), per person; the form is folded and the page ends with a notice "Name: Saved. The view is a tab above the list." While the address matches one of the person's own views the folded form is **Rename or delete this view** instead. Names are unique per person and list, ignoring case (409).
+- A view is stored only when every name in its query is one of the list's filters or `sort` and `dir`, with a sort key the list has and a value of at most 100 characters (`VIEW_WHITELISTS`; a custom-field filter `cf_<id>` is allowed). Page numbers, notices and `remember` never are. Anything else is refused with 400. A stored query is checked again when a tab is drawn and anything the list no longer accepts is left out. `test/saved-views.test.ts` fails when a whitelist's sort keys differ from the page's.
+- Commands (every signed-in role, an own-row rule): `savedView.create`, `savedView.rename`, `savedView.share`, `savedView.delete` (archives the row). Rename, share and delete take the row's version and belong to the owner or an admin; another person's view answers 404.
+- Sharing is for admins and for managers on a team they manage: the form's "Share with team" choice puts the view on that team's members' tabs and on every team below it. A view only carries filters, so each viewer's own sight still decides which rows the list shows.

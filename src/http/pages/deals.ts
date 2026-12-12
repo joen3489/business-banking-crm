@@ -33,6 +33,7 @@ import {
 import { csvButton, listCard, pageHeader } from './layout-widgets.ts';
 import { pageOf, pager, csvQuery } from './paging.ts';
 import { readSort, sortRows } from './sorting.ts';
+import { savedViewBar } from './saved-view-tabs.ts';
 import { stageSelect } from './stage-select.ts';
 import {
   checkboxField,
@@ -54,6 +55,11 @@ const STATUS_OPTIONS: Option[] = [
   ['all', 'All'],
 ];
 
+const CLOSE_OPTIONS: Option[] = [
+  ['month', 'This month'],
+  ['quarter', 'This quarter'],
+];
+
 function wholeDays(value: string | null): number {
   const days = Number(value ?? '');
   return Number.isInteger(days) && days > 0 ? Math.min(days, 3650) : 0;
@@ -69,6 +75,9 @@ export function filtersFrom(params: URLSearchParams): DealFilters {
     stageDays: wholeDays(params.get('stageDays')),
     quietDays: wholeDays(params.get('quietDays')),
     attention: ['on', '1'].includes(params.get('attention') ?? ''),
+    close: ['month', 'quarter'].includes(params.get('close') ?? '')
+      ? (params.get('close') ?? '')
+      : '',
   };
 }
 
@@ -83,6 +92,7 @@ function filterForm(db: DatabaseSync, filters: DealFilters, params: URLSearchPar
     ${stageSelect(db, filters.stageId)}
     ${selectField('Owner', 'owner', ownerOptions(db), filters.owner, 'Anyone')}
     ${selectField('Status', 'status', STATUS_OPTIONS, filters.status)}
+    ${selectField('Expected close', 'close', CLOSE_OPTIONS, filters.close, 'Any time')}
     ${checkboxField('Show loan terms', 'terms', params.get('terms') === '1')}
     ${textField('Days in stage at least', 'stageDays', filters.stageDays || '', { max: 4, type: 'number' })}
     ${textField('No activity for days', 'quietDays', filters.quietDays || '', { max: 4, type: 'number' })}
@@ -148,6 +158,7 @@ export function dealsPage(db: DatabaseSync, actor: Actor, params: URLSearchParam
     'Deals',
     html`${handedOff}${bulkOwnerNotice(db, actor, 'deals', params)}
     ${pageHeader('Deals', undefined, [csvButton(`/deals.csv${csvQuery(params)}`), html`${actions ?? ''}`])}
+    ${savedViewBar(db, actor, 'deals')}
     ${listCard(
       html`${bulkOwnerForm(db, actor, 'deals', body)}${pager(slice, params)}`,
       filterForm(db, filters, params),

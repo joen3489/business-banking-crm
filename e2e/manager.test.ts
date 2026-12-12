@@ -19,6 +19,10 @@ journey('Manager (Marcus)', async (env) => {
   await ownerForm.getByRole('button', { name: 'Set owner' }).click();
   await expect(page.getByText('Owner: Priya Nair → Tom Reyes')).toBeVisible();
 
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .locator('summary', { hasText: 'More' })
+    .click();
   await page.getByRole('link', { name: 'Pipeline boards' }).first().click();
   await expect(page.getByRole('heading', { name: 'Boards', level: 1 })).toBeVisible();
   await expect(page.getByRole('link', { name: 'SBA lending' })).toBeVisible();

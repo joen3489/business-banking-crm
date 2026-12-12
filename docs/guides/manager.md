@@ -247,6 +247,12 @@ Journeys:
 - You only see counts for deals and loans you can see. If either record carries another team's work you are told an admin has to merge it.
 - Undo stops working once something is added to the kept record.
 
+## Share a saved view with a team
+
+1. On Deals, Companies, Contacts, Loans or Tasks, set the filters and sort, then open **Save this view**.
+2. Name it, choose a team under **Share with team** (the teams you manage; an admin sees every team) and press **Save view**.
+3. Everyone on that team, and on the teams below it, sees the view as a tab. They still see only the rows their own team access allows. Change or stop sharing later from **Rename or delete this view** while on the view.
+
 ## On your iPhone
 
-The bottom bar (Today, Deals, Contacts, Scan card, More) works for managers too; Pipeline boards, Reports, Forecast, Goals and Teams are under More. Boards show one stage at a time, swiped sideways, and report tables become one labelled card per row. On every list and report, tap the Filters line to open its filters in place. To keep the CRM on your Home Screen, tap Share in Safari, then Add to Home Screen.
+The bottom bar (Today, Deals, Contacts, Scan card, More) works for managers too; More opens with Insights (Reports, Forecast, Goals) first, then the rest; Pipeline boards and Teams are further down. Boards show one stage at a time, swiped sideways, and report tables become one labelled card per row. On every list and report, tap the Filters line to open its filters in place. To keep the CRM on your Home Screen, tap Share in Safari, then Add to Home Screen.

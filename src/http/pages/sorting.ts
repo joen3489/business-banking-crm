@@ -14,7 +14,7 @@ export type SortValue = string | number | null;
 export type SortColumns<Row> = Record<string, (row: Row) => SortValue>;
 
 /** The result-notice parameters that only make sense on the page they were drawn for. */
-export const NOTICE_PARAMS = ['moved', 'to', 'skipped', 'why'];
+export const NOTICE_PARAMS = ['moved', 'to', 'skipped', 'why', 'viewDone', 'viewName'];
 
 /** The key and direction in the address, or the list's default when the key is not one of its own. */
 export function readSort<Row>(

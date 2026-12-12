@@ -11,6 +11,7 @@ import { TASK_HEADERS, taskRow, typeLabel } from './task-widgets.ts';
 import { csvButton, listCard, pageHeader } from './layout-widgets.ts';
 import { filterActions, selectField, table, userOptions, vocabOptions } from './widgets.ts';
 import type { Option } from './widgets.ts';
+import { savedViewBar } from './saved-view-tabs.ts';
 import { readSort, sortRows } from './sorting.ts';
 import type { SortColumns, SortState, TableSort } from './sorting.ts';
 
@@ -113,7 +114,8 @@ export function tasksPage(
   return layout(
     'Tasks',
     html`${pageHeader('Tasks', undefined, [csvButton(`/tasks.csv${csvQuery(csv)}`), add])}
-    ${tabLinks(filters)} ${listCard(html`${body}${pager(slice, params)}`, filterForm(db, filters))}`,
+    ${tabLinks(filters)} ${savedViewBar(db, actor, 'tasks')}
+    ${listCard(html`${body}${pager(slice, params)}`, filterForm(db, filters))}`,
   );
 }
 
