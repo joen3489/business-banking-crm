@@ -15,7 +15,8 @@ import {
   loanPanels,
   todaySections,
 } from '../src/http/pages/panels.ts';
-import { dealsAttentionSection, teamPipelineSection } from '../src/http/pages/today-deals.ts';
+import { closingSoonSection, stuckDealsSection } from '../src/http/pages/today-attention.ts';
+import { teamPipelineSection } from '../src/http/pages/today-deals.ts';
 import { statTilesSection } from '../src/http/pages/today-sections.ts';
 import { ANALYST, BANKER, MANAGER, OTHER_BANKER, freshDatabase, run } from './helpers.ts';
 import { addCompany, addContact } from './loan-fixtures.ts';
@@ -168,7 +169,7 @@ test('the Today tiles show the signed-in user figures', () => {
   assert.match(tiles, /\$200,000/);
 });
 
-test('Deals needing attention gives each reason and skips healthy or others deals', () => {
+test('Stuck and Closing soon give each reason, never list a deal twice and skip healthy or others deals', () => {
   const { db, company } = seed();
   const stamp = (id: string, change: string, ...values: string[]) =>
     db.prepare(`UPDATE deals SET ${change} WHERE id = ?`).run(...values, id);
@@ -176,9 +177,10 @@ test('Deals needing attention gives each reason and skips healthy or others deal
     const id = dealFor(db, company, name, owner);
     stamp(
       id,
-      'stage_entered_at = ?, created_at = ?',
+      'stage_entered_at = ?, created_at = ?, next_step = ?',
       '2026-12-05T00:00:00.000Z',
       '2026-12-05T00:00:00.000Z',
+      'Call back',
     );
     return id;
   };
@@ -198,13 +200,22 @@ test('Deals needing attention gives each reason and skips healthy or others deal
     dealId: active,
     occurredAt: '2026-12-07',
   });
-  const html = dealsAttentionSection(db, BANKER, TODAY).toString();
-  assert.match(html, /Past close[\s\S]*?Expected close 8 days ago/);
-  assert.match(html, /Soon close[\s\S]*?Expected close in 14 days/);
-  assert.match(html, /Quiet deal[\s\S]*?No activity yet/);
-  assert.match(html, /Stuck deal[\s\S]*?In stage 69 days/);
-  assert.doesNotMatch(html, /Healthy deal|Far close|Their past close|Active deal/);
-  assert.match(dealsAttentionSection(db, ANALYST, TODAY).toString(), /none right now/);
+  stamp(fresh('Aimless deal'), 'next_step = NULL');
+  stamp(fresh('Late and soon'), 'expected_close_on = ?, next_step = NULL', '2026-12-07');
+  const stuck = stuckDealsSection(db, BANKER, TODAY).toString();
+  const closing = closingSoonSection(db, BANKER, TODAY).toString();
+  assert.match(stuck, /Stuck \(6\)/);
+  assert.match(stuck, /Past close[\s\S]*?Expected close 8 days ago/);
+  assert.match(stuck, /Quiet deal[\s\S]*?No activity yet/);
+  assert.match(stuck, /Stuck deal[\s\S]*?In stage 69 days/);
+  assert.match(stuck, /Aimless deal[\s\S]*?No next step/);
+  assert.match(stuck, /Late and soon[\s\S]*?Expected close 2 days ago; No next step/);
+  assert.doesNotMatch(stuck, /Soon close|Healthy deal|Far close|Their past close|Active deal/);
+  assert.match(closing, /Closing soon \(1\)/);
+  assert.match(closing, /Soon close[\s\S]*?Expected close in 14 days/);
+  assert.doesNotMatch(closing, /Past close|Quiet deal|Stuck deal|Aimless|Late and soon|Healthy/);
+  assert.match(stuckDealsSection(db, ANALYST, TODAY).toString(), /none right now/);
+  assert.match(closingSoonSection(db, ANALYST, TODAY).toString(), /nothing is due to close/);
 });
 
 test('Team pipeline is for managers only and links Unassigned', () => {
@@ -222,7 +233,7 @@ test('Team pipeline is for managers only and links Unassigned', () => {
 
 test('Today registers the sections in order, with the badge and manager section by role', async () => {
   const { db } = seed();
-  assert.equal(todaySections.length, 12);
+  assert.equal(todaySections.length, 14);
   task(db, BANKER, 'Overdue chore', { dueOn: addDays(configuredToday(), -2) });
   const banker = await get(db, BANKER, '/');
   assert.equal(banker.status, 200);

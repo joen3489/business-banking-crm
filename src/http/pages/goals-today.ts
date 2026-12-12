@@ -10,6 +10,8 @@ import { formatCents } from '../../money.ts';
 import type { SafeHtml } from '../html.ts';
 import { statTiles } from './layout-widgets.ts';
 import type { StatTile } from './layout-widgets.ts';
+import { MINE_VIEW } from './today-scope.ts';
+import type { TodayView } from './today-scope.ts';
 
 const DAY_MS = 86_400_000;
 
@@ -53,8 +55,33 @@ function activityTile(
   };
 }
 
+/**
+ * Calls and meetings this week, once each. A month's goal and a quarter's can both exist for the
+ * same activity, and both would read "Calls this week"; the month's goal sets the weekly pace.
+ */
+function activityTiles(
+  db: DatabaseSync,
+  goals: GoalRow[],
+  owner: Owner,
+  today: string,
+  sight: ReturnType<typeof sightOf>,
+): StatTile[] {
+  const monthFirst = [...goals].sort(
+    (left, right) => Number(right.period === 'month') - Number(left.period === 'month'),
+  );
+  return ['calls', 'meetings'].flatMap((metric) => {
+    const goal = monthFirst.find((candidate) => candidate.metric === metric);
+    return goal ? [activityTile(db, goal, owner, today, sight)] : [];
+  });
+}
+
 /** The viewer's own targets (a banker's) or their team's (a manager's): booked so far and activity this week. */
-export function goalsTodaySection(db: DatabaseSync, actor: Actor, today: string): SafeHtml | '' {
+export function goalsTodaySection(
+  db: DatabaseSync,
+  actor: Actor,
+  today: string,
+  view: TodayView = MINE_VIEW,
+): SafeHtml | '' {
   const sight = sightOf(db, actor);
   const manager = actor.role === 'manager' || actor.role === 'admin';
   const owner: Owner = manager
@@ -73,9 +100,7 @@ export function goalsTodaySection(db: DatabaseSync, actor: Actor, today: string)
     ...mine
       .filter((goal) => goal.metric === 'booked_amount')
       .map((goal) => bookedTile(db, goal, sight)),
-    ...mine
-      .filter((goal) => goal.metric === 'calls' || goal.metric === 'meetings')
-      .map((goal) => activityTile(db, goal, owner, today, sight)),
+    ...(view.scope === 'team' && manager ? [] : activityTiles(db, mine, owner, today, sight)),
   ];
   return tiles.length === 0 ? '' : statTiles(tiles);
 }

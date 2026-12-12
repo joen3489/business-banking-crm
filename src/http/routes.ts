@@ -5,6 +5,7 @@ import { AppError } from '../errors.ts';
 import { healthReport } from '../ops/health.ts';
 import { page } from './forms.ts';
 import { todayPage } from './pages/today.ts';
+import { todayViewOf } from './pages/today-scope.ts';
 import { directoryRoutes } from './directory-routes.ts';
 import { membershipRoutes } from './membership-routes.ts';
 import { searchRoutes } from './search-routes.ts';
@@ -100,6 +101,7 @@ const coreRoutes: Route[] = [
           context.actor,
           configuredToday(),
           context.url.searchParams.get('done'),
+          todayViewOf(context),
         ),
       ),
   },

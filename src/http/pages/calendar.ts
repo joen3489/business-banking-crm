@@ -14,14 +14,14 @@ import type { LinkedRecord } from './timeline-links.ts';
 const UPCOMING_DAYS = 7;
 const DAY_MS = 86_400_000;
 
-type MeetingRow = { activity_id: string; subject: string | null; start_at: string };
+export type MeetingRow = { activity_id: string; subject: string | null; start_at: string };
 
 /**
  * The signed-in banker's own meetings: only rows of their own connection, never another banker's.
  * A meeting on their own calendar is theirs whatever team the shared activity was stamped with, so
  * the connection is the check; the records it links to are filtered by sight when drawn.
  */
-function ownMeetings(db: DatabaseSync, actor: Actor, from: Date): MeetingRow[] {
+export function ownMeetings(db: DatabaseSync, actor: Actor, from: Date): MeetingRow[] {
   return db
     .prepare(
       `SELECT ${SIGHT_CHECKED} e.activity_id, a.subject, e.start_at
@@ -61,12 +61,17 @@ function meetingRow(meeting: MeetingRow, links: LinkedRecord[]): SafeHtml {
   </li>`;
 }
 
-/** The banker's meetings in the next seven days. Drawn only once their calendar has synced. */
-export function upcomingMeetingsSection(db: DatabaseSync, actor: Actor): SafeHtml | '' {
+/** Whether the banker's own calendar has been read at least once. */
+export function calendarSynced(db: DatabaseSync, actor: Actor): boolean {
   const synced = db
     .prepare('SELECT calendar_synced_at FROM mail_connections WHERE user_id = ?')
     .get(actor.id) as { calendar_synced_at: string | null } | undefined;
-  if (!synced?.calendar_synced_at) {
+  return Boolean(synced?.calendar_synced_at);
+}
+
+/** The banker's meetings in the next seven days. Drawn only once their calendar has synced. */
+export function upcomingMeetingsSection(db: DatabaseSync, actor: Actor): SafeHtml | '' {
+  if (!calendarSynced(db, actor)) {
     return '';
   }
   const meetings = ownMeetings(db, actor, new Date());

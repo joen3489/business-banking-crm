@@ -7,6 +7,8 @@ export type StatTile = {
   label: string;
   value: string | number;
   note?: string;
+  /** One plain line under the figure, also its tooltip: what the figure means. */
+  hint?: string;
   warn?: boolean;
   /** Shows the figure in the danger color while it is above zero, e.g. overdue tasks. */
   bad?: boolean;
@@ -44,7 +46,7 @@ function tileValue(value: string | number): string | number {
   return typeof value === 'string' ? value.replace(/^(-?\$[\d,]+)\.00$/, '$1') : value;
 }
 
-function isZero(value: string | number): boolean {
+export function isZero(value: string | number): boolean {
   return typeof value === 'number' ? value === 0 : /^\$?0(\.00)?$/.test(value);
 }
 
@@ -59,17 +61,17 @@ export function statTiles(tiles: StatTile[]): SafeHtml {
   const items = tiles.map((tile) => {
     const noteClass = tile.warn ? 'note warn' : 'note';
     const note = tile.note ? html`<div class="${noteClass}">${tile.note}</div>` : '';
+    const hint = tile.hint ? html`<div class="hint">${tile.hint}</div>` : '';
     const body = html`<div class="label">${tile.label}</div>
       <div class="value">${tileValue(tile.value)}</div>
-      ${note}`;
+      ${note}${hint}`;
+    const title = tile.hint ? html` title="${tile.hint}"` : '';
+    const attributes = html`class="${tileClass(tile)}"${title}`;
     return tile.href
-      ? html`<a
-          class="${tileClass(tile)}"
-          href="${tile.href}"
-          aria-current="${tile.current ? 'true' : 'false'}"
+      ? html`<a ${attributes} href="${tile.href}" aria-current="${tile.current ? 'true' : 'false'}"
           >${body}</a
         >`
-      : html`<div class="${tileClass(tile)}">${body}</div>`;
+      : html`<div ${attributes}>${body}</div>`;
   });
   return html`<div class="tiles">${items}</div>`;
 }

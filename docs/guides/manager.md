@@ -23,7 +23,7 @@ Journeys:
 
 **Steps.**
 
-1. Open **Today**. **Deals needing attention** lists every deal in your line that is overdue, quiet or stuck, grouped by banker; click a banker to open their deals with the Needs attention filter. Below your own sections, **Team pipeline** lists each owner with open deals, amount and weighted amount.
+1. Open **Today**. It opens on the team: the tiles are your team's open deals, weighted pipeline, deals won this month, and calls and meetings this week. **Team pipeline** and **Team key dates** (overdue and the next 30 days, as on Key dates) follow. Use **Mine | Team** above the tiles to see your own work instead; Today remembers your choice. **Stuck** lists every deal in your line that is quiet, has no next step or is past its close date, grouped by banker; click a banker to open their deals with the Needs attention filter. **Closing soon** lists deals due within 14 days that are not stuck.
 2. Open **Pipeline boards**. Use the tabs for each pipeline. Filter by owner (Anyone, Mine, Unassigned or a person), product and expected close (this month or quarter).
 3. Each column header shows the deal count, total and weighted total. Each card shows days in stage (a warning past 30 days) and the expected close (a warning once it is past).
 4. Open **Deals** and filter by owner, status, days in stage, days without activity or Needs attention for a list you can download with **Download CSV**. The list shows probability, weighted amount, days in stage, last activity and the next open task. The **Tasks** page has a **Team** tab with everyone's open tasks.
@@ -32,7 +32,7 @@ Journeys:
 
 **Tips.**
 
-- Your own Today tiles count only deals you own. A manager who owns none sees zeros; the Team pipeline table is the team view.
+- The Team view counts every deal and activity you can see. The Mine view counts only deals you own; a manager who owns none sees zeros there.
 - Won and lost columns at the right of a board count the last 30 days and link to the matching deal lists.
 
 ## 2. Reassign owners

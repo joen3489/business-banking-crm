@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { configuredToday } from '../src/dates.ts';
 import { addDays } from '../src/domain/key-dates.ts';
-import { dealsAttentionSection } from '../src/http/pages/today-deals.ts';
+import { stuckDealsSection } from '../src/http/pages/today-attention.ts';
 import { parseDefinition } from '../src/reports/builder-definition.ts';
 import { runBuilder } from '../src/reports/builder-sql.ts';
 import { lastMonths } from '../src/reports/filters.ts';
@@ -27,7 +27,7 @@ function build(): TeamsFixture {
 
 function todayHtml(fixture: TeamsFixture, viewer: keyof TeamsFixture['actors']): string {
   const actor = fixture.actors[viewer];
-  return String(dealsAttentionSection(fixture.db, actor, configuredToday()));
+  return String(stuckDealsSection(fixture.db, actor, configuredToday()));
 }
 
 test('a manager sees every deal in their line by banker, and not a walled team', () => {
@@ -54,6 +54,7 @@ test('a walled team manager sees only that team, and a banker only their own dea
 
 test('a manager with nothing flagged sees the empty line', () => {
   const fixture = buildTeams();
+  fixture.db.prepare("UPDATE deals SET next_step = 'Call back'").run();
   const html = todayHtml(fixture, 'northManager');
   assert.match(html, /none right now/);
 });

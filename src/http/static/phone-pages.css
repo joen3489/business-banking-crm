@@ -36,18 +36,9 @@
     display: none;
   }
 
-  /* The work queue leads: overdue and due-today first, the goal tiles after the task lists. */
-  .today-queue {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .today-queue > .tiles:first-child > :nth-child(n + 4) {
+  /* The overdue and due-today tiles lead their row; the goal tiles come after the task lists. */
+  .scope-mine .b-tiles .tiles > :nth-child(n + 4) {
     order: -1;
-  }
-
-  .today-queue > .tiles + .tiles {
-    order: 9;
   }
 
   /* Record pages: a tighter header and a two-column summary, so the facts and actions show first. */
@@ -122,5 +113,57 @@
 
   main {
     padding-right: max(var(--space-4), env(safe-area-inset-right));
+  }
+}
+
+/* Today on a phone: the next meeting, then overdue, due today and stuck, then everything else. */
+@media (max-width: 640px) {
+  .today-queue {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .b-next {
+    order: -4;
+  }
+
+  .b-overdue {
+    order: -3;
+  }
+
+  .b-due {
+    order: -2;
+  }
+
+  .b-stuck {
+    order: -1;
+  }
+
+  .b-goals {
+    order: 9;
+  }
+
+  /* Upcoming and Key dates fold up under one line each. */
+  .phone-fold > summary {
+    display: list-item;
+    margin-bottom: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .phone-fold[open] > summary {
+    margin-bottom: var(--space-2);
+  }
+
+  .phone-fold > .card > h2 {
+    display: none;
+  }
+
+  .next-meeting-actions .button {
+    min-height: 44px;
   }
 }

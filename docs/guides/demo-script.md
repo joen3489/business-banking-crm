@@ -31,7 +31,7 @@ Say and do:
 
 1. "This is Priya's morning. The tiles are her open deals, weighted pipeline and overdue work." Point at the tiles.
 2. Scroll to **Overdue**. "Each task has a Done button and a Snooze. Here is one the system created for her: 'Thank Okafor and Lindqvist CPAs for referring Tallgrass Farm Supply'. When a deal that a CPA referred is won, the CRM reminds the banker to thank them."
-3. Scroll to **Deals needing attention**. "The CRM flags deals with a close date near or past, or with no activity in three weeks. Nobody has to hunt for them."
+3. Scroll to **Stuck** and **Closing soon**. "Stuck means no activity in three weeks, no next step or a missed close date. Closing soon is on track. Nobody has to hunt for either."
 4. Point at **Key dates** at the bottom: "Loan reviews, maturities and membership anniversaries."
 
 ## 3. A deal from start to finish (3:30 to 6:30)

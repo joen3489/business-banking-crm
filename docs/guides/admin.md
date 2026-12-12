@@ -149,6 +149,7 @@ To check the state of mail logging, open **Outlook connections** at `/admin/outl
 
 ## 7. Health and appearance
 
+- Today opens for admins on the whole organisation: team totals for every deal and activity, with Team pipeline and Team key dates first. **Mine | Team** above the tiles switches to your own work, which hides tiles that read zero.
 - `https://<your CRM address>/healthz` shows whether the CRM is well: `ok`, whether the database answers, whether every migration has run, the time of the last mail sync and the version. It answers 503 when something is wrong. IT's monitor polls it (see [self-hosting](../self-hosting.md), section 10); when you are asked "is the CRM up", open it.
 - Each person picks Light, Dark or System under their name menu. The choice is kept in a browser cookie, so it follows that browser, not the person's account; System follows the computer's own setting.
 

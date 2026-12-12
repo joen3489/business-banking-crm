@@ -9,11 +9,16 @@ import { formatCents } from '../../money.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { taskPath } from '../paths.ts';
-import { card, statTiles } from './layout-widgets.ts';
+import { card, isZero, statTiles } from './layout-widgets.ts';
+import type { StatTile } from './layout-widgets.ts';
+import { foldCard } from './phone-fold.ts';
 import { emptyRow } from './record-layout.ts';
 import { formParts } from './widgets.ts';
 import type { Option } from './widgets.ts';
 import { openDealTotals, wonThisMonth } from './today-deals.ts';
+import { WEIGHTED_HINT, teamTiles } from './today-team.ts';
+import { MINE_VIEW, isManagerActor, scopeSwitch } from './today-scope.ts';
+import type { TodayView } from './today-scope.ts';
 import { OPEN_ORDER, taskSelect } from './task-data.ts';
 import type { TaskListRow } from './task-data.ts';
 import { completeForm, dueCell, relatedLinks } from './task-widgets.ts';
@@ -29,20 +34,19 @@ function taskCounts(db: DatabaseSync, sight: Sight, ownerId: string, today: stri
     .get(today, today, ownerId) as { overdue: number; due_today: number };
 }
 
-/** The signed-in user's pipeline and task figures. */
-export function statTilesSection(db: DatabaseSync, actor: Actor, today: string): SafeHtml {
+function personalTiles(db: DatabaseSync, actor: Actor, today: string): StatTile[] {
   const sight = sightOf(db, actor);
   const open = openDealTotals(db, sight, actor.id);
   const won = wonThisMonth(db, sight, actor.id, today);
   const tasks = taskCounts(db, sight, actor.id, today);
-  return statTiles([
+  return [
     {
       label: 'Open deals',
       value: open.count,
       note: formatCents(open.amount),
       href: '/deals?owner=mine',
     },
-    { label: 'Weighted pipeline', value: formatCents(open.weighted) },
+    { label: 'Weighted pipeline', value: formatCents(open.weighted), hint: WEIGHTED_HINT },
     { label: 'Won this month', value: won.count, note: `${formatCents(won.amount)} closed` },
     {
       label: 'Overdue tasks',
@@ -53,7 +57,27 @@ export function statTilesSection(db: DatabaseSync, actor: Actor, today: string):
       href: '/tasks',
     },
     { label: 'Due today', value: tasks.due_today, href: '/tasks' },
-  ]);
+  ];
+}
+
+/**
+ * The top tiles. A banker sees their own pipeline and tasks. A manager or admin sees the team's
+ * figures by default and can switch to their own; an admin's own view leaves out tiles that read zero.
+ */
+export function statTilesSection(
+  db: DatabaseSync,
+  actor: Actor,
+  today: string,
+  view: TodayView = MINE_VIEW,
+): SafeHtml {
+  const manager = isManagerActor(actor);
+  if (manager && view.scope === 'team') {
+    return html`${scopeSwitch(view)} ${statTiles(teamTiles(db, actor, today))}`;
+  }
+  const own = personalTiles(db, actor, today);
+  const shown = actor.role === 'admin' ? own.filter((tile) => !isZero(tile.value)) : own;
+  const tiles = shown.length > 0 ? statTiles(shown) : '';
+  return manager ? html`${scopeSwitch(view)} ${tiles}` : statTiles(shown);
 }
 
 const SNOOZE_OPTIONS: Option[] = [
@@ -94,7 +118,7 @@ function queueRow(task: TaskListRow, actor: Actor, today: string): SafeHtml {
   </li>`;
 }
 
-type Queue = { title: string; empty: string; where: string; params: string[] };
+type Queue = { title: string; empty: string; where: string; params: string[]; fold?: boolean };
 
 function queueSection(db: DatabaseSync, actor: Actor, today: string, queue: Queue): SafeHtml {
   const tasks = db
@@ -106,12 +130,11 @@ function queueSection(db: DatabaseSync, actor: Actor, today: string, queue: Queu
     return emptyRow(queue.empty);
   }
   const items = tasks.map((task) => queueRow(task, actor, today));
-  return card(
-    `${queue.title} (${tasks.length})`,
-    html`<ul class="attention">
-      ${items}
-    </ul>`,
-  );
+  const list = html`<ul class="attention">
+    ${items}
+  </ul>`;
+  const title = `${queue.title} (${tasks.length})`;
+  return queue.fold ? foldCard(title, list) : card(title, list);
 }
 
 /** The user's open tasks due before today, oldest first. */
@@ -141,5 +164,6 @@ export function upcomingSection(db: DatabaseSync, actor: Actor, today: string): 
     empty: 'Upcoming this week: nothing is due in the next week.',
     where: 't.due_on > ? AND t.due_on <= ?',
     params: [today, addDays(today, UPCOMING_DAYS)],
+    fold: true,
   });
 }

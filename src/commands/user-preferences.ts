@@ -41,7 +41,7 @@ export const userSetTheme = defineCommand({
   },
 });
 
-export const LIST_NAMES = ['deals', 'boards', 'loans', 'key-dates'] as const;
+export const LIST_NAMES = ['deals', 'boards', 'loans', 'key-dates', 'today'] as const;
 
 /** The person's saved owner choice per list: "mine", a user id, "unassigned", or "" for everyone. */
 export function savedListOwners(db: DatabaseSync, userId: string): Record<string, string> {

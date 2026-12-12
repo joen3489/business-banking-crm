@@ -7,6 +7,9 @@ import type { KeyDate, KeyDateKind } from '../../domain/key-dates.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { card, listCard, pageHeader, pill } from './layout-widgets.ts';
+import { foldCard } from './phone-fold.ts';
+import { MINE_VIEW, isManagerActor } from './today-scope.ts';
+import type { TodayView } from './today-scope.ts';
 import { daysUntil, emptyRow, longDate } from './record-layout.ts';
 import { filterActions, selectField, table } from './widgets.ts';
 import type { Option } from './widgets.ts';
@@ -91,8 +94,47 @@ export function keyDatesPage(
   );
 }
 
-/** Today: the signed-in user's next 30 days, at most ten, linking to the full list. */
-export function keyDatesSection(db: DatabaseSync, actor: Actor, today: string): SafeHtml | '' {
+function teamKeyDateItem(date: KeyDate, today: string): SafeHtml {
+  const tone = date.on < today ? 'bad' : 'neutral';
+  const owner = date.ownerName ? `, ${date.ownerName}` : '';
+  return html`<li>
+    ${pill(whenText(date, today), tone)} ${pill(KIND_LABELS[date.kind])}
+    <span class="attention-text"
+      ><a class="attention-title" href="${date.href}">${date.title}</a>
+      <div class="sub">${date.detail}, ${longDate(date.on)}${owner}</div></span
+    >
+  </li>`;
+}
+
+/** A manager's Today: everything overdue and the next 30 days for the work they can see, as /key-dates lists it. */
+function teamKeyDatesSection(db: DatabaseSync, actor: Actor, today: string): SafeHtml {
+  const dates = listKeyDates(db, { sight: sightOf(db, actor), today, days: TODAY_DAYS });
+  if (dates.length === 0) {
+    return emptyRow('Team key dates: none overdue or in the next 30 days.');
+  }
+  const overdue = dates.filter((date) => date.on < today).length;
+  const items = dates.slice(0, TODAY_LIMIT).map((date) => teamKeyDateItem(date, today));
+  const more = html`<p class="card-link"><a href="/key-dates">All key dates</a></p>`;
+  const title = `Team key dates (${dates.length}${overdue ? `, ${overdue} overdue` : ''})`;
+  return card(
+    title,
+    html`<ul class="attention">
+        ${items}
+      </ul>
+      ${more}`,
+  );
+}
+
+/** Today: the signed-in user's next 30 days, at most ten; a manager's team view adds what is overdue. */
+export function keyDatesSection(
+  db: DatabaseSync,
+  actor: Actor,
+  today: string,
+  view: TodayView = MINE_VIEW,
+): SafeHtml | '' {
+  if (view.scope === 'team' && isManagerActor(actor)) {
+    return teamKeyDatesSection(db, actor, today);
+  }
   const dates = listKeyDates(db, {
     sight: sightOf(db, actor),
     today,
@@ -114,7 +156,7 @@ export function keyDatesSection(db: DatabaseSync, actor: Actor, today: string): 
       </li>`,
   );
   const more = html`<p class="card-link"><a href="/key-dates?owner=mine">All key dates</a></p>`;
-  return card(
+  return foldCard(
     `Key dates (${dates.length})`,
     html`<ul class="attention">
         ${items}

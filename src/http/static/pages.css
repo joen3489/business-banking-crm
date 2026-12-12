@@ -164,3 +164,70 @@ nav.record-tabs a[aria-current='page'] {
     padding-inline: var(--space-2);
   }
 }
+
+/* Today: the Mine | Team switch above the tiles. */
+.scope-switch {
+  display: flex;
+  flex-direction: row;
+  width: fit-content;
+  gap: var(--space-1);
+  margin-bottom: var(--space-3);
+  font-size: var(--fs-sm);
+}
+
+.scope-switch a {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.scope-switch a[aria-current='true'] {
+  border-color: var(--accent);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.tile .hint {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+
+/* The next-meeting card is for the phone; wide screens have the meeting list. */
+.b-next {
+  display: none;
+}
+
+.next-meeting-time {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.next-meeting-title {
+  font-size: var(--fs-lg, 1.1em);
+  font-weight: 600;
+}
+
+.next-meeting-actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+/* Upcoming and Key dates fold on the phone only: wide screens show them open, without the summary. */
+.phone-fold > summary {
+  display: none;
+}
+
+@media (min-width: 641px) {
+  .phone-fold::details-content {
+    content-visibility: visible;
+  }
+}
+
+@media (max-width: 640px) {
+  .b-next {
+    display: block;
+  }
+}

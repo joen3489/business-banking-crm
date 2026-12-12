@@ -5,6 +5,12 @@ journey('Manager (Marcus)', async (env) => {
   const { page, assertClean } = await env.signInAs('Marcus Oyelaran');
 
   await expect(page.getByText('Team pipeline')).toBeVisible();
+  await expect(page.getByText('Team key dates')).toBeVisible();
+  const scope = page.locator('.scope-switch');
+  await scope.getByRole('link', { name: 'Mine' }).click();
+  await expect(page.getByText('Overdue tasks')).toBeVisible();
+  await scope.getByRole('link', { name: 'Team' }).click();
+  await expect(page.getByText('Calls this week')).toBeVisible();
   await page.getByRole('link', { name: 'Deals', exact: true }).first().click();
   await page.getByRole('link', { name: 'Foxglove Landscaping Line of credit' }).click();
   await expect(page.getByText('Priya Nair').first()).toBeVisible();

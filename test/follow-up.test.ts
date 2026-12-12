@@ -172,7 +172,7 @@ test('Today lists Overdue, Due today, deals, Upcoming and Key dates with counts'
   run(db, BANKER, 'task.create', { title: 'Soon chore', dueOn: addDays(today, 3) });
   run(db, BANKER, 'task.create', { title: 'Far chore', dueOn: addDays(today, 30) });
   run(db, OTHER_BANKER, 'task.create', { title: 'Secret chore', dueOn: addDays(today, -2) });
-  assert.equal(todaySections.length, 12);
+  assert.equal(todaySections.length, 14);
   const body = (await get(db, BANKER, '/')).body;
   const order = ['Overdue (2)', 'Due today (1)', 'Upcoming this week (1)', 'Key dates:'].map(
     (text) => body.indexOf(text),
@@ -186,8 +186,8 @@ test('Today lists Overdue, Due today, deals, Upcoming and Key dates with counts'
     [...order].sort((left, right) => left - right),
   );
   assert.ok(body.indexOf('Oldest late') < body.indexOf('Newer late'));
-  assert.ok(body.indexOf('Overdue (2)') < body.indexOf('Deals needing attention'));
-  assert.ok(body.indexOf('Deals needing attention') < body.indexOf('Upcoming this week'));
+  assert.ok(body.indexOf('Overdue (2)') < body.indexOf('Stuck'));
+  assert.ok(body.indexOf('Stuck') < body.indexOf('Upcoming this week'));
   assert.match(body, /Snooze<\/button>/);
   assert.match(body, /value="next_week"/);
   assert.doesNotMatch(body, /Secret chore|Far chore/);

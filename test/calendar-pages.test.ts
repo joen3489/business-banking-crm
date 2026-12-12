@@ -15,14 +15,14 @@ async function text(harness: Harness, browser: Browser, path: string): Promise<s
   return (await get(harness, browser, path)).text();
 }
 
-test('Today lists the banker own upcoming meetings above Deals needing attention, with Prep links', async () => {
+test('Today lists the banker own upcoming meetings above Stuck, with Prep links', async () => {
   const harness = await start();
   const priya = await signIn(harness, 'priya');
   assert.doesNotMatch(await text(harness, priya, '/'), /Upcoming meetings/);
   await post(harness, priya, '/me/outlook/connect');
   const today = await text(harness, priya, '/');
   assert.match(today, /Upcoming meetings \(3\)/);
-  assert.ok(today.indexOf('Upcoming meetings') < today.indexOf('Deals needing attention'));
+  assert.ok(today.indexOf('Upcoming meetings') < today.indexOf('Stuck'));
   for (const subject of [
     'Equipment financing review',
     'Fleet financing term sheet',
