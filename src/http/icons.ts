@@ -18,6 +18,7 @@ const ICONS: Record<string, string> = {
   briefcase: 'M3 8h18v12H3zM9 8V5h6v3',
   file: 'M6 3h9l5 5v13H6zM14 3v6h6',
   chart: 'M4 20V10M10 20V4M16 20v-8M22 20H2',
+  gauge: 'M4 18a8 8 0 1 1 16 0M12 18l4-6M3 18h18',
   key: 'M15 14a5 5 0 1 0-4.5-7L3 14.5V21h6v-3h3v-3zM17 8h.01',
   shield: 'M12 3l8 3v5c0 5-3 8-8 10-5-2-8-5-8-10V6zM9 12l2 2 4-4',
   archive: 'M3 5h18v4H3zM5 9v11h14V9M9 13h6',

@@ -89,7 +89,7 @@ const GROUPS: NavGroup[] = [
     foldedUnlessManager: true,
     phoneFirstForManagers: true,
     links: [
-      { ...link('/reports/summary', 'Executive summary', 'chart'), only: 'leader' },
+      { ...link('/reports/summary', 'Executive summary', 'gauge'), only: 'leader' },
       link('/reports', 'Reports', 'chart'),
       link('/reports/forecast', 'Forecast', 'trend'),
       link('/goals', 'Goals', 'flag'),
