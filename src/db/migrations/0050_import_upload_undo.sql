@@ -58,6 +58,17 @@ WHEN NOT (
       NEW.record_id = OLD.record_id AND NEW.payload = OLD.payload
       AND NEW.source_key = 'undone:' || OLD.batch_id || ':' || OLD.source_key
     )
+    OR (
+      -- Kept from 0049: a merge may point a source record at the survivor (and undo, back at the loser).
+      OLD.record_id <> '' AND NEW.record_id <> OLD.record_id AND NEW.payload = OLD.payload
+      AND NEW.source_key = OLD.source_key
+      AND EXISTS (
+        SELECT 1 FROM merges m
+        WHERE m.record_type = OLD.record_type
+          AND ((m.loser_id = OLD.record_id AND m.survivor_id = NEW.record_id)
+            OR (m.survivor_id = OLD.record_id AND m.loser_id = NEW.record_id))
+      )
+    )
   )
 )
 BEGIN
