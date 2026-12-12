@@ -14,6 +14,7 @@ Journeys:
 8. [Teams](#8-teams)
 9. [Audit report and export controls](#9-audit-report-and-export-controls)
 10. [What admins cannot do](#10-what-admins-cannot-do)
+11. [What is kept, and for how long](#11-what-is-kept-and-for-how-long)
 
 ## 1. Users and roles
 
@@ -209,9 +210,10 @@ The CRM refuses account, routing and Social Security numbers and birth dates in 
 
 **Steps.**
 
-1. Open **Settings**, **Audit report**. Times appear on the credit union's clock (the header says "Times are Eastern"), the same as on Users, Imports and the Outlook pages. Filter by dates, user, record type, a record's name or id, the field changed (Owner, Amount and so on) or command. **Exports only** shows CSV downloads; **Admin actions** shows what admins did, including team walls and links in plain words.
+1. Open **Settings**, **Audit report**. Times appear on the credit union's clock (the header says "Times are Eastern"), the same as on Users, Imports and the Outlook pages. The report opens on **Changes by people**; **Everyone, including system** adds Outlook sync, enrichment, housekeeping and CSV downloads. Filter by dates, user, record type, a record's name or id, the field changed (Owner, Amount and so on) or **What was done** (plain words, grouped). **Exports only** shows CSV downloads; **Admin actions** shows what admins did, including team walls and links in plain words; **Record views** shows who opened a company, person, deal or loan.
 2. Click **Download CSV** to take the filtered result.
-3. Open **Settings**, **Access** to let analysts read the audit report (they see only work in their own team's sight) and to choose which roles may download CSV. Admins always may. A role that may not sees no download buttons and a no-access page on CSV links.
+3. Open **Settings**, **Access** to let analysts read the audit report (they see only work in their own team's sight), to choose which roles may download CSV and to set how many days record views are kept (default 730, two years). Admins always may download. A role that may not sees no download buttons and a no-access page on CSV links. Managers always read the audit report, limited to their own line.
+4. On a company, person or deal page, the **Changes** card has a **Viewed by** tab: who opened that record, newest first.
 
 **Tips.**
 
@@ -233,3 +235,20 @@ Settings, **Event settings** lists every event where the team met people. Rename
 Holidays: open Settings, Sequences, then "Holidays sequences skip" (`/admin/holidays`). Add a date and name, remove one, or click "Add US Federal Reserve holidays for <year>" for this year or next. Sequences count business days without weekends or these dates. A Sunday holiday moves to Monday; a Saturday holiday is not moved.
 
 Sequences: see [sequences](../sequences.md).
+
+## 11. What is kept, and for how long
+
+Give this to an examiner who asks. "Kept until deleted by IT" means the CRM has no rule and never deletes it.
+
+| Data | Kept for |
+| --- | --- |
+| Audit log | Kept until deleted by IT |
+| Activities (notes, calls, meetings, tasks) | Kept until deleted by IT |
+| Logged mail (subject, body, sender, recipients) | Kept until deleted by IT |
+| Record views | 2 years by default; set on **Settings**, **Access** (30 to 3650 days) |
+| Enrichment data | 365 days per provider by default (`CRM_<P>_RETAIN_DAYS`); a value a banker accepted into the company stays |
+| Command receipts and skipped-mail counts | 7 and 14 days |
+| Tableau rows no longer in the feed | 30 days; the newest 200 runs per feed |
+| Database backups | Last 14 days and 8 weeks |
+
+The audit report, the record views and the retention rules are described in `docs/audit.md`.

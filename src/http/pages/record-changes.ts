@@ -11,6 +11,7 @@ import type { CustomChangeReader } from './custom-changes.ts';
 import { card, words } from './layout-widgets.ts';
 import { redactForm } from './redact.ts';
 import type { RecordPanel } from './panels.ts';
+import { changeTabs, mayReadViewers, viewedByCard } from './record-viewers.ts';
 import { whenTag, zoneNote } from './when.ts';
 
 const RECENT_LIMIT = 25;
@@ -30,6 +31,9 @@ const SKIPPED = new Set([
   'body_preview',
   'snippet',
 ]);
+/** Bookkeeping that means nothing to a reader: lease tokens, hashes, keys, versions and the like. */
+const PLUMBING =
+  /(token|lease|hash|sha256|nonce|_key$|fingerprint|cursor|etag|secret|sealed|version)/;
 const LOOKUPS: Record<string, [table: string, column: string]> = {
   owner_id: ['users', 'display_name'],
   stage_id: ['pipeline_stages', 'name'],
@@ -62,7 +66,7 @@ function isShown(field: string): boolean {
   if (field.startsWith('custom:')) {
     return true;
   }
-  if (SKIPPED.has(field) || field.endsWith('_json')) {
+  if (SKIPPED.has(field) || field.endsWith('_json') || PLUMBING.test(field)) {
     return false;
   }
   return !field.endsWith('_id') || field in LOOKUPS;
@@ -200,6 +204,7 @@ export function changesCard(
   record: { type: RecordType; id: string; path: string },
   showAll: boolean,
   redact: SafeHtml | '' = '',
+  tabs: SafeHtml | '' = '',
 ): SafeHtml {
   const limit = showAll ? ALL_LIMIT : RECENT_LIMIT;
   const rows = db
@@ -225,6 +230,7 @@ export function changesCard(
   return card(
     'Changes',
     html`<div id="changes">
+      ${tabs}
       <p class="sub">${zoneNote()}</p>
       ${list} ${more} ${redact}
     </div>`,
@@ -240,7 +246,13 @@ function panelFor(type: RecordType, pathOf: (id: string) => string): RecordPanel
     const query = new URL(currentPagePath() ?? '/', 'http://local').searchParams;
     const showAll = query.get('changes') === 'all';
     const redact = redactForm(db, actor, type, recordId);
-    return changesCard(db, { type, id: recordId, path: pathOf(recordId) }, showAll, redact);
+    const record = { type, id: recordId, path: pathOf(recordId) };
+    if (!mayReadViewers(actor)) {
+      return changesCard(db, record, showAll, redact);
+    }
+    return query.get('changes') === 'viewed'
+      ? viewedByCard(db, actor, record)
+      : changesCard(db, record, showAll, redact, changeTabs(record.path, 'changes'));
   };
 }
 

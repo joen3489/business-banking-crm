@@ -40,9 +40,20 @@ export const FIELD_CHOICES: Record<string, { label: string; columns: string[] }>
   role: { label: 'Role', columns: ['role'] },
 };
 
+/** The command stored on the report's rows that come from `record_views`. */
+export const VIEW_COMMAND = 'recordView.log';
+
+/**
+ * The blank choice is "Changes by people": entries by `system:` actors (sync, enrichment,
+ * housekeeping) and CSV downloads are hidden. Downloads have their own "Exports only" view, so a
+ * report someone opens does not change because they, or their team, just downloaded a file.
+ */
+export const PEOPLE_ONLY = 'Changes by people';
 export const VIEWS: [value: string, label: string][] = [
+  ['all', 'Everyone, including system'],
   ['exports', 'Exports only'],
   ['admin', 'Admin actions'],
+  ['views', 'Record views'],
 ];
 
 /** Mailbox and personal-setting records are for their owner and admins, never the audit report's analysts. */
@@ -121,6 +132,12 @@ function matchClauses(filters: AuditFilters, found: Clauses): void {
     found.where.push(fieldClause(choice.columns));
     found.params.push(...choice.columns);
   }
+  if (filters.view !== 'all') {
+    found.where.push("l.actor_id NOT LIKE 'system:%'");
+  }
+  if (filters.view === '') {
+    found.where.push("l.command <> 'export.csv'");
+  }
   if (filters.view === 'exports') {
     found.where.push("l.command = 'export.csv'");
   }
@@ -133,8 +150,21 @@ function quoted(values: string[]): string {
   return values.map((value) => `'${value.replaceAll("'", "''")}'`).join(', ');
 }
 
+/**
+ * What the report may show this viewer. A manager's report is limited to their own line: records
+ * and people in the teams they manage, not the other teams they can merely see. An analyst's is
+ * their sight. Admins are not limited.
+ */
+export function reportSight(db: DatabaseSync, actor: Actor): Sight {
+  const sight = sightOf(db, actor);
+  if (actor.role === 'manager' && sight.manages !== 'all') {
+    return { ...sight, all: false, unitIds: sight.manages };
+  }
+  return sight;
+}
+
 /** Users whose home team the viewer cannot see; none when the viewer sees every team. */
-function hiddenUserIds(db: DatabaseSync, sight: Sight): string[] {
+export function hiddenUserIds(db: DatabaseSync, sight: Sight): string[] {
   if (sight.all) {
     return [];
   }
@@ -156,7 +186,7 @@ function sightClause(db: DatabaseSync, actor: Actor): string {
   if (actor.role === 'admin') {
     return '1 = 1';
   }
-  const sight = sightOf(db, actor);
+  const sight = reportSight(db, actor);
   const scoped = Object.entries(RECORD_TYPES).filter(([, table]) => table !== null) as [
     string,
     string,
@@ -184,6 +214,31 @@ function build(db: DatabaseSync, actor: Actor, filters: AuditFilters): Clauses {
 const COLUMNS = `l.id, l.at, l.actor_id, l.actor_role, u.display_name AS actor_name, l.command,
   l.record_type, l.record_id, l.before_json, l.after_json`;
 
+/** Record views shaped like audit rows, so every filter and the sight rules apply to them unchanged. */
+const VIEW_ROWS = `(SELECT v.id, v.viewed_at AS at, v.user_id AS actor_id,
+    COALESCE(w.role, '') AS actor_role, '${VIEW_COMMAND}' AS command, v.record_type, v.record_id,
+    NULL AS before_json, NULL AS after_json
+  FROM record_views v LEFT JOIN users w ON w.id = v.user_id)`;
+
+const NAME_TABLES: Record<string, [table: string, column: string]> = {
+  company: ['companies', 'legal_name'],
+  contact: ['contacts', 'display_name'],
+  deal: ['deals', 'name'],
+  loan: ['loans', 'loan_number'],
+};
+
+/** A viewed record's current name, put where the report reads a record's name. Only rows the viewer may see get here. */
+function nameViewed(db: DatabaseSync, rows: AuditEntry[]): AuditEntry[] {
+  return rows.map((row) => {
+    const [table, column] = NAME_TABLES[row.record_type] ?? [];
+    const found = table
+      ? (db.prepare(`SELECT ${column} AS name FROM ${table} WHERE id = ?`).get(row.record_id) as
+          { name: string } | undefined)
+      : undefined;
+    return found ? { ...row, after_json: JSON.stringify({ name: found.name }) } : row;
+  });
+}
+
 /** One page of matching entries (newest first) and the total. `page` null returns every match. */
 export function queryAudit(
   db: DatabaseSync,
@@ -192,13 +247,14 @@ export function queryAudit(
   page: { number: number; size: number } | null,
 ): { rows: AuditEntry[]; total: number } {
   const { where, params } = build(db, actor, filters);
-  const from = `FROM audit_log l LEFT JOIN users u ON u.id = l.actor_id WHERE ${where.join(' AND ')}`;
+  const source = filters.view === 'views' ? VIEW_ROWS : 'audit_log';
+  const from = `FROM ${source} l LEFT JOIN users u ON u.id = l.actor_id WHERE ${where.join(' AND ')}`;
   const total = (db.prepare(`SELECT count(*) AS n ${from}`).get(...params) as { n: number }).n;
   const limit = page ? `LIMIT ${page.size} OFFSET ${(page.number - 1) * page.size}` : '';
   const rows = db
     .prepare(`SELECT ${COLUMNS} ${from} ORDER BY l.id DESC ${limit}`)
     .all(...params) as AuditEntry[];
-  return { rows, total };
+  return { rows: filters.view === 'views' ? nameViewed(db, rows) : rows, total };
 }
 
 export function auditFilterChoices(
@@ -206,25 +262,24 @@ export function auditFilterChoices(
   actor: Actor,
 ): {
   types: string[];
-  commands: string[];
   users: [id: string, name: string][];
 } {
-  const column = (name: string) =>
-    (
-      db.prepare(`SELECT DISTINCT ${name} AS v FROM audit_log ORDER BY ${name}`).all() as {
-        v: string;
-      }[]
-    ).map((row) => row.v);
+  const everything = actor.role === 'admin';
+  const types = (
+    db.prepare('SELECT DISTINCT record_type AS v FROM audit_log ORDER BY record_type').all() as {
+      v: string;
+    }[]
+  )
+    .map((row) => row.v)
+    .filter((type) => everything || !PRIVATE_TYPES.includes(type));
+  // Everyone in the viewer's reach, not only those with entries: the list must not change because
+  // someone in the line just did something.
   const users = db
-    .prepare(
-      `SELECT DISTINCT l.actor_id AS id, COALESCE(u.display_name, l.actor_id) AS name
-       FROM audit_log l LEFT JOIN users u ON u.id = l.actor_id ORDER BY name COLLATE NOCASE`,
-    )
+    .prepare('SELECT id, display_name AS name FROM users ORDER BY name COLLATE NOCASE')
     .all() as { id: string; name: string }[];
-  const hidden = new Set(actor.role === 'admin' ? [] : hiddenUserIds(db, sightOf(db, actor)));
+  const hidden = new Set(everything ? [] : hiddenUserIds(db, reportSight(db, actor)));
   return {
-    types: column('record_type'),
-    commands: column('command'),
+    types,
     users: users.filter((row) => !hidden.has(row.id)).map((row) => [row.id, row.name]),
   };
 }

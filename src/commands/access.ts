@@ -13,18 +13,25 @@ export const accessSettingsUpdate = defineCommand({
     csvManager: z.boolean(),
     csvBanker: z.boolean(),
     csvAnalyst: z.boolean(),
+    recordViewKeepDays: z.number().int().min(30).max(3650).nullish(),
   }),
   roles: ADMIN_ONLY,
   currentVersion: (db) =>
     (db.prepare("SELECT version FROM access_settings WHERE id = 'main'").get() as Row | undefined)
       ?.version,
   handler: ({ db, input, now }) => {
-    const before = requireRow<Row>(db, 'access_settings', 'main', 'Access settings');
+    const before = requireRow<Row & { record_view_keep_days: number }>(
+      db,
+      'access_settings',
+      'main',
+      'Access settings',
+    );
     updateRow(db, 'access_settings', 'main', now, {
       analysts_read_audit: input.analystsReadAudit ? 1 : 0,
       csv_manager: input.csvManager ? 1 : 0,
       csv_banker: input.csvBanker ? 1 : 0,
       csv_analyst: input.csvAnalyst ? 1 : 0,
+      record_view_keep_days: input.recordViewKeepDays ?? before.record_view_keep_days,
     });
     return reload(db, 'access_settings', 'access_settings', 'main', before);
   },

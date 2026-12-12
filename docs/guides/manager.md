@@ -205,16 +205,18 @@ Journeys:
 
 ## 11. Find who changed a deal
 
-**Goal.** See every change to an amount or owner across deals, and who made it.
+**Goal.** See every change to an amount or owner across your line's deals, who made it, and who opened a record.
 
 **Steps.**
 
-1. Ask an admin to open **Settings**, **Audit report**, or to turn on analyst access if you work from an analyst login. Managers use the report through an admin.
-2. Choose **Field changed**, **Amount** or **Owner**, set the dates and filter. Each row shows the old and new value and the person.
-3. **Download CSV** takes the same rows. Downloads are recorded in the audit report.
+1. Open **Settings**, **Audit report**. It shows your own line: the teams you manage and the people in them. It opens on **Changes by people**, so system work such as Outlook sync, and CSV downloads, are left out (**Exports only** lists downloads); choose **Everyone, including system** under **Show** to see it.
+2. Choose **Field changed**, **Amount** or **Owner**, set the dates and filter. Each row says what was done in plain words (for example "Moved a deal's stage") and shows each changed field as "Amount: $1,200,000.00 → $1,400,000.00", with the person.
+3. To see who opened records, choose **Record views** under **Show**. On a company, person or deal page, the **Changes** card has a **Viewed by** tab with the same answer for that one record.
+4. **Download CSV** takes the same rows. Downloads are recorded in the audit report.
 
 **Tips.**
 
+- Work and people in teams you do not manage, including a team that is walled off from yours, never appear.
 - If your CSV buttons are missing, an admin has turned CSV downloads off for your role.
 
 ## 12. Look up companies and find their people

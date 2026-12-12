@@ -4,7 +4,9 @@ import { localTimeText } from '../../domain/time-zone.ts';
 import { whenTag, zoneNote } from './when.ts';
 import {
   FIELD_CHOICES,
+  PEOPLE_ONLY,
   VIEWS,
+  VIEW_COMMAND,
   auditFilterChoices,
   filtersFrom,
   queryAudit,
@@ -21,6 +23,7 @@ import {
   taskPath,
 } from '../paths.ts';
 import { readableChange } from './audit-labels.ts';
+import { commandGroups, commandLabel } from './command-labels.ts';
 import { customChangeReader } from './custom-changes.ts';
 import { csvButton, listCard, pageHeader, words } from './layout-widgets.ts';
 import { PAGE_SIZE, csvQuery, pager } from './paging.ts';
@@ -84,6 +87,9 @@ function changeCell(entry: AuditEntry, found: Described | undefined): SafeHtml {
   if (entry.command === 'export.csv') {
     return exportText(entry);
   }
+  if (entry.command === VIEW_COMMAND) {
+    return html`Opened the page`;
+  }
   if (found?.sentence) {
     return html`${found.sentence}`;
   }
@@ -102,25 +108,49 @@ function entryRow(entry: AuditEntry, found: Described | undefined): SafeHtml {
   return html`<tr>
     <td>${whenTag(entry.at)}</td>
     <td>${who(entry)} <span class="sub">${entry.actor_role}</span></td>
-    <td><code>${entry.command}</code></td>
+    <td>${commandLabel(entry.command)}</td>
     <td>${recordCell(entry)}</td>
     <td>${changeCell(entry, found)}</td>
   </tr>`;
 }
 
+function typeOptions(types: string[]): Option[] {
+  return types.map((type) => [type, words(type)]);
+}
+
+/** What was done, in plain words, grouped; the stored command name is the value. */
+function commandSelect(selected: string): SafeHtml {
+  const groups = commandGroups().map(
+    ([group, entries]) =>
+      html`<optgroup label="${group}">
+        ${entries.map(
+          ([command, label]) =>
+            html`<option value="${command}" ${command === selected ? 'selected' : ''}>
+              ${label}
+            </option>`,
+        )}
+      </optgroup>`,
+  );
+  return html`<label
+    >What was done
+    <select name="command">
+      <option value="">Anything</option>
+      ${groups}
+    </select></label
+  >`;
+}
+
 function filterForm(db: DatabaseSync, actor: Actor, filters: AuditFilters): SafeHtml {
   const choices = auditFilterChoices(db, actor);
   const fields: Option[] = Object.entries(FIELD_CHOICES).map(([key, { label }]) => [key, label]);
-  const text = (values: string[]): Option[] => values.map((value) => [value, value]);
   return html`<form class="filters" method="get" action="/admin/audit">
-    ${selectField('Show', 'view', VIEWS, filters.view, 'Everything')}
+    ${selectField('Show', 'view', VIEWS, filters.view, PEOPLE_ONLY)}
     ${dateField('From', 'from', filters.from)} ${dateField('To', 'to', filters.to)}
     ${selectField('User', 'user', choices.users, filters.user, 'Everyone')}
-    ${selectField('Record type', 'type', text(choices.types), filters.type, 'All types')}
+    ${selectField('Record type', 'type', typeOptions(choices.types), filters.type, 'All types')}
     ${textField('Record id or name', 'q', filters.q, { max: 100 })}
     ${selectField('Field changed', 'field', fields, filters.field, 'Any field')}
-    ${selectField('Command', 'command', text(choices.commands), filters.command, 'Any command')}
-    ${filterActions()}
+    ${commandSelect(filters.command)} ${filterActions()}
   </form>`;
 }
 
@@ -141,12 +171,12 @@ export function auditPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtml {
   };
   const described = describe(db, found.rows);
   const rows = found.rows.map((entry) => entryRow(entry, described.get(entry.id)));
-  const headers = ['When', 'Who', 'Command', 'Record', 'Change'];
+  const headers = ['When', 'Who', 'What was done', 'Record', 'Change'];
   return layout(
     'Audit report',
     html`${pageHeader(
       'Audit report',
-      html`Every change and CSV download, newest first. ${zoneNote()}`,
+      html`Every change and CSV download by people, newest first. ${zoneNote()}`,
       [csvButton(`/admin/audit.csv${csvQuery(params)}`)],
     )}
     ${listCard(
@@ -166,15 +196,26 @@ export function auditCsv(db: DatabaseSync, actor: Actor, url: URL): string[][] {
       localTimeText(entry.at),
       who(entry),
       entry.actor_role,
-      entry.command,
+      commandLabel(entry.command),
       entry.record_type,
       entry.record_type === 'export' ? entry.record_id : recordName(entry),
       entry.record_id,
       change,
+      entry.command,
     ];
   });
   return [
-    ['When', 'Who', 'Role', 'Command', 'Record type', 'Record', 'Record id', 'Change'],
+    [
+      'When',
+      'Who',
+      'Role',
+      'Command',
+      'Record type',
+      'Record',
+      'Record id',
+      'Change',
+      'Command code',
+    ],
     ...body,
   ];
 }

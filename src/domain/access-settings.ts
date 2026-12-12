@@ -6,6 +6,8 @@ export type AccessSettings = {
   csvManager: boolean;
   csvBanker: boolean;
   csvAnalyst: boolean;
+  /** Days a record view is kept before the daily housekeeping deletes it. */
+  recordViewKeepDays: number;
   version: number;
 };
 
@@ -14,6 +16,7 @@ type Stored = {
   csv_manager: number;
   csv_banker: number;
   csv_analyst: number;
+  record_view_keep_days: number;
   version: number;
 };
 
@@ -24,6 +27,7 @@ export function loadAccessSettings(db: DatabaseSync): AccessSettings {
     csvManager: row.csv_manager === 1,
     csvBanker: row.csv_banker === 1,
     csvAnalyst: row.csv_analyst === 1,
+    recordViewKeepDays: row.record_view_keep_days,
     version: row.version,
   };
 }
@@ -40,7 +44,10 @@ export function mayDownloadCsv(db: DatabaseSync, role: Role | 'anonymous'): bool
   return byRole[role] === true;
 }
 
-/** Admins always; analysts only while the setting is on. */
+/** Admins and managers always (managers see their own line); analysts only while the setting is on. */
 export function mayReadAudit(db: DatabaseSync, role: Role | 'anonymous'): boolean {
-  return role === 'admin' || (role === 'analyst' && loadAccessSettings(db).analystsReadAudit);
+  if (role === 'admin' || role === 'manager') {
+    return true;
+  }
+  return role === 'analyst' && loadAccessSettings(db).analystsReadAudit;
 }

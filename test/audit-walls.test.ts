@@ -25,13 +25,13 @@ test('the analyst audit report leaves out walled teams: their rows and their nam
   const client = await startClient(db);
   try {
     const text = (await client.get(actors.northAnalyst, '/admin/audit')).text;
-    assert.doesNotMatch(text, /<code>goal\.set<\/code>/);
+    assert.doesNotMatch(text, />Set a goal<\/td>/);
     assert.doesNotMatch(text, /9,876,543/);
     assert.doesNotMatch(text, new RegExp(`value="${actors.eastBanker.id}"`));
     assert.doesNotMatch(text, new RegExp(`value="${actors.eastManager.id}"`));
     assert.match(text, new RegExp(`value="${actors.northBanker.id}"`));
     const admin = (await client.get(ADMIN, '/admin/audit')).text;
-    assert.match(admin, /<code>goal\.set<\/code>/);
+    assert.match(admin, />Set a goal<\/td>/);
     assert.match(admin, new RegExp(`value="${actors.eastManager.id}"`));
   } finally {
     client.close();

@@ -91,8 +91,12 @@ const HEARTBEAT_COMMANDS: readonly string[] = [
 ];
 const HEARTBEAT_ACTOR = 'system:mail';
 
+/** A record page view is logged by whoever opens the page, with no receipt or audit row: `record_views` is the log. */
 function isHeartbeat(actor: Actor, command: string): boolean {
-  return actor.id === HEARTBEAT_ACTOR && HEARTBEAT_COMMANDS.includes(command);
+  return (
+    command === 'recordView.log' ||
+    (actor.id === HEARTBEAT_ACTOR && HEARTBEAT_COMMANDS.includes(command))
+  );
 }
 
 function stableStringify(value: unknown): string {

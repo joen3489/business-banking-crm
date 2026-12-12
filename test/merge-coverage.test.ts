@@ -9,6 +9,7 @@ const SELF = ['companies.merged_into_id', 'contacts.merged_into_id'];
 const POLYMORPHIC: Record<string, string> = {
   audit_log: 'history: stays on the record it was written for',
   audit_redactions: 'history: stays with the audit row it redacts',
+  record_views: 'history: who opened the record, stays with the record it was written for',
   source_records: 'moved: the move list names it',
   custom_values: 'moved: the move list names it',
   record_folders: 'moved: the move list names it',

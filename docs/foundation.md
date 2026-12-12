@@ -50,7 +50,7 @@ Words match in any order, each as the start of a word in the name ("dental term"
 
 ## Gateway heartbeats
 
-A handler outcome may set `skipAudit`. The gateway honours it, and skips the receipt and the request hash, only for the mail runner's own commands (`system:mail` running `mail.recordSync`, `mail.storeMessages` or `mail.prune`); every other command is audited and receipted as before.
+A handler outcome may set `skipAudit`. The gateway honours it, and skips the receipt and the request hash, only for the mail runner's own commands (`system:mail` running `mail.recordSync`, `mail.storeMessages` or `mail.prune`) and for `recordView.log` (any signed-in person opening a record page, `docs/audit.md`); every other command is audited and receipted as before.
 
 ## Access levels
 

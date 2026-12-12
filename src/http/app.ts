@@ -1,3 +1,4 @@
+import { logRecordView } from '../domain/record-views.ts';
 import { searchSuggestions } from './recents.ts';
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
@@ -138,7 +139,13 @@ async function guardPost(route: Route, post: PostRequest): Promise<void> {
 function runRoute(route: Route, context: RouteContext): Promise<RouteResult> {
   const { url } = context;
   if (route.method !== 'POST' || isApiPath(url.pathname)) {
-    const scoped = async () => gateExport(route, context, await route.handler(context));
+    const scoped = async () => {
+      const result = gateExport(route, context, await route.handler(context));
+      if (route.method === 'GET' && result.status === 200) {
+        logRecordView(context.db, context.actor, route.pattern, context.params.id ?? '');
+      }
+      return result;
+    };
     const phone = phoneAgent(context.req.headers['user-agent']);
     return Promise.resolve(withScope(`${url.pathname}${url.search}`, undefined, scoped, phone));
   }

@@ -8,7 +8,7 @@ import type { Route, RouteContext } from './router.ts';
 
 function requireAuditReader(context: RouteContext): void {
   if (!mayReadAudit(context.db, context.actor.role)) {
-    throw new AppError(403, 'The audit report is for admins');
+    throw new AppError(403, 'The audit report is not open to your role');
   }
 }
 
@@ -43,7 +43,13 @@ export const auditRoutes: Route[] = [
       await runForm(
         context,
         'accessSettings.update',
-        { analystsReadAudit: 'flag', csvManager: 'flag', csvBanker: 'flag', csvAnalyst: 'flag' },
+        {
+          analystsReadAudit: 'flag',
+          csvManager: 'flag',
+          csvBanker: 'flag',
+          csvAnalyst: 'flag',
+          recordViewKeepDays: 'int',
+        },
         { id: 'main' },
       );
       return redirect('/admin/access');

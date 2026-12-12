@@ -38,6 +38,7 @@ import { vendorCommands } from './vendors.ts';
 import { savedViewCommands } from './saved-views.ts';
 import { userPreferenceCommands } from './user-preferences.ts';
 import { redactionCommands } from './redact.ts';
+import { recordViewCommands } from './record-views.ts';
 import { goalCommands } from './goals.ts';
 import { cardCommands } from './cards.ts';
 import { eventCommands } from './events.ts';
@@ -92,6 +93,7 @@ export const commandRegistry: CommandRegistry = {
   ...userPreferenceCommands,
   ...savedViewCommands,
   ...redactionCommands,
+  ...recordViewCommands,
   ...goalCommands,
   ...cardCommands,
   ...eventCommands,

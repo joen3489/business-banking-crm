@@ -129,6 +129,7 @@ const GROUPS: NavGroup[] = [
       adminLink('/admin/tableau', 'Tableau', 'chart'),
       adminLink('/admin/enrichment', 'Enrichment', 'chart'),
       adminLink('/admin/audit', 'Audit report', 'list'),
+      { ...link('/admin/audit', 'Audit report', 'list'), only: 'manager' },
       adminLink('/admin/access', 'Access', 'sliders'),
     ],
   },
