@@ -59,7 +59,7 @@ export function eventsPage(db: DatabaseSync, actor: Actor): SafeHtml {
   );
 }
 
-type MetRow = {
+export type MetRow = {
   contactId: string;
   name: string;
   companyId: string | null;
@@ -87,15 +87,28 @@ function metQuery(sight: Sight): string {
     ORDER BY a.occurred_at DESC, c.display_name COLLATE NOCASE, a.id`;
 }
 
-function followUpCell(follow: string | null): SafeHtml {
-  const [status, due] = (follow ?? '').split('|');
+function addFollowUpForm(eventId: string, row: MetRow): SafeHtml {
+  return postForm(
+    `${eventPath(eventId)}/follow-up`,
+    'Add follow-up',
+    [html`<input type="hidden" name="contactId" value="${row.contactId}" />`],
+    undefined,
+    { small: true, variant: 'secondary' },
+  );
+}
+
+function followUpCell(eventId: string, row: MetRow, canWrite: boolean): SafeHtml {
+  const [status, due] = (row.follow ?? '').split('|');
   if (status === 'open') {
     return html`${pill('Open', 'info')} due ${longDate(due ?? '')}`;
   }
-  return status === 'done' ? pill('Done', 'good') : pill('Missing', 'warn');
+  if (status === 'done') {
+    return pill('Done', 'good');
+  }
+  return html`${pill('Missing', 'warn')} ${canWrite ? addFollowUpForm(eventId, row) : ''}`;
 }
 
-function metRow(row: MetRow): SafeHtml {
+function metRow(eventId: string, row: MetRow, canWrite: boolean): SafeHtml {
   const company = row.companyId
     ? html`<a href="${companyPath(row.companyId)}">${row.company}</a>`
     : '';
@@ -103,8 +116,13 @@ function metRow(row: MetRow): SafeHtml {
     <td><a href="${contactPath(row.contactId)}">${row.name}</a></td>
     <td>${company}</td>
     <td>${row.metBy ?? ''}</td>
-    <td>${followUpCell(row.follow)}</td>
+    <td>${followUpCell(eventId, row, canWrite)}</td>
   </tr>`;
+}
+
+/** The people met at an event that the viewer may see; the follow-up button acts only on these. */
+export function peopleMet(db: DatabaseSync, actor: Actor, eventId: string): MetRow[] {
+  return db.prepare(metQuery(sightOf(db, actor))).all(eventId) as MetRow[];
 }
 
 export function loadEvent(db: DatabaseSync, id: string): EventRow {
@@ -118,14 +136,22 @@ export function loadEvent(db: DatabaseSync, id: string): EventRow {
 /** One event and the people met there that the viewer may see, each with the follow-up's state. */
 export function eventPage(db: DatabaseSync, actor: Actor, id: string): SafeHtml {
   const event = loadEvent(db, id);
-  const rows = db.prepare(metQuery(sightOf(db, actor))).all(id) as MetRow[];
+  const rows = peopleMet(db, actor, id);
+  const canWrite = WRITE_ROLES.includes(actor.role);
   const where = [longDate(event.held_on), event.location].filter(Boolean).join(' · ');
   const badge = event.archived_at ? pill('Archived', 'warn') : undefined;
   return layout(
     event.name,
     html`${breadcrumb('Events', '/events', event.name)}
     ${pageHeader(event.name, where, undefined, badge)}
-    ${card('People met', table(['Person', 'Company', 'Met by', 'Follow-up'], rows.map(metRow), 'Nobody you can see was met here yet.'))}`,
+    ${card(
+      'People met',
+      table(
+        ['Person', 'Company', 'Met by', 'Follow-up'],
+        rows.map((row) => metRow(id, row, canWrite)),
+        'Nobody you can see was met here yet.',
+      ),
+    )}`,
   );
 }
 

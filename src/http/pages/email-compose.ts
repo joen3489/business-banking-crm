@@ -3,6 +3,8 @@ import type { ContactAddress, ComposeContext } from '../email-data.ts';
 import type { ComposeState, FileChoice } from '../email-state.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
+import { hasExternalRecipient } from '../../mail/staff-domains.ts';
+import { parseAddresses } from '../../mail/recipients.ts';
 import { card, pageHeader } from './layout-widgets.ts';
 import { breadcrumb } from './record-layout.ts';
 import { FieldHtml, postForm, selectField } from './widgets.ts';
@@ -19,6 +21,8 @@ export type ComposeView = {
   files: FileChoice[];
   filesNote: string;
   library: FileChoice[];
+  /** The credit union's own email domains: library links open only for people on them. */
+  staffDomains: string[];
   /** Cc addresses that are not contacts yet; the page offers to add them. */
   unknownCc: string[];
 };
@@ -133,15 +137,19 @@ function libraryRow(view: ComposeView): SafeHtml {
   if (view.library.length === 0) {
     return html``;
   }
+  const { to, cc } = view.state;
+  if (hasExternalRecipient(parseAddresses(`${to},${cc}`), view.staffDomains)) {
+    return html`<p class="muted">
+      Library links are not offered because a recipient is outside the credit union and could not
+      open them.
+    </p>`;
+  }
   const options: Option[] = view.library.map((file) => [file.id, file.label] as const);
   return html`<div class="compose-tools">
       ${selectField('Team library file', 'library', options, view.state.libraryId, 'Choose a file')}
       ${reloadButton(view, 'library', 'Insert library link')}
     </div>
-    <p class="muted">
-      A link only: the file is never attached. The CRM does not make sharing links for library
-      files, so people outside the credit union cannot open them this way.
-    </p>`;
+    <p class="muted">A link only: the file is never attached. Only colleagues can open it.</p>`;
 }
 
 function warningList(warnings: string[]): SafeHtml {

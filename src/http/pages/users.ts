@@ -5,11 +5,11 @@ import type { Sight } from '../../auth/sight.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { card, listCard, pageHeader, pill, words } from './layout-widgets.ts';
-import { checkboxField, plain, postForm, selectField, table, textField } from './widgets.ts';
+import { plain, postForm, selectField, table, textField } from './widgets.ts';
 import type { Option } from './widgets.ts';
 import { whenTag } from './when.ts';
 
-type UserRow = {
+export type UserRow = {
   id: string;
   email: string;
   display_name: string;
@@ -23,7 +23,7 @@ type UserRow = {
   version: number;
 };
 
-function listUsers(db: DatabaseSync): UserRow[] {
+export function listUsers(db: DatabaseSync): UserRow[] {
   return db
     .prepare(
       `SELECT u.id, u.email, u.display_name, u.role, u.branch_id, b.name AS branch_name, u.unit_id, t.name AS unit_name,
@@ -35,68 +35,70 @@ function listUsers(db: DatabaseSync): UserRow[] {
     .all() as UserRow[];
 }
 
-function branchOptions(db: DatabaseSync): Option[] {
+export function branchOptions(db: DatabaseSync): Option[] {
   const rows = db
     .prepare('SELECT id, name FROM branches WHERE archived = 0 ORDER BY name COLLATE NOCASE')
     .all() as { id: string; name: string }[];
   return rows.map((row) => [row.id, row.name] as const);
 }
 
-function teamOptions(db: DatabaseSync): Option[] {
+export function teamOptions(db: DatabaseSync): Option[] {
   const rows = db
     .prepare('SELECT id, name FROM units WHERE archived_at IS NULL ORDER BY name COLLATE NOCASE')
     .all() as { id: string; name: string }[];
   return rows.map((row) => [row.id, row.name] as const);
 }
 
-type Pickers = { branches: Option[]; teams: Option[] };
-
-function actionsCell(user: UserRow, pickers: Pickers): SafeHtml {
-  const base = `/admin/users/${encodeURIComponent(user.id)}`;
-  const setBranch = postForm(
-    `${base}/branch`,
-    'Set branch',
-    [selectField('Branch', 'branchId', pickers.branches, user.branch_id ?? '', 'No branch')],
-    user.version,
-  );
-  const setTeam = postForm(
-    `${base}/team`,
-    'Set team',
-    [
-      selectField('Team', 'unitId', pickers.teams, user.unit_id),
-      checkboxField('Move the deals and loans they own', 'moveBook', false),
-    ],
-    user.version,
-  );
-  const toggle = user.status === 'active' ? 'disable' : 'enable';
-  const statusForm = postForm(`${base}/${toggle}`, words(toggle), [], user.version);
-  return html`<div class="actions">${setBranch} ${setTeam} ${statusForm}</div>`;
+export function managesUser(sight: Sight, user: UserRow): boolean {
+  return sight.manages === 'all' || sight.manages.includes(user.unit_id);
 }
 
-function handoverCell(user: UserRow, sight: Sight): SafeHtml {
-  const manages = sight.manages === 'all' || sight.manages.includes(user.unit_id);
-  return manages
-    ? html`<td>
-        <a href="/admin/users/${encodeURIComponent(user.id)}/handover">Hand over work</a>
-      </td>`
-    : html`<td></td>`;
-}
-
-function userRow(user: UserRow, pickers: Pickers | null, sight: Sight): SafeHtml {
+function userRow(user: UserRow, isAdmin: boolean, sight: Sight): SafeHtml {
   const signedIn = user.last_sign_in_at ? whenTag(user.last_sign_in_at) : 'Never';
+  const off = user.status === 'active' ? '' : pill('Disabled', 'warn');
+  const base = `/admin/users/${encodeURIComponent(user.id)}`;
+  const link = isAdmin
+    ? html`<a href="${base}">Edit</a>`
+    : html`<a href="${base}/handover">Hand over work</a>`;
+  const open = isAdmin || managesUser(sight, user);
   return html`<tr>
+    <td><strong>${user.display_name}</strong> ${off}</td>
     <td>${user.email}</td>
-    <td>${user.display_name}</td>
     <td>${pill(words(user.role))}</td>
-    <td>${user.branch_name ?? ''}</td>
     <td>${user.unit_name}</td>
-    <td>${pill(words(user.status), user.status === 'active' ? 'good' : 'warn')}</td>
     <td>${signedIn}</td>
-    ${handoverCell(user, sight)} ${pickers ? html`<td>${actionsCell(user, pickers)}</td>` : ''}
+    <td>${open ? link : ''}</td>
   </tr>`;
 }
 
-/** Everyone who has signed in. Managers read it; admins also change branch and status. */
+/** The people whose name, email, role or team contains every word typed in the filter box. */
+export function matchesFilter(user: UserRow, query: string): boolean {
+  const haystack = [user.display_name, user.email, words(user.role), user.unit_name]
+    .join(' ')
+    .toLowerCase();
+  return query
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((word) => haystack.includes(word));
+}
+
+function filterCard(query: string): SafeHtml {
+  const clear = query ? html`<a class="button tertiary small" href="/admin/users">Clear</a>` : '';
+  return html`<form class="filters" method="get" action="/admin/users" role="search">
+    <label
+      >Find a person
+      <input
+        type="search"
+        name="q"
+        value="${query}"
+        maxlength="100"
+        placeholder="Name, email, role or team"
+    /></label>
+    <div class="filter-actions"><button type="submit">Filter</button>${clear}</div>
+  </form>`;
+}
+
 /** Adds a person before their first sign-in so an import can name them as an owner. */
 function preRegisterCard(db: DatabaseSync, saved: boolean): SafeHtml {
   const form = postForm(
@@ -116,34 +118,36 @@ function preRegisterCard(db: DatabaseSync, saved: boolean): SafeHtml {
         Saved. They can now be named as an owner in an import.
       </p>`
     : '';
-  return card(
-    'Pre-register a user',
-    html`${notice}
+  return html`<details class="card add-user" id="pre-register" ${saved ? 'open' : ''}>
+    <summary><h2>Pre-register a user</h2></summary>
+    <div class="card-body">
+      ${notice}
       <p>
         For someone who has not signed in yet. When they first sign in with Microsoft, this entry
         becomes their account and their role comes from Microsoft.
       </p>
-      ${form}`,
-  );
+      ${form}
+    </div>
+  </details>`;
 }
 
-export function usersPage(db: DatabaseSync, actor: Actor, saved = false): SafeHtml {
+export function usersPage(db: DatabaseSync, actor: Actor, query = '', saved = false): SafeHtml {
   const isAdmin = actor.role === 'admin';
-  const pickers = isAdmin ? { branches: branchOptions(db), teams: teamOptions(db) } : null;
-  const headers = ['Email', 'Name', 'Role', 'Branch', 'Team', 'Status', 'Last sign-in', 'Handover'];
+  const headers = ['Name', 'Email', 'Role', 'Team', 'Last sign-in', ''];
   const sight = sightOf(db, actor);
   const seen = listUsers(db).filter((user) => unitVisible(sight, user.unit_id));
-  const rows = seen.map((user) => userRow(user, pickers, sight));
+  const shown = seen.filter((user) => matchesFilter(user, query));
+  const rows = shown.map((user) => userRow(user, isAdmin, sight));
+  const empty = query ? 'Nobody matches that.' : 'Nobody has signed in yet.';
+  const count = query ? `${shown.length} of ${seen.length} people` : `${seen.length} people`;
   return layout(
     'Users',
     html`${pageHeader(
-      'Users',
-      'Roles come from the Microsoft Entra app roles and are managed there, not here.',
-    )}
-    ${listCard(
-      table(isAdmin ? [...headers, 'Change'] : headers, rows, 'Nobody has signed in yet.'),
-    )}
-    ${isAdmin ? preRegisterCard(db, saved) : ''}`,
+        'Users',
+        `${count}. Roles come from the Microsoft Entra app roles and are managed there, not here.`,
+      )}
+      <section class="card list-card">${filterCard(query)} ${table(headers, rows, empty)}</section>
+      ${isAdmin ? preRegisterCard(db, saved) : ''}`,
   );
 }
 

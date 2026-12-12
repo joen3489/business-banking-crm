@@ -52,7 +52,7 @@ journey('Admin imports a file, commits it and undoes it', async (env) => {
   await page.getByRole('link', { name: 'new-clients.csv' }).first().click();
   await shot('6-batch-phone');
   await page.goto(`${env.origin}/admin/users`);
-  await expect(page.getByRole('heading', { name: 'Pre-register a user' })).toBeVisible();
+  await expect(page.locator('summary', { hasText: 'Pre-register a user' })).toBeVisible();
   await shot('7-users-phone');
   assertClean();
 });

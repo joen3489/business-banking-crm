@@ -138,6 +138,7 @@ async function composeRoute(context: RouteContext, target: Target) {
     files,
     filesNote: note || library.note,
     library: library.files,
+    staffDomains: context.auth.staffDomains ?? [],
     unknownCc: unknownCc(db, parseAddresses(state.cc)),
   };
   return page(layout('New email', composePage(view)));

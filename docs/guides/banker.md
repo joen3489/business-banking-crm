@@ -125,7 +125,7 @@ Owners often run more than one business. On a company page, **Related companies*
 1. Open the deal. Under the title is the action bar, which stays on screen as you scroll: the stage, **Next stage ›**, **Log a call**, **Add task**, **Email**, **Prep** and **More** (**Win**, **Lose** and **Other stage**). Below it, a row of links (Tasks, Timeline, People, Loans, Files, Changes, with counts) jumps to each section, and the summary shows the amount, stage, expected close, next step, primary contact and owner. A line starting "Needed:" lists required custom fields still empty. **All details** opens the loan terms and the rest.
 2. When the deal advances, click **Next stage ›**. One click moves it, resets the days in stage and updates the probability, and the page says "Moved to <stage>".
 3. To jump to any open stage, click **More**, then **Other stage**, choose the stage and click **Move**.
-4. Keep the deal's rate, term, amortization, purpose, collateral and property address under **Loan terms** (edit details), and set the **Next step** and its date; the board card shows both and flags an overdue step. When the member signs, click **More**, then **Win**. A confirmation page shows the closed amount (the deal amount, which you can change) and the closed date (today); press **Win this deal** to close it. **Lose** asks for the reason the same way. The deal shows "Won on" and its Loans section offers **Book a loan**.
+4. Keep the deal's rate, term, amortization, purpose, collateral and property address under **Loan terms** (edit details), and set the **Next step** and its date; the board card shows both and flags an overdue step. When the member signs, click **More**, then **Win**. A confirmation page shows the closed amount (the deal amount, which you can change) and the closed date (today); press **Win this deal** to close it. The deal then says "Saved. Deal won." and, for a lending product, offers **Add the booked loan**, which opens the loan form filled in from the deal's terms. **Lose** asks for the reason the same way. The deal shows "Won on" and its Loans section offers **Book a loan**.
 5. If it does not go ahead, click **More**, then **Lose**. Choose the **Reason**, add a Detail if useful, check Closed on and click **Mark lost**.
 6. The **Changes** card and the timeline's **Deal history** record each step. Both show the same clock time (for example "Dec 12, 10:40 AM", in Eastern time); the Changes card says "Times are Eastern" at its top.
 
@@ -164,7 +164,7 @@ Owners often run more than one business. On a company page, **Related companies*
 - Uploading a file adds "Uploaded <file>" to the deal's timeline.
 - **Share** next to a file makes a view link for people in the credit union (or only for the people you name, when your administrator has chosen that). Copy it, or click **Insert in an email**. The timeline records "Shared <file> with ...". The link is never public.
 - When a deal is reassigned and its folder is still in your OneDrive, the deal's Files panel offers **Share folder with <new owner>** (managers and admins see it too). It gives only that person edit access and records it on the timeline; they can then copy the folder to their own OneDrive. Company and contact folders have **Share** beside each file, like deals.
-- **Team Library** (a link at the bottom of Files) lists the team's marketing and collateral files in SharePoint. Open them in the browser, download them, or add a file. On an email, choose a file under **Team library file** and click **Insert library link**; only a link is added.
+- **Team Library** (a link at the bottom of Files) lists the team's marketing and collateral files in SharePoint. Open them in the browser, download them, or add a file. On an email, choose a file under **Team library file** and click **Insert library link**; only a link is added. The button is not shown when a recipient is outside the credit union, because they cannot open library files.
 - If the deal changes owner, Files says "Folder lives in <name>'s OneDrive". The new owner clicks **Copy folder to my OneDrive**; reload the page until it says the copy is done. The deal then uses the copy and the original stays where it was.
 
 ## 7. Email a contact from the CRM
@@ -265,7 +265,7 @@ Every activity from every record is listed at `/activities`, newest first, with 
 
 1. After you win a deal, click **Book a loan** in the deal's Loans section. The borrower, product, original amount, rate and collateral are filled in from the deal; enter the loan number and the rest and save.
 2. Open **Loans** to see every loan with balance, rate, maturity, officer and status. Filter by status, product, officer or maturing within 30 to 365 days. Filter **Borrower: Not linked** finds loans imported before their company existed; open one and use **Link borrower company**. Click a loan for its page: update the balance, add guarantors, or close it as paid off or charged off.
-3. Open **Key dates** for upcoming loan maturities, annual reviews and membership anniversaries. Choose the Window (30 to 180 days), the Kind and Responsible (Mine). Overdue dates come first.
+3. Open **Key dates** for upcoming loan maturities, annual reviews and membership anniversaries. Choose the Window (30 to 180 days), the Kind and Responsible (Mine). Overdue dates come first. Each row has **Create task** (a task about that date, linked to its loan or member, due on the date or today if it has passed) and, for a maturity, **Start renewal deal** (the new-deal form filled in with the borrower, product, balance and the maturity as the expected close).
 4. Today shows your next 30 days of key dates.
 
 **Tips.**
@@ -323,7 +323,7 @@ Every activity from every record is listed at `/activities`, newest first, with 
 **Tips.**
 
 - Nothing is merged unless you choose it. A different title is noted, never written over.
-- The event page (**Networking events** under More) lists the people met there that you can see, who met them and whether the follow-up is open, done or missing.
+- The event page (**Networking events** under More) lists the people met there that you can see, who met them and whether the follow-up is open, done or missing. Beside **Missing**, **Add follow-up** makes the same task as scanning a card does: "Follow up with <name>", due in two business days, yours.
 - A card with an account, routing or Social Security number is refused; remove the number. If the number is on a photo, the photo is not kept and you paste the text without it.
 - The reader takes the first 8,192 characters of card text and one photo at a time (up to 15 MB; JPEG, PNG, HEIC or WebP). If text reading says it is busy, paste the text or try again in a moment.
 

@@ -312,9 +312,21 @@ test('email compose inserts a library link, or a link handed over by the share p
   await connect(harness, priya);
   const deal = linkedDeal(harness.seed);
   const compose = await text(await get(harness, priya, `/deals/${deal}/email`));
-  assert.match(compose, /Insert library link/);
+  assert.doesNotMatch(compose, /Insert library link/);
+  assert.match(compose, /Library links are not offered because a recipient is outside/);
+  const staff = new URLSearchParams({
+    _find: 'library',
+    library: '',
+    _form: `/deals/${deal}/email`,
+    _page: `/deals/${deal}/email`,
+    to: 'colleague@cu-demo.test',
+    subject: 'Hi',
+    body: '',
+  });
+  const internal = await text(await get(harness, priya, `/deals/${deal}/email?${staff}`));
+  assert.match(internal, /Insert library link/);
   const id = /<option value="([^"]+)"[^>]*>Marketing \/ Business banking one-pager\.pdf/.exec(
-    compose,
+    internal,
   )?.[1];
   assert.ok(id);
   const query = new URLSearchParams({
@@ -322,7 +334,7 @@ test('email compose inserts a library link, or a link handed over by the share p
     library: id,
     _form: `/deals/${deal}/email`,
     _page: `/deals/${deal}/email`,
-    to: '',
+    to: 'colleague@cu-demo.test',
     subject: 'Hi',
     body: '',
   });

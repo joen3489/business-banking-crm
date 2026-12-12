@@ -25,10 +25,10 @@ Journeys:
 **Steps.**
 
 1. To give someone access, ask IT to add them to the right Entra group.
-2. They sign in with Microsoft. Their account appears in **Settings**, **Users** at their first sign-in, with their role, status and last sign-in.
-3. To set a branch for a banker (used in reports), choose it in the row and click **Set branch**. Add branches under **Settings**, **Branches** with **Add branch**.
-4. When someone leaves, click **Hand over work** on their row first: pick the receiving person, review the preview, tick **Deactivate this user in the same step** if wanted, and click **Hand over**. You cannot deactivate your own account this way. Then they are disabled as below.
-5. To stop someone using the CRM, click **Disable** on their row. They are signed out, and their Outlook connection is paused and its sign-in deleted. You cannot disable yourself. Click **Enable** to restore them. Also remove them from the Entra group.
+2. They sign in with Microsoft. Their account appears in **Settings**, **Users** at their first sign-in. Each person is one row with their name, email, role, team and last sign-in. Type in **Find a person** and click **Filter** to narrow the list by name, email, role or team.
+3. To set a branch or team for a banker, click **Edit** on their row. The page holds **Set branch**, **Set team** and **Disable** or **Enable**, and ends with "Saved." (Branches are used in reports. Add them under **Settings**, **Branches** with **Add branch**.)
+4. When someone leaves, click **Edit** on their row, then **Hand over work**, first: pick the receiving person, review the preview, tick **Deactivate this user in the same step** if wanted, and click **Hand over**. You cannot deactivate your own account this way. Then they are disabled as below.
+5. To stop someone using the CRM, click **Edit** on their row, then **Disable**. They are signed out, and their Outlook connection is paused and its sign-in deleted. You cannot disable yourself. Click **Enable** to restore them. Also remove them from the Entra group.
 
 **The first admin.** There is no setup screen and no default password. The first person to sign in who is assigned `CRM.Admin` becomes an admin. IT sets this up as part of [self-hosting](../self-hosting.md).
 
@@ -45,7 +45,7 @@ Journeys:
 
 **Steps.**
 
-1. Open **Settings**, **Choice lists**. There is one card per list: Company types, Roles at a company, Deal roles, Products, Lost reasons, Referral source kinds, Task types, Call outcomes, Payment frequencies, Deal folder subfolders and Prospect statuses.
+1. Open **Settings**, **Choice lists**. The links at the top jump to a list; each list is one folded section that opens when you jump to it (and after you save a change in it). The lists are: Company types, Roles at a company, Deal roles, Products, Lost reasons, Referral source kinds, Task types, Call outcomes, Payment frequencies, Deal folder subfolders and Prospect statuses.
 2. To add an option, click **Add a choice** under the list, type the label and click the add button. It goes last.
 3. To rename, click **Rename**. Records keep their value; only the label changes.
 4. To reorder, click **Up** or **Down**.
@@ -57,7 +57,7 @@ Journeys:
 **Tips.**
 
 - A choice marked **Used by the system** is named by the code (for example LLC, Decision maker, Term loan, the lost reasons, Website). It can be renamed and moved but not archived.
-- "Stored as" shows the permanent key. It is made once from the first label and never changes when you rename.
+- Under **Technical name** a choice shows the permanent key it is stored as. It is made once from the first label and never changes when you rename.
 - Lost reasons describe the member's outcome. Do not add a reason that records a credit decision. Credit decisions stay in the loan system.
 - "Vendor" is a company type, while "Broker" and "Borrower" are deal roles.
 
@@ -122,7 +122,7 @@ An archived pipeline stage appears under **Archived stages** on its pipeline car
 
 - Real files stay outside Git. Uploads are kept in the server's `data/imports` folder only until they are committed.
 - **Undo this import.** For 30 days after a commit, the batch page has **Undo this import**. It archives every company, contact, deal, membership, loan, note, call, meeting and task the import created, in one step. It is refused, with the records named, if a person has changed one or added a task, activity or deal to it. Records the import only updated are listed as "not undone: changed by this import", with their old values.
-- **Owners need a user.** Owner columns match people who exist. For someone who has not signed in yet, use **Settings**, **Users**, **Pre-register a user** (email, name, role, team); their first Microsoft sign-in claims that entry.
+- **Owners need a user.** Owner columns match people who exist. For someone who has not signed in yet, use **Settings**, **Users**, **Pre-register a user** (below the list) (email, name, role, team); their first Microsoft sign-in claims that entry.
 - The list of imports shows the file, who ran it, the kind, counts and status. Enrichment lookups are hidden; click **Include enrichment lookups** to see them.
 - HubSpot's own export headers are read as they are (`Company Domain Name`, `Phone Number`, `State/Region`, `Contact owner`, `Deal Stage` and the rest listed in [import](../import.md)).
 - Spreadsheet mess is forgiven where the meaning is clear: blank rows are skipped, `N/A`, `TBD` and `-` are read as empty with a warning, amounts such as `1.2M`, `250k` and `$1,200,000` are read, a range like `25-50` takes its lower bound, `12/31/26` is a US date and `Ohio` becomes `OH`. A negative amount is refused.
@@ -155,6 +155,21 @@ After IT turns a feature on, ask bankers to open **Outlook connection** and clic
 
 To check the state of mail logging, open **Outlook connections** at `/admin/outlook`: each banker, mailbox, status, paused reason, last success and last error. It shows status only, never tokens or message content. A connection that says "Reconnect needed" means that banker must reconnect.
 
+**Ask IT for.** **Settings**, **Ask IT for** (`/admin/ask-it`, linked from `/admin`) is one page to send to IT. Every change needs the CRM restarted.
+
+| Ask IT for | Settings |
+| --- | --- |
+| Tableau | `CRM_TABLEAU=1`, `CRM_TABLEAU_URL`, `CRM_TABLEAU_SITE`, `CRM_TABLEAU_TOKEN_NAME`, `CRM_TABLEAU_TOKEN_SECRET` |
+| Enrichment keys | `CRM_APOLLO=1` and `CRM_APOLLO_API_KEY`; `CRM_RELPRO=1`, `CRM_RELPRO_API_KEY`, `CRM_RELPRO_BASE_URL`; `CRM_VIQ=1`, `CRM_VIQ_API_KEY`, `CRM_VIQ_BASE_URL` |
+| Mail | `Mail.Read` approved in Entra, `CRM_MAIL_SYNC=1`, `CRM_MAIL_KEY` |
+| Files | `Files.ReadWrite` approved, `CRM_MS_FILES=1`; the team library also needs `CRM_MS_LIBRARY=1` |
+| Calendar | `Calendars.Read` approved, `CRM_MS_CALENDAR=1` |
+| Send | `Mail.Send` approved, `CRM_MS_SEND=1` |
+| Backups | `CRM_BACKUP_DIR` and a scheduled `npm run backup`, or the Litestream settings |
+| Restore drill | `npm run restore-drill` once a month; ask for the result |
+
+After mail, files, calendar or send is turned on, bankers reconnect Outlook.
+
 ## 7. Health and appearance
 
 - Today opens for admins on the whole organisation: team totals for every deal and activity, with Team pipeline and Team key dates first. **Mine | Team** above the tiles switches to your own work, which hides tiles that read zero.
@@ -169,7 +184,7 @@ To check the state of mail logging, open **Outlook connections** at `/admin/outl
 
 1. Open **Settings**, **Teams**. The page lists every team in order, with its people and a **Walled** or **Archived** tag.
 2. To add a team, use **Add a team beneath** on its parent. Rename, move or archive a team from its row. Teams nest up to six levels. A team can be archived once it has no active people and no active sub-teams.
-3. To place a person, open **Settings**, **Users**, choose a team in their row and click **Set team**. Their prospect lists, personal sequences and open tasks with no deal move with them. Tick **Move the deals and loans they own** to hand over their book too; otherwise their deals stay with the team.
+3. To place a person, open **Settings**, **Users**, click **Edit** on their row, choose a team and click **Set team**. Their prospect lists, personal sequences and open tasks with no deal move with them. Tick **Move the deals and loans they own** to hand over their book too; otherwise their deals stay with the team.
 4. To wall a team off, tick its wall box. A walled team stops seeing everyone else's work, and everyone else stops seeing it. Managers above the team still see it.
 5. To reopen one pair of teams, make a **share** link between them. To keep two open teams apart, make a **block** link. Saving a pair that already has a link changes its effect; remove a link with its button.
 

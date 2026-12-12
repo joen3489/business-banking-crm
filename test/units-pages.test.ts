@@ -10,7 +10,7 @@ async function fetchPage(db: ReturnType<typeof freshDatabase>, actor: Actor, pat
   return pages[path] as { status: number; text: string };
 }
 
-test('an admin sees the teams page and the team form on the users page', async () => {
+test('an admin sees the teams page and the team form on the edit user page', async () => {
   const db = freshDatabase();
   addUnit(db, 'East Wing', ROOT_UNIT_ID, true);
   const teams = await fetchPage(db, ADMIN, '/admin/teams');
@@ -18,7 +18,9 @@ test('an admin sees the teams page and the team form on the users page', async (
   assert.match(teams.text, /East Wing/);
   assert.match(teams.text, /Walled/);
   const users = await fetchPage(db, ADMIN, '/admin/users');
-  assert.match(users.text, /action="\/admin\/users\/[^"]+\/team"/);
+  const edit = /href="(\/admin\/users\/[^"/]+)">Edit/.exec(users.text)?.[1] ?? '';
+  const person = await fetchPage(db, ADMIN, edit);
+  assert.match(person.text, /action="\/admin\/users\/[^"]+\/team"/);
 });
 
 test('a manager and a banker get the no-access page for teams', async () => {

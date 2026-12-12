@@ -74,7 +74,7 @@ function newTaskFields(db: DatabaseSync, actor: Actor, params: URLSearchParams):
   const link = (name: string) => params.get(name) ?? '';
   const sight = sightOf(db, actor);
   return [
-    ...detailFields(),
+    ...detailFields({ title: link('title'), dueOn: link('dueOn') }),
     selectField('Owner', 'ownerId', userOptions(db), actor.id),
     selectField('Company', 'companyId', companyOptions(db), link('companyId'), 'None'),
     selectField('Contact', 'contactId', contactOptions(db), link('contactId'), 'None'),
@@ -83,7 +83,7 @@ function newTaskFields(db: DatabaseSync, actor: Actor, params: URLSearchParams):
   ];
 }
 
-/** The new-task page; `?companyId=&contactId=&dealId=&loanId=` preselect the links. */
+/** The new-task page; `?companyId=&contactId=&dealId=&loanId=` preselect the links, `?title=&dueOn=` the wording and date. */
 export function newTaskPage(db: DatabaseSync, actor: Actor, params: URLSearchParams): SafeHtml {
   const form = postForm('/tasks', 'Create task', newTaskFields(db, actor, params));
   return layout('New task', html`${pageHeader('New task')} ${card('Task', form)}`);

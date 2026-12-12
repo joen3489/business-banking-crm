@@ -48,7 +48,7 @@ Limits: the reader takes at most 8,192 characters of card text, whether pasted, 
 Meeting someone is work, so it is an activity: "Met at <event> on <date>" on the contact and, when known, its company, with the new `activities.event_id` column. It takes the banker's team stamp and follows team visibility like any activity (a column rather than a link table, because an activity has at most one event and the timeline already joins it). Without an event, the card logs a note "Business card received".
 
 - `/events` lists active events with the number of people the viewer can see were met there.
-- `/events/:id` lists those people with their company, who met them and the follow-up: Open (with the due date), Done, or Missing. The follow-up is the contact's first follow-up task, created at or after the meeting, that the viewer can see. A meeting in another team's walled sight is not listed or counted.
+- `/events/:id` lists those people with their company, who met them and the follow-up: Open (with the due date), Done, or Missing. A writer sees **Add follow-up** beside Missing: it posts `/events/:id/follow-up`, which runs `task.create` with the card flow's defaults (title "Follow up with <name>", type follow-up, due two business days out, owner the signed-in user) for a person listed there, and returns with "Saved.". The follow-up is the contact's first follow-up task, created at or after the meeting, that the viewer can see. A meeting in another team's walled sight is not listed or counted.
 - A timeline entry with an event links to it.
 
 ## Command

@@ -4,7 +4,7 @@ import { sightOf } from '../../auth/sight.ts';
 import { configuredToday } from '../../dates.ts';
 import { AppError } from '../../errors.ts';
 import { LOST_REASONS } from '../../domain/vocab.ts';
-import { html, layout } from '../html.ts';
+import { html, layout, registerSavedNotice } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { dealPath } from '../paths.ts';
 import { loadDealDetail } from './deal-data.ts';
@@ -62,3 +62,24 @@ export function dealClosePage(
     ${card(won ? 'Confirm the win' : 'Confirm the loss', html`${form}${cancel}`)}`,
   );
 }
+
+/** Products that never become a loan, so the win does not offer to book one. */
+const NO_LOAN_PRODUCTS = ['deposits', 'treasury_management'];
+
+export function offersLoan(product: string): boolean {
+  return !NO_LOAN_PRODUCTS.includes(product);
+}
+
+/** After a win: "Saved. Deal won." and, for a lending product, a link to book the loan. */
+registerSavedNotice('won', (query) => {
+  const dealId = query.get('deal') ?? '';
+  const book =
+    query.has('loan') && dealId
+      ? html` <a class="button small" href="/loans/new?dealId=${encodeURIComponent(dealId)}"
+          >Add the booked loan</a
+        >`
+      : '';
+  return html`<div class="notice board-notice" role="status">
+    <span>Saved. Deal won.</span>${book}
+  </div>`;
+});

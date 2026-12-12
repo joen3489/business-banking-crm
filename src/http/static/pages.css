@@ -257,3 +257,32 @@ nav.record-tabs a[aria-current='page'] {
   gap: var(--space-3);
   align-items: baseline;
 }
+
+/* Choice lists: one folded section per list, and a row of jump links. */
+.jump-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+details.choice-list > summary,
+details.add-user > summary {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-3) var(--space-4);
+  cursor: pointer;
+}
+
+details.choice-list > summary h2,
+details.add-user > summary h2 {
+  margin: 0;
+}
+
+details.technical {
+  font-size: 0.85em;
+  color: var(--muted, inherit);
+}

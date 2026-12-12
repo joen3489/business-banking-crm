@@ -37,7 +37,7 @@ Commands (admins only): `user.preRegister { email, displayName, role, unitId }` 
 
 ## Pages
 
-- `/admin/users` (managers and admins see it; admins change it): email, name, role, branch, team, status, last sign-in. Roles are read-only here and managed in Entra.
+- `/admin/users` (managers and admins see it): one row per person with name, email, role, team, last sign-in and, for admins, an Edit link (managers get Hand over work for teams they manage); a Find a person box (`?q=`, a GET form) matches name, email, role and team. `/admin/users/:id` (admins) holds the Set branch, Set team and Disable or Enable forms and returns to itself with "Saved.". Roles are read-only and managed in Entra. `/admin` is the Settings home; `/admin/ask-it` is the one-page checklist of what to ask IT for.
 - `/admin/branches` (managers and admins see it; admins add, rename, archive and restore), using `branch.create`, `branch.rename`, `branch.archive` and `branch.restore` (versioned, admins). An archived branch leaves the branch pickers and `user.setBranch` refuses it; users that already hold it keep it. Archived branches list last, tagged Archived.
 - `/admin/users/:id/handover` (managers for people in their line, admins for anyone): pick the receiving person, preview counts and lists, tick what to move, optionally deactivate (admins). The users page lists only people in teams the viewer sees.
 - `/teams` (managers): the viewer's own line of teams, read only.

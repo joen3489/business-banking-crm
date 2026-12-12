@@ -158,7 +158,7 @@ The gateway's after-handler backstop accepts a row the command itself deleted (f
 
 Admins manage the tree at `/admin/teams` (Settings, Teams). Managers and below get the no-access page. The page lists every team in tree order with its active people, a **Walled** or **Archived** tag, and per team: rename, move under another team, a wall checkbox, add a team beneath it and archive (restore for an archived one). The top team can only be renamed and given sub-teams. Below the tree, links between two teams are listed with a remove button, and one form makes a share or block (saving a pair that already has a link changes its effect).
 
-`/admin/users` has a Team column for managers and, for admins, a "Set team" form with a tick box "Move the deals and loans they own".
+`/admin/users` has a Team column for managers and, for admins, an Edit page (`/admin/users/:id`) with a "Set team" form with a tick box "Move the deals and loans they own".
 
 Commands, all admin only and audited (record types `unit`, `unit_link`, `user`):
 

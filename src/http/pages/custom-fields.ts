@@ -96,7 +96,10 @@ function fieldRow(field: CustomField): SafeHtml {
   ];
   const choices = field.choice_list
     ? html`<div class="sub">
-        <a href="/admin/choices#${choiceListAnchor(field.choice_list)}">Edit its choices</a>
+        <a
+          href="/admin/choices?open=${choiceListAnchor(field.choice_list)}#${choiceListAnchor(field.choice_list)}"
+          >Edit its choices</a
+        >
       </div>`
     : '';
   const help = field.help_text ? html`<div class="sub">${field.help_text}</div>` : '';

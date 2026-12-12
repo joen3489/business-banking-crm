@@ -34,7 +34,46 @@ function whenText(date: KeyDate, today: string): string {
   return days === 0 ? 'Today' : `In ${days} ${days === 1 ? 'day' : 'days'}`;
 }
 
-function keyDateRow(date: KeyDate, today: string): SafeHtml {
+const WRITE_ROLES = ['admin', 'manager', 'banker'];
+
+/** The task form, filled in for this date: its title, a due date that is not in the past, and its record. */
+export function taskHref(date: KeyDate, today: string): string {
+  const query = new URLSearchParams({
+    title: `${date.detail}: ${date.title}`,
+    dueOn: date.on < today ? today : date.on,
+  });
+  const links = { loanId: date.loanId, companyId: date.companyId, contactId: date.contactId };
+  for (const [name, id] of Object.entries(links)) {
+    if (id && (name !== 'companyId' || !date.loanId)) {
+      query.set(name, id);
+    }
+  }
+  return `/tasks/new?${query.toString()}`;
+}
+
+/** The new-deal form, filled in from a maturing loan: its borrower, product, balance and date. */
+export function renewalHref(date: KeyDate): string {
+  const query = new URLSearchParams({
+    companyId: date.companyId ?? '',
+    name: `Renewal: ${date.title}`,
+    product: date.product ?? '',
+    expectedCloseOn: date.on,
+  });
+  if (date.balanceCents !== null) {
+    query.set('requestedAmountDollars', (date.balanceCents / 100).toFixed(2));
+  }
+  return `/deals/new?${query.toString()}`;
+}
+
+function rowActions(date: KeyDate, today: string): SafeHtml {
+  const renewal =
+    date.kind === 'maturity' && date.companyId
+      ? html` <a class="button small" href="${renewalHref(date)}">Start renewal deal</a>`
+      : '';
+  return html`<a class="button small" href="${taskHref(date, today)}">Create task</a>${renewal}`;
+}
+
+function keyDateRow(date: KeyDate, today: string, canWrite: boolean): SafeHtml {
   const overdue = date.on < today;
   return html`<tr>
     <td>${dateTag(date.on)}</td>
@@ -45,6 +84,7 @@ function keyDateRow(date: KeyDate, today: string): SafeHtml {
       <div class="sub">${date.detail}</div>
     </td>
     <td>${date.ownerName ?? ''}</td>
+    ${canWrite ? html`<td class="actions">${rowActions(date, today)}</td>` : ''}
   </tr>`;
 }
 
@@ -86,12 +126,14 @@ export function keyDatesPage(
     kind: query.kind,
     mineId: query.mine ? actor.id : undefined,
   });
-  const rows = dates.map((date) => keyDateRow(date, today));
+  const canWrite = WRITE_ROLES.includes(actor.role);
+  const rows = dates.map((date) => keyDateRow(date, today, canWrite));
+  const headers = ['Date', 'When', 'Kind', 'Record', 'Responsible'];
   const empty = 'No key dates in this window.';
   return layout(
     'Key dates',
     html`${pageHeader('Key dates', 'Loan maturities, annual reviews and membership anniversaries.')}
-    ${listCard(table(['Date', 'When', 'Kind', 'Record', 'Responsible'], rows, empty), filterForm(query))}`,
+    ${listCard(table(canWrite ? [...headers, ''] : headers, rows, empty), filterForm(query))}`,
   );
 }
 

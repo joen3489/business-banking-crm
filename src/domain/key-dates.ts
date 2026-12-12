@@ -14,6 +14,13 @@ export type KeyDate = {
   /** The loan officer, or the owner of the member; empty when unassigned. */
   ownerId: string | null;
   ownerName: string | null;
+  /** The records a task or a renewal deal about this date links to. */
+  loanId: string | null;
+  companyId: string | null;
+  contactId: string | null;
+  /** The loan's product and balance, which a renewal deal starts from. */
+  product: string | null;
+  balanceCents: number | null;
 };
 
 /** An ISO date some days later (or earlier, when negative). */
@@ -64,6 +71,9 @@ type LoanDateRow = {
   on: string;
   officer_id: string | null;
   officer_name: string | null;
+  borrower_company_id: string | null;
+  product: string;
+  current_balance_cents: number | null;
 };
 
 const LOAN_DATE_COLUMNS = {
@@ -92,7 +102,8 @@ function loanDates(
   const rows = db
     .prepare(
       `SELECT l.id, l.loan_number, c.legal_name, l.${column} AS "on", l.officer_id,
-              u.display_name AS officer_name
+              u.display_name AS officer_name, l.borrower_company_id, l.product,
+              l.current_balance_cents
        FROM loans l
        LEFT JOIN companies c ON c.id = l.borrower_company_id
        LEFT JOIN users u ON u.id = l.officer_id
@@ -107,6 +118,11 @@ function loanDates(
     href: loanPath(row.id),
     ownerId: row.officer_id,
     ownerName: row.officer_name,
+    loanId: row.id,
+    companyId: row.borrower_company_id,
+    contactId: null,
+    product: row.product,
+    balanceCents: row.current_balance_cents,
   }));
 }
 
@@ -157,6 +173,11 @@ function anniversaryDates(
       href: row.company_id ? companyPath(row.company_id) : contactPath(row.contact_id ?? ''),
       ownerId: row.owner_id,
       ownerName: row.owner_name,
+      loanId: null,
+      companyId: row.company_id,
+      contactId: row.contact_id,
+      product: null,
+      balanceCents: null,
     });
   }
   return dates;

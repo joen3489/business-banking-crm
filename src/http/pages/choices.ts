@@ -50,13 +50,29 @@ function rowHtml(row: ChoiceRow): SafeHtml {
   return html`<tr>
     <td>
       <strong>${row.label}</strong> ${marks}
-      <div class="sub">Stored as <code>${row.value}</code></div>
+      <details class="technical">
+        <summary>Technical name</summary>
+        Stored as <code>${row.value}</code>
+      </details>
     </td>
     <td>${rowActions(row)}</td>
   </tr>`;
 }
 
-function listCard(db: DatabaseSync, name: string, title: string): SafeHtml {
+/** One list as a folded section; the list named by `?open=` starts open. */
+function listSection(db: DatabaseSync, name: string, title: string, open: string): SafeHtml {
+  const anchor = choiceListAnchor(name);
+  const count = choiceRows(db, name).filter((row) => !row.archived).length;
+  return html`<details class="card choice-list" id="${anchor}" ${anchor === open ? 'open' : ''}>
+    <summary>
+      <h2>${title}</h2>
+      ${pill(`${count} choices`)}
+    </summary>
+    <div class="card-body">${listBody(db, name)}</div>
+  </details>`;
+}
+
+function listBody(db: DatabaseSync, name: string): SafeHtml {
   const rows = choiceRows(db, name);
   const active = rows.filter((row) => !row.archived);
   const archived = rows.filter((row) => row.archived);
@@ -69,36 +85,48 @@ function listCard(db: DatabaseSync, name: string, title: string): SafeHtml {
       textField('Label', 'label', '', { required: true, max: 60 }),
     ]),
   });
-  return card(
-    title,
-    html`<div class="scroll-x">
-        ${table(['Choice', ''], [...active, ...archived].map(rowHtml), 'No choices.')}
-      </div>
-      ${add}`,
-  );
+  return html`<div class="scroll-x">
+      ${table(['Choice', ''], [...active, ...archived].map(rowHtml), 'No choices.')}
+    </div>
+    ${add}`;
 }
 
-/** The lists of custom choice fields, one card each, titled by record type and field. */
-function customListCards(db: DatabaseSync): SafeHtml[] {
+type ListRef = { name: string; title: string };
+
+/** The lists of custom choice fields, titled by record type and field. */
+function customLists(db: DatabaseSync): ListRef[] {
   return CUSTOM_OBJECTS.flatMap((object) =>
     customFields(db, object, true).flatMap((field) =>
       field.choice_list
-        ? html`<div id="${choiceListAnchor(field.choice_list)}">
-            ${listCard(db, field.choice_list, `${OBJECT_TITLES[object]}: ${field.label}`)}
-          </div>`
+        ? [{ name: field.choice_list, title: `${OBJECT_TITLES[object]}: ${field.label}` }]
         : [],
     ),
   );
 }
 
 /** Every admin-managed choice list, for admins to add, rename, reorder, archive and restore values. */
-export function choiceListsPage(db: DatabaseSync): SafeHtml {
+export function choiceListsPage(db: DatabaseSync, open = ''): SafeHtml {
+  const lists: ListRef[] = [...CHOICE_LISTS, ...customLists(db)];
+  const index = lists.map(
+    (list) =>
+      html`<li>
+        <a href="${BASE}?open=${choiceListAnchor(list.name)}#${choiceListAnchor(list.name)}"
+          >${list.title}</a
+        >
+      </li>`,
+  );
   return layout(
     'Choice lists',
     html`${pageHeader(
       'Choice lists',
       'The options in pickers across the CRM. Archiving hides a choice from new records; records that already use it keep it. Choices marked "Used by the system" can be renamed and moved but not archived.',
     )}
-    ${CHOICE_LISTS.map((list) => listCard(db, list.name, list.title))} ${customListCards(db)}`,
+    ${card(
+      'Jump to a list',
+      html`<ul class="jump-links">
+        ${index}
+      </ul>`,
+    )}
+    ${lists.map((list) => listSection(db, list.name, list.title, open))}`,
   );
 }

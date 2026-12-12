@@ -43,7 +43,13 @@ function groupLabel(text: string): SafeHtml {
   return html`<h3>${text}</h3>`;
 }
 
-export function newDealPage(db: DatabaseSync, actor: Actor, companyId: string): SafeHtml {
+/** The new-deal page; `?companyId=` picks the company, `?name=&product=&requestedAmountDollars=&expectedCloseOn=` fill the form. */
+export function newDealPage(db: DatabaseSync, actor: Actor, params: URLSearchParams): SafeHtml {
+  const companyId = params.get('companyId') ?? '';
+  const asked = (name: string) => params.get(name) ?? '';
+  const product = PRODUCTS.some(([key]) => key === asked('product'))
+    ? asked('product')
+    : 'term_loan';
   const pipelines = pipelineOptions(db);
   const fields = [
     selectField(
@@ -54,10 +60,13 @@ export function newDealPage(db: DatabaseSync, actor: Actor, companyId: string): 
       'Choose a company',
     ),
     selectField('Pipeline (required)', 'pipelineId', pipelines, pipelines[0]?.[0] ?? ''),
-    textField('Name (default: company and product)', 'name', '', { max: 200 }),
-    selectField('Product (required)', 'product', vocabOptions(PRODUCTS), 'term_loan'),
-    moneyField('Requested amount', 'requestedAmountDollars', null),
-    dateField('Expected close', 'expectedCloseOn'),
+    textField('Name (default: company and product)', 'name', asked('name'), { max: 200 }),
+    selectField('Product (required)', 'product', vocabOptions(PRODUCTS), product),
+    textField('Requested amount', 'requestedAmountDollars', asked('requestedAmountDollars'), {
+      max: 20,
+      inputmode: 'decimal',
+    }),
+    dateField('Expected close', 'expectedCloseOn', asked('expectedCloseOn')),
     selectField('Owner', 'ownerId', seenUserOptionsFor(db, actor), actor.id, 'Unassigned'),
     selectField('Primary contact', 'primaryContactId', contactOptions(db), '', 'None'),
     selectField('Referral source', 'referralSourceId', referralSourceOptions(db), '', 'None'),

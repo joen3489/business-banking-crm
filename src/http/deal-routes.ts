@@ -10,7 +10,7 @@ import { AppError } from '../errors.ts';
 import { LEAVES_SIGHT_CODE } from '../commands/deal-owner.ts';
 import { confirmHandOffPage } from './pages/confirm-hand-off.ts';
 import { csvResult } from './pages/widgets.ts';
-import { dealClosePage } from './pages/deal-close.ts';
+import { dealClosePage, offersLoan } from './pages/deal-close.ts';
 import type { CloseOutcome } from './pages/deal-close.ts';
 import { dealPage } from './pages/deal-record.ts';
 import { newDealPage } from './pages/deal-forms.ts';
@@ -101,6 +101,21 @@ function closeConfirmation(outcome: CloseOutcome): Route {
   };
 }
 
+/** A win lands on the deal, which offers to book the loan from the deal's terms. */
+const winRoute: Route = {
+  method: 'POST',
+  pattern: '/deals/:id/win',
+  access: 'writer',
+  handler: async (context: RouteContext) => {
+    const id = context.params.id ?? '';
+    await runForm(context, 'deal.win', { closedAmountCents: 'dollars', closedOn: 'text' }, { id });
+    const deal = context.db.prepare('SELECT product FROM deals WHERE id = ?').get(id) as
+      { product: string } | undefined;
+    const loan = deal && offersLoan(deal.product) ? '&loan=1' : '';
+    return redirect(`${dealPath(id)}?saved=won&deal=${encodeURIComponent(id)}${loan}`);
+  },
+};
+
 const OWNER_FIELDS: FieldSpec = { ownerId: 'text', confirmLeavesSight: 'flag' };
 
 /** Reassigning out of the actor's sight asks again first, and never lands on a deal that is now hidden. */
@@ -172,8 +187,7 @@ export const dealRoutes: Route[] = [
     method: 'GET',
     pattern: '/deals/new',
     access: 'writer',
-    handler: (context) =>
-      page(newDealPage(context.db, context.actor, context.url.searchParams.get('companyId') ?? '')),
+    handler: (context) => page(newDealPage(context.db, context.actor, context.url.searchParams)),
   },
   {
     method: 'POST',
@@ -208,7 +222,7 @@ export const dealRoutes: Route[] = [
   closeConfirmation('win'),
   closeConfirmation('lose'),
   dealAction('deal.setForecast', 'forecast', { forecastCategory: 'text' }),
-  dealAction('deal.win', 'win', { closedAmountCents: 'dollars', closedOn: 'text' }),
+  winRoute,
   dealAction('deal.lose', 'lose', { lostReason: 'text', lostDetail: 'text', closedOn: 'text' }),
   dealAction('deal.reopen', 'reopen', { stageId: 'text' }, 'manager'),
 ];

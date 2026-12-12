@@ -4,15 +4,19 @@ import { page, parseExpectedVersion, readForm, redirect, runForm } from './forms
 import { companyPath, contactPath, dealPath } from './paths.ts';
 import { activityPath } from './pages/timeline.ts';
 import type { FieldSpec } from './forms.ts';
+import { askItPage, settingsHomePage } from './pages/ask-it.ts';
+import { choiceListAnchor } from './pages/custom-fields.ts';
 import { choiceListsPage } from './pages/choices.ts';
 import { handoverPage } from './pages/handover.ts';
+import { userEditPage } from './pages/user-edit.ts';
 import { branchesPage, usersPage } from './pages/users.ts';
+import { sightOf } from '../auth/sight.ts';
 import type { Route, RouteContext } from './router.ts';
 
 function userAction(command: string, spec: FieldSpec) {
   return async (context: RouteContext) => {
     await runForm(context, command, spec, { id: context.params.id });
-    return redirect('/admin/users');
+    return redirect(`/admin/users/${encodeURIComponent(context.params.id ?? '')}?saved=log`);
   };
 }
 
@@ -27,10 +31,14 @@ function branchAction(
   };
 }
 
+/** Back to the list the choice belongs to, open, with the "Saved" notice. */
 function choiceAction(command: string, spec: Record<string, 'text'>, withId = true) {
   return async (context: RouteContext) => {
-    await runForm(context, command, spec, withId ? { id: context.params.id } : {});
-    return redirect('/admin/choices');
+    const result = await runForm(context, command, spec, withId ? { id: context.params.id } : {});
+    const row = context.db.prepare('SELECT list FROM choice_values WHERE id = ?').get(result.id) as
+      { list: string } | undefined;
+    const open = row ? choiceListAnchor(row.list) : '';
+    return redirect(`/admin/choices?saved=log&open=${encodeURIComponent(open)}#${open}`);
   };
 }
 
@@ -78,6 +86,8 @@ async function handoverAction(context: RouteContext) {
 }
 
 export const adminRoutes: Route[] = [
+  { method: 'GET', pattern: '/admin', access: 'admin', handler: () => page(settingsHomePage()) },
+  { method: 'GET', pattern: '/admin/ask-it', access: 'admin', handler: () => page(askItPage()) },
   { method: 'POST', pattern: '/admin/redact/:type/:id', access: 'admin', handler: redactField },
   {
     method: 'GET',
@@ -99,7 +109,8 @@ export const adminRoutes: Route[] = [
     method: 'GET',
     pattern: '/admin/choices',
     access: 'admin',
-    handler: (context) => page(choiceListsPage(context.db)),
+    handler: (context) =>
+      page(choiceListsPage(context.db, context.url.searchParams.get('open') ?? '')),
   },
   {
     method: 'POST',
@@ -136,7 +147,21 @@ export const adminRoutes: Route[] = [
     pattern: '/admin/users',
     access: 'manager',
     handler: (context) =>
-      page(usersPage(context.db, context.actor, context.url.searchParams.has('registered'))),
+      page(
+        usersPage(
+          context.db,
+          context.actor,
+          (context.url.searchParams.get('q') ?? '').slice(0, 100),
+          context.url.searchParams.has('registered'),
+        ),
+      ),
+  },
+  {
+    method: 'GET',
+    pattern: '/admin/users/:id',
+    access: 'admin',
+    handler: (context) =>
+      page(userEditPage(context.db, sightOf(context.db, context.actor), context.params.id ?? '')),
   },
   {
     method: 'POST',

@@ -4,7 +4,7 @@ What admins change in the app, with no code change. Every change is a command wi
 
 ## Choice lists
 
-Settings, Choice lists (admins only) shows one card per list: company types, roles at a company, deal roles, products, lost reasons, referral source kinds, task types, call outcomes, payment frequencies and deal folder subfolders (the subfolders "Create deal folder" makes and the deal checklist, see `docs/files.md`). Each value shows its label, the stored key and buttons to Rename, move Up or Down, and Archive. An Add form at the foot of each card appends a value.
+Settings, Choice lists (admins only) shows an index of jump links and one folded section per list (the one named by `?open=<list anchor>` starts open, and a save returns with it open): company types, roles at a company, deal roles, products, lost reasons, referral source kinds, task types, call outcomes, payment frequencies and deal folder subfolders (the subfolders "Create deal folder" makes and the deal checklist, see `docs/files.md`). Each value shows its label, the stored key (behind a small "Technical name" fold) and buttons to Rename, move Up or Down, and Archive. An Add form at the foot of each card appends a value.
 
 Storage is the `choice_values` table (migration 0013): `list`, `value` (the stored key), `label`, `position`, `locked`, `archived_at`, `version`. `UNIQUE (list, value)`. The migration seeds every list from the constants in `src/domain/vocab.ts`; those constants remain the seed and the fallback for a database without rows. Choice custom fields keep their options in this table too, under the list name `custom:<object>:<key>`; the `choice.*` commands accept those names once the field exists.
 

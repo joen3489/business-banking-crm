@@ -60,7 +60,7 @@ On `/admin/library`, **Find the library in SharePoint** is a GET form: it search
 
 `GET /library` (every role) lists the library with the viewer's own token and walks one parent at a time, so a folder outside the library root is never shown. Files open in SharePoint (Office for the web); `GET /library/download?item=<id>` redirects to a fresh download address with `Cache-Control: no-store`. `POST /library/upload` (writers) streams a file in as deal uploads do. A 403 from Graph shows "You don't have access to this folder in SharePoint" on the page, never an error page. Analysts cannot connect Outlook, so their library page says so and offers no upload. The page is linked from the Files panel (no nav entry). SharePoint access needs the tenant to grant the signed-in user's Graph token rights over the library (an information security decision).
 
-Email compose lists the library's top folder and one level of subfolders under "Team library file"; **Insert library link** adds a line with the name and link. Only a link is added.
+Email compose lists the library's top folder and one level of subfolders under "Team library file"; **Insert library link** adds a line with the name and link. Only a link is added. It is replaced by a one-line explanation when any To or Cc address is outside `CRM_STAFF_EMAIL_DOMAINS`.
 
 ## Share links
 

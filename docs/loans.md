@@ -35,7 +35,7 @@ The booking form copies the deal's company, product and closed amount. It prefil
 
 ## Key dates
 
-`/key-dates` is computed from loans and memberships; there is no table.
+`/key-dates` is computed from loans and memberships; there is no table. Writers see **Create task** on every row (`/tasks/new` with the title, a due date that is not past and the loan, company or contact filled in) and **Start renewal deal** on a maturity with a borrower (`/deals/new` with the company, product, current balance, name "Renewal: <borrower>" and the maturity as expected close).
 
 - Loan maturities and annual review dates (`next_review_on`) of loans that are not closed.
 - Membership anniversaries from `opened_on` of open memberships, from the first anniversary on. A membership opened on February 29 has its anniversary on February 28 in years that are not leap years.

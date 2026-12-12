@@ -18,3 +18,8 @@ export function loadStaffDomains(env: Record<string, string | undefined>): strin
   }
   return [...new Set(domains)];
 }
+
+/** Whether any address is outside the credit union's own domains. With no domains set, all are. */
+export function hasExternalRecipient(addresses: string[], staffDomains: string[]): boolean {
+  return addresses.some((address) => !staffDomains.includes(address.split('@')[1] ?? ''));
+}

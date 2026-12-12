@@ -6,6 +6,7 @@ journey('Admin (Dana)', async (env) => {
 
   await page.goto(`${env.origin}/admin/choices`);
   await expect(page.getByRole('heading', { name: 'Choice lists', level: 1 })).toBeVisible();
+  await page.locator('#list-product > summary').click();
   await page.locator('#add-product > summary').click();
   const addChoice = page.locator('form[action="/admin/choices"]:has(input[value="product"])');
   await addChoice.locator('input[name="label"]').fill('Merchant services');
@@ -48,12 +49,14 @@ journey('Admin (Dana)', async (env) => {
   await expect(page.getByText('Downtown')).toBeVisible();
 
   await page.goto(`${env.origin}/admin/users`);
-  const priya = page.locator('tr', { hasText: 'priya.nair@cu-demo.test' });
-  await priya.locator('select[name="branchId"]').selectOption({ label: 'Downtown' });
-  await priya.getByRole('button', { name: 'Set branch' }).click();
-  await expect(
-    page.locator('tr', { hasText: 'priya.nair@cu-demo.test' }).getByText('Downtown').first(),
-  ).toBeVisible();
+  await page
+    .locator('tr', { hasText: 'priya.nair@cu-demo.test' })
+    .getByRole('link', { name: 'Edit' })
+    .click();
+  await page.locator('select[name="branchId"]').selectOption({ label: 'Downtown' });
+  await page.getByRole('button', { name: 'Set branch' }).click();
+  await expect(page.getByText('Saved.')).toBeVisible();
+  await expect(page.getByText('Downtown').first()).toBeVisible();
 
   await page.goto(`${env.origin}/admin/tableau`);
   await expect(page.getByRole('heading', { name: 'Tableau', level: 1 })).toBeVisible();
