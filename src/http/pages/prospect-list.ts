@@ -6,11 +6,17 @@ import { mayChangeList, mayViewList } from '../../commands/prospect-lists.ts';
 import type { ProspectListRow } from '../../commands/prospect-lists.ts';
 import { configuredDateOf, configuredToday } from '../../dates.ts';
 import { CONTACT_DAY_CHOICES, daysSinceContact } from '../../domain/last-contact.ts';
-import { COMPANY_ROLES, ENTITY_TYPES, PROSPECT_STATUSES, labelOf } from '../../domain/vocab.ts';
+import {
+  COMPANY_ROLES,
+  ENTITY_TYPES,
+  PROSPECT_STATUSES,
+  REFERRAL_KINDS,
+  labelOf,
+} from '../../domain/vocab.ts';
 import { AppError } from '../../errors.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
-import { companyPath, contactPath } from '../paths.ts';
+import { companyPath, contactPath, referralSourcePath } from '../paths.ts';
 import { card, csvButton, listCard, pageHeader, pill } from './layout-widgets.ts';
 import { entryFilters, listEntries } from './prospect-data.ts';
 import type { EntryFilters, EntryRow } from './prospect-data.ts';
@@ -76,6 +82,10 @@ function filterForm(filters: EntryFilters): SafeHtml {
 }
 
 function typeCell(entry: EntryRow): SafeHtml {
+  if (entry.referral_source_id) {
+    return html`Referral source
+      <span class="sub">${labelOf(REFERRAL_KINDS, entry.referral_kind)}</span>`;
+  }
   if (entry.contact_id) {
     const roles = (entry.roles ?? '')
       .split(',')
@@ -136,6 +146,17 @@ function statusCell(list: ProspectListRow, entry: EntryRow, writable: boolean): 
   return html`<div class="status-line">${statusForm(list, entry)}${dealLink(entry)}</div>`;
 }
 
+function entryPath(entry: EntryRow): string {
+  if (entry.referral_source_id) {
+    return referralSourcePath(entry.referral_source_id);
+  }
+  return entry.contact_id ? contactPath(entry.contact_id) : companyPath(entry.company_id!);
+}
+
+function noContactNote(entry: EntryRow): string {
+  return entry.contact_id || entry.referral_source_id ? '' : 'No contact yet';
+}
+
 function entryRow(
   list: ProspectListRow,
   entry: EntryRow,
@@ -145,13 +166,11 @@ function entryRow(
   pick = false,
   flag: SafeHtml | string = '',
 ) {
-  const path = entry.contact_id ? contactPath(entry.contact_id) : companyPath(entry.company_id!);
+  const path = entryPath(entry);
   const days = daysSinceContact(entry.last_contact, today);
   return html`<tr>
-    ${pick ? entryPickBox(entry.id, entry.name) : ''}
-    <td class="prospect-name">
-      ${recordIdentity(path, entry.name, entry.contact_id ? '' : 'No contact yet')} ${flag}
-    </td>
+    ${pick ? (entry.referral_source_id ? html`<td></td>` : entryPickBox(entry.id, entry.name)) : ''}
+    <td class="prospect-name">${recordIdentity(path, entry.name, noContactNote(entry))} ${flag}</td>
     <td>${typeCell(entry)}</td>
     <td class="prospect-status">${statusCell(list, entry, writable)}</td>
     <td>${followUpCell(entry, today)}</td>
@@ -262,7 +281,7 @@ export function prospectListCsv(db: DatabaseSync, actor: Actor, id: string, url:
   const filters = entryFilters(url.searchParams);
   const rows = listEntries(db, list.id, filters, today, sight).map((entry) => [
     entry.name,
-    entry.contact_id ? 'Contact' : 'Company',
+    entry.referral_source_id ? 'Referral source' : entry.contact_id ? 'Contact' : 'Company',
     labelOf(PROSPECT_STATUSES, entry.status),
     entry.next_follow_up,
     entry.last_contact ? configuredDateOf(entry.last_contact) : null,

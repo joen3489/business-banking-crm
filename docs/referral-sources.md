@@ -16,12 +16,16 @@ Writers (admin, manager, banker) unless noted. Updates take `expectedVersion`.
 
 ## Pages
 
-- `/referral-sources`: name, kind, linked record, owner, active, and for deals referred in the last 12 months: deals referred, won, won amount (closed amount), loans booked and their original amount (pending loans excluded). Filters for kind, owner (mine, unassigned, a person) and active (active by default); `?sort=won` orders by won amount; `/referral-sources.csv` downloads the same rows.
-- `/referral-sources/new`, `/referral-sources/:id`: summary with the same figures all time and for the last 12 months, deals referred with status and amount, companies first referred, and edit, deactivate and activate.
+- `/referral-sources`: name, kind, linked record, owner, active, last contacted, and for deals referred in the last 12 months: deals referred, won, won amount (closed amount), loans booked and their original amount (pending loans excluded). Filters for kind, owner (mine, unassigned, a person) and active (active by default); `?sort=won` orders by won amount, `?sort=last` puts the longest without contact first (never contacted at the top) and `?sort=recent` the newest first; "Not contacted in" (30, 60 or 90 days, `?days=`) keeps sources never contacted and sources whose last contact was that many days ago or more; `/referral-sources.csv` downloads the same rows.
+- `/referral-sources/new`, `/referral-sources/:id`: summary (with Last contacted) and the same figures all time and for the last 12 months, an Open tasks panel with "Add a task", the Timeline with Log a call, meeting and note, deals referred with status and amount, companies first referred, a Prospecting panel, and edit, deactivate and activate. Rows on the list carry a checkbox for "Add to prospect list".
 - The deal page has a Referral source panel with a set or change form; the company page has a Referral panel showing the first referral source, with a correction form for managers.
+
+## Working a source as a relationship
+
+An activity, a task and a prospect list entry can each point at a source (`activity_links.referral_source_id`, `tasks.referral_source_id`, `prospect_entries.referral_source_id`; migration `0053`). The page reuses the shared timeline, task panel and prospect panel. Its timeline also holds the activity linked to the contact or company the source stands for, marked "via". Last contacted is the newest call, meeting or email (notes do not count) linked to the source or that contact or company, as on the Contacts and Companies lists (`lastContactSql('source', ...)` in `src/domain/last-contact.ts`). The thank-you tasks above link to their source and show in its Open tasks. Completing a call, email or follow-up task linked to a source can log it as a note on the source.
 
 A deal counts toward a period by its referral date, else the day it was created. Styles are in `src/http/static/deals.css`.
 
 ## Team visibility
 
-Referral sources are a shared directory; the deals behind them are not. Deals referred, won, won amount, loans booked and their amount, the "Deals referred" list on a source page, and the CSV count only deals (and their loans) the viewer's team can see. The deal page's Referral panel is absent for a deal the viewer cannot see.
+Referral sources are a shared directory; the deals behind them are not, and neither are the activity, tasks and prospect lists on them. The timeline, Open tasks, Last contacted (page, list filter, sort and CSV) and Prospecting panel read only what the viewer's team can see, and a list is its banker's own. Deals referred, won, won amount, loans booked and their amount, the "Deals referred" list on a source page, and the CSV count only deals (and their loans) the viewer's team can see. The deal page's Referral panel is absent for a deal the viewer cannot see.

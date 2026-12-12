@@ -197,12 +197,12 @@ Sequences: see [sequences](../sequences.md). Your own are under **My sequences**
 **Steps.**
 
 1. Open **Prospecting**. Click **New list**, name it and save. Each list shows its entries and counts by status.
-2. To add people, open **Contacts** (or **Companies**), tick the rows, choose your list under "Add the checked rows to" and click **Add to prospect list**.
+2. To add people, open **Contacts** (or **Companies**, or **Referral sources**), tick the rows, choose your list under "Add the checked rows to" and click **Add to prospect list**.
 3. Open the list. For each entry set the Status (New, Researching, Contacted, Responded, Meeting set, Not now, Converted) and click **Save**. Click **Edit** to set the next follow-up date and a note; a follow-up date creates a task for you.
 4. To find who needs a nudge, use the **Not contacted in** filter (7, 14, 30, 60 or 90 days) and click **Filter**. It lists people never contacted and those whose last call, meeting or email was at least that long ago. Sort by **Last contacted (longest ago first)** to work down the list.
 5. Click **Email** on a row to write to that contact.
 6. When a company is Converted, click **Create a deal** on its row.
-7. A company with "No contact yet" can sit on a list. Open **Add contact** on its row, enter the person and save: the contact is made at that company and the entry becomes theirs. Sequences skip entries with no contact.
+7. A company with "No contact yet" can sit on a list. Open **Add contact** on its row, enter the person and save: the contact is made at that company and the entry becomes theirs. Sequences skip entries with no contact. A referral source on a list shows its kind (CPA, Attorney) and opens the source's page.
 8. To bring back an archived list, open **Prospecting**, tick **Archived lists only**, click **Filter**, then **Restore**.
 9. **Today** shows one line: entries to contact today, contacted this week and converted this month. Click a count to open the list filtered to those entries.
 
@@ -242,6 +242,8 @@ Sequences: see [sequences](../sequences.md). Your own are under **My sequences**
 2. On a deal, find **Referral source** and click **Set referral source** (or **Change referral source**). Choose the source and the date.
 3. As soon as you set the referral source (also from New relationship), the CRM adds a task "Thank <source> for referring <company>", due that day. It appears on Today and Tasks. Winning the deal adds no second one.
 4. Finish it with **Done**, or log the call or note you used to thank them.
+5. Open a source to work it like any relationship. **Open tasks** lists what is due (the thank-you tasks are there) and **Add a task** sets the next step. **Timeline** has **Log a call**, **Log a meeting** and **Log a note**, so you can record a lunch with a CPA and set a follow-up. If the source is linked to a contact or company, that record's calls and meetings show on the timeline too, marked "via". Last contacted is in the Summary.
+6. To see who you have neglected, open **Referral sources**, choose **Not contacted in** 30, 60 or 90 days and click **Filter**. Sort by **Last contacted (longest ago first)**. Tick sources, choose a list under "Add the checked rows to" and click **Add to prospect list** to build "CPAs to see this quarter". A source's own page has **Add to a prospect list** too.
 
 **Tips.**
 

@@ -10,7 +10,13 @@ import { formatCents } from '../../money.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath, dealPath, referralSourcePath } from '../paths.ts';
-import { NO_METRICS, findSource, metricsBySource, windowStart } from './referral-data.ts';
+import {
+  NO_METRICS,
+  findSource,
+  lastContactBySource,
+  metricsBySource,
+  windowStart,
+} from './referral-data.ts';
 import type { Metrics, SourceRow } from './referral-data.ts';
 import { statusPill } from './deals.ts';
 import { card, pageHeader, pill } from './layout-widgets.ts';
@@ -35,6 +41,9 @@ import {
 } from './widgets.ts';
 import type { Option } from './widgets.ts';
 import { seenUserOptionsFor } from './user-pickers.ts';
+import { referralSourcePanels } from './panels.ts';
+import { drawSlots, layoutSections } from './record-sections.ts';
+import { dayTag } from './when.ts';
 
 function kindOptions(source: Partial<SourceRow>): Option[] {
   return source.system_key
@@ -137,6 +146,11 @@ function linkedLine(source: SourceRow): string {
   return source.linked_name ?? '';
 }
 
+function lastContacted(db: DatabaseSync, sight: Sight, id: string): SafeHtml | string {
+  const last = lastContactBySource(db, sight).get(id);
+  return last ? dayTag(last) : 'Never';
+}
+
 function summaryCard(db: DatabaseSync, sight: Sight, source: SourceRow): SafeHtml {
   const recent =
     metricsBySource(db, sight, windowStart(configuredToday())).get(source.id) ?? NO_METRICS;
@@ -147,6 +161,7 @@ function summaryCard(db: DatabaseSync, sight: Sight, source: SourceRow): SafeHtm
       { label: 'Kind', value: labelOf(REFERRAL_KINDS, source.kind) },
       { label: 'Linked to', value: linkedLine(source) },
       { label: 'Owner', value: source.owner_name ?? 'Unassigned' },
+      { label: 'Last contacted', value: lastContacted(db, sight, source.id) },
       { label: 'Notes', value: source.notes ?? '' },
     ])}
     ${table(['', 'All time', 'Last 12 months'], metricsRows(all, recent), '', [2, 3])}`,
@@ -183,6 +198,8 @@ export function referralSourcePage(db: DatabaseSync, actor: Actor, id: string): 
   }
   const sight = sightOf(db, actor);
   const badge = source.active ? undefined : pill('Inactive', 'warn');
+  const slots = drawSlots(db, actor, id, {}, referralSourcePanels);
+  const { nav, body } = layoutSections(slots, {});
   return layout(
     source.name,
     html`${recordHeader({
@@ -192,8 +209,9 @@ export function referralSourcePage(db: DatabaseSync, actor: Actor, id: string): 
       badge,
       symbol: 'handshake',
     })}
+    ${nav}
     ${recordColumns(
-      [summaryCard(db, sight, source), dealsCard(db, sight, id), companiesCard(db, id)],
+      [summaryCard(db, sight, source), ...body, dealsCard(db, sight, id), companiesCard(db, id)],
       sidePanel(db, actor, source),
     )}`,
   );

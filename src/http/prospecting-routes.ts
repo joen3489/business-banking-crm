@@ -10,7 +10,7 @@ import { prospectingPage } from './pages/prospect-index.ts';
 import { convertConfirmPage, entryCompanyId, relationshipNotes } from './pages/prospect-flag.ts';
 import type { Route, RouteContext, RouteResult } from './router.ts';
 
-const RETURN_TO = /^\/(contacts|companies)\/[^/?#\\]+$/;
+const RETURN_TO = /^\/(contacts|companies|referral-sources)\/[^/?#\\]+$/;
 
 /** Adds the checked contacts and companies, or the one on a record page, to a list. */
 async function addEntries(context: RouteContext) {
@@ -22,10 +22,15 @@ async function addEntries(context: RouteContext) {
   runCommand(context.db, context.actor, {
     command: 'prospectEntry.add',
     idempotencyKey: form.get('idempotencyKey') ?? '',
-    input: { listId, contactIds: form.getAll('contactId'), companyIds: form.getAll('companyId') },
+    input: {
+      listId,
+      contactIds: form.getAll('contactId'),
+      companyIds: form.getAll('companyId'),
+      referralSourceIds: form.getAll('referralSourceId'),
+    },
   });
   const back = form.get('returnTo') ?? '';
-  return redirect(RETURN_TO.test(back) ? back : listPath(listId));
+  return redirect(`${RETURN_TO.test(back) ? back : listPath(listId)}?saved=listed`);
 }
 
 /** A POST on one entry of the list in the path; 404 when the entry is on another list. */

@@ -39,7 +39,8 @@ function summaryCard(task: TaskListRow): SafeHtml {
 }
 
 function canLog(task: TaskListRow, actor: Actor): boolean {
-  const linked = task.company_id || task.contact_id || task.deal_id || task.loan_id;
+  const linked =
+    task.company_id || task.contact_id || task.deal_id || task.loan_id || task.referral_source_id;
   return actor.role !== 'analyst' && Boolean(linked) && LOGGABLE_TYPES.includes(task.type);
 }
 

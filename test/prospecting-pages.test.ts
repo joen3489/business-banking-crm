@@ -231,7 +231,7 @@ test('bulk add from the contacts and companies lists, and from a record page', a
       ['contactId', people[1] as string],
     ]);
     assert.equal(bulk.status, 303);
-    assert.equal(bulk.headers.get('location'), `/prospecting/${list.id}`);
+    assert.equal(bulk.headers.get('location'), `/prospecting/${list.id}?saved=listed`);
     const count = () =>
       (db.prepare('SELECT count(*) AS n FROM prospect_entries').get() as { n: number }).n;
     assert.equal(count(), 2);
@@ -244,13 +244,13 @@ test('bulk add from the contacts and companies lists, and from a record page', a
       ['companyId', company],
       ['returnTo', `/companies/${company}`],
     ]);
-    assert.equal(fromRecord.headers.get('location'), `/companies/${company}`);
+    assert.equal(fromRecord.headers.get('location'), `/companies/${company}?saved=listed`);
     const outside = await banker.post('/prospecting/add', [
       ['listId', list.id],
       ['contactId', people[2] as string],
       ['returnTo', 'https://evil.test/'],
     ]);
-    assert.equal(outside.headers.get('location'), `/prospecting/${list.id}`);
+    assert.equal(outside.headers.get('location'), `/prospecting/${list.id}?saved=listed`);
     assert.equal(count(), 4);
     const analyst = await (await client(harness, ANALYST).get('/contacts')).text();
     assert.doesNotMatch(analyst, /Add to prospect list/);

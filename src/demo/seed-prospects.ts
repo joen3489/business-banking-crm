@@ -170,6 +170,47 @@ function seedChamberAndArchive(context: Context): void {
   exec(context, 'prospectList.archive', { id: old.id }, 1);
 }
 
+/** The accountants and attorneys to see this quarter, with a lunch, a call and a task on file. */
+function seedReferralSources(context: Context): void {
+  const sources = context.db
+    .prepare(
+      `SELECT id, name FROM referral_sources WHERE kind IN ('cpa', 'attorney') AND active = 1
+       ORDER BY name`,
+    )
+    .all() as { id: string; name: string }[];
+  const list = exec(context, 'prospectList.create', {
+    name: 'CPAs and attorneys to see this quarter',
+    description: 'Referral sources worth a lunch before year end.',
+  });
+  exec(context, 'prospectEntry.add', {
+    listId: list.id,
+    referralSourceIds: sources.map((s) => s.id),
+  });
+  const [first, second] = sources;
+  exec(context, 'activity.log', {
+    kind: 'meeting',
+    occurredAt: `${addDays(context.today, -40)}T12:00`,
+    subject: 'Lunch to talk about her clients with SBA needs',
+    referralSourceId: first!.id,
+    durationMinutes: 60,
+  });
+  exec(context, 'activity.log', {
+    kind: 'call',
+    occurredAt: `${addDays(context.today, -6)}T10:00`,
+    subject: 'Thanked for the last referral',
+    referralSourceId: second!.id,
+    direction: 'outbound',
+    callOutcome: 'connected',
+    durationMinutes: 8,
+  });
+  exec(context, 'task.create', {
+    title: `Send ${first!.name} our year-end rate sheet`,
+    type: 'follow_up',
+    dueOn: addDays(context.today, 5),
+    referralSourceId: first!.id,
+  });
+}
+
 /** Lists for the first banker: six brokers, five borrower companies, two directory finds, one archived. */
 export function seedProspecting(
   db: DatabaseSync,
@@ -181,4 +222,5 @@ export function seedProspecting(
   seedBrokers(context);
   seedBorrowers(context, companyIds);
   seedChamberAndArchive(context);
+  seedReferralSources(context);
 }

@@ -73,8 +73,8 @@ test('the list shows metrics, sorts by won amount, filters, and exports CSV', as
     const attorneys = await (await web.get('/referral-sources?kind=attorney')).text();
     assert.doesNotMatch(attorneys, /Zed CPA/);
     const csv = await (await web.get('/referral-sources.csv?sort=won')).text();
-    assert.match(csv, /^Source,Kind,Linked to,Owner,Active,Deals referred/);
-    assert.match(csv, /Zed CPA,CPA,,Test Banker,Yes,1,1,9000\.00,0,0\.00/);
+    assert.match(csv, /^Source,Kind,Linked to,Owner,Active,Last contacted,Deals referred/);
+    assert.match(csv, /Zed CPA,CPA,,Test Banker,Yes,,1,1,9000\.00,0,0\.00/);
     assert.equal((await client(harness, ANALYST).get('/referral-sources/new')).status, 403);
   } finally {
     harness.server.close();

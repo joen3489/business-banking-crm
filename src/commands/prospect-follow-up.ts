@@ -12,6 +12,7 @@ export type EntryRow = Row & {
   list_id: string;
   contact_id: string | null;
   company_id: string | null;
+  referral_source_id: string | null;
   status: string;
   next_follow_up: string | null;
   follow_up_task_id: string | null;
@@ -33,9 +34,11 @@ function nested(context: Context, command: string, input: unknown, version?: num
 function prospectName(db: DatabaseSync, entry: EntryRow): string {
   const sql = entry.contact_id
     ? 'SELECT display_name AS name FROM contacts WHERE id = ?'
-    : 'SELECT legal_name AS name FROM companies WHERE id = ?';
-  const row = db.prepare(sql).get(entry.contact_id ?? entry.company_id) as { name: string };
-  return row.name;
+    : entry.company_id
+      ? 'SELECT legal_name AS name FROM companies WHERE id = ?'
+      : 'SELECT name FROM referral_sources WHERE id = ?';
+  const id = entry.contact_id ?? entry.company_id ?? entry.referral_source_id;
+  return (db.prepare(sql).get(id) as { name: string }).name;
 }
 
 function openTask(db: DatabaseSync, entry: EntryRow): TaskRow | undefined {
@@ -87,6 +90,7 @@ export function syncFollowUpTask(
     ownerId: list.owner_user_id,
     contactId: entry.contact_id,
     companyId: entry.company_id,
+    referralSourceId: entry.referral_source_id,
   });
   const created = entries[0];
   return { taskId: created?.recordId ?? null, entries };

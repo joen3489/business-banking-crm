@@ -41,6 +41,13 @@ function changeable(context: HandlerContext<{ id: string }>) {
 }
 
 function requireActive(db: DatabaseSync, table: string, id: string, label: string): void {
+  if (table === 'referral_sources') {
+    const source = requireRow<{ active: number }>(db, table, id, label);
+    if (!source.active) {
+      throw new AppError(409, 'That referral source is inactive');
+    }
+    return;
+  }
   const row = requireRow<{ archived_at: string | null }>(db, table, id, label);
   if (row.archived_at) {
     throw new AppError(409, `That ${label.toLowerCase()} is archived`);
@@ -57,28 +64,36 @@ function isOnList(db: DatabaseSync, listId: string, column: string, id: string):
   );
 }
 
-type Target = { column: 'contact_id' | 'company_id'; id: string };
+type Column = 'contact_id' | 'company_id' | 'referral_source_id';
+type Target = { column: Column; id: string };
+
+const TARGET_TABLES: Record<Column, [string, string]> = {
+  contact_id: ['contacts', 'Contact'],
+  company_id: ['companies', 'Company'],
+  referral_source_id: ['referral_sources', 'Referral source'],
+};
 
 const add = defineCommand({
-  schema: z.strictObject({ listId: idField, contactIds: idList, companyIds: idList }),
+  schema: z.strictObject({
+    listId: idField,
+    contactIds: idList,
+    companyIds: idList,
+    referralSourceIds: idList,
+  }),
   roles: WRITERS,
   handler: ({ db, actor, sight, input, now }) => {
     const list = requireChangeableList(db, actor, sight, input.listId);
     const wanted: Target[] = [
       ...input.contactIds.map((id) => ({ column: 'contact_id' as const, id })),
       ...input.companyIds.map((id) => ({ column: 'company_id' as const, id })),
+      ...input.referralSourceIds.map((id) => ({ column: 'referral_source_id' as const, id })),
     ];
     if (wanted.length === 0) {
-      throw new AppError(400, 'Choose at least one contact or company');
+      throw new AppError(400, 'Choose at least one contact, company or referral source');
     }
     for (const target of wanted) {
-      const contact = target.column === 'contact_id';
-      requireActive(
-        db,
-        contact ? 'contacts' : 'companies',
-        target.id,
-        contact ? 'Contact' : 'Company',
-      );
+      const [table, label] = TARGET_TABLES[target.column];
+      requireActive(db, table, target.id, label);
     }
     const fresh = wanted.filter((target) => !isOnList(db, list.id, target.column, target.id));
     if (fresh.length === 0) {

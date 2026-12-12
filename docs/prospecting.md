@@ -5,7 +5,7 @@ A banker keeps named lists of contacts and companies they are trying to reach, w
 ## Data
 
 - `prospect_lists`: name, description, owner (`owner_user_id`), `archived_at`, version.
-- `prospect_entries`: a list, exactly one contact or one company, `status`, `next_follow_up` (ISO date), `follow_up_task_id`, note, `added_by`, version. A contact or company appears once per list.
+- `prospect_entries`: a list, exactly one contact, company or referral source (`referral_source_id`, migration `0053`), `status`, `next_follow_up` (ISO date), `follow_up_task_id`, note, `added_by`, version. A contact, company or referral source appears once per list.
 - Statuses are the `prospect_status` choice list (Settings, Choice lists): New, Researching, Contacted, Responded, Meeting set, Not now, Converted. Not now and Converted cannot be archived. An archived status cannot be set on an entry, but an entry that already holds it keeps it.
 
 ## Teams
@@ -18,10 +18,10 @@ All are for admins, managers and bankers; analysts read only. A list and its ent
 
 - `prospectList.create` (name, description, owner): the owner is the actor; only a manager can name someone in their own line (403 otherwise).
 - `prospectList.rename` (name, description), `prospectList.archive`, `prospectList.restore`. An archived list takes no new entries and cannot be changed until it is restored; restoring is for the owner and managers, and refuses a list that is not archived (409).
-- `prospectEntry.add` (list, contact ids, company ids): adds many at once. Records already on the list are skipped; adding only records already on the list is refused (409). Archived contacts and companies are refused.
+- `prospectEntry.add` (list, contact ids, company ids, referral source ids): adds many at once. Records already on the list are skipped; adding only records already on the list is refused (409). Archived contacts and companies, and inactive referral sources, are refused. The Referral sources list and a source's page offer "Add to prospect list". On a list page a referral source row shows its kind (CPA, Attorney, ...) under "Referral source", opens the source, and counts calls, meetings and email on the source or its linked contact or company as last contacted. Sources have no Email, Add contact or sequence actions.
 - `prospectEntry.addContact` (entry, first and last name, email, phone, role): for a company-only entry, runs `contact.create` at that company (same duplicate-email refusal and "Create anyway") and moves the entry onto the new contact in the same transaction. An entry that already has a contact is refused (409).
 - `prospectEntry.setStatus`, `prospectEntry.note`, `prospectEntry.remove`.
-- `prospectEntry.setFollowUp` (date or none): makes the entry's one follow-up task for the list owner (type Follow-up, linked to the contact or company, due on the date) through `task.create`. Changing the date updates that task through `task.update`. Clearing the date, or removing the entry, cancels the open task. If the task was finished or cancelled, a new one is made. The task commands run in the same transaction and their audit entries are recorded with the entry's.
+- `prospectEntry.setFollowUp` (date or none): makes the entry's one follow-up task for the list owner (type Follow-up, linked to the contact, company or referral source, due on the date) through `task.create`. Changing the date updates that task through `task.update`. Clearing the date, or removing the entry, cancels the open task. If the task was finished or cancelled, a new one is made. The task commands run in the same transaction and their audit entries are recorded with the entry's.
 
 ## Pages
 
@@ -51,8 +51,8 @@ Today shows one line for a banker with active lists of their own: entries to con
 
 ## Last contacted
 
-The latest visible call, meeting or email activity linked to the contact (or to the company, for company entries); notes do not count. It is computed in SQL (`src/domain/last-contact.ts`). "Not contacted in N days" matches records never contacted and records whose last contact was N or more days before today in the configured time zone, so a contact exactly N days ago is included. The Contacts and Companies lists offer the same filter with the same SQL.
+The latest visible call, meeting or email activity linked to the contact (or to the company, for company entries); notes do not count. A referral source counts what is linked to it and to the contact or company it stands for. It is computed in SQL (`src/domain/last-contact.ts`). "Not contacted in N days" matches records never contacted and records whose last contact was N or more days before today in the configured time zone, so a contact exactly N days ago is included. The Contacts, Companies and Referral sources lists offer the same filter with the same SQL.
 
 ## Demo
 
-`npm run demo` seeds "Brokers to reach this quarter" (six brokers in different statuses, follow-ups and last-contact dates), "Borrower prospects" (five companies), "Chamber of commerce finds" (two company-only entries with no contact yet) and an archived list "Last year trade show leads" for Priya Nair.
+`npm run demo` seeds "Brokers to reach this quarter" (six brokers in different statuses, follow-ups and last-contact dates), "Borrower prospects" (five companies), "CPAs and attorneys to see this quarter" (the four accountant and attorney referral sources, two with a logged lunch or call and one with a task), "Chamber of commerce finds" (two company-only entries with no contact yet) and an archived list "Last year trade show leads" for Priya Nair.

@@ -3,7 +3,14 @@ import { mayManageTask } from '../../commands/tasks.ts';
 import { TASK_TYPES, labelOf } from '../../domain/vocab.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
-import { companyPath, contactPath, dealPath, loanPath, taskPath } from '../paths.ts';
+import {
+  companyPath,
+  contactPath,
+  dealPath,
+  loanPath,
+  referralSourcePath,
+  taskPath,
+} from '../paths.ts';
 import { pill } from './layout-widgets.ts';
 import { daysUntil, longDate } from './record-layout.ts';
 import { postForm } from './widgets.ts';
@@ -44,6 +51,10 @@ export function relatedLinks(task: TaskListRow): SafeHtml {
   }
   if (task.contact_id) {
     links.push(html`<a href="${contactPath(task.contact_id)}">${task.contact_name}</a>`);
+  }
+  if (task.referral_source_id) {
+    const path = referralSourcePath(task.referral_source_id);
+    links.push(html`<a href="${path}">${task.referral_source_name}</a>`);
   }
   return html`<span class="task-related">${links.map((link) => html`${link} `)}</span>`;
 }

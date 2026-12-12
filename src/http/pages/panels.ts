@@ -11,7 +11,11 @@ import { nextMeetingSection } from './today-meeting.ts';
 import { named } from './record-sections.ts';
 import type { TodayView } from './today-scope.ts';
 import { keyDatesSection } from './key-dates.ts';
-import { companyProspectPanel, contactProspectPanel } from './prospect-panel.ts';
+import {
+  companyProspectPanel,
+  contactProspectPanel,
+  referralSourceProspectPanel,
+} from './prospect-panel.ts';
 import { prospectingTodaySection } from './prospect-today.ts';
 import { companyReferralPanel, dealReferralPanel } from './referral-panels.ts';
 import { goalsTodaySection } from './goals-today.ts';
@@ -28,6 +32,7 @@ import {
   contactTasksPanel,
   dealTasksPanel,
   loanTasksPanel,
+  referralSourceTasksPanel,
 } from './task-panels.ts';
 import {
   contactSequencePanel,
@@ -111,6 +116,11 @@ export const dealPanels: RecordPanel[] = [
   named(changesSection, dealChangesPanel),
 ];
 export const loanPanels: RecordPanel[] = [loanTasksPanel, timeline.loanTimelinePanel];
+export const referralSourcePanels: RecordPanel[] = [
+  named(tasksSection, referralSourceTasksPanel),
+  named(timelineSection, timeline.referralSourceTimelinePanel),
+  referralSourceProspectPanel,
+];
 
 /** Sections of the Today page, drawn for the signed-in user in order. */
 export type TodaySection = (

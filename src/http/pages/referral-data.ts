@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { visibleSql } from '../../auth/scope.ts';
+import { lastContactSql } from '../../domain/last-contact.ts';
 import type { Sight } from '../../auth/sight.ts';
 import { addMonths } from '../../dates.ts';
 
@@ -93,4 +94,17 @@ export function listSources(db: DatabaseSync): SourceRow[] {
 
 export function findSource(db: DatabaseSync, id: string): SourceRow | undefined {
   return db.prepare(`${SOURCE_SQL} WHERE r.id = ?`).get(id) as SourceRow | undefined;
+}
+
+/**
+ * Per source, the time of the newest call, meeting or email the viewer can see, linked to the
+ * source or to the contact or company it stands for; sources never contacted map to null.
+ */
+export function lastContactBySource(db: DatabaseSync, sight: Sight): Map<string, string | null> {
+  const rows = db
+    .prepare(
+      `SELECT r.id, ${lastContactSql('source', 'r.id', sight)} AS last FROM referral_sources r`,
+    )
+    .all() as Array<{ id: string; last: string | null }>;
+  return new Map(rows.map((row) => [row.id, row.last]));
 }

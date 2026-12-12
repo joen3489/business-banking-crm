@@ -43,6 +43,7 @@ export type TaskRow = Row & {
   contact_id: string | null;
   deal_id: string | null;
   loan_id: string | null;
+  referral_source_id: string | null;
 };
 
 const isManager = (actor: Actor): boolean => (MANAGERS as readonly string[]).includes(actor.role);
@@ -112,6 +113,7 @@ type Links = {
   contactId: string | null;
   dealId: string | null;
   loanId: string | null;
+  referralSourceId: string | null;
 };
 
 /** Every link must name a record; a deal fills in its company and a loan its borrower. */
@@ -133,6 +135,9 @@ function resolveLinks(db: DatabaseSync, input: Links): Links {
     );
     links.companyId ??= loan.borrower_company_id;
   }
+  if (links.referralSourceId) {
+    requireRow(db, 'referral_sources', links.referralSourceId, 'Referral source');
+  }
   if (links.companyId) {
     requireRow(db, 'companies', links.companyId, 'Company');
   }
@@ -151,6 +156,7 @@ const create = defineCommand({
     contactId: optionalId,
     dealId: optionalId,
     loanId: optionalId,
+    referralSourceId: optionalId,
   }),
   roles: ALL_STAFF,
   handler: ({ db, actor, input, now, sight }) => {
@@ -168,6 +174,7 @@ const create = defineCommand({
       contact_id: links.contactId,
       deal_id: links.dealId,
       loan_id: links.loanId,
+      referral_source_id: links.referralSourceId,
       created_by: actor.id,
     });
     const placed = db
@@ -209,7 +216,8 @@ function checkLoggable(actor: Actor, task: TaskRow): void {
   if (actor.role === 'analyst') {
     throw new AppError(403, 'Analysts cannot log activity');
   }
-  const linked = task.company_id || task.contact_id || task.deal_id || task.loan_id;
+  const linked =
+    task.company_id || task.contact_id || task.deal_id || task.loan_id || task.referral_source_id;
   if (!LOGGABLE_TYPES.includes(task.type) || !linked) {
     throw new AppError(
       400,
@@ -241,6 +249,7 @@ function logCompletion(
       contactId: task.contact_id,
       dealId: seenId(db, sight, 'deals', task.deal_id),
       loanId: seenId(db, sight, 'loans', task.loan_id),
+      referralSourceId: task.referral_source_id,
     },
   });
   const after = requireRow<Row>(db, 'activities', id, 'Activity');

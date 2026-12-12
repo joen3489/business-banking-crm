@@ -29,6 +29,8 @@ export type TaskListRow = {
   deal_name: string | null;
   loan_id: string | null;
   loan_number: string | null;
+  referral_source_id: string | null;
+  referral_source_name: string | null;
 };
 
 /**
@@ -41,14 +43,15 @@ export function taskSelect(sight: Sight): string {
     t.owner_id, u.display_name AS owner_name, t.created_by, cr.display_name AS creator_name,
     t.due_on, t.completed_at, t.notes, t.company_id, c.legal_name AS company_name,
     t.contact_id, k.display_name AS contact_name, d.id AS deal_id, d.name AS deal_name,
-    l.id AS loan_id, l.loan_number
+    l.id AS loan_id, l.loan_number, rs.id AS referral_source_id, rs.name AS referral_source_name
   FROM tasks t
   JOIN users u ON u.id = t.owner_id AND ${visibleSql(sight, 'tasks', 't')}
   LEFT JOIN users cr ON cr.id = t.created_by
   LEFT JOIN companies c ON c.id = t.company_id
   LEFT JOIN contacts k ON k.id = t.contact_id
   LEFT JOIN deals d ON d.id = t.deal_id AND ${visibleSql(sight, 'deals', 'd')}
-  LEFT JOIN loans l ON l.id = t.loan_id AND ${visibleSql(sight, 'loans', 'l')}`;
+  LEFT JOIN loans l ON l.id = t.loan_id AND ${visibleSql(sight, 'loans', 'l')}
+  LEFT JOIN referral_sources rs ON rs.id = t.referral_source_id`;
 }
 
 /** Soonest due first, undated last, then the most urgent. */
@@ -141,7 +144,7 @@ export function groupByDue(tasks: TaskListRow[], today: string): DueGroup[] {
   return groups.filter((group) => group.tasks.length > 0);
 }
 
-export type TaskTarget = 'companyId' | 'contactId' | 'dealId' | 'loanId';
+export type TaskTarget = 'companyId' | 'contactId' | 'dealId' | 'loanId' | 'referralSourceId';
 
 /** A record's open tasks; a company's also include the tasks of the deals the viewer can see. */
 export function openTasksFor(
@@ -156,6 +159,7 @@ export function openTasksFor(
     contactId: 't.contact_id = ?',
     dealId: 't.deal_id = ?',
     loanId: 't.loan_id = ?',
+    referralSourceId: 't.referral_source_id = ?',
   };
   const params = target === 'companyId' ? [id, id] : [id];
   return db

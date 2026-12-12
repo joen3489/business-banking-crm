@@ -22,6 +22,7 @@ Every journey fails if any page answers 4xx or 5xx, or logs a console or page er
 | `banker-files.test.ts` | Priya | Deal files checklist; opening a subfolder; uploading a file; the share link and its timeline note; browsing the Team library |
 | `banker-card.test.ts` | Priya | Scan a card: the sample card, the review page, the saved contact with its meeting, and the follow-up task |
 | `prospecting.test.ts` | Priya | A new list; adding a company-only entry from Companies; adding its contact; marking it Converted; creating the deal |
+| `referral-sources.test.ts` | Priya | The Referral sources list's Last contacted column and Not contacted in filter; a source's page with its timeline, a logged meeting, an added task and Add to a prospect list |
 | `vendors.test.ts` | Priya | Adding a vendor to a deal; marking the report received; the vendor list's counts and average turnaround |
 | `manager.test.ts` | Marcus (manager) | Reassigning a deal and its Changes line; looking a demo company up at Apollo and accepting a suggested value; boards, a card moved to the next stage and undone; the Pipeline and Banker activity reports; building and saving a shared report; Missing required fields |
 | `admin.test.ts` | Dana (admin) | A new product choice; a required, filterable custom field on the new-deal form, the deal list filter and the Missing required fields report; federal holidays; a branch assigned to a user; merging the demo's Harborview Marine Supply duplicate pair from Possible duplicates, then undoing it |

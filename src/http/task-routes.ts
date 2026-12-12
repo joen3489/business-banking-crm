@@ -19,6 +19,7 @@ const CREATE_FIELDS: FieldSpec = {
   contactId: 'text',
   dealId: 'text',
   loanId: 'text',
+  referralSourceId: 'text',
 };
 
 const UPDATE_FIELDS: FieldSpec = {

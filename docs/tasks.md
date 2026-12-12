@@ -1,6 +1,6 @@
 # Tasks and Today
 
-A task has an owner, a title, a type, a priority, an optional due date and notes, and may link to one company, contact, deal and loan. Status is `open`, `done` or `cancelled`; `completed_at` is set exactly when a task is not open (cancelling stamps it too). Tasks the system opens carry a `system_key`.
+A task has an owner, a title, a type, a priority, an optional due date and notes, and may link to one company, contact, deal, loan and referral source. Status is `open`, `done` or `cancelled`; `completed_at` is set exactly when a task is not open (cancelling stamps it too). Tasks the system opens carry a `system_key`.
 
 ## Commands
 
@@ -8,7 +8,7 @@ Every staff role may call every task command; the handler decides on the task.
 
 | Command | Who | What |
 | --- | --- | --- |
-| `task.create` | all staff, analysts included | `title`, `type` (default other), `priority` (default normal), `ownerId` (default the actor; disabled users refused), `dueOn`, `notes`, and any of `companyId`, `contactId`, `dealId`, `loanId`. A deal also fills its company when none is given; a loan fills its borrower. |
+| `task.create` | all staff, analysts included | `title`, `type` (default other), `priority` (default normal), `ownerId` (default the actor; disabled users refused), `dueOn`, `notes`, and any of `companyId`, `contactId`, `dealId`, `loanId`, `referralSourceId`. A deal also fills its company when none is given; a loan fills its borrower. |
 | `task.update` | owner, creator, managers | Versioned. Open tasks only: title, type, priority, due date, notes. |
 | `task.complete` | owner, creator, managers | Versioned. With `logActivity`, a call, email or follow-up task that links a record also inserts a note (`insertActivity`) on the same records with the task title and notes. Analysts cannot log activity; other types or unlinked tasks are refused. |
 | `task.snooze` | owner, creator, managers | Versioned. `until` is `tomorrow` or `next_week`; the due date moves to that business day (a weekend lands on Monday). Open tasks only. |
@@ -25,7 +25,7 @@ Every staff role may call every task command; the handler decides on the task.
 
 ## Panels
 
-An "Open tasks" panel with a quick-add form sits before the timeline on company, contact, deal and loan pages (`task-panels.ts`). A company's panel also lists its deals' tasks.
+An "Open tasks" panel with a quick-add form sits before the timeline on company, contact, deal, loan and referral source pages (`task-panels.ts`). Adding a task from a panel returns to the page with "Task added.". The thank-you tasks a deal's referral opens (`referral_thanks`) are linked to the source, so they list on its page; the Related to column of every task list links the source. A company's panel also lists its deals' tasks.
 
 ## Today
 

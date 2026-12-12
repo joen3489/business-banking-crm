@@ -25,6 +25,7 @@ const LOG_SPEC: FieldSpec = {
   contactId: 'text',
   dealId: 'text',
   loanId: 'text',
+  referralSourceId: 'text',
   followUpWhen: 'text',
   followUpDate: 'text',
   followUpTitle: 'text',
@@ -34,6 +35,7 @@ const LINK_SPEC: FieldSpec = {
   contactId: 'text',
   dealId: 'text',
   loanId: 'text',
+  referralSourceId: 'text',
 };
 
 async function logActivity(context: RouteContext) {
@@ -45,9 +47,9 @@ async function logActivity(context: RouteContext) {
   });
   const linked = linkedRecords(context.db, sightOf(context.db, context.actor), [id]);
   // Back to the record the form was opened on: the deal, loan or contact it named, in that order.
-  const named = (['dealId', 'loanId', 'contactId', 'companyId'] as const).flatMap((key) =>
-    linked.filter((link) => link.key === key && link.recordId === form.get(key)),
-  );
+  const named = (
+    ['dealId', 'loanId', 'contactId', 'companyId', 'referralSourceId'] as const
+  ).flatMap((key) => linked.filter((link) => link.key === key && link.recordId === form.get(key)));
   const target = named[0] ?? linked[0];
   return redirect(target ? `${target.path}?saved=log#timeline` : '/');
 }

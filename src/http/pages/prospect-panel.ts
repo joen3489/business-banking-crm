@@ -1,10 +1,11 @@
+import './saved-notices.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { PROSPECT_STATUSES, labelOf } from '../../domain/vocab.ts';
 import { formParts, selectField, postForm, table } from './widgets.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
-import { companyPath, contactPath } from '../paths.ts';
+import { companyPath, contactPath, referralSourcePath } from '../paths.ts';
 import { canWrite } from './directory-widgets.ts';
 import { card } from './layout-widgets.ts';
 import { addableLists, listsOfRecord } from './prospect-data.ts';
@@ -20,7 +21,7 @@ function hidden(name: string, value: string): SafeHtml {
 function addForm(
   db: DatabaseSync,
   actor: Actor,
-  field: 'contactId' | 'companyId',
+  field: 'contactId' | 'companyId' | 'referralSourceId',
   id: string,
   back: string,
 ): SafeHtml {
@@ -43,9 +44,14 @@ function addForm(
   });
 }
 
-function panelFor(column: 'contact_id' | 'company_id'): RecordPanel {
-  const field = column === 'contact_id' ? 'contactId' : 'companyId';
-  const pathOf = column === 'contact_id' ? contactPath : companyPath;
+const PROSPECT_TARGETS = {
+  contact_id: { field: 'contactId', pathOf: contactPath },
+  company_id: { field: 'companyId', pathOf: companyPath },
+  referral_source_id: { field: 'referralSourceId', pathOf: referralSourcePath },
+} as const;
+
+function panelFor(column: keyof typeof PROSPECT_TARGETS): RecordPanel {
+  const { field, pathOf } = PROSPECT_TARGETS[column];
   return (db, actor, id) => {
     const add = canWrite(actor) ? addForm(db, actor, field, id, pathOf(id)) : '';
     const rows = listsOfRecord(db, actor, column, id).map(
@@ -66,6 +72,7 @@ function panelFor(column: 'contact_id' | 'company_id'): RecordPanel {
 
 export const contactProspectPanel = panelFor('contact_id');
 export const companyProspectPanel = panelFor('company_id');
+export const referralSourceProspectPanel = panelFor('referral_source_id');
 
 /**
  * Wraps a list's table in the bulk-add form: a list to choose, a button and the checkboxes the
@@ -98,7 +105,11 @@ export function bulkAddForm(
 }
 
 /** The checkbox cell of a row in a bulk-add table. */
-export function pickBox(name: 'contactId' | 'companyId', id: string, label: string): SafeHtml {
+export function pickBox(
+  name: 'contactId' | 'companyId' | 'referralSourceId',
+  id: string,
+  label: string,
+): SafeHtml {
   return html`<td class="pick">
     <input type="checkbox" name="${name}" value="${id}" aria-label="${`Select ${label}`}" />
   </td>`;

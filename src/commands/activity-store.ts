@@ -7,12 +7,18 @@ import { SIGHT_CHECKED } from '../auth/scope.ts';
 import { insertRow, requireRow } from './shared.ts';
 import type { Row, Value } from './shared.ts';
 
-/** The four record types an activity can be linked to, by the input key that names the record. */
+/** The five record types an activity can be linked to, by the input key that names the record. */
 export const LINK_KINDS = [
   { key: 'companyId', column: 'company_id', table: 'companies', label: 'Company' },
   { key: 'contactId', column: 'contact_id', table: 'contacts', label: 'Contact' },
   { key: 'dealId', column: 'deal_id', table: 'deals', label: 'Deal' },
   { key: 'loanId', column: 'loan_id', table: 'loans', label: 'Loan' },
+  {
+    key: 'referralSourceId',
+    column: 'referral_source_id',
+    table: 'referral_sources',
+    label: 'Referral source',
+  },
 ] as const;
 
 export type LinkKey = (typeof LINK_KINDS)[number]['key'];

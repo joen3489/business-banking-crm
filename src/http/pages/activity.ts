@@ -22,6 +22,7 @@ import type { TimelineRow } from './timeline.ts';
 import type { LinkedRecord } from './timeline-links.ts';
 import {
   companyOptions,
+  referralSourceOptions,
   contactOptions,
   postForm,
   selectField,
@@ -109,6 +110,7 @@ function linksCard(db: DatabaseSync, sight: Sight, row: ActivityRow, canWrite: b
           selectField('Contact', 'contactId', contactOptions(db), '', 'None'),
           selectField('Deal', 'dealId', dealOptions(db, sight), '', 'None'),
           selectField('Loan', 'loanId', loanOptions(db, sight), '', 'None'),
+          selectField('Referral source', 'referralSourceId', referralSourceOptions(db), '', 'None'),
         ]),
       })
     : '';

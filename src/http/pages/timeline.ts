@@ -85,7 +85,7 @@ export function whenText(stamp: string): SafeHtml {
 function scopeOf(target: TimelineTarget): { key: LinkKey; id: string } {
   const entry = LINK_KINDS.find(({ key }) => target[key]);
   if (!entry) {
-    throw new Error('A timeline needs a company, contact, deal or loan');
+    throw new Error('A timeline needs a company, contact, deal, loan or referral source');
   }
   return { key: entry.key, id: target[entry.key]! };
 }
@@ -94,7 +94,8 @@ function scopeOf(target: TimelineTarget): { key: LinkKey; id: string } {
  * The ids of the activities that reach a record's timeline, from the indexed activity_links lookups.
  * A company's timeline also holds its deals' activity and that of the contacts now at it. A
  * contact's holds the activity of the deals they are on; a deal's holds that of its contacts since
- * the deal was created.
+ * the deal was created. A referral source's holds the activity of the contact or company it is
+ * linked to.
  */
 function scopeSql(key: LinkKey, id: string): { sql: string; params: string[] } {
   const pick = (column: string, test: string) =>
@@ -129,6 +130,16 @@ function scopeSql(key: LinkKey, id: string): { sql: string; params: string[] } {
            AND c.occurred_at >= (SELECT substr(created_at, 1, 10) FROM deals WHERE id = ?)`,
       ].join(' UNION '),
       params: [id, id, id, id],
+    };
+  }
+  if (key === 'referralSourceId') {
+    const linked = (column: string) =>
+      pick(column, `= (SELECT ${column} FROM referral_sources WHERE id = ?)`);
+    return {
+      sql: [pick('referral_source_id', '= ?'), linked('contact_id'), linked('company_id')].join(
+        ' UNION ',
+      ),
+      params: [id, id, id],
     };
   }
   const column = LINK_KINDS.find((entry) => entry.key === key)!.column;
@@ -199,6 +210,12 @@ function metaText(row: TimelineRow): SafeHtml {
  * ids are only matched against links already filtered by sight, so none of them is ever shown.
  */
 function relatedIds(db: DatabaseSync, sight: Sight, key: LinkKey, id: string): Set<string> {
+  if (key === 'referralSourceId') {
+    const source = db
+      .prepare('SELECT contact_id, company_id FROM referral_sources WHERE id = ?')
+      .get(id) as { contact_id: string | null; company_id: string | null } | undefined;
+    return new Set([source?.contact_id, source?.company_id].filter((value) => value) as string[]);
+  }
   const sql: Partial<Record<LinkKey, string>> = {
     contactId: CONTACT_DEALS_SQL,
     dealId: DEAL_CONTACTS_SQL,
@@ -388,3 +405,4 @@ export const companyTimelinePanel = panelFor('companyId');
 export const contactTimelinePanel = panelFor('contactId');
 export const dealTimelinePanel = panelFor('dealId');
 export const loanTimelinePanel = panelFor('loanId');
+export const referralSourceTimelinePanel = panelFor('referralSourceId');

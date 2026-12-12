@@ -7,7 +7,7 @@ import { addDays } from './key-dates.ts';
 /** The "not contacted in N days" choices every list offers. */
 export const CONTACT_DAY_CHOICES = [7, 14, 30, 60, 90] as const;
 
-export type RecordKind = 'contact' | 'company';
+export type RecordKind = 'contact' | 'company' | 'source';
 
 /** A call, a meeting or an email counts as contact; a note does not. */
 const CONTACT_KINDS = "('email', 'call', 'meeting')";
@@ -18,10 +18,19 @@ const CONTACT_KINDS = "('email', 'call', 'meeting')";
  * never sets the date. It is null when there is none.
  */
 export function lastContactSql(kind: RecordKind, idColumn: string, sight: Sight): string {
-  const link = kind === 'contact' ? 'contact_id' : 'company_id';
   return `(SELECT max(a.occurred_at) FROM activity_links l JOIN activities a ON a.id = l.activity_id
-    WHERE l.${link} = ${idColumn} AND a.hidden_at IS NULL AND a.kind IN ${CONTACT_KINDS}
+    WHERE ${linkTest(kind, idColumn)} AND a.hidden_at IS NULL AND a.kind IN ${CONTACT_KINDS}
       AND ${visibleSql(sight, 'activities', 'a')})`;
+}
+
+/** Which links count: the record's own, and for a referral source also those of its contact or company. */
+function linkTest(kind: RecordKind, idColumn: string): string {
+  if (kind === 'source') {
+    const linked = (column: string) =>
+      `l.${column} = (SELECT ${column} FROM referral_sources WHERE id = ${idColumn})`;
+    return `(l.referral_source_id = ${idColumn} OR ${linked('contact_id')} OR ${linked('company_id')})`;
+  }
+  return `l.${kind === 'contact' ? 'contact_id' : 'company_id'} = ${idColumn}`;
 }
 
 /** The number of days from `last` to `today` in the configured time zone; null when never contacted. */

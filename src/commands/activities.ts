@@ -117,6 +117,7 @@ const logSchema = z
     contactId: optionalId,
     dealId: optionalId,
     loanId: optionalId,
+    referralSourceId: optionalId,
     eventId: optionalId,
     ...followUpFields,
   })
@@ -124,10 +125,14 @@ const logSchema = z
     message: 'Enter a subject or some notes',
     path: ['subject'],
   })
-  .refine((input) => input.companyId || input.contactId || input.dealId || input.loanId, {
-    message: 'Link the activity to at least one record',
-    path: ['companyId'],
-  });
+  .refine(
+    (input) =>
+      input.companyId || input.contactId || input.dealId || input.loanId || input.referralSourceId,
+    {
+      message: 'Link the activity to at least one record',
+      path: ['companyId'],
+    },
+  );
 
 export const activityLog = defineCommand({
   schema: logSchema,
@@ -187,6 +192,7 @@ const linkSchema = z.strictObject({
   contactId: optionalId,
   dealId: optionalId,
   loanId: optionalId,
+  referralSourceId: optionalId,
 });
 
 function linkOutcome(db: DatabaseSync, activityId: string, linkIds: string[]): HandlerOutcome {

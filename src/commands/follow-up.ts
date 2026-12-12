@@ -40,6 +40,7 @@ type Logged = FollowUpInput & {
   contactId: string | null;
   dealId: string | null;
   loanId: string | null;
+  referralSourceId?: string | null;
 };
 
 type Context = { db: DatabaseSync; actor: Actor; now: string; registry?: CommandRegistry };
@@ -72,6 +73,7 @@ function createFollowUp(context: Context, logged: Logged): AuditEntry[] {
     contactId: logged.contactId,
     dealId: logged.dealId,
     loanId: logged.loanId,
+    referralSourceId: logged.referralSourceId ?? null,
   });
 }
 

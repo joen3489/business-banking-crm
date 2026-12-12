@@ -106,6 +106,8 @@ export type EntryRow = {
   list_id: string;
   contact_id: string | null;
   company_id: string | null;
+  referral_source_id: string | null;
+  referral_kind: string | null;
   /** The company a deal would be for: the entry's company, or its contact's current company. */
   deal_company_id: string | null;
   name: string;
@@ -121,7 +123,8 @@ export type EntryRow = {
 /** The last contact of an entry, counting only the calls, meetings and email `sight` can see. */
 function lastOf(sight: Sight): string {
   return `CASE WHEN e.contact_id IS NOT NULL THEN ${lastContactSql('contact', 'e.contact_id', sight)}
-  ELSE ${lastContactSql('company', 'e.company_id', sight)} END`;
+  WHEN e.company_id IS NOT NULL THEN ${lastContactSql('company', 'e.company_id', sight)}
+  ELSE ${lastContactSql('source', 'e.referral_source_id', sight)} END`;
 }
 
 const ORDER: Record<string, string> = {
@@ -183,9 +186,9 @@ export function listEntries(
   addFilters(where, filters, today, sight);
   return db
     .prepare(
-      `SELECT e.id, e.list_id, e.contact_id, e.company_id, e.status, e.next_follow_up, e.note,
-         e.version, co.entity_type,
-         coalesce(c.display_name, co.legal_name) AS name,
+      `SELECT e.id, e.list_id, e.contact_id, e.company_id, e.referral_source_id, e.status,
+         e.next_follow_up, e.note, e.version, co.entity_type, rs.kind AS referral_kind,
+         coalesce(c.display_name, co.legal_name, rs.name) AS name,
          coalesce(e.company_id, (SELECT r.company_id FROM company_contacts r
            WHERE r.contact_id = e.contact_id AND r.ended_on IS NULL
            ORDER BY r.created_at, r.id LIMIT 1)) AS deal_company_id,
@@ -194,6 +197,7 @@ export function listEntries(
          ${lastOf(sight)} AS last_contact
        FROM prospect_entries e LEFT JOIN contacts c ON c.id = e.contact_id
        LEFT JOIN companies co ON co.id = e.company_id
+       LEFT JOIN referral_sources rs ON rs.id = e.referral_source_id
        WHERE ${where.clauses.join(' AND ')}
        ORDER BY ${ORDER[filters.sort] ?? ORDER.name}, name COLLATE NOCASE, e.id`,
     )
@@ -212,7 +216,7 @@ export type MembershipRow = {
 export function listsOfRecord(
   db: DatabaseSync,
   actor: Actor,
-  column: 'contact_id' | 'company_id',
+  column: 'contact_id' | 'company_id' | 'referral_source_id',
   id: string,
 ): MembershipRow[] {
   const sight = sightOf(db, actor);

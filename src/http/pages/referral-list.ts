@@ -1,14 +1,21 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { sightOf } from '../../auth/sight.ts';
-import { configuredToday } from '../../dates.ts';
+import { configuredDateOf, configuredToday } from '../../dates.ts';
+import { contactCutoff, contactDaysFrom } from '../../domain/last-contact.ts';
 import { REFERRAL_KINDS, labelOf } from '../../domain/vocab.ts';
 import { formatCents } from '../../money.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import type { RouteResult } from '../router.ts';
 import { referralSourcePath } from '../paths.ts';
-import { NO_METRICS, listSources, metricsBySource, windowStart } from './referral-data.ts';
+import {
+  NO_METRICS,
+  lastContactBySource,
+  listSources,
+  metricsBySource,
+  windowStart,
+} from './referral-data.ts';
 import type { Metrics, SourceRow } from './referral-data.ts';
 import {
   customFilterInputs,
@@ -20,7 +27,9 @@ import {
 import { applyCustomFilters } from '../../domain/custom-filters.ts';
 import { csvButton, listCard, pageHeader, pill } from './layout-widgets.ts';
 import { pageOf, pager, csvQuery } from './paging.ts';
+import { bulkAddForm, bulkEnabled, pickBox } from './prospect-panel.ts';
 import { recordIdentity } from './record-layout.ts';
+import { dayTag } from './when.ts';
 import {
   csvResult,
   filterActions,
@@ -31,8 +40,16 @@ import {
 } from './widgets.ts';
 import type { Option } from './widgets.ts';
 
-type Filters = { kind: string; owner: string; active: string; sort: string };
-export type SourceWithMetrics = SourceRow & { metrics: Metrics };
+type Filters = { kind: string; owner: string; active: string; sort: string; days: number };
+export type SourceWithMetrics = SourceRow & { metrics: Metrics; last_contact: string | null };
+
+/** The "Not contacted in" choices a source list offers. */
+const DAY_OPTIONS: Option[] = [
+  ['30', '30 days'],
+  ['60', '60 days'],
+  ['90', '90 days'],
+];
+const SORTS = ['name', 'won', 'last', 'recent'];
 
 const ACTIVE_OPTIONS: Option[] = [
   ['yes', 'Active'],
@@ -42,6 +59,8 @@ const ACTIVE_OPTIONS: Option[] = [
 const SORT_OPTIONS: Option[] = [
   ['name', 'Name'],
   ['won', 'Won amount'],
+  ['last', 'Last contacted (longest ago first)'],
+  ['recent', 'Last contacted (newest first)'],
 ];
 
 function filtersFrom(params: URLSearchParams): Filters {
@@ -50,7 +69,8 @@ function filtersFrom(params: URLSearchParams): Filters {
     kind: params.get('kind') ?? '',
     owner: params.get('owner') ?? '',
     active: ACTIVE_OPTIONS.some(([value]) => value === active) ? active : 'yes',
-    sort: params.get('sort') === 'won' ? 'won' : 'name',
+    sort: SORTS.find((sort) => sort === params.get('sort')) ?? 'name',
+    days: contactDaysFrom(params.get('days')),
   };
 }
 
@@ -72,25 +92,42 @@ export function sourcesFor(
   const filters = filtersFrom(params);
   const sight = sightOf(db, actor);
   const metrics = metricsBySource(db, sight, windowStart(configuredToday()));
-  const found = listSources(db).filter((source) => matches(source, filters, actor));
+  const lasts = lastContactBySource(db, sight);
+  const cutoff = filters.days ? contactCutoff(filters.days, configuredToday()) : '';
+  const found = listSources(db)
+    .filter((source) => matches(source, filters, actor))
+    .filter((source) => !cutoff || (lasts.get(source.id) ?? '') < cutoff);
   const rows = applyCustomFilters(db, 'referral_source', params, found).map((source) => ({
     ...source,
     metrics: metrics.get(source.id) ?? NO_METRICS,
+    last_contact: lasts.get(source.id) ?? null,
   }));
-  if (filters.sort === 'won') {
+  return sortedBy(rows, filters.sort);
+}
+
+/** Won amount, or last contact either way round (never contacted first when oldest is first). */
+function sortedBy(rows: SourceWithMetrics[], sort: string): SourceWithMetrics[] {
+  const last = (source: SourceWithMetrics) => source.last_contact ?? '';
+  if (sort === 'won') {
     rows.sort((left, right) => right.metrics.wonCents - left.metrics.wonCents);
+  } else if (sort === 'last') {
+    rows.sort((left, right) => last(left).localeCompare(last(right)));
+  } else if (sort === 'recent') {
+    rows.sort((left, right) => last(right).localeCompare(last(left)));
   }
   return rows;
 }
 
-function sourceRow(source: SourceWithMetrics, extra: string[]): SafeHtml {
+function sourceRow(source: SourceWithMetrics, extra: string[], pick: boolean): SafeHtml {
   const { metrics } = source;
   return html`<tr>
+    ${pick ? pickBox('referralSourceId', source.id, source.name) : ''}
     <td>${recordIdentity(referralSourcePath(source.id), source.name)}</td>
     <td>${labelOf(REFERRAL_KINDS, source.kind)}</td>
     <td>${source.linked_name ?? ''}</td>
     <td>${source.owner_name ?? 'Unassigned'}</td>
     <td>${source.active ? 'Yes' : pill('Inactive', 'warn')}</td>
+    <td>${source.last_contact ? dayTag(source.last_contact) : 'Never'}</td>
     <td>${metrics.referred}</td>
     <td>${metrics.won}</td>
     <td>${formatCents(metrics.wonCents)}</td>
@@ -106,6 +143,7 @@ function filterForm(db: DatabaseSync, filters: Filters, params: URLSearchParams)
     ${selectField('Kind', 'kind', vocabOptions(REFERRAL_KINDS), filters.kind, 'All kinds')}
     ${selectField('Owner', 'owner', owners, filters.owner, 'Everyone')}
     ${selectField('Show', 'active', ACTIVE_OPTIONS, filters.active)}
+    ${selectField('Not contacted in', 'days', DAY_OPTIONS, String(filters.days || ''), 'Any')}
     ${selectField('Sort by', 'sort', SORT_OPTIONS, filters.sort)}
     ${customFilterInputs(db, 'referral_source', params)} ${filterActions()}
   </form>`;
@@ -117,6 +155,7 @@ const HEADERS = [
   'Linked to',
   'Owner',
   'Active',
+  'Last contacted',
   'Referred (12 mo)',
   'Won (12 mo)',
   'Won amount (12 mo)',
@@ -138,12 +177,15 @@ export function referralSourcesPage(
     : '';
   const columns = listColumnFields(db, 'referral_source');
   const columnTexts = listColumnValues(db, columns);
-  const rows = slice.rows.map((source) => sourceRow(source, columnTexts(source.id)));
+  const pick = bulkEnabled(db, actor);
+  const rows = slice.rows.map((source) => sourceRow(source, columnTexts(source.id), pick));
+  const headers = [...HEADERS, ...listColumnHeaders(columns)];
+  const numeric = pick ? [8, 9, 10, 11, 12] : [7, 8, 9, 10, 11];
   return layout(
     'Referral sources',
     html`${pageHeader('Referral sources', undefined, [csv, html`${add}`])}
     ${listCard(
-      html`${table([...HEADERS, ...listColumnHeaders(columns)], rows, 'No referral sources match.', [6, 7, 8, 9, 10])}${pager(slice, url.searchParams)}`,
+      html`${bulkAddForm(db, actor, table(pick ? ['', ...headers] : headers, rows, 'No referral sources match.', numeric))}${pager(slice, url.searchParams)}`,
       filterForm(db, filtersFrom(url.searchParams), url.searchParams),
     )}`,
   );
@@ -160,6 +202,7 @@ export function referralSourcesCsv(db: DatabaseSync, actor: Actor, url: URL): Ro
     'Linked to',
     'Owner',
     'Active',
+    'Last contacted',
     'Deals referred',
     'Deals won',
     'Won amount',
@@ -174,6 +217,7 @@ export function referralSourcesCsv(db: DatabaseSync, actor: Actor, url: URL): Ro
     source.linked_name,
     source.owner_name,
     source.active ? 'Yes' : 'No',
+    source.last_contact ? configuredDateOf(source.last_contact) : null,
     source.metrics.referred,
     source.metrics.won,
     dollars(source.metrics.wonCents),

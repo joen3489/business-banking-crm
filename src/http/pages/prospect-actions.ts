@@ -63,10 +63,11 @@ export function prospectActions(
     formAction: followUp,
     body: forms,
   });
-  const email = canEmail
-    ? html`<a class="button secondary small" href="${entryPath(list, entry, 'email')}">Email</a>`
-    : '';
-  const addContact = entry.contact_id ? '' : addContactFold(list, entry);
+  const email =
+    canEmail && !entry.referral_source_id
+      ? html`<a class="button secondary small" href="${entryPath(list, entry, 'email')}">Email</a>`
+      : '';
+  const addContact = entry.company_id && !entry.contact_id ? addContactFold(list, entry) : '';
   const remove = postForm(entryPath(list, entry, 'remove'), 'Remove', [], entry.version, {
     small: true,
     confirm: true,

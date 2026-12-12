@@ -269,9 +269,9 @@ function insertThanks(db: DatabaseSync, thanks: Thanks, actorId: string, now: st
   const inserted = db
     .prepare(
       `INSERT OR IGNORE INTO tasks
-         (id, title, type, owner_id, due_on, company_id, deal_id, system_key, created_by,
-          version, created_at, updated_at)
-       VALUES (?, ?, 'referral_thanks', ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+         (id, title, type, owner_id, due_on, company_id, deal_id, referral_source_id, system_key,
+          created_by, version, created_at, updated_at)
+       VALUES (?, ?, 'referral_thanks', ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
     )
     .run(
       id,
@@ -280,6 +280,7 @@ function insertThanks(db: DatabaseSync, thanks: Thanks, actorId: string, now: st
       dueOn,
       deal.company_id,
       deal.id,
+      source.id,
       `referral_thanks:${deal.id}`,
       actorId,
       now,
@@ -345,7 +346,7 @@ function openThanksOnReferral(
   if (existing.status !== 'open' || existing.title === title) {
     return null;
   }
-  updateRow(db, 'tasks', existing.id, now, { title });
+  updateRow(db, 'tasks', existing.id, now, { title, referral_source_id: source.id });
   const after = requireRow<Row>(db, 'tasks', existing.id, 'Task');
   return { recordType: 'task', recordId: existing.id, before: existing, after };
 }
