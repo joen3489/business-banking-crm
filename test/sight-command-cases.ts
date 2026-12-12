@@ -328,6 +328,9 @@ export const UNSCOPED_COMMANDS: Record<string, string> = {
   'mail.recordSync': 'mail runner, own mailbox',
   'mailExclusion.add': 'own mailbox setting',
   'mailExclusion.remove': 'own mailbox setting',
+  'mailUnlogged.setting': 'own mailbox setting',
+  'mailUnlogged.dismiss':
+    'own mailbox list; another banker is refused in test/mail-unlogged.test.ts',
   'calendar.storeEvents': 'calendar sync, system sight',
   'calendar.noteProblem': 'calendar sync, own mailbox',
   'concept.intake': 'intake webhook, admin and system sight',

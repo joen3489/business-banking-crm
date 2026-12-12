@@ -74,10 +74,25 @@ export const NEW_CONTACT_SPEC: FieldSpec = {
   confirmDuplicate: 'flag',
 };
 
-function contactFields(contact?: ContactRow): SafeHtml[] {
+/** The hidden field that ties a form to the not-logged list row it came from. */
+export function unloggedField(unloggedId: string | undefined): SafeHtml[] {
+  return unloggedId ? [html`<input type="hidden" name="unloggedId" value="${unloggedId}" />`] : [];
+}
+
+/** What a new contact form starts with when it is opened from a row of the not-logged mail list. */
+export type ContactPrefill = {
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  companyId?: string;
+  /** The list row to remove once the contact is saved. */
+  unloggedId?: string;
+};
+
+function contactFields(contact?: ContactRow, prefill: ContactPrefill = {}): SafeHtml[] {
   return [
-    textField('First name', 'firstName', contact?.first_name, { max: 80 }),
-    textField('Last name', 'lastName', contact?.last_name, { max: 80 }),
+    textField('First name', 'firstName', contact?.first_name ?? prefill.firstName, { max: 80 }),
+    textField('Last name', 'lastName', contact?.last_name ?? prefill.lastName, { max: 80 }),
     textField('Title', 'title', contact?.title, {
       max: 120,
       autocomplete: 'organization-title',
@@ -86,16 +101,17 @@ function contactFields(contact?: ContactRow): SafeHtml[] {
   ];
 }
 
-export function newContactPage(db: DatabaseSync, url: URL): SafeHtml {
-  const companyId = url.searchParams.get('companyId') ?? '';
+export function newContactPage(db: DatabaseSync, url: URL, prefill: ContactPrefill = {}): SafeHtml {
+  const companyId = url.searchParams.get('companyId') ?? prefill.companyId ?? '';
   const fields = [
-    ...contactFields(),
-    textField('Email', 'email', '', { type: 'email', max: 200 }),
+    ...contactFields(undefined, prefill),
+    textField('Email', 'email', prefill.email ?? '', { type: 'email', max: 200 }),
     textField('Phone', 'phone', '', { max: 40 }),
     selectField('Company', 'companyId', companyOptions(db), companyId, 'No company'),
     selectField('Role at company', 'role', vocabOptions(COMPANY_ROLES), 'employee'),
     ...newRecordInputs(db, 'contact'),
     ...createAnywayField('/contacts'),
+    ...unloggedField(prefill.unloggedId),
   ];
   return layout(
     'New contact',

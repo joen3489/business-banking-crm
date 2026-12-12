@@ -8,6 +8,8 @@ import { calendarCard } from './calendar.ts';
 import type { CalendarState } from './calendar.ts';
 import { exclusionCard, skipCard, syncCard } from './mail-sync.ts';
 import { postForm, table } from './widgets.ts';
+import { unloggedSettingCard } from './mail-unlogged.ts';
+import { unloggedCount } from '../../mail/unlogged.ts';
 import { whenTag } from './when.ts';
 import { utcToday } from '../../dates.ts';
 
@@ -21,6 +23,7 @@ export type ConnectionView = {
   connected_at: string;
   last_success_at: string | null;
   last_error: string | null;
+  keep_unlogged: number;
 } & CalendarState;
 
 const STATUS_TONES: Record<string, Tone> = {
@@ -39,7 +42,7 @@ export function connectionFor(db: DatabaseSync, userId: string): ConnectionView 
     .prepare(
       `SELECT c.id, c.user_id, u.display_name, c.mailbox, c.status, c.paused_reason,
               c.connected_at, c.last_success_at, c.last_error, c.calendar_synced_at,
-              c.calendar_denied_at, c.calendar_error
+              c.calendar_denied_at, c.calendar_error, c.keep_unlogged
        FROM mail_connections c JOIN users u ON u.id = c.user_id WHERE c.user_id = ?`,
     )
     .get(userId) as ConnectionView | undefined;
@@ -51,9 +54,10 @@ const RULES = html`<ul class="outlook-rules">
     logged. It appears on that contact's timeline and on the companies and open deal they belong to.
   </li>
   <li>
-    Never stored: mail with no matching contact, drafts, calendar invitations, mail you categorize
-    as "CRM private", addresses and domains you exclude, and anything mentioning an account or
-    routing number, a Social Security number or a date of birth.
+    Never stored: mail with no matching contact (unless you turn on the private list below, which
+    keeps only the sender, subject and date for 14 days), drafts, calendar invitations, mail you
+    categorize as "CRM private", addresses and domains you exclude, and anything mentioning an
+    account or routing number, a Social Security number or a date of birth.
   </li>
   <li>
     The CRM never changes or deletes anything in your mailbox. It sends only when you press Send or
@@ -108,6 +112,18 @@ function calendarSection(connection: ConnectionView | undefined, on: boolean): S
   return on && connection && connection.status !== 'disconnected' ? calendarCard(connection) : '';
 }
 
+function unloggedSection(
+  db: DatabaseSync,
+  connection: ConnectionView | undefined,
+  canEdit: boolean,
+): SafeHtml | '' {
+  if (!connection || connection.status === 'disconnected') {
+    return '';
+  }
+  const keep = connection.keep_unlogged === 1;
+  return unloggedSettingCard(keep, keep ? unloggedCount(db, connection.id) : 0, canEdit);
+}
+
 /** The signed-in user's own connection and nobody else's. */
 export function outlookPage(
   db: DatabaseSync,
@@ -131,7 +147,8 @@ export function outlookPage(
     ${connection?.status === 'active' ? syncCard(canConnect && available) : ''}
     ${calendarSection(connection, calendar)}
     ${connection ? skipCard(db, connection.id, utcToday()) : ''}
-    ${exclusionCard(db, actor.id, canConnect)} ${rulesCard(filesOn)}`,
+    ${unloggedSection(db, connection, canConnect)} ${exclusionCard(db, actor.id, canConnect)}
+    ${rulesCard(filesOn)}`,
   );
 }
 
@@ -140,7 +157,7 @@ export function adminOutlookPage(db: DatabaseSync): SafeHtml {
   const rows = db
     .prepare(
       `SELECT c.id, c.user_id, u.display_name, c.mailbox, c.status, c.paused_reason,
-              c.connected_at, c.last_success_at, c.last_error
+              c.connected_at, c.last_success_at, c.last_error, c.keep_unlogged
        FROM mail_connections c JOIN users u ON u.id = c.user_id
        ORDER BY u.display_name COLLATE NOCASE, c.id`,
     )
@@ -154,9 +171,20 @@ export function adminOutlookPage(db: DatabaseSync): SafeHtml {
         <td>${row.paused_reason ?? ''}</td>
         <td>${when(row.last_success_at)}</td>
         <td>${row.last_error ?? ''}</td>
+        <td>
+          ${row.keep_unlogged === 1 ? html`<a href="/me/outlook/not-logged?connection=${encodeURIComponent(row.id)}">Open</a>` : ''}
+        </td>
       </tr>`,
   );
-  const headers = ['Banker', 'Mailbox', 'Status', 'Paused reason', 'Last success', 'Last error'];
+  const headers = [
+    'Banker',
+    'Mailbox',
+    'Status',
+    'Paused reason',
+    'Last success',
+    'Last error',
+    'Not logged list',
+  ];
   return layout(
     'Outlook connections',
     html`${pageHeader('Outlook connections', 'Status only. Tokens and message content are never shown here.')}

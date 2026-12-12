@@ -153,7 +153,7 @@ Outlook mail logging, files, calendar and sending are each switched on by IT, no
 
 After IT turns a feature on, ask bankers to open **Outlook connection** and click **Reconnect** so their consent includes the new permission. Until they do, the page says "Reconnect Outlook to turn on files" (or calendar or sending). Mail logging keeps working meanwhile. See [self-hosting](../self-hosting.md) and [deploy](../deploy.md).
 
-To check the state of mail logging, open **Outlook connections** at `/admin/outlook`: each banker, mailbox, status, paused reason, last success and last error. It shows status only, never tokens or message content. A connection that says "Reconnect needed" means that banker must reconnect.
+To check the state of mail logging, open **Outlook connections** at `/admin/outlook`: each banker, mailbox, status, paused reason, last success and last error. It shows status, never tokens or message text. For a banker who turned on the private Not logged list, an **Open** link shows that banker's list (sender, subject and date, read only; kept 14 days). A connection that says "Reconnect needed" means that banker must reconnect.
 
 **Ask IT for.** **Settings**, **Ask IT for** (`/admin/ask-it`, linked from `/admin`) is one page to send to IT. Every change needs the CRM restarted.
 

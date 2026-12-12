@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { AppError } from '../errors.ts';
 import { defineCommand } from './gateway.ts';
 import { saveCursor, storePage } from './mail-store.ts';
+import { pruneUnlogged } from './mail-unlogged.ts';
 import type { StoreContext } from './mail-store.ts';
 import { WRITERS, idField, outcome, reload, updateRow } from './shared.ts';
 import type { Row } from './shared.ts';
@@ -200,12 +201,13 @@ export const mailPrune = defineCommand({
     const skips = db
       .prepare('DELETE FROM mail_skip_counts WHERE day < ?')
       .run(day(SKIP_COUNT_KEEP_DAYS).toISOString().slice(0, 10));
+    const unlogged = pruneUnlogged(db, input.asOf ?? now);
     return {
       recordType: 'mail_housekeeping',
       recordId: 'prune',
       before: null,
       after: null,
-      result: { receipts: Number(receipts.changes), skipCounts: Number(skips.changes) },
+      result: { receipts: Number(receipts.changes), skipCounts: Number(skips.changes), unlogged },
       skipAudit: true,
     };
   },

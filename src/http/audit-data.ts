@@ -61,6 +61,7 @@ const PRIVATE_TYPES = [
   'mail_connection',
   'mail_exclusion',
   'mail_message',
+  'mail_unlogged',
   'mail_sync_page',
   'mail_housekeeping',
   'user_preference',

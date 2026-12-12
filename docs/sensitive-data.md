@@ -16,7 +16,7 @@ This covers every free-text field of every command, among them:
 - Email templates and sequence steps: subject and body.
 - Reports, pipeline and choice labels, holidays and unit names.
 
-Not screened by this check: identifiers (any field whose name ends in `Id` or `Ids`, `email`, `Url`, `loanNumber`) and the mail, calendar and email commands, which run their own screen. Mail and calendar items that fail it are skipped and counted; a sent email that fails it is refused. A sequence message whose merged text fails it stops the enrollment with reason `sensitive`. Record ids pasted into text are ignored.
+Not screened by this check: identifiers (any field whose name ends in `Id` or `Ids`, `email`, `Url`, `loanNumber`) and the mail, calendar and email commands, which run their own screen. Mail and calendar items that fail it are skipped and counted, and never reach the private Not logged list, which keeps only the sender, subject and date of mail from non-contacts that passed it, for 14 days and only when the banker turned it on (see [mail](mail.md)); a sent email that fails it is refused. A sequence message whose merged text fails it stops the enrollment with reason `sensitive`. Record ids pasted into text are ignored.
 
 An import row with such text is a row error and the row is not stored; for notes, calls, meetings and tasks loaded from HubSpot the failed-rows CSV and the batch summary also withhold the cell and the row's name (see [import](import.md)). Loan numbers like `DL-1002`, amounts, 10 and 11 digit phone numbers, ZIP codes and dates without birth wording pass. The exact rules are in [mail](mail.md).
 

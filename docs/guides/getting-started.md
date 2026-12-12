@@ -40,10 +40,10 @@ Open your name menu, choose **Outlook connection**, then **Connect Outlook** and
 What the CRM does with your mail, in plain words:
 
 - It logs only email between you and an outside address that exactly matches one contact's email. The email appears on that contact's timeline, and on their company and open deal.
-- It never stores mail with no matching contact, drafts, calendar invitations, mail you categorize "CRM private", addresses or domains you exclude, and anything mentioning an account number, routing number, Social Security number or date of birth.
+- It never stores mail with no matching contact (unless you turn on the private Not logged list, below), drafts, calendar invitations, mail you categorize "CRM private", addresses or domains you exclude, and anything mentioning an account number, routing number, Social Security number or date of birth.
 - It never changes or deletes anything in your mailbox. It sends only when you press Send, and only when your administrator has turned sending on.
 - Meetings are logged the same way: only meetings with a known contact. It never stores the invitation text, online-meeting links, private or confidential meetings, or meetings with only credit union attendees.
-- It shows skipped mail as counts only (for example "No matching contact: 3"). Subjects and senders of skipped mail are not kept.
+- It shows skipped mail as counts only (for example "No matching contact: 3"). Subjects and senders of skipped mail are not kept, except on the private Not logged list if you turn it on.
 - Your connection, your settings and your skipped mail are visible only to you and to admins. No other banker, manager or analyst can see them. Even admins see only status, never message content.
 - You can disconnect at any time. That deletes the saved sign-in and stops logging.
 

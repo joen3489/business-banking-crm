@@ -36,7 +36,7 @@ The refresh token is sealed by `sealSecret` in `src/mail/seal.ts`: `v1:` + base6
 - `mail.disconnect`: the owner or an admin. Sets `disconnected` and deletes the user's `mail_tokens` and `mail_cursors` rows.
 - `mail.pause`: admins and the system actor `system:mail` only. Sets `paused` with the reason and deletes the token that no longer works.
 
-Another banker's connection reads as 404 in every command. `/admin/outlook` (admins only) lists every connection with banker, mailbox, status, paused reason, last success and last error: no tokens, no message content.
+Another banker's connection reads as 404 in every command. `/admin/outlook` (admins only) lists every connection with banker, mailbox, status, paused reason, last success and last error, and an Open link to the banker's Not logged list when it is on: no tokens, no message text.
 
 ## Access tokens
 
@@ -67,12 +67,23 @@ Contacts, companies and the deal are linked only when the message is new or this
 
 `sensitiveReason` reads the subject and body together after turning Unicode dashes and non-breaking spaces into plain ones. It refuses: bank wording ("routing number", "account number", "wire instructions"); runs of 12 to 17 digits; nine digits, grouped with spaces or hyphens, that pass the ABA checksum; any run of four or more digits (spaces and hyphens allowed inside, dates and bare years excepted) within 40 characters of account, acct, a/c, checking, savings, routing, ABA, RTN or "member no/number/#"; `###-##-####` with hyphen, dot or space separators; "SSN", "SS#" or "Social (Security)" followed by nine digits; and a date of birth, only when "DOB", "date of birth", "birthdate" or "born" is within 40 characters of a date. Ten and eleven digit phone numbers, amounts, invoice numbers, dates and ZIP+4 pass.
 
-Skips are kept as counts in `mail_skip_counts` by connection, day and reason: reasons `draft`, `invitation`, `private`, `excluded`, `sensitive`, `no_contact`, `internal_only`, `malformed` (a message that does not parse is dropped by the runner, so one bad message cannot stall a folder). No subject, sender or body is kept for them. Audit rows of sync carry counts and ids only; message bodies, subjects and addresses never reach `audit_log`.
+Skips are kept as counts in `mail_skip_counts` by connection, day and reason: reasons `draft`, `invitation`, `private`, `excluded`, `sensitive`, `no_contact`, `internal_only`, `malformed` (a message that does not parse is dropped by the runner, so one bad message cannot stall a folder). No subject, sender or body is kept for them, with one exception: `no_contact` mail when the banker turned on the private list (below). Audit rows of sync carry counts and ids only; message bodies, subjects and addresses never reach `audit_log`.
 
 ## Commands
 
 - `mail.storeMessages`, `mail.recordSync`, `mail.prune`: `system:mail` only (other actors get 403). They are system heartbeats: the runner sends them under random idempotency keys, so the gateway writes no receipt for them and does not hash their bodies. `mail.recordSync` writes an audit row only when something changed: a failure, a pause, the first success or the end of the backfill, or a recovery from failures; a routine success changes only the lease and is not audited. `mail.prune` deletes receipts older than 7 days and `mail_skip_counts` rows older than 14 days (counted from `asOf`, default now), writes no audit row, and runs at start-up, daily (`startDailyPrune`, timer unref'd) and at the start of every sync run (`syncAllDue`, using the run's clock).
+- `mailUnlogged.setting` (`enabled`; admins, managers and bankers, own connection only, 404 when there is none) turns the private list on or off; turning it off deletes the kept rows. `mailUnlogged.dismiss` (`id`; own rows only: another banker's, an admin's and a manager's read as 404) blanks one row. Neither audit row carries an address or a subject.
 - `mailExclusion.add` (`value`: an address or a domain, lowercased, `@` prefix allowed) and `mailExclusion.remove` (`id`): admins, managers and bankers, for their own exclusions only; another banker's row reads as 404.
+
+## The Not logged list
+
+`mail_connections.keep_unlogged` is off for every connection, new or old, until the banker ticks "Keep a private list of mail from people who are not contacts" on `/me/outlook`. When it is on, an Inbox message that would be skipped as `no_contact` is also kept in `mail_unlogged`: the sender address (lowercased), the sender's display name, the subject, the received time and the internet message id, once per connection and message id. Nothing else is kept: no body, no recipients, no attachments. Only a message that passed every earlier rule gets this far, so a draft, an invitation, a `CRM private` message, an excluded address, a message whose subject and body fail `sensitiveReason` and a message with only credit union addresses are never kept. A message is not kept when its sender is on a staff domain, when it has no internet message id, or when it was received more than 14 days before the sync. Sent Items are never kept.
+
+Rows are visible only to the banker whose connection holds them, and to admins by connection id. `mail.prune` deletes rows created or received more than 14 days ago, in the same run as skip counts. A disconnect, turning the setting off and disabling the user delete all of a connection's rows. A dismissed row keeps only its internet message id until the 14 days are over, so a message Outlook delivers again does not return to the list. A contact added for the sender makes later mail match normally; the message already on the list is not logged retroactively.
+
+- `GET /me/outlook/not-logged`: the signed-in banker's own list, newest first: sender, subject and received time, with at most 200 rows. An admin may open `?connection=<connection id>` to read (no buttons). Everyone else, including managers and analysts, and any other banker's id, gets 404.
+- `GET /me/outlook/not-logged/:id/contact` opens New contact with first name, last name and email from the sender, and the company when exactly one non-archived company's website domain is the sender's domain. `GET .../:id/relationship` opens New relationship with the second person from the sender and the subject, without "Re:" and "Fwd:", as the deal name (the first pipeline is preselected for it; the Referral source box is in the Deal section). Both are the owner's own rows only (404 otherwise) and carry the row id in a hidden field: once the contact or relationship is saved, the row is removed.
+- `POST /me/outlook/not-logged/:id/dismiss` removes a row; `POST /me/outlook/not-logged/setting` saves the setting.
 
 ## Page and routes
 

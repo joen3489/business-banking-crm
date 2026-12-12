@@ -17,6 +17,7 @@ import {
 import type { Row } from './shared.ts';
 import type { AuditEntry } from './gateway.ts';
 import { versionOf } from './shared.ts';
+import { clearUnlogged } from './mail-unlogged.ts';
 
 type UserRow = Row & { status: string; entra_oid: string | null };
 
@@ -178,6 +179,7 @@ function pauseMailFor(db: DatabaseSync, userId: string, now: string): AuditEntry
   const connectionId = before.id;
   db.prepare('DELETE FROM mail_tokens WHERE connection_id = ?').run(connectionId);
   db.prepare('DELETE FROM mail_cursors WHERE connection_id = ?').run(connectionId);
+  clearUnlogged(db, connectionId);
   if ((before as Row & { status: string }).status === 'disconnected') {
     return [];
   }

@@ -1,5 +1,6 @@
 import { runCommand } from '../commands/index.ts';
 import { parseDollars } from '../money.ts';
+import { clearSavedRow } from './mail-unlogged-routes.ts';
 import { page, readForm, redirect } from './forms.ts';
 import { RELATIONSHIP_ACTION, newRelationshipPage } from './pages/relationship-new.ts';
 import { companyPath, dealPath } from './paths.ts';
@@ -69,6 +70,7 @@ async function createRelationship(context: RouteContext) {
       referralSourceId: text(form, 'referralSourceId'),
     },
   }) as { dealId: string | null; companyId: string };
+  await clearSavedRow(context);
   return redirect(result.dealId ? dealPath(result.dealId) : companyPath(result.companyId));
 }
 

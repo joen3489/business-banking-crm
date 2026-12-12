@@ -8,6 +8,7 @@ import { calendarCommands } from './calendar.ts';
 import { mailExclusionCommands } from './mail-exclusions.ts';
 import { mailStaffCommands } from './mail-staff.ts';
 import { mailSyncCommands } from './mail-sync.ts';
+import { clearUnlogged, mailUnloggedCommands } from './mail-unlogged.ts';
 import type { Row } from './shared.ts';
 
 /** The actor token refresh and sync run as; its admin role lets it pause any connection. */
@@ -119,6 +120,7 @@ export const mailDisconnect = defineCommand({
     });
     db.prepare('DELETE FROM mail_tokens WHERE connection_id = ?').run(input.id);
     db.prepare('DELETE FROM mail_cursors WHERE connection_id = ?').run(input.id);
+    clearUnlogged(db, input.id);
     return reload(db, 'mail_connections', 'mail_connection', input.id, before);
   },
 });
@@ -148,6 +150,7 @@ export const mailCommands = {
   'mail.pause': mailPause,
   ...mailSyncCommands,
   ...mailExclusionCommands,
+  ...mailUnloggedCommands,
   ...mailStaffCommands,
   ...calendarCommands,
 };

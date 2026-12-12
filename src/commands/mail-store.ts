@@ -20,6 +20,7 @@ import { insertActivity, linkActivity } from './activity-store.ts';
 import type { LinkKey } from './activity-store.ts';
 import type { AuditEntry } from './gateway.ts';
 import type { StoredMessageInput } from './mail-sync.ts';
+import { keepForList } from './mail-unlogged.ts';
 import { updateRow } from './shared.ts';
 
 export type SkipReason =
@@ -153,6 +154,12 @@ function hideLogged(state: PageState, message: StoredMessageInput): void {
 
 type Decision = { skip: SkipReason } | { contacts: string[]; auto: boolean };
 
+/** Counted as skipped; the banker's private list may keep the sender and subject (never the text). */
+function noContact(state: PageState, message: StoredMessageInput): Decision {
+  keepForList(state, message);
+  return { skip: 'no_contact' };
+}
+
 function decide(state: PageState, message: StoredMessageInput): Decision {
   if (message.isDraft) {
     return { skip: 'draft' };
@@ -177,7 +184,7 @@ function decide(state: PageState, message: StoredMessageInput): Decision {
   const contacts = matchContacts(state.db, addresses);
   return contacts.length
     ? { contacts, auto: state.folder === 'inbox' && classifyInbound(message) === 'auto_reply' }
-    : { skip: 'no_contact' };
+    : noContact(state, message);
 }
 
 /** A non-delivery report in the inbox: never stored; it stops the sequence send it is about. */

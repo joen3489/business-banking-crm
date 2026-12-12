@@ -241,8 +241,8 @@ const LABEL_GROUPS: [group: string, entries: Entry[]][] = [
     'Imports',
     [
       ['import.row', 'Imported a row'],
+      ['import.activity', 'Imported a note, call, meeting or email'],
       ['import.update', 'Updated a record from an import'],
-      ['import.activity', 'Imported an activity'],
       ['import.undo', 'Undid an import'],
       ['importMapping.set', 'Set an import mapping'],
       ['importMapping.remove', 'Removed an import mapping'],
@@ -259,6 +259,8 @@ const LABEL_GROUPS: [group: string, entries: Entry[]][] = [
       ['mail.recordSync', 'Recorded an Outlook sync'],
       ['mailExclusion.add', 'Excluded an address from mail logging'],
       ['mailExclusion.remove', 'Stopped excluding an address from mail logging'],
+      ['mailUnlogged.setting', 'Changed the private list of mail from non-contacts'],
+      ['mailUnlogged.dismiss', 'Removed a message from the private Not logged list'],
       ['calendar.storeEvents', 'Logged calendar events'],
       ['calendar.noteProblem', 'Noted a calendar problem'],
       ['concept.intake', 'Received a concept intake'],

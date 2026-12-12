@@ -14,6 +14,7 @@ import { duplicatesPage } from './pages/duplicates.ts';
 import { COMPANY_MERGE, CONTACT_MERGE, mergeNotice, mergedRedirect } from './merge-routes.ts';
 import { cardSavedNotice } from './pages/card-new.ts';
 import { AppError } from '../errors.ts';
+import { clearSavedRow } from './mail-unlogged-routes.ts';
 import type { SafeHtml } from './html.ts';
 import type { Route, RouteContext } from './router.ts';
 
@@ -152,7 +153,16 @@ export const directoryRoutes: Route[] = [
       }),
     );
   }),
-  post('/contacts', createAction('contact.create', NEW_CONTACT_SPEC, contactPath, 'contact')),
+  post('/contacts', async (c) => {
+    const created = await createAction(
+      'contact.create',
+      NEW_CONTACT_SPEC,
+      contactPath,
+      'contact',
+    )(c);
+    await clearSavedRow(c);
+    return created;
+  }),
   post('/contacts/:id/update', recordAction('contact.update', CONTACT_SPEC, contactPath)),
   post('/contacts/:id/owner', recordAction('contact.setOwner', OWNER, contactPath)),
   post('/contacts/:id/archive', recordAction('contact.archive', {}, contactPath)),

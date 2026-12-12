@@ -20,6 +20,7 @@ import {
 import { syncConnection } from '../mail/sync-runner.ts';
 import { page, redirect, runForm } from './forms.ts';
 import { syncNotice } from './pages/mail-sync.ts';
+import { UNLOGGED_NOTICES } from './pages/mail-unlogged.ts';
 import { adminOutlookPage, connectionFor, outlookPage } from './pages/mail.ts';
 import type { Route, RouteContext } from './router.ts';
 
@@ -96,10 +97,9 @@ export const mailRoutes: Route[] = [
     pattern: '/me/outlook',
     handler: (context) => {
       const mine = connectionFor(context.db, context.actor.id);
-      const notice = syncNotice(
-        context.url.searchParams.get('sync') ?? '',
-        mine?.paused_reason ?? null,
-      );
+      const notice =
+        syncNotice(context.url.searchParams.get('sync') ?? '', mine?.paused_reason ?? null) ??
+        UNLOGGED_NOTICES[context.url.searchParams.get('notice') ?? ''];
       return page(
         outlookPage(
           context.db,

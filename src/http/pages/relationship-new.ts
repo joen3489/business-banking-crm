@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { COMPANY_ROLES, DEAL_ROLES, ENTITY_TYPES, PRODUCTS } from '../../domain/vocab.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
+import { unloggedField } from './contacts.ts';
 import { createAnywayField } from './directory-widgets.ts';
 import { pipelineOptions } from './deal-data.ts';
 import { card, pageHeader } from './layout-widgets.ts';
@@ -21,6 +22,16 @@ import {
 
 export const RELATIONSHIP_ACTION = '/relationships';
 
+/** What the form starts with when it is opened from a row of the not-logged mail list. */
+export type RelationshipPrefill = {
+  secondFirstName?: string;
+  secondLastName?: string;
+  secondEmail?: string;
+  dealName?: string;
+  /** The list row to remove once the relationship is saved. */
+  unloggedId?: string;
+};
+
 function companyFields(db: DatabaseSync): SafeHtml[] {
   return [
     selectField('Existing company', 'companyId', companyOptions(db), '', 'A new company'),
@@ -37,9 +48,10 @@ function personFields(
   db: DatabaseSync,
   prefix: string,
   defaults: { dealRole: string; companyRole: string },
+  values: Record<string, string | undefined> = {},
 ): SafeHtml[] {
   const text = (label: string, name: string, max = 80) =>
-    textField(label, `${prefix}${name}`, '', { max });
+    textField(label, `${prefix}${name}`, values[name] ?? '', { max });
   return [
     selectField('Existing contact', `${prefix}ContactId`, contactOptions(db), '', 'A new person'),
     text('First name', 'FirstName'),
@@ -63,10 +75,15 @@ function personFields(
   ];
 }
 
-function dealFields(db: DatabaseSync): SafeHtml[] {
+function dealFields(db: DatabaseSync, prefill: RelationshipPrefill): SafeHtml[] {
+  const pipelines = pipelineOptions(db);
+  // A deal name suggested from a subject starts a deal in the first pipeline; clear it to skip the deal.
+  const pipeline = prefill.dealName ? (pipelines[0]?.[0] ?? '') : '';
   return [
-    selectField('Pipeline', 'dealPipelineId', pipelineOptions(db), '', 'No deal yet'),
-    textField('Deal name (default: company and product)', 'dealName', '', { max: 200 }),
+    selectField('Pipeline', 'dealPipelineId', pipelines, pipeline, 'No deal yet'),
+    textField('Deal name (default: company and product)', 'dealName', prefill.dealName ?? '', {
+      max: 200,
+    }),
     selectField('Product', 'dealProduct', vocabOptions(PRODUCTS), 'term_loan'),
     moneyField('Requested amount', 'dealRequestedAmountDollars', null),
     dateField('Expected close', 'dealExpectedCloseOn'),
@@ -90,7 +107,7 @@ export function fieldset(legend: string, note: string, fields: SafeHtml[]): Safe
 }
 
 /** One form for the company, its people and the first deal. */
-export function newRelationshipPage(db: DatabaseSync): SafeHtml {
+export function newRelationshipPage(db: DatabaseSync, prefill: RelationshipPrefill = {}): SafeHtml {
   const fields = [
     fieldset(
       'Company',
@@ -105,15 +122,27 @@ export function newRelationshipPage(db: DatabaseSync): SafeHtml {
     fieldset(
       'Second person (optional)',
       'For example a guarantor, or the CPA who referred you. Someone who already works at another company joins the deal only.',
-      personFields(db, 'second', { dealRole: 'guarantor', companyRole: '' }),
+      personFields(
+        db,
+        'second',
+        { dealRole: 'guarantor', companyRole: '' },
+        {
+          FirstName: prefill.secondFirstName,
+          LastName: prefill.secondLastName,
+          Email: prefill.secondEmail,
+        },
+      ),
     ),
     fieldset(
       'Deal (optional)',
       'Choose a pipeline to open a deal now. A referral source needs a deal.',
-      dealFields(db),
+      dealFields(db, prefill),
     ),
+    ...unloggedField(prefill.unloggedId),
   ];
-  const form = postForm(RELATIONSHIP_ACTION, 'Create relationship', fields);
+  const form = postForm(RELATIONSHIP_ACTION, 'Create relationship', fields, undefined, {
+    grid: true,
+  });
   return layout(
     'New relationship',
     html`${breadcrumb('Companies', '/companies', 'New relationship')}
