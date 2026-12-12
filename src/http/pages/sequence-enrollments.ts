@@ -1,4 +1,4 @@
-import { localTimeText } from '../../domain/time-zone.ts';
+import { whenTag } from './when.ts';
 import { PAUSE_LABELS, STOP_LABELS } from '../../sequences/rules.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
@@ -59,8 +59,8 @@ function actions(row: EnrollmentView): SafeHtml {
   return html`${toggle}${unenroll}`;
 }
 
-function nextCell(row: EnrollmentView): string {
-  return row.status === 'active' && row.next_send_at ? localTimeText(row.next_send_at) : '';
+function nextCell(row: EnrollmentView): SafeHtml | string {
+  return row.status === 'active' && row.next_send_at ? whenTag(row.next_send_at) : '';
 }
 
 /** The enrollments of one sequence, with what each is waiting for and the buttons that apply. */

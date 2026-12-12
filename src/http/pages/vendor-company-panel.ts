@@ -17,6 +17,7 @@ import { engagementsOfVendor } from './vendor-data.ts';
 import { daysText, feeText, onTimeText, scorecardOf } from './vendor-scorecard.ts';
 import type { Engagement } from './vendor-data.ts';
 import { categoryNames, vendorStatusPill } from './vendor-widgets.ts';
+import { dateTag } from './when.ts';
 
 type VendorRecord = {
   id: string;
@@ -39,7 +40,7 @@ function engagementRow(entry: Engagement): SafeHtml {
   return html`<tr>
     <td><a href="${dealPath(entry.deal_id)}">${entry.deal_name}</a></td>
     <td>${labelOf(VENDOR_CATEGORIES, entry.category)}</td>
-    <td>${longDate(entry.ordered_on)}</td>
+    <td>${dateTag(entry.ordered_on)}</td>
     <td>${entry.received_on ? longDate(entry.received_on) : entry.status}</td>
     <td>${entry.fee_cents === null ? '' : formatCents(entry.fee_cents)}</td>
   </tr>`;

@@ -10,6 +10,7 @@ import { emptyRow } from './record-layout.ts';
 import { whenText } from './timeline.ts';
 import { linkedRecords } from './timeline-links.ts';
 import type { LinkedRecord } from './timeline-links.ts';
+import { whenTag } from './when.ts';
 
 const UPCOMING_DAYS = 7;
 const DAY_MS = 86_400_000;
@@ -107,7 +108,7 @@ export function calendarCard(state: CalendarState): SafeHtml {
   const status = denied
     ? RECONNECT_CALENDAR
     : state.calendar_synced_at
-      ? `Last read ${state.calendar_synced_at.slice(0, 16).replace('T', ' ')} UTC`
+      ? html`Last read ${whenTag(state.calendar_synced_at)}`
       : 'Calendar is read with the next sync.';
   const error =
     !denied && state.calendar_error ? html`<p>Last error: ${state.calendar_error}</p>` : '';

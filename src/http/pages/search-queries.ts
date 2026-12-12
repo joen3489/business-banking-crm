@@ -5,6 +5,8 @@ import { companyPath, contactPath, dealPath, loanPath, referralSourcePath } from
 import { likePattern } from './filters.ts';
 import { LIKE, wordMatch, wordsOf } from './search-match.ts';
 import type { Clause } from './search-match.ts';
+import { configuredDateOf } from '../../dates.ts';
+import { dateText } from '../../domain/time-format.ts';
 
 export type SearchHit = { href: string; title: string; detail: string };
 export type Row = Record<string, string | null>;
@@ -176,7 +178,7 @@ export function noteQuery(sight: Sight, query: string): Query {
       const content = `${text(row.subject)} ${text(row.body)}`.trim();
       return {
         href: noteHref(row),
-        title: `${kind}, ${text(row.occurred_at).slice(0, 10)}`,
+        title: `${kind}, ${dateText(configuredDateOf(text(row.occurred_at)))}`,
         detail: snippetOf(content, query),
       };
     },

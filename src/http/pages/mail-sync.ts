@@ -3,6 +3,7 @@ import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { card } from './layout-widgets.ts';
 import { postForm, table, textField } from './widgets.ts';
+import { addDays } from '../../domain/key-dates.ts';
 
 const SKIP_LABELS: Record<string, string> = {
   draft: 'Drafts',
@@ -53,9 +54,7 @@ const WINDOW_DAYS = 14;
 
 /** Counts only, by reason, for the last 14 days (today included). */
 export function skipCounts(db: DatabaseSync, connectionId: string, today: string) {
-  const first = new Date(Date.parse(`${today}T00:00:00Z`) - (WINDOW_DAYS - 1) * 86_400_000)
-    .toISOString()
-    .slice(0, 10);
+  const first = addDays(today, -(WINDOW_DAYS - 1));
   return db
     .prepare(
       `SELECT reason, sum(count) AS total FROM mail_skip_counts

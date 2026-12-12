@@ -12,6 +12,7 @@ import { pickerChoices } from '../../domain/choices.ts';
 import { hintFor } from './field-hints.ts';
 import { drawPicker, pickerOptions } from './picker.ts';
 import type { PickerOptions } from './picker.ts';
+import { dayTag } from './when.ts';
 
 export type Option = readonly [value: string, label: string];
 type TextOptions = {
@@ -321,13 +322,13 @@ export function withdrawForm(action: string, confirmLabel: string): SafeHtml {
   ]);
 }
 
-/** "Withdrawn 2026-01-02: reason", or the text for a row that is still active. */
+/** "Withdrawn Jan 2, 2026: reason", or the text for a row that is still active. */
 export function withdrawnStatus(
   withdrawnAt: string | null,
   reason: string | null,
   active: string,
 ): SafeHtml | string {
-  return withdrawnAt ? html`Withdrawn ${withdrawnAt.slice(0, 10)}: ${reason}` : active;
+  return withdrawnAt ? html`Withdrawn ${dayTag(withdrawnAt)}: ${reason}` : active;
 }
 
 /** One CSV cell: quoted per RFC 4180. Numbers are written as is; text that could run as a formula is defanged with `'`. */

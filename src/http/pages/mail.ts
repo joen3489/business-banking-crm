@@ -8,6 +8,8 @@ import { calendarCard } from './calendar.ts';
 import type { CalendarState } from './calendar.ts';
 import { exclusionCard, skipCard, syncCard } from './mail-sync.ts';
 import { postForm, table } from './widgets.ts';
+import { whenTag } from './when.ts';
+import { utcToday } from '../../dates.ts';
 
 export type ConnectionView = {
   id: string;
@@ -27,8 +29,8 @@ const STATUS_TONES: Record<string, Tone> = {
   disconnected: 'neutral',
 };
 
-function when(value: string | null): string {
-  return value ? value.slice(0, 16).replace('T', ' ') : 'Never';
+function when(value: string | null): SafeHtml | string {
+  return value ? whenTag(value) : 'Never';
 }
 
 /** Never selects `mail_tokens`: a page cannot show what it never reads. */
@@ -128,7 +130,7 @@ export function outlookPage(
     ${card('Your connection', html`${state}${canConnect ? buttons(connection, available) : ''}`)}
     ${connection?.status === 'active' ? syncCard(canConnect && available) : ''}
     ${calendarSection(connection, calendar)}
-    ${connection ? skipCard(db, connection.id, new Date().toISOString().slice(0, 10)) : ''}
+    ${connection ? skipCard(db, connection.id, utcToday()) : ''}
     ${exclusionCard(db, actor.id, canConnect)} ${rulesCard(filesOn)}`,
   );
 }

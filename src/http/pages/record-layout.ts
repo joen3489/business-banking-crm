@@ -4,16 +4,11 @@ import { submittedForm } from '../form-state.ts';
 import { icon } from '../icons.ts';
 import { pageHeader } from './layout-widgets.ts';
 import { formatCents } from '../../money.ts';
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+import { dateText } from '../../domain/time-format.ts';
 
 /** "Jan 31, 2027" from an ISO date; anything else is shown as given. */
 export function longDate(iso: string | null): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso ?? '');
-  if (!match) {
-    return iso ?? '';
-  }
-  return `${MONTHS[Number(match[2]) - 1]} ${Number(match[3])}, ${match[1]}`;
+  return dateText(iso);
 }
 
 /** Whole days from one ISO date to another (negative when `to` is earlier). */

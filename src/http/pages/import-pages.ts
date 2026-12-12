@@ -19,6 +19,7 @@ import {
 } from './import-upload-pages.ts';
 
 type ListOptions = { includeEnrichment?: boolean; notice?: string | null; error?: string };
+import { whenTag } from './when.ts';
 
 type BatchRow = {
   id: string;
@@ -57,7 +58,7 @@ function batchRow(batch: BatchRow): SafeHtml {
     </td>
     <td>${summary ? words(summary.kind) : batch.label}</td>
     <td>${pill(words(batch.status), TONES[batch.status] ?? 'neutral')}</td>
-    <td>${batch.started_at.slice(0, 16).replace('T', ' ')}</td>
+    <td>${whenTag(batch.started_at)}</td>
     <td>${batch.actor_name ?? ''}</td>
     ${figures.map((figure) => html`<td>${figure}</td>`)}
   </tr>`;

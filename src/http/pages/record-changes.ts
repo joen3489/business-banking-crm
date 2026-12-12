@@ -11,6 +11,7 @@ import type { CustomChangeReader } from './custom-changes.ts';
 import { card, words } from './layout-widgets.ts';
 import { redactForm } from './redact.ts';
 import type { RecordPanel } from './panels.ts';
+import { whenTag, zoneNote } from './when.ts';
 
 const RECENT_LIMIT = 25;
 const ALL_LIMIT = 200;
@@ -178,7 +179,7 @@ function summaryOf(row: AuditRow): string {
 function rowHtml(names: Names, custom: CustomChangeReader, row: AuditRow): SafeHtml {
   const lines = diffLines(names, custom, row).map((line) => html`<li>${line}</li>`);
   return html`<li class="change-row">
-    <span class="sub">${row.at.slice(0, 16).replace('T', ' ')} · ${actorName(row)}</span>
+    <span class="sub">${whenTag(row.at)} · ${actorName(row)}</span>
     <strong>${summaryOf(row)}</strong>
     ${
       lines.length
@@ -221,7 +222,13 @@ export function changesCard(
         ${items}
       </ul>`
     : html`<p class="muted">No changes yet.</p>`;
-  return card('Changes', html`<div id="changes">${list} ${more} ${redact}</div>`);
+  return card(
+    'Changes',
+    html`<div id="changes">
+      <p class="sub">${zoneNote()}</p>
+      ${list} ${more} ${redact}
+    </div>`,
+  );
 }
 
 function panelFor(type: RecordType, pathOf: (id: string) => string): RecordPanel {

@@ -15,6 +15,7 @@ import { card } from './layout-widgets.ts';
 import { ownerForm } from './directory-widgets.ts';
 import { longDate, summaryList } from './record-layout.ts';
 import { postForm, table } from './widgets.ts';
+import { configuredDateOf } from '../../dates.ts';
 
 type Source = {
   feed_id: string;
@@ -76,7 +77,7 @@ export function relationshipManagerValue(
     return name;
   }
   const seen = lastSeen(db, source.feed_id, company.id);
-  const when = longDate(seen.finished_at?.slice(0, 10) ?? null);
+  const when = longDate(seen.finished_at ? configuredDateOf(seen.finished_at) : null);
   const note = seen.seen
     ? `from Tableau (${source.feed_name}), ${when}`
     : `Not in the last Tableau sync (${when})`;
@@ -219,7 +220,7 @@ function feedSection(
           [],
           ['', ...labels.map(() => first.feed_name)],
         );
-  const synced = longDate(first.last_seen_at.slice(0, 10));
+  const synced = longDate(configuredDateOf(first.last_seen_at));
   return html`<h3>${first.feed_name}</h3>
     <p class="muted">Synced ${synced}. ${openLink(db, companyId, first)}</p>
     ${body} ${loanMarkers(rows, differences)}`;

@@ -207,7 +207,7 @@ test('Stuck and Closing soon give each reason, never list a deal twice and skip 
   assert.match(stuck, /Stuck \(6\)/);
   assert.match(stuck, /Past close[\s\S]*?Expected close 8 days ago/);
   assert.match(stuck, /Quiet deal[\s\S]*?No activity yet/);
-  assert.match(stuck, /Stuck deal[\s\S]*?In stage 69 days/);
+  assert.match(stuck, /Stuck deal[\s\S]*?In stage 70 days/);
   assert.match(stuck, /Aimless deal[\s\S]*?No next step/);
   assert.match(stuck, /Late and soon[\s\S]*?Expected close 2 days ago; No next step/);
   assert.doesNotMatch(stuck, /Soon close|Healthy deal|Far close|Their past close|Active deal/);

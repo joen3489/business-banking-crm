@@ -131,9 +131,9 @@ test('run times on the feed page are shown in the configured time zone', async (
   try {
     const admin = await app.signIn('dana');
     const page = await (await app.get(admin, `/admin/tableau/feeds/${demo.bookId}`)).text();
-    assert.match(page, /2026-12-10 22:30/);
+    assert.match(page, /Dec 10(, \d{4})?, 10:30 PM/);
     const home = await (await app.get(admin, '/admin/tableau')).text();
-    assert.match(home, /2026-12-10 22:30/);
+    assert.match(home, /Dec 10(, \d{4})?, 10:30 PM/);
   } finally {
     app.close();
   }

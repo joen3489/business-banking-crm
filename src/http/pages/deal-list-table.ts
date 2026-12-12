@@ -9,6 +9,7 @@ import { listColumnCells } from './custom-list.ts';
 import { pill } from './layout-widgets.ts';
 import type { Tone } from './layout-widgets.ts';
 import { recordIdentity, subline } from './record-layout.ts';
+import { dateTag, recencyTag } from './when.ts';
 import type { SortColumns, SortState } from './sorting.ts';
 
 const STATUS_TONES: Record<string, Tone> = { open: 'info', won: 'good', lost: 'bad' };
@@ -72,7 +73,7 @@ function nextStepText(deal: DealListRow): string {
 
 /** The last logged activity, as a small second line under the next step. */
 function lastActivityLine(deal: DealListRow): SafeHtml | '' {
-  return deal.last_activity ? subline(`Last activity ${deal.last_activity.slice(0, 10)}`) : '';
+  return deal.last_activity ? subline(html`Last activity ${recencyTag(deal.last_activity)}`) : '';
 }
 
 function probabilityText(bps: number): string {
@@ -114,7 +115,7 @@ export function dealRowHtml(
     ${pick}${nameCell(deal)}${stageCell(deal, today)}
     <td class="c-amount">${deal.amount_cents === null ? '' : formatCents(deal.amount_cents)}</td>
     <td>${deal.owner_name ?? 'Unassigned'}</td>
-    <td class="c-close">${deal.expected_close_on ?? ''}</td>
+    <td class="c-close">${dateTag(deal.expected_close_on)}</td>
     ${weightedCell(deal)}
     <td class="c-next">${nextStepText(deal)}${lastActivityLine(deal)}</td>
     ${show.status ? html`<td>${statusPill(deal.status)}</td>` : ''}

@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { localTimeText } from '../../domain/time-zone.ts';
+import { whenTag, zoneNote } from './when.ts';
 import {
   FIELD_CHOICES,
   VIEWS,
@@ -99,7 +100,7 @@ function changeCell(entry: AuditEntry, found: Described | undefined): SafeHtml {
 
 function entryRow(entry: AuditEntry, found: Described | undefined): SafeHtml {
   return html`<tr>
-    <td>${localTimeText(entry.at)}</td>
+    <td>${whenTag(entry.at)}</td>
     <td>${who(entry)} <span class="sub">${entry.actor_role}</span></td>
     <td><code>${entry.command}</code></td>
     <td>${recordCell(entry)}</td>
@@ -143,9 +144,11 @@ export function auditPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtml {
   const headers = ['When', 'Who', 'Command', 'Record', 'Change'];
   return layout(
     'Audit report',
-    html`${pageHeader('Audit report', 'Every change and CSV download, newest first', [
-      csvButton(`/admin/audit.csv${csvQuery(params)}`),
-    ])}
+    html`${pageHeader(
+      'Audit report',
+      html`Every change and CSV download, newest first. ${zoneNote()}`,
+      [csvButton(`/admin/audit.csv${csvQuery(params)}`)],
+    )}
     ${listCard(
       html`${table(headers, rows, 'No entries match.')}${pager(slice, params)}`,
       filterForm(db, actor, filters),

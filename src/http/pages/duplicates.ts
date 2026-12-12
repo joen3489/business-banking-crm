@@ -1,3 +1,5 @@
+import { configuredDateOf } from '../../dates.ts';
+import { dateTag } from './when.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { html, layout } from '../html.ts';
@@ -6,7 +8,6 @@ import { companyPath, contactPath } from '../paths.ts';
 import { canMergeSome, duplicateGroups } from './duplicates-data.ts';
 import type { Candidate, Group, Kind } from './duplicates-data.ts';
 import { card, pageHeader } from './layout-widgets.ts';
-import { longDate } from './record-layout.ts';
 import { table } from './widgets.ts';
 
 const PATHS = { company: companyPath, contact: contactPath };
@@ -29,7 +30,7 @@ function memberRow(kind: Kind, member: Candidate, others: number): SafeHtml {
     <td>${member.links}</td>
     <td>${member.loans}</td>
     <td>${member.membership ? `Member ${member.membership}` : 'Not a member'}</td>
-    <td>${longDate(member.createdAt.slice(0, 10))}</td>
+    <td>${dateTag(configuredDateOf(member.createdAt))}</td>
     <td>${sourceText(member.source)}</td>
     <td>${merge}</td>
   </tr>`;

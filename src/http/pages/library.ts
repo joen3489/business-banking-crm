@@ -9,6 +9,7 @@ import { longDate } from './record-layout.ts';
 import { pickerCard } from './library-picker.ts';
 import type { PickerState } from './library-picker.ts';
 import { postForm, table, textField } from './widgets.ts';
+import { configuredDateOf } from '../../dates.ts';
 
 export const LIBRARY_PATH = '/library';
 
@@ -40,7 +41,7 @@ function itemRow(item: DriveItem): SafeHtml {
         href="${LIBRARY_PATH}/download?item=${encodeURIComponent(item.id)}"
         >Download</a
       >`;
-  const when = item.modifiedAt ? longDate(item.modifiedAt.slice(0, 10)) : '';
+  const when = item.modifiedAt ? longDate(configuredDateOf(item.modifiedAt)) : '';
   return html`<tr>
     <td>
       <span class="file-name"

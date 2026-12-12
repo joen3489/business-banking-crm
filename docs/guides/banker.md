@@ -119,7 +119,7 @@ New, then Relationship (or the button on Today) takes the company, the main cont
 3. To jump to any open stage, click **Other stage**, choose the stage and click **Move**.
 4. Keep the deal's rate, term, amortization, purpose, collateral and property address under **Loan terms** (edit details), and set the **Next step** and its date; the board card shows both and flags an overdue step. When the member signs, click **Win**. A confirmation page shows the closed amount (the deal amount, which you can change) and the closed date (today); press **Win this deal** to close it. **Lose** asks for the reason the same way. The deal shows "Won on" and its Loans section offers **Book a loan**.
 5. If it does not go ahead, click **Lose**. Choose the **Reason**, add a Detail if useful, check Closed on and click **Mark lost**.
-6. The **Changes** card and the timeline's **Deal history** record each step.
+6. The **Changes** card and the timeline's **Deal history** record each step. Both show the same clock time (for example "Dec 12, 10:40 AM", in Eastern time); the Changes card says "Times are Eastern" at its top.
 
 ![A deal's summary and action bar](img/deal-top.png)
 

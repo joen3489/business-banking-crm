@@ -95,7 +95,7 @@ test('the quick-log default shows local time and a posted time is stored as UTC'
       const row = db.prepare('SELECT occurred_at FROM activities').get() as { occurred_at: string };
       assert.equal(row.occurred_at, '2026-06-09T19:00:00.000Z');
       const page = await (await get(`/companies/${company}`)).text();
-      assert.match(page, /2026-06-10 09:00/);
+      assert.match(page, /Jun 10(, \d{4})?, 9:00 AM/);
     });
   } finally {
     delete process.env.CRM_TIME_ZONE;

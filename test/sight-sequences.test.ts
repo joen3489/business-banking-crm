@@ -172,10 +172,10 @@ test('a North viewer sees byte-identical sequence pages whatever East does', asy
   const list = before.get(actors.northManager.id)!['/admin/sequences']!;
   assert.match(list.text, /North touch/);
   assert.match(list.text, /South touch/);
-  assert.doesNotMatch(list.text, /East/);
+  assert.doesNotMatch(list.text, /\bEast\b/);
   const contact = before.get(actors.northBanker.id)![`/contacts/${fixture.contactId}`]!;
   assert.match(contact.text, /North touch/);
-  assert.doesNotMatch(contact.text, /East/);
+  assert.doesNotMatch(contact.text, /\bEast\b/);
 });
 
 test('positive control: a South change does reach North pages', async () => {
@@ -263,9 +263,9 @@ test('the pickers and panels list only sequences and enrollments the viewer sees
   assert.deepEqual(names(actors.eastBanker), ['East secret touch']);
   const contactPanel = String(contactSequencePanel(db, actors.northBanker, contactId, PANEL));
   assert.match(contactPanel, /North touch/);
-  assert.doesNotMatch(contactPanel, /East/);
+  assert.doesNotMatch(contactPanel, /\bEast\b/);
   const dealPanel = String(dealSequencePanel(db, actors.northBanker, deals.north, PANEL));
-  assert.doesNotMatch(dealPanel, /East/);
+  assert.doesNotMatch(dealPanel, /\bEast\b/);
 });
 
 test('every sequence read carries the sight marker', async () => {

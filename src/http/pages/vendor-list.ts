@@ -17,6 +17,7 @@ import type { Engagement, OrderFilters, VendorFilters, VendorListRow } from './v
 import { EMPTY_SCORECARD, daysText, feeText, onTimeText, scorecards } from './vendor-scorecard.ts';
 import type { Scorecard } from './vendor-scorecard.ts';
 import { categoryNames, vendorStatusPill } from './vendor-widgets.ts';
+import { dateTag } from './when.ts';
 
 const STATUS_OPTIONS: Option[] = VENDOR_STATUSES.map(([key, label]) => [key, label] as const);
 
@@ -101,7 +102,7 @@ function orderRow(order: Engagement, today: string): SafeHtml {
     <td>${order.owner_name ?? 'Unassigned'}</td>
     <td><a href="${companyPath(order.vendor_company_id)}">${order.vendor_name}</a></td>
     <td>${labelOf(VENDOR_CATEGORIES, order.category)}</td>
-    <td>${longDate(order.ordered_on)}</td>
+    <td>${dateTag(order.ordered_on)}</td>
     <td>${order.received_on ? longDate(order.received_on) : waiting}</td>
     <td>${order.status}</td>
     <td>${order.fee_cents === null ? '' : formatCents(order.fee_cents)}</td>

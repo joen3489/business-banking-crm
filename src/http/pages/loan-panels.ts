@@ -12,8 +12,9 @@ import { differencesOfLoans, differsMarker } from './loan-tableau.ts';
 import type { LoanDifference } from '../../tableau/loan-diff.ts';
 import { outstanding, statusPill, unlinkedPill } from './loan-list.ts';
 import type { LoanListRow } from './loan-list.ts';
-import { emptyRow, longDate } from './record-layout.ts';
+import { emptyRow } from './record-layout.ts';
 import { table } from './widgets.ts';
+import { dateTag } from './when.ts';
 
 const WRITE_ROLES = ['admin', 'manager', 'banker'];
 
@@ -51,7 +52,7 @@ function panelRow(
     ${borrower}
     <td>${labelOf(PRODUCTS, loan.product)}</td>
     <td>${formatCents(outstanding(loan))}</td>
-    <td>${longDate(loan.maturity_on)}</td>
+    <td>${dateTag(loan.maturity_on)}</td>
     <td>${statusPill(loan.status)}</td>
   </tr>`;
 }

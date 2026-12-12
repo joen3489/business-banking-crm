@@ -6,7 +6,7 @@ import type { Sight } from '../../auth/sight.ts';
 import { LINK_KINDS } from '../../commands/activities.ts';
 import type { LinkKey } from '../../commands/activities.ts';
 import { MANAGERS, WRITERS } from '../../commands/shared.ts';
-import { localTimeText } from '../../domain/time-zone.ts';
+import { whenTag } from './when.ts';
 import { currentPagePath } from '../form-state.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
@@ -71,9 +71,9 @@ export function activityPath(id: string, suffix = ''): string {
   return `/activities/${encodeURIComponent(id)}${suffix}`;
 }
 
-/** "2026-12-09 14:30" from a stored timestamp (UTC), shown in the CRM's time zone. */
-export function whenText(stamp: string): string {
-  return localTimeText(stamp);
+/** "Dec 12, 10:40 AM" from a stored timestamp (UTC), shown in the CRM's time zone. */
+export function whenText(stamp: string): SafeHtml {
+  return whenTag(stamp);
 }
 
 function scopeOf(target: TimelineTarget): { key: LinkKey; id: string } {
@@ -174,8 +174,8 @@ function isManager(actor: Actor): boolean {
   return (MANAGERS as readonly string[]).includes(actor.role);
 }
 
-function metaText(row: TimelineRow): string {
-  const parts = [whenText(row.occurred_at), sourceLabel(row) ?? row.author ?? row.created_by];
+function metaText(row: TimelineRow): SafeHtml {
+  const parts = [sourceLabel(row) ?? row.author ?? row.created_by];
   if (row.direction) {
     parts.push(words(row.direction));
   }
@@ -185,7 +185,7 @@ function metaText(row: TimelineRow): string {
   if (row.duration_minutes !== null) {
     parts.push(`${row.duration_minutes} min`);
   }
-  return parts.join(' · ');
+  return html`${whenText(row.occurred_at)} · ${parts.join(' · ')}`;
 }
 
 /**

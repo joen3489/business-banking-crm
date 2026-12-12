@@ -1,5 +1,5 @@
 import { SIGHT_CHECKED } from '../../auth/scope.ts';
-import { localTimeText } from '../../domain/time-zone.ts';
+import { whenTag } from './when.ts';
 import { html } from '../html.ts';
 import { card } from './layout-widgets.ts';
 import { dueTodayCount, enrollmentsOfContact } from './sequence-data.ts';
@@ -19,9 +19,7 @@ export const contactSequencePanel: RecordPanel = (db, actor, id, extras) => {
         <td><a href="${sequencePath(row.sequence_id)}">${row.sequence_name}</a></td>
         <td>${statusCell(row)}</td>
         <td>${stepCell(row)}</td>
-        <td>
-          ${row.status === 'active' && row.next_send_at ? localTimeText(row.next_send_at) : ''}
-        </td>
+        <td>${row.status === 'active' && row.next_send_at ? whenTag(row.next_send_at) : ''}</td>
       </tr>`,
   );
   if (rows.length === 0) {

@@ -208,7 +208,7 @@ The CRM refuses account, routing and Social Security numbers and birth dates in 
 
 **Steps.**
 
-1. Open **Settings**, **Audit report**. Filter by dates, user, record type, a record's name or id, the field changed (Owner, Amount and so on) or command. **Exports only** shows CSV downloads; **Admin actions** shows what admins did, including team walls and links in plain words.
+1. Open **Settings**, **Audit report**. Times appear on the credit union's clock (the header says "Times are Eastern"), the same as on Users, Imports and the Outlook pages. Filter by dates, user, record type, a record's name or id, the field changed (Owner, Amount and so on) or command. **Exports only** shows CSV downloads; **Admin actions** shows what admins did, including team walls and links in plain words.
 2. Click **Download CSV** to take the filtered result.
 3. Open **Settings**, **Access** to let analysts read the audit report (they see only work in their own team's sight) and to choose which roles may download CSV. Admins always may. A role that may not sees no download buttons and a no-access page on CSV links.
 

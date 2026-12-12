@@ -5,7 +5,7 @@ import type { ProviderInfo } from '../../enrichment/config.ts';
 import { monthOf, unitsUsed } from '../../enrichment/query.ts';
 import { PROVIDER_IDS, PROVIDER_LABELS } from '../../enrichment/types.ts';
 import type { ProviderId } from '../../enrichment/types.ts';
-import { localTimeText } from '../../domain/time-zone.ts';
+import { whenTag } from './when.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath } from '../paths.ts';
@@ -69,7 +69,7 @@ function companyCell(line: LookupLine): SafeHtml | string {
 
 function lookupRow(line: LookupLine): SafeHtml {
   return html`<tr>
-    <td>${localTimeText(line.started_at)}</td>
+    <td>${whenTag(line.started_at)}</td>
     <td>${companyCell(line)}</td>
     <td>${PROVIDER_LABELS[line.provider]}${line.people ? ' (people)' : ''}</td>
     <td>${line.display_name ?? line.started_by}</td>
@@ -110,7 +110,7 @@ function recentRuns(db: DatabaseSync): SafeHtml {
   const rows = runs.map(
     (run) =>
       html`<tr>
-        <td><a href="${runPath(run.id)}">${localTimeText(run.started_at)}</a></td>
+        <td><a href="${runPath(run.id)}">${whenTag(run.started_at)}</a></td>
         <td>${run.starter ?? ''}</td>
         <td>${run.status}</td>
         <td>${run.message}</td>

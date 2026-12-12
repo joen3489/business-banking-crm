@@ -21,7 +21,6 @@ import type { SafeHtml } from '../html.ts';
 import { csvButton, listCard, pageHeader, pill, statTiles, words } from './layout-widgets.ts';
 import type { Tone } from './layout-widgets.ts';
 import { pageOf, pager, csvQuery } from './paging.ts';
-import { longDate } from './record-layout.ts';
 import { readSort, sortRows } from './sorting.ts';
 import type { SortColumns, SortState } from './sorting.ts';
 import {
@@ -34,6 +33,7 @@ import {
 } from './widgets.ts';
 import type { Option } from './widgets.ts';
 import type { RouteResult } from '../router.ts';
+import { dateTag } from './when.ts';
 
 export type LoanListRow = {
   id: string;
@@ -190,7 +190,7 @@ function loanRow(loan: LoanListRow, extra: string[]): SafeHtml {
     <td>${labelOf(PRODUCTS, loan.product)}</td>
     <td>${formatCents(outstanding(loan))}</td>
     <td>${loan.rate_bps === null ? '' : formatRate(loan.rate_bps)}</td>
-    <td>${longDate(loan.maturity_on)}</td>
+    <td>${dateTag(loan.maturity_on)}</td>
     <td>${loan.officer_name ?? ''}</td>
     <td>${statusPill(loan.status)}</td>
     ${listColumnCells(extra)}

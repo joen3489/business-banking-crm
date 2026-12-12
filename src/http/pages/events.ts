@@ -10,6 +10,7 @@ import { companyPath, contactPath, eventPath } from '../paths.ts';
 import { addDetails, breadcrumb, longDate } from './record-layout.ts';
 import { card, listCard, pageHeader, pill } from './layout-widgets.ts';
 import { dateField, postForm, table, textField } from './widgets.ts';
+import { dateTag } from './when.ts';
 
 export type EventRow = {
   id: string;
@@ -33,7 +34,7 @@ function peopleCount(sight: Sight): string {
 function eventRow(row: EventRow & { people: number }): SafeHtml {
   return html`<tr>
     <td><a href="${eventPath(row.id)}">${row.name}</a></td>
-    <td>${longDate(row.held_on)}</td>
+    <td>${dateTag(row.held_on)}</td>
     <td>${row.location ?? ''}</td>
     <td>${row.people}</td>
   </tr>`;
@@ -150,7 +151,7 @@ function adminRow(row: EventRow): SafeHtml {
   const archive = postForm(`${admin}/${toggle}`, label, [], row.version, { small: true });
   return html`<tr>
     <td><a href="${base}">${row.name}</a> ${row.archived_at ? pill('Archived', 'warn') : ''}</td>
-    <td>${longDate(row.held_on)}</td>
+    <td>${dateTag(row.held_on)}</td>
     <td>${edit}</td>
     <td>${archive}</td>
   </tr>`;

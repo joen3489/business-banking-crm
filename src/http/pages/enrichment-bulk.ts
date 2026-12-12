@@ -9,7 +9,7 @@ import { monthOf } from '../../enrichment/query.ts';
 import { PROVIDER_IDS, PROVIDER_LABELS } from '../../enrichment/types.ts';
 import type { ProviderId } from '../../enrichment/types.ts';
 import { AppError } from '../../errors.ts';
-import { localTimeText } from '../../domain/time-zone.ts';
+import { whenTag } from './when.ts';
 import { sightOf } from '../../auth/sight.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
@@ -234,7 +234,7 @@ export function runPage(db: DatabaseSync, id: string): SafeHtml {
   const used = lines.reduce((sum, line) => sum + line.units, 0);
   return layout(
     'Lookup run',
-    html`${pageHeader('Lookup run', `Started by ${run.starter ?? run.started_by}, ${localTimeText(run.started_at)}`, [html`<a class="button small" href="${runPath(run.id)}">Refresh</a>`], pill(run.status, tone))}
+    html`${pageHeader('Lookup run', `Started by ${run.starter ?? run.started_by}, ${whenTag(run.started_at)}`, [html`<a class="button small" href="${runPath(run.id)}">Refresh</a>`], pill(run.status, tone))}
     ${card(
       'Progress',
       html`<p>${done} of ${companyIds.length} companies done. ${used} units used.</p>

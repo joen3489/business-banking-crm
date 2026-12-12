@@ -13,6 +13,7 @@ import type { TodayView } from './today-scope.ts';
 import { daysUntil, emptyRow, longDate } from './record-layout.ts';
 import { filterActions, selectField, table } from './widgets.ts';
 import type { Option } from './widgets.ts';
+import { dateTag } from './when.ts';
 
 const KIND_LABELS: Record<KeyDateKind, string> = {
   maturity: 'Maturity',
@@ -36,7 +37,7 @@ function whenText(date: KeyDate, today: string): string {
 function keyDateRow(date: KeyDate, today: string): SafeHtml {
   const overdue = date.on < today;
   return html`<tr>
-    <td>${longDate(date.on)}</td>
+    <td>${dateTag(date.on)}</td>
     <td>${pill(whenText(date, today), overdue ? 'bad' : 'neutral')}</td>
     <td>${pill(KIND_LABELS[date.kind])}</td>
     <td>

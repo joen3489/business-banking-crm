@@ -7,6 +7,7 @@ import type { SafeHtml } from '../html.ts';
 import { card, listCard, pageHeader, pill, words } from './layout-widgets.ts';
 import { checkboxField, plain, postForm, selectField, table, textField } from './widgets.ts';
 import type { Option } from './widgets.ts';
+import { whenTag } from './when.ts';
 
 type UserRow = {
   id: string;
@@ -82,9 +83,7 @@ function handoverCell(user: UserRow, sight: Sight): SafeHtml {
 }
 
 function userRow(user: UserRow, pickers: Pickers | null, sight: Sight): SafeHtml {
-  const signedIn = user.last_sign_in_at
-    ? user.last_sign_in_at.slice(0, 16).replace('T', ' ')
-    : 'Never';
+  const signedIn = user.last_sign_in_at ? whenTag(user.last_sign_in_at) : 'Never';
   return html`<tr>
     <td>${user.email}</td>
     <td>${user.display_name}</td>

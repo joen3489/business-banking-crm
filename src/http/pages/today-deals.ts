@@ -11,6 +11,7 @@ import type { SafeHtml } from '../html.ts';
 import { card } from './layout-widgets.ts';
 import { daysUntil } from './record-layout.ts';
 import { moneyCell, table } from './widgets.ts';
+import { configuredDateOf } from '../../dates.ts';
 
 const CLOSE_SOON_DAYS = 14;
 const QUIET_DAYS = 21;
@@ -88,11 +89,11 @@ function closeText(days: number): string {
 /** What makes a deal stuck besides a passed close date: quiet, long in one stage, no next step. */
 function stuckReasons(deal: AttentionDeal, today: string): string[] {
   const reasons: string[] = [];
-  const quiet = daysUntil((deal.last_activity ?? deal.created_at).slice(0, 10), today);
+  const quiet = daysUntil(configuredDateOf(deal.last_activity ?? deal.created_at), today);
   if (quiet >= QUIET_DAYS) {
     reasons.push(deal.last_activity ? `No activity in ${plural(quiet, 'day')}` : 'No activity yet');
   }
-  const inStage = daysUntil(deal.stage_entered_at.slice(0, 10), today);
+  const inStage = daysUntil(configuredDateOf(deal.stage_entered_at), today);
   if (inStage > STALE_STAGE_DAYS) {
     reasons.push(`In stage ${plural(inStage, 'day')}`);
   }

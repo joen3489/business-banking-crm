@@ -11,6 +11,7 @@ import { longDate, recordIdentity } from './record-layout.ts';
 import { csvResult, dateField, filterActions, selectField, table } from './widgets.ts';
 import type { Option } from './widgets.ts';
 import { branchOptions } from './companies.ts';
+import { dateTag } from './when.ts';
 
 export type MemberRow = {
   id: string;
@@ -125,7 +126,7 @@ function memberRow(row: MemberRow): SafeHtml {
   return html`<tr>
     <td><a href="${memberPath(row.id)}">${row.member_number}</a></td>
     <td>${holderLink(row)}</td>
-    <td>${longDate(row.opened_on)} ${status}</td>
+    <td>${dateTag(row.opened_on)} ${status}</td>
     <td>${row.branch_name ?? ''}</td>
     <td>${row.owner_name ?? ''}</td>
   </tr>`;

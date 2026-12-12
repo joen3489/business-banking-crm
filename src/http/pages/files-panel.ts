@@ -7,6 +7,7 @@ import { icon } from '../icons.ts';
 import { card, pill } from './layout-widgets.ts';
 import { longDate } from './record-layout.ts';
 import { postForm, table } from './widgets.ts';
+import { configuredDateOf } from '../../dates.ts';
 
 const PATHS = { deal: dealPath, company: companyPath, contact: contactPath };
 
@@ -101,7 +102,7 @@ function itemRow(where: Where, item: DriveItem, writable: boolean): SafeHtml {
       ? html`<a href="${item.webUrl}" target="_blank" rel="noopener noreferrer">${item.name}</a>`
       : item.name;
   const actions = item.isFolder ? '' : fileActions(where, item, writable);
-  const when = item.modifiedAt ? longDate(item.modifiedAt.slice(0, 10)) : '';
+  const when = item.modifiedAt ? longDate(configuredDateOf(item.modifiedAt)) : '';
   return html`<tr>
     <td>
       <span class="file-name"

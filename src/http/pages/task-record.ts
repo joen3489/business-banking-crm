@@ -14,12 +14,13 @@ import type { TaskListRow } from './task-data.ts';
 import { detailFields } from './task-forms.ts';
 import { relatedLinks, typeLabel } from './task-widgets.ts';
 import { checkboxField, postForm, selectField, userOptions } from './widgets.ts';
+import { configuredDateOf } from '../../dates.ts';
 
 const STATUS_TONES: Record<string, Tone> = { open: 'info', done: 'good', cancelled: 'warn' };
 const LOGGABLE_TYPES = ['call', 'email', 'follow_up'];
 
 function summaryCard(task: TaskListRow): SafeHtml {
-  const closed = task.completed_at ? longDate(task.completed_at.slice(0, 10)) : '';
+  const closed = task.completed_at ? longDate(configuredDateOf(task.completed_at)) : '';
   const items = [
     { label: 'Type', value: typeLabel(task.type) },
     { label: 'Priority', value: words(task.priority) },

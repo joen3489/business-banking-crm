@@ -6,7 +6,7 @@ import type { FeedRow } from '../../tableau/feeds.ts';
 import { clientFor } from '../../tableau/runner.ts';
 import type { TableauRuntime } from '../../tableau/runner.ts';
 import { readTable } from '../../import/csv.ts';
-import { localTimeText } from '../../domain/time-zone.ts';
+import { whenTag } from './when.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { card, pageHeader, pill } from './layout-widgets.ts';
@@ -22,7 +22,7 @@ function runSummary(db: DatabaseSync, feed: FeedRow): SafeHtml {
   if (!run) {
     return html`Not run yet`;
   }
-  return html`${runPill(run.status)} ${localTimeText(run.started_at)} · ${run.matched} matched,
+  return html`${runPill(run.status)} ${whenTag(run.started_at)} · ${run.matched} matched,
   ${run.unmatched} unmatched`;
 }
 

@@ -9,6 +9,7 @@ import type { Tone } from './layout-widgets.ts';
 import type { Prep, PrepActivity, PrepDeal } from './prep-data.ts';
 import { emptyRow, longDate, money, summaryList } from './record-layout.ts';
 import { whenText } from './timeline.ts';
+import { dayTag } from './when.ts';
 import { postForm, table } from './widgets.ts';
 
 /** The header: the meeting when there is one, the official relationship manager and member since. */
@@ -20,7 +21,7 @@ export function headerSection(prep: Prep): SafeHtml {
           { label: 'Meeting', value: meeting.subject, strong: true },
           {
             label: 'When',
-            value: `${whenText(meeting.startAt)}${meeting.minutes ? `, ${meeting.minutes} minutes` : ''}`,
+            value: html`${whenText(meeting.startAt)}${meeting.minutes ? `, ${meeting.minutes} minutes` : ''}`,
           },
           {
             label: 'From our side',
@@ -105,9 +106,7 @@ export function dealsSection(prep: Prep): SafeHtml {
 
 function activityLine(activity: PrepActivity): SafeHtml {
   return html`<li>
-    <span class="muted"
-      >${longDate(configuredDateOf(activity.occurred_at))}, ${activity.kind}:</span
-    >
+    <span class="muted">${dayTag(activity.occurred_at)}, ${activity.kind}:</span>
     <a href="/activities/${encodeURIComponent(activity.id)}"
       >${activity.subject ?? activity.kind}</a
     >

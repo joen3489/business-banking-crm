@@ -9,6 +9,7 @@ import { addDetails, emptyRow, longDate } from './record-layout.ts';
 import { dateField, postForm, selectField, table, textField } from './widgets.ts';
 import { branchOptions } from './companies.ts';
 import { canWrite, isManager } from './directory-widgets.ts';
+import { dateTag } from './when.ts';
 
 type HistoryRow = {
   id: string;
@@ -70,7 +71,7 @@ function historyRow(db: DatabaseSync, actor: Actor, row: HistoryRow, hasOpen: bo
   const status = row.closed_on ? `Closed ${longDate(row.closed_on)}` : 'Open';
   return html`<tr>
     <td>${row.member_number}</td>
-    <td>${longDate(row.opened_on)}</td>
+    <td>${dateTag(row.opened_on)}</td>
     <td>${status}</td>
     <td>${row.branch_name ?? ''}</td>
     <td>${rowActions(db, actor, row, hasOpen)}</td>

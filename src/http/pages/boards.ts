@@ -2,7 +2,7 @@ import { rememberField } from '../list-defaults.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { sightOf } from '../../auth/sight.ts';
-import { configuredToday } from '../../dates.ts';
+import { configuredDateOf, configuredToday } from '../../dates.ts';
 import { PRODUCTS } from '../../domain/vocab.ts';
 import { AppError } from '../../errors.ts';
 import { formatCents } from '../../money.ts';
@@ -18,6 +18,7 @@ import { foldFilters, pageHeader, pill } from './layout-widgets.ts';
 import { daysUntil, longDate } from './record-layout.ts';
 import { filterActions, postForm, selectField, userOptions, vocabOptions } from './widgets.ts';
 import type { Option } from './widgets.ts';
+import { addDays } from '../../domain/key-dates.ts';
 
 const STALE_DAYS = 30;
 const RECENT_DAYS = 30;
@@ -43,7 +44,7 @@ function weighted(deal: BoardDeal): number {
 }
 
 function dateDaysBefore(today: string, days: number): string {
-  return new Date(Date.parse(today) - days * 86_400_000).toISOString().slice(0, 10);
+  return addDays(today, -days);
 }
 
 /** The board's own URL with its filters, so a move lands back on the same view. */
@@ -113,7 +114,7 @@ function nextStepLine(deal: BoardDeal, today: string): SafeHtml {
 }
 
 function card(deal: BoardDeal, context: BoardContext): SafeHtml {
-  const days = daysUntil(deal.stage_entered_at.slice(0, 10), context.today);
+  const days = daysUntil(configuredDateOf(deal.stage_entered_at), context.today);
   const pastClose = deal.expected_close_on !== null && deal.expected_close_on < context.today;
   const amount = deal.amount_cents === null ? 'No amount' : formatCents(deal.amount_cents);
   return html`<article class="board-card">

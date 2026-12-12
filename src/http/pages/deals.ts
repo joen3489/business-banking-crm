@@ -43,6 +43,7 @@ import {
   userOptions,
 } from './widgets.ts';
 import type { Option } from './widgets.ts';
+import { configuredDateOf } from '../../dates.ts';
 
 export { statusPill } from './deal-list-table.ts';
 
@@ -213,7 +214,7 @@ export function dealsCsvRows(
     (deal.probability_bps / 100).toFixed(2),
     csvCents(weightedCents(deal)),
     deal.status === 'open' ? daysInStage(deal, today) : null,
-    deal.last_activity?.slice(0, 10) ?? null,
+    deal.last_activity ? configuredDateOf(deal.last_activity) : null,
     deal.next_task_title,
     deal.next_task_due,
     ...columnTexts(deal.id),

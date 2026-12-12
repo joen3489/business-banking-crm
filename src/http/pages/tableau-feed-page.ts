@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { localTimeText } from '../../domain/time-zone.ts';
+import { whenTag } from './when.ts';
 import { AppError } from '../../errors.ts';
 import {
   KEY_KIND_LABELS,
@@ -28,7 +28,7 @@ function runRow(run: RunRow): SafeHtml {
     run.errors,
   ];
   return html`<tr>
-    <td>${localTimeText(run.started_at)}</td>
+    <td>${whenTag(run.started_at)}</td>
     <td>${run.trigger === 'schedule' ? 'Scheduled' : 'Sync now'}</td>
     <td>${runPill(run.status)}</td>
     ${cells.map((cell) => html`<td>${cell}</td>`)}
