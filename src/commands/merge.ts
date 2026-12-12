@@ -8,6 +8,7 @@ import { recomputeLifecycle } from './memberships.ts';
 import { APOLLO_COLUMNS, COMPANY_FIELDS, CONTACT_FIELDS, columnsToTake } from './merge-fields.ts';
 import type { MergeField } from './merge-fields.ts';
 import { moveContactMethods, undoContactMethods } from './merge-methods.ts';
+import { moveCompanyRelations, undoCompanyRelations } from './merge-relations.ts';
 import {
   CONTACT_MOVES,
   COMPANY_MOVES,
@@ -19,6 +20,8 @@ import {
 import type { Move, Moved } from './merge-moves.ts';
 import { idField, MANAGERS, requireRow, updateRow } from './shared.ts';
 import type { Row } from './shared.ts';
+
+const RELATION_COLUMNS = ['company_relations.company_a_id', 'company_relations.company_b_id'];
 
 type Kind = {
   table: 'companies' | 'contacts';
@@ -157,7 +160,10 @@ function moveAll(db: DatabaseSync, kind: Kind, ids: { from: string; to: string }
       ...moveContactMethods(db, ids),
     };
   }
-  return moveLinks(db, kind.moves, ids);
+  return {
+    ...moveLinks(db, kind.moves, ids, RELATION_COLUMNS),
+    ...moveCompanyRelations(db, ids),
+  };
 }
 
 function mergeCommand(kind: Kind) {
@@ -213,6 +219,8 @@ function undoMerge(kind: Kind, ctx: HandlerContext<{ id: string }>): HandlerOutc
   moveBack(db, kind.moves, moved, ids);
   if (kind.type === 'contact') {
     undoContactMethods(db, moved);
+  } else {
+    undoCompanyRelations(db, moved);
   }
   const restore = JSON.parse(merge.restore_json) as Record<string, string | number | null>;
   if (Object.keys(restore).length > 0) {

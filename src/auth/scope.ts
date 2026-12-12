@@ -233,6 +233,7 @@ export const RECORD_TYPES: Record<string, string | null> = {
   choice_value: null,
   company: null,
   company_contact: null,
+  company_relation: null,
   contact: null,
   contact_method: null,
   custom_field: null,

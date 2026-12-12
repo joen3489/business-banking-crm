@@ -40,6 +40,24 @@ function addressItems(company: Prep['company']): { label: string; value: SafeHtm
   return [{ label: 'Address', value: html`<a href="${href}">${line}</a>` }];
 }
 
+/** "Related companies": their names and the household's total, when the company has any. */
+function relatedItems(prep: Prep): { label: string; value: SafeHtml }[] {
+  if (!prep.related) {
+    return [];
+  }
+  const links = prep.related.companies.map(
+    (other) => html`<a href="${companyPath(other.id)}">${other.name}</a>`,
+  );
+  const names = links.flatMap((link, index) => (index === 0 ? [link] : [', ', link]));
+  const total = prep.related.householdCents;
+  return [
+    {
+      label: 'Related companies',
+      value: html`${names}${total > 0 ? html` <span class="muted">Household total ${money(total)}</span>` : ''}`,
+    },
+  ];
+}
+
 /** The header: the meeting when there is one, the official relationship manager and member since. */
 export function headerSection(prep: Prep): SafeHtml {
   const { company, meeting } = prep;
@@ -63,6 +81,7 @@ export function headerSection(prep: Prep): SafeHtml {
       value: html`<a href="${companyPath(company.id)}">${company.legal_name}</a>`,
       strong: true,
     },
+    ...relatedItems(prep),
     ...addressItems(company),
     { label: 'Relationship manager', value: company.owner_name ?? 'Unassigned' },
     {

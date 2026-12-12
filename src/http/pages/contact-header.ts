@@ -10,7 +10,7 @@ import { actionBar, openFormLink } from './record-bar.ts';
 type CurrentCompany = { id: string; legal_name: string; lifecycle: string; role: string };
 
 /** The company the person works at now: their current role at the first company by name. */
-function currentCompany(db: DatabaseSync, contactId: string): CurrentCompany | undefined {
+export function currentCompany(db: DatabaseSync, contactId: string): CurrentCompany | undefined {
   return db
     .prepare(
       `SELECT c.id, c.legal_name, c.lifecycle, l.role

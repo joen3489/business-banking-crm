@@ -7,6 +7,7 @@ import { page } from './forms.ts';
 import { todayPage } from './pages/today.ts';
 import { todayViewOf } from './pages/today-scope.ts';
 import { directoryRoutes } from './directory-routes.ts';
+import { relatedRoutes } from './related-routes.ts';
 import { mergeRoutes } from './merge-routes.ts';
 import { bulkOwnerRoutes } from './bulk-owner-routes.ts';
 import { membershipRoutes } from './membership-routes.ts';
@@ -119,6 +120,7 @@ export const routes: Route[] = [
   ...pwaRoutes,
   ...mergeRoutes,
   ...directoryRoutes,
+  ...relatedRoutes,
   ...bulkOwnerRoutes,
   ...membershipRoutes,
   ...searchRoutes,

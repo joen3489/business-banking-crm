@@ -10,6 +10,7 @@ import type { Insight, InsightData } from '../../insights/rules.ts';
 import { daysBetween } from './deal-data.ts';
 import { depositsOf, industryOf, maturitiesOf, profileLines, revenueOf } from './prep-facts.ts';
 import type { CompanyFigures, IndustryContent, ProfileLine } from './prep-facts.ts';
+import { householdFigures, relatedCompanies, totalOf } from './related-data.ts';
 import { openTasksFor } from './task-data.ts';
 import type { TaskListRow } from './task-data.ts';
 
@@ -55,7 +56,14 @@ export type PrepPerson = {
   attending: boolean;
 };
 
+/** The companies tied to this one and what the viewer may see of the household's book. */
+export type PrepRelated = {
+  companies: { id: string; name: string }[];
+  householdCents: number;
+};
+
 export type Prep = {
+  related: PrepRelated | null;
   company: PrepCompany;
   today: string;
   meeting: PrepMeeting | null;
@@ -239,6 +247,17 @@ function loadPeople(
   };
 }
 
+function loadRelated(db: DatabaseSync, sight: Sight, companyId: string): PrepRelated | null {
+  const related = relatedCompanies(db, sight, companyId);
+  if (related.length === 0) {
+    return null;
+  }
+  return {
+    companies: related.map((row) => ({ id: row.companyId, name: row.name })),
+    householdCents: totalOf(householdFigures(db, sight, companyId, related)),
+  };
+}
+
 type Loaded = Omit<Prep, 'insights' | 'profile' | 'tasks'> & {
   openLoans: number;
   maturities: InsightData['maturities'];
@@ -298,6 +317,7 @@ export function loadPrep(
     people,
     dealRoles,
     industry: industryOf(db, naics),
+    related: loadRelated(db, sight, companyId),
     maturities: loans.loans,
     openLoans: loans.openLoans,
   };

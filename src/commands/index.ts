@@ -3,6 +3,7 @@ import type { Actor } from '../auth/actor.ts';
 import { accessCommands } from './access.ts';
 import { branchCreate, branchRename } from './branches.ts';
 import { directoryCommands } from './directory.ts';
+import { companyRelationCommands } from './company-relations.ts';
 import { mergeCommands } from './merge.ts';
 import { membershipCommands } from './memberships.ts';
 import { pipelineCommands } from './pipelines.ts';
@@ -58,6 +59,7 @@ export const commandRegistry: CommandRegistry = {
   'branch.create': branchCreate,
   'branch.rename': branchRename,
   ...directoryCommands,
+  ...companyRelationCommands,
   ...mergeCommands,
   ...membershipCommands,
   ...pipelineCommands,

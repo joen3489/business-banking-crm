@@ -129,6 +129,17 @@ function seedMemberships(seeder: Seeder, seed: DemoSeed): void {
   });
 }
 
+/** Two linked companies, so the Related companies panel has something to show. */
+function seedRelations(seeder: Seeder, seed: DemoSeed): void {
+  const [cobalt, amberlight] = [seed.companies[1], seed.companies[10]];
+  exec(seeder, person(seeder, 'priya'), 'companyRelation.add', {
+    companyId: amberlight,
+    otherCompanyId: cobalt,
+    kind: 'affiliate',
+    note: 'Amberlight owns the building the Toledo plant leases',
+  });
+}
+
 function pipelineIds(db: DatabaseSync, key: string) {
   const pipeline = db.prepare('SELECT id FROM pipelines WHERE key = ?').get(key) as Ids;
   const stages = db
@@ -333,6 +344,7 @@ export function seedDemo(db: DatabaseSync, today: string = configuredToday()): D
   seedTeams(db, seeder.people);
   seedDirectory(seeder, seed);
   seedMemberships(seeder, seed);
+  seedRelations(seeder, seed);
   seedDeals(seeder, seed);
   seedFolders(seeder, seed);
   seedLibrarySettings(seeder);

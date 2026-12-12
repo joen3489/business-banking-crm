@@ -22,6 +22,8 @@ const UNIQUE_CODES = [1555, 2067];
 /** The foreign keys and polymorphic columns that point at a company. Tested against the schema. */
 export const COMPANY_MOVES: readonly Move[] = [
   { table: 'company_contacts', column: 'company_id', label: 'People' },
+  { table: 'company_relations', column: 'company_a_id', label: 'Related companies' },
+  { table: 'company_relations', column: 'company_b_id', label: 'Related companies' },
   { table: 'deals', column: 'company_id', label: 'Deals' },
   { table: 'loans', column: 'borrower_company_id', label: 'Loans' },
   { table: 'loan_guarantors', column: 'company_id', label: 'Guarantees' },

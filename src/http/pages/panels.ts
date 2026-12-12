@@ -44,6 +44,8 @@ import { companyEnrichmentPanel } from './enrichment-panel.ts';
 import { companyTableauPanel, contactTableauPanel } from './tableau-panel.ts';
 import { dealVendorsPanel } from './vendor-deal-panel.ts';
 import { vendorOverdueSection } from './vendor-today.ts';
+import { companyRelatedPanel } from './related-panel.ts';
+import { contactBusinessesPanel } from './other-businesses.ts';
 import { companyLoansPanel, contactLoansPanel, dealLoansPanel } from './loan-panels.ts';
 
 /**
@@ -75,6 +77,8 @@ const filesSection = { id: 'files', label: 'Files', nav: true, fold: 'auto' } as
 const changesSection = { id: 'changes', label: 'Changes', nav: true, fold: 'auto' } as const;
 const sequencesSection = { id: 'sequences', label: 'Sequences', fold: 'auto' } as const;
 const vendorsSection = { id: 'vendors', label: 'Vendors', fold: 'auto' } as const;
+const relatedSection = { id: 'related', label: 'Related companies', fold: 'auto' } as const;
+const businessesSection = { id: 'businesses', label: 'Other businesses', fold: 'auto' } as const;
 const lookupSection = { id: 'lookup', label: 'Business profile lookup', fold: 'closed' } as const;
 
 // One entry per line, so slices adding panels in parallel merge cleanly. Entries appear in page order.
@@ -83,6 +87,7 @@ export const companyPanels: RecordPanel[] = [
   named(dealsSection, companyDealsPanel),
   named(loansSection, companyLoansPanel),
   named(tasksSection, companyTasksPanel),
+  named(relatedSection, companyRelatedPanel),
   companyMembershipPanel,
   companyTableauPanel,
   companyReferralPanel,
@@ -97,6 +102,7 @@ export const contactPanels: RecordPanel[] = [
   named(timelineSection, timeline.contactTimelinePanel),
   named(dealsSection, contactDealsPanel),
   named(loansSection, contactLoansPanel),
+  named(businessesSection, contactBusinessesPanel),
   contactMembershipPanel,
   contactTableauPanel,
   named(filesSection, filesPanel),

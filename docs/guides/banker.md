@@ -91,6 +91,10 @@ New, then Relationship (or the button on Today) takes the company, the main cont
 
 "Spoke with" on the log forms starts on the deal's primary contact and saves who you talked to, and the open tasks of the deal can be ticked done in the same step. A yellow note under the title of a company or deal, and the first talking point on Meeting prep, says when another banker or a team you cannot see already works the company, and whom to talk to before pitching credit. In prospecting lists a note under a name says the same; marking such a prospect Converted asks once more. In an email, "Share a file with the recipients" makes a link only the people in To can open, and "Add as contact and send" adds a new Cc address as a contact.
 
+### Related companies and households
+
+Owners often run more than one business. On a company page, **Related companies** (under People) lists the companies tied to it and each one's relationship total (deposits plus booked loans you can see), with a household total underneath. Click **Link a company**, pick the company and how it relates (affiliate, subsidiary, parent, common owner or other) and add a note; **Edit** changes or removes a link. A company where the same person is an owner is listed automatically as "Same owner". A contact page lists their **Other businesses**, and Meeting prep shows the related companies and the household total.
+
 ## 4. Put people on a deal in roles
 
 **Goal.** Record who is involved in a deal and in what capacity: borrower, guarantor, broker, CPA.
