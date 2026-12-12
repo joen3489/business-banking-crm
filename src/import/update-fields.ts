@@ -43,7 +43,14 @@ export function comparable(value: unknown): string {
 
 /** Source fields a re-import applies through `import.update` extras instead of plain field updates. */
 export const EXTRA_FIELDS: Partial<Record<Kind, string[]>> = {
-  companies: ['ownerEmail'],
-  contacts: ['email', 'phone', 'companySourceKey'],
-  deals: ['ownerEmail', 'stageName', 'contactSourceKeys', 'contactLabels', 'referralSourceText'],
+  companies: ['ownerEmail', 'createdAt'],
+  contacts: ['email', 'phone', 'companySourceKey', 'ownerEmail', 'createdAt'],
+  deals: [
+    'ownerEmail',
+    'stageName',
+    'contactSourceKeys',
+    'contactLabels',
+    'referralSourceText',
+    'createdAt',
+  ],
 };

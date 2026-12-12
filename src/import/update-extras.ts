@@ -10,6 +10,7 @@ import { importedRecord } from './resolve.ts';
 import type { ResolveContext } from './resolve.ts';
 import type { Kind } from './mappings.ts';
 import type { FieldChange } from './update-plan.ts';
+import { isRmSetInTableau } from '../tableau/lock.ts';
 
 type Values = Record<string, unknown>;
 
@@ -64,7 +65,12 @@ function userName(db: DatabaseSync, id: string): string {
 }
 
 /** The new owner when the source names one the CRM can place; an unplaced owner is left alone. */
-function planOwner(context: ResolveContext, plan: ExtrasPlan, sides: Sides, crmOwner: string) {
+function planOwner(
+  context: ResolveContext,
+  plan: ExtrasPlan,
+  sides: Sides,
+  crm: { owner: string; locked: boolean },
+) {
   const { db, adminUserId } = context;
   const wanted = text(sides.newValues.ownerEmail);
   if (!wanted) {
@@ -78,8 +84,21 @@ function planOwner(context: ResolveContext, plan: ExtrasPlan, sides: Sides, crmO
   const before = text(sides.oldValues.ownerEmail);
   const from = before ? (ownerTarget(db, before) ?? adminUserId) : '';
   const show = (id: string) => (id ? userName(db, id) : '');
-  if (decide(plan, 'Owner', { from, to, crm: crmOwner }, sides, show)) {
+  if (crm.locked && to !== from && to !== crm.owner) {
+    plan.warnings.push(`The owner "${wanted}" is not applied: the manager is set in Tableau`);
+    return;
+  }
+  if (decide(plan, 'Owner', { from, to, crm: crm.owner }, sides, show)) {
     plan.extras.ownerId = to;
+  }
+}
+
+/** A changed `Create Date` replaces the record's created time, as the first import set it. */
+function planCreated(plan: ExtrasPlan, sides: Sides, crm: string) {
+  const to = text(sides.newValues.createdAt);
+  const from = text(sides.oldValues.createdAt);
+  if (decide(plan, 'Create Date', { from, to, crm }, sides)) {
+    plan.extras.createdAt = to;
   }
 }
 
@@ -210,6 +229,13 @@ function planCompanyLink(context: ResolveContext, plan: ExtrasPlan, sides: Sides
   }
 }
 
+const OWNED_TABLES: Partial<Record<Kind, string>> = {
+  companies: 'companies',
+  contacts: 'contacts',
+  deals: 'deals',
+};
+type OwnedNow = { owner_id: string | null; created_at: string };
+
 /** Owners, stages, deal contacts, contact emails and phones and company links on a changed row. */
 export function planExtras(
   context: ResolveContext,
@@ -218,12 +244,14 @@ export function planExtras(
   plan: ExtrasPlan,
 ): void {
   const { db } = context;
-  const table = kind === 'companies' ? 'companies' : kind === 'deals' ? 'deals' : null;
+  const table = OWNED_TABLES[kind];
   const crm = table
-    ? (findRow(db, table, sides.recordId) as (DealNow & { owner_id: string | null }) | undefined)
+    ? (findRow(db, table, sides.recordId) as (DealNow & OwnedNow) | undefined)
     : undefined;
-  if (crm) {
-    planOwner(context, plan, sides, crm.owner_id ?? '');
+  if (crm && table) {
+    const locked = kind === 'companies' && isRmSetInTableau(db, sides.recordId);
+    planOwner(context, plan, sides, { owner: crm.owner_id ?? '', locked });
+    planCreated(plan, sides, crm.created_at);
   }
   if (kind === 'deals' && crm) {
     planStage(context, plan, sides, crm);

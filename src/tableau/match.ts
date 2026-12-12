@@ -17,8 +17,11 @@ export function companyOfPlainKey(
   }
   const found =
     kind === 'member_number'
-      ? (db.prepare('SELECT company_id FROM memberships WHERE member_number = ?').get(key) as
-          CompanyOnly | undefined)
+      ? (db
+          .prepare(
+            'SELECT company_id FROM memberships WHERE member_number = ? AND archived_at IS NULL',
+          )
+          .get(key) as CompanyOnly | undefined)
       : (db
           .prepare(
             `SELECT l.borrower_company_id AS company_id FROM loans l

@@ -6,5 +6,5 @@ Record ID,Company name,Domain,Phone,City,State,Postal code,Industry,Annual reven
 9006,Kestrel Veterinary Partners,kestrelvet.example,555-0199,Columbus,OH,43215,Health care,"$850,000.00",14,PRIYA.NAIR@CU-DEMO.TEST,,"multi
 line note",
 9007,"""Big Al's"" Auto Body",,,Lorain,OH,44052,Automotive,15000,7,former.banker@cu-demo.test,,,
-9001,"Harborview Marine Supply, LLC",harborviewmarine.example,(216) 555-0142,Cleveland,OH,44113,Wholesale,"$4,250,000",38,priya.nair@cu-demo.test,,exact repeat of row 1,
+9001,"Harborview Marine Supply, LLC",harborviewmarine.example,(216) 555-0142,Cleveland,OH,44113,Wholesale,"$4,250,000",38,priya.nair@cu-demo.test,,exact repeat of row 1,2023-01-04 10:12
 9008,Tidewater Brewing Cooperative,tidewater.example,555-0111,Sandusky,OH,44870,Beverage,"2,100,000",22,marcus.oyelaran@cu-demo.test,,,

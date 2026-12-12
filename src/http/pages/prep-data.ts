@@ -72,7 +72,7 @@ function loadCompany(db: DatabaseSync, id: string): PrepCompany {
     .prepare(
       `SELECT c.*, u.display_name AS owner_name,
          (SELECT m.opened_on FROM memberships m
-          WHERE m.company_id = c.id AND m.closed_on IS NULL) AS member_since
+          WHERE m.company_id = c.id AND m.closed_on IS NULL AND m.archived_at IS NULL) AS member_since
        FROM companies c LEFT JOIN users u ON u.id = c.owner_id WHERE c.id = ?`,
     )
     .get(id) as PrepCompany | undefined;

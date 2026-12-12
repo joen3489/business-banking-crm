@@ -130,7 +130,7 @@ function membershipRows(db: DatabaseSync, ownerId?: string): MembershipRow[] {
        LEFT JOIN companies c ON c.id = m.company_id AND c.archived_at IS NULL
        LEFT JOIN contacts p ON p.id = m.contact_id AND p.archived_at IS NULL
        LEFT JOIN users u ON u.id = COALESCE(c.owner_id, p.owner_id)
-       WHERE m.closed_on IS NULL AND COALESCE(c.legal_name, p.display_name) IS NOT NULL
+       WHERE m.closed_on IS NULL AND m.archived_at IS NULL AND COALESCE(c.legal_name, p.display_name) IS NOT NULL
          ${ownerId ? 'AND COALESCE(c.owner_id, p.owner_id) = ?' : ''}`,
     )
     .all(...(ownerId ? [ownerId] : [])) as MembershipRow[];

@@ -24,7 +24,7 @@ function openFor(key: 'companyId' | 'contactId', path: (id: string) => string) {
 
 function holderPath(context: RouteContext): string {
   const row = context.db
-    .prepare('SELECT company_id, contact_id FROM memberships WHERE id = ?')
+    .prepare('SELECT company_id, contact_id FROM memberships WHERE id = ? AND archived_at IS NULL')
     .get(context.params.id ?? '') as
     { company_id: string | null; contact_id: string | null } | undefined;
   if (!row) {

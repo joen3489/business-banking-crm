@@ -9,6 +9,16 @@ import { mappingCards } from './import-mappings.ts';
 import { card, listCard, pageHeader, pill, words } from './layout-widgets.ts';
 import { breadcrumb } from './record-layout.ts';
 import { table } from './widgets.ts';
+import {
+  commitPanel,
+  noticeBlock,
+  notUndoneCard,
+  undoPanel,
+  undoState,
+  uploadCard,
+} from './import-upload-pages.ts';
+
+type ListOptions = { includeEnrichment?: boolean; notice?: string | null; error?: string };
 
 type BatchRow = {
   id: string;
@@ -42,9 +52,10 @@ function batchRow(batch: BatchRow): SafeHtml {
     : [];
   return html`<tr>
     <td>
-      <a href="/admin/imports/${encodeURIComponent(batch.id)}">${batch.label}</a>
+      <a href="/admin/imports/${encodeURIComponent(batch.id)}">${summary?.file ?? batch.label}</a>
       ${summary?.columnWarning ? pill('Columns dropped', 'warn') : ''}
     </td>
+    <td>${summary ? words(summary.kind) : batch.label}</td>
     <td>${pill(words(batch.status), TONES[batch.status] ?? 'neutral')}</td>
     <td>${batch.started_at.slice(0, 16).replace('T', ' ')}</td>
     <td>${batch.actor_name ?? ''}</td>
@@ -52,18 +63,19 @@ function batchRow(batch: BatchRow): SafeHtml {
   </tr>`;
 }
 
-/** Every import batch, newest first. Batches are made by the command line, never by upload. */
-export function importsPage(db: DatabaseSync): SafeHtml {
+/** Every import batch, newest first. Enrichment lookups are left out unless asked for. */
+export function importsPage(db: DatabaseSync, options: ListOptions = {}): SafeHtml {
   const batches = db
     .prepare(
       `SELECT b.id, b.label, b.status, b.started_at, b.summary, u.display_name AS actor_name
        FROM import_batches b LEFT JOIN users u ON u.id = b.actor_id
-       WHERE b.source_dir_name <> 'tableau'
+       WHERE b.source_dir_name <> 'tableau' AND (?1 = 1 OR b.source_dir_name <> 'enrichment')
        ORDER BY b.started_at DESC, b.id`,
     )
-    .all() as BatchRow[];
+    .all(options.includeEnrichment ? 1 : 0) as BatchRow[];
   const headers = [
-    'Import',
+    'File',
+    'Kind',
     'Status',
     'Started',
     'By',
@@ -73,11 +85,18 @@ export function importsPage(db: DatabaseSync): SafeHtml {
     'Duplicates',
     'Errors',
   ];
+  const toggle = options.includeEnrichment
+    ? html`<a href="/admin/imports">Hide enrichment lookups</a>`
+    : html`<a href="/admin/imports?enrichment=1">Include enrichment lookups</a>`;
   return layout(
     'Imports',
-    html`${pageHeader('Imports', 'Run from the command line: npm run import. Dry runs change nothing. Mappings below translate HubSpot values, pipelines and stages.')}
-    ${listCard(table(headers, batches.map(batchRow), 'No imports yet.', [5, 6, 7, 8, 9]))}
-    ${mappingCards(db)}`,
+    html`${pageHeader('Imports', 'Upload a file to check it first. Nothing is saved until you commit. Mappings below translate HubSpot values, pipelines and stages.')}
+      ${noticeBlock(options.notice ?? null)}
+      ${options.error ? html`<p class="notice error" role="alert">${options.error}</p>` : ''}
+      ${uploadCard()}
+      ${listCard(table(headers, batches.map(batchRow), 'No imports yet.', [5, 6, 7, 8, 9]))}
+      <p>${toggle}</p>
+      ${mappingCards(db)}`,
   );
 }
 
@@ -120,7 +139,7 @@ function duplicatesCard(summary: ImportSummary): SafeHtml {
 }
 
 /** Each problem of each failed row, with the source's own record ID and the record's name. */
-function errorsCard(summary: ImportSummary): SafeHtml {
+function errorsCard(summary: ImportSummary, batchId: string): SafeHtml {
   const rows = summary.errors.map(
     (note) =>
       html`<tr>
@@ -131,7 +150,11 @@ function errorsCard(summary: ImportSummary): SafeHtml {
       </tr>`,
   );
   const saved = summary.failedRowsFile
-    ? html`<p>Failed rows saved to <code>${summary.failedRowsFile}</code></p>`
+    ? html`<p>
+        <a class="button small" href="/admin/imports/${encodeURIComponent(batchId)}/failed-rows"
+          >Download the failed rows (CSV)</a
+        >
+      </p>`
     : '';
   return card(
     'Errors',
@@ -181,7 +204,43 @@ function unmappedCard(summary: ImportSummary): SafeHtml {
   );
 }
 
-export function importDetailPage(db: DatabaseSync, id: string): SafeHtml {
+function errorBlock(message: string | undefined): SafeHtml {
+  return message ? html`<p class="notice error" role="alert">${message}</p>` : html``;
+}
+
+function countRows(summary: ImportSummary): SafeHtml[] {
+  const counts = [
+    ['Rows read', summary.rowsRead],
+    ['Created', summary.created],
+    ['Skipped, already imported', summary.skippedAlreadyImported],
+    ['Existing records updated', summary.updated ?? 0],
+    ['Blank rows skipped', summary.blankRows ?? 0],
+  ];
+  return counts.map(
+    ([label, value]) =>
+      html`<tr>
+        <td>${label}</td>
+        <td>${value}</td>
+      </tr>`,
+  );
+}
+
+function droppedRows(summary: ImportSummary): SafeHtml[] {
+  return summary.droppedColumns.map(
+    (name) =>
+      html`<tr>
+        <td>
+          ${isSensitiveHeader(name) ? `${name} (looks like an account, routing or tax number)` : name}
+        </td>
+      </tr>`,
+  );
+}
+
+export function importDetailPage(
+  db: DatabaseSync,
+  id: string,
+  options: { notice?: string | null; error?: string } = {},
+): SafeHtml {
   const batch = db
     .prepare(
       'SELECT id, label, status, started_at, summary, NULL AS actor_name FROM import_batches WHERE id = ?',
@@ -197,35 +256,20 @@ export function importDetailPage(db: DatabaseSync, id: string): SafeHtml {
       html`${breadcrumb('Imports', '/admin/imports', batch.label)} ${pageHeader(batch.label)}`,
     );
   }
-  const counts = [
-    ['Rows read', summary.rowsRead],
-    ['Created', summary.created],
-    ['Skipped, already imported', summary.skippedAlreadyImported],
-    ['Existing records updated', summary.updated ?? 0],
-    ['Blank rows skipped', summary.blankRows ?? 0],
-  ].map(
-    ([label, value]) =>
-      html`<tr>
-        <td>${label}</td>
-        <td>${value}</td>
-      </tr>`,
-  );
-  const dropped = summary.droppedColumns.map(
-    (name) =>
-      html`<tr>
-        <td>
-          ${isSensitiveHeader(name) ? `${name} (looks like an account, routing or tax number)` : name}
-        </td>
-      </tr>`,
-  );
+  const counts = countRows(summary);
+  const dropped = droppedRows(summary);
   return layout(
     batch.label,
     html`${breadcrumb('Imports', '/admin/imports', batch.label)}
     ${pageHeader(batch.label, summary.file, undefined, pill(words(batch.status), TONES[batch.status] ?? 'neutral'))}
-    ${columnWarningBlock(summary)} ${card('Counts', table(['Measure', 'Rows'], counts, ''))}
+    ${noticeBlock(options.notice ?? null)} ${errorBlock(options.error)}
+    ${commitPanel(db, batch.id, summary)}
+    ${undoPanel(batch.id, undoState(db, batch.id, batch.status))} ${columnWarningBlock(summary)}
+    ${card('Counts', table(['Measure', 'Rows'], counts, ''))}
     ${changesCard('Changed since the last import', summary.changed ?? [], 'No changed rows.')}
     ${changesCard('CRM edits kept (not overwritten)', summary.conflicts ?? [], 'No conflicts.')}
-    ${unmappedCard(summary)} ${duplicatesCard(summary)} ${errorsCard(summary)}
+    ${unmappedCard(summary)} ${duplicatesCard(summary)} ${errorsCard(summary, batch.id)}
+    ${batch.status === 'committed' ? notUndoneCard(summary) : ''}
     ${sectionTable('Warnings', summary.warnings, 'No warnings.')}
     ${card('Columns not read (not part of the mapping)', table(['Column'], dropped, 'None.'))}`,
   );

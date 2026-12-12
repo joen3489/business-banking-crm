@@ -135,7 +135,18 @@ export const adminRoutes: Route[] = [
     method: 'GET',
     pattern: '/admin/users',
     access: 'manager',
-    handler: (context) => page(usersPage(context.db, context.actor)),
+    handler: (context) =>
+      page(usersPage(context.db, context.actor, context.url.searchParams.has('registered'))),
+  },
+  {
+    method: 'POST',
+    pattern: '/admin/users/register',
+    access: 'admin',
+    handler: async (context) => {
+      const spec = { email: 'text', displayName: 'text', role: 'text', unitId: 'text' } as const;
+      await runForm(context, 'user.preRegister', spec);
+      return redirect('/admin/users?registered=1');
+    },
   },
   {
     method: 'POST',

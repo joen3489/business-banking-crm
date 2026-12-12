@@ -128,12 +128,14 @@ export function membersInTableauOnly(db: DatabaseSync): NotAMember[] {
   const rows = db
     .prepare(
       `SELECT c.id, c.legal_name, r.key_text AS member_number, d.name AS feed, r.last_seen_at AS seen_at,
-         EXISTS (SELECT 1 FROM memberships m WHERE m.company_id = c.id AND m.closed_on IS NULL) AS open_member
+         EXISTS (SELECT 1 FROM memberships m WHERE m.company_id = c.id AND m.closed_on IS NULL
+           AND m.archived_at IS NULL) AS open_member
        FROM tableau_rows r JOIN tableau_feeds d ON d.id = r.feed_id AND d.key_kind = 'member_number'
        JOIN companies c ON c.id = r.company_id
        WHERE r.stale_at IS NULL AND c.archived_at IS NULL
          AND (c.lifecycle = 'prospect' OR NOT EXISTS (
-           SELECT 1 FROM memberships m WHERE m.company_id = c.id AND m.closed_on IS NULL))
+           SELECT 1 FROM memberships m WHERE m.company_id = c.id AND m.closed_on IS NULL
+             AND m.archived_at IS NULL))
        ORDER BY c.legal_name COLLATE NOCASE, r.key_text`,
     )
     .all() as Array<{

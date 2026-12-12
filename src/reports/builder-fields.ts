@@ -246,6 +246,7 @@ const MEMBERSHIPS: BuilderObject = {
   from: `memberships m LEFT JOIN companies c ON c.id = m.company_id LEFT JOIN contacts k ON k.id = m.contact_id
     LEFT JOIN branches b ON b.id = m.branch_id`,
   idSql: 'm.id',
+  where: 'm.archived_at IS NULL',
   link: { path: memberPath, nameField: 'member_number' },
   links: [{ field: 'company', idSql: 'c.id', path: companyPath }],
   fields: [

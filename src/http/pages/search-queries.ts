@@ -63,7 +63,7 @@ export function memberQuery(query: string): Query {
                  m.company_id, m.contact_id
           FROM memberships m LEFT JOIN companies c ON c.id = m.company_id
           LEFT JOIN contacts p ON p.id = m.contact_id
-          WHERE m.member_number ${LIKE} ORDER BY m.member_number, m.id`,
+          WHERE m.archived_at IS NULL AND m.member_number ${LIKE} ORDER BY m.member_number, m.id`,
     params: [likePattern(query)],
     hit: (row) => ({
       href: row.company_id ? companyPath(row.company_id) : contactPath(text(row.contact_id)),

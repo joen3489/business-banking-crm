@@ -1,6 +1,20 @@
 # CSV import
 
-Companies, contacts, deals (HubSpot exports) and memberships and loans (a core extract) load from CSV files on the command line. Real files stay outside Git; the command reads the path it is given and writes only to the database and to the ignored `data/imports/`.
+Companies, contacts, deals (HubSpot exports) and memberships and loans (a core extract) load from CSV files, uploaded by an admin on `/admin/imports` or run on the command line. Real files stay outside Git; the command reads the path it is given and writes only to the database and to the ignored `data/imports/`.
+
+## Uploading from Settings
+
+An admin chooses a kind and a CSV file of at most 10 MB on `/admin/imports` (`POST /admin/imports/upload`, streamed to disk). The file is stored as `data/imports/uploads/<id>/<name>` (`CRM_IMPORT_DIR` moves `data/imports`), and the same run as the command line makes a dry run as the signed-in admin (`import:<admin id>`): the batch page shows counts, the dropped and missing column warning, every row error with its key and name, duplicates and a download of the failed-rows CSV. Every row goes through the ordinary commands, so the sensitive-number screen applies as on the command line.
+
+- **Commit this import** (a confirm step names the counts) is offered only when the dry run has no errors and no unmapped values. It reruns the stored file with commit on. It is refused with 409 when the file's SHA-256 or the mapping lists (`import_mappings`) differ from what the dry run read, or when the dry run was already committed. A commit that fails keeps nothing; upload again.
+- The stored file is deleted after a commit and in any case 7 days after upload (`import_uploads`, swept when `/admin/imports` is opened).
+- The batch list shows file, kind, status, who, when and counts. Enrichment lookups (`source_dir_name = 'enrichment'`) are hidden unless `?enrichment=1` (Include enrichment lookups).
+
+## Undo
+
+`import.undo` (admin, one transaction) archives every company, contact, deal, membership and loan whose first source version is in a committed batch no more than 30 days old (`import_undos` records it; a batch undoes once). Each archived record gets an audit entry whose `after` carries `archiveReason` "Undo of import <file>". Deals, loans and memberships have `archived_at` for this: `visibleSql` hides archived deals and loans everywhere, and membership lists, holders' panels, search and reports skip archived memberships. The loan or member number is suffixed `(undone <id>)` and the archived rows' `source_records` keys are renamed `undone:<batch>:<key>`, so the same file can be imported again.
+
+It is refused with 409, listing the records and why, when a created record has an audit entry from a person, a later import stored another version of its row, or a task, activity, deal, loan or membership was added to it by a person or by another import. Rows the batch only updated stay as they are; the batch page lists them as "not undone: changed by this import" with the value before and after.
 
 ## Running it
 
@@ -62,7 +76,7 @@ When a file column is not read, or an expected column is not in the file, the dr
 
 ## Source created date
 
-`Create Date` (companies, contacts and deals) becomes the record's `created_at`: the import runs the creating command at that time, so a deal's created event, a deal's first stage move, and `deals.created_at` all carry the source date. The reports read these columns: the conversion report counts created deals and measures days to close from `deals.created_at`; the banker activity report counts deals created by `deals.created_at`; the report builder's Created field reads `created_at`; the cycle-time report measures days in each stage from the `deal_events` times. A row without the date, or a blank one, keeps the import time. The audit log still records when the import ran. An open deal is placed in its stage at its created time, because HubSpot's date entered stage is not read. A later change to `Create Date` in the file is reported as a column a re-import does not apply.
+`Create Date` (companies, contacts and deals) becomes the record's `created_at`: the import runs the creating command at that time, so a deal's created event, a deal's first stage move, and `deals.created_at` all carry the source date. The reports read these columns: the conversion report counts created deals and measures days to close from `deals.created_at`; the banker activity report counts deals created by `deals.created_at`; the report builder's Created field reads `created_at`; the cycle-time report measures days in each stage from the `deal_events` times. A row without the date, or a blank one, keeps the import time. The audit log still records when the import ran. An open deal is placed in its stage at its created time, because HubSpot's date entered stage is not read. A later change to `Create Date` in the file is applied to the record's `created_at` (audited); a deal's created event and first stage move keep the time they had.
 
 ## Source records and re-runs
 
@@ -72,8 +86,9 @@ Each row writes a `source_records` row first (batch, system, file name, locator 
 
 A key that exists with different content is a changed row. The dry run lists it on the batch page under "Changed since the last import" with each field's last-imported value, the new value and the value in the CRM now. A commit applies it through `import.update`, which runs the ordinary update command (versioned, audited as the import actor) and stores the new row as another `source_records` version.
 
-- Applied fields: companies (name, domain, phone, city, state, postal code, industry, revenue, employees, owner), contacts (first name, last name, job title, email, phone, company link), deals (name, amount, close date, product, referral source, owner, stage, associated contacts) and loans (balance, rate, maturity, product). Another changed column (a pipeline, a company link on a deal) is reported as a warning and left alone.
-- Owners go through the owner mapping and `company.setOwner` or `deal.setOwner`; an owner value that matches no user leaves the owner as it is, with a warning.
+- Applied fields: companies (name, domain, phone, city, state, postal code, industry, revenue, employees, owner, create date), contacts (first name, last name, job title, email, phone, company link, owner, create date), deals (name, amount, close date, product, referral source, owner, stage, associated contacts) and loans (balance, rate, maturity, product). Another changed column (a pipeline, a company link on a deal) is reported as a warning and left alone.
+- Owners (companies, contacts and deals) go through the owner mapping and `company.setOwner`, `contact.setOwner` or `deal.setOwner`; an owner value that matches no user leaves the owner as it is, with a warning. A company whose manager is set in Tableau keeps its owner, with a warning.
+- A key that appears twice in one file with different content is a row error on the second occurrence. A file that returns to content an earlier import already stored is applied without a new stored version.
 - A stage change on an open deal runs `deal.move`; a Won stage runs `deal.win` and a Lost stage runs `deal.lose` with the mapped lost reason, so a won deal with a referral source opens its thank-you task. A deal that is closed in the CRM, or in another pipeline, keeps its stage with a warning.
 - A changed contact email or phone is added as a new contact method and made primary (`contactMethod.add`, `contactMethod.makePrimary`); the old one stays. A changed company record ID adds the missing link to that company with role Other; links are never removed. Contacts newly associated with a deal are added to it; none is removed.
 - A changed row whose CRM values already match, or whose differences are only in columns a re-import does not apply, stores its new version without a change (`matched` in the summary) and stops showing as changed. A row held back for CRM edits is not stored.
@@ -113,11 +128,11 @@ A quote opens a quoted field only at the start of a field; elsewhere it is liter
 
 ## Admin pages
 
-`/admin/imports` (admin only) lists batches with status, counts and who ran them. `/admin/imports/:id` shows the summary as tables: counts, changed rows, kept CRM edits, unmapped values, duplicates, errors, warnings and dropped columns. The page also holds the mapping lists. When columns are dropped or expected columns are missing, a warning block leads the batch page. Errors show the row, the source record ID, the name and the message, and name the failed rows file. There is no upload form.
+`/admin/imports` (admin only) holds the upload form and lists batches with file, kind, status, counts and who ran them. `/admin/imports/:id` shows the summary as tables: counts, changed rows, kept CRM edits, unmapped values, duplicates, errors, warnings and dropped columns. The page also holds the mapping lists. When columns are dropped or expected columns are missing, a warning block leads the batch page. Errors show the row, the source record ID, the name and the message, and name the failed rows file.
 
 ## Teams
 
-An import runs as an `import:` actor with every unit in sight, so a row for a deal in any team is found and updated. Created work is placed by the stamping triggers: a deal with an owner in the file takes that owner's unit, one without lands in the root. Custom values written for a deal or loan follow it; saving a value for a record the actor cannot see is refused like a missing record (404). See `docs/teams.md`.
+An import (from the command line or the page) runs as an `import:` actor with every unit in sight, so a row for a deal in any team is found and updated. Created work is placed by the stamping triggers: a deal with an owner in the file takes that owner's unit, one without lands in the root. Custom values written for a deal or loan follow it; saving a value for a record the actor cannot see is refused like a missing record (404). See `docs/teams.md`.
 
 ## Tableau
 

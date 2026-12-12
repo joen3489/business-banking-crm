@@ -33,7 +33,7 @@ function loadMember(db: DatabaseSync, id: string): MemberRecord {
        LEFT JOIN contacts p ON p.id = m.contact_id
        LEFT JOIN branches b ON b.id = m.branch_id
        LEFT JOIN users u ON u.id = coalesce(c.owner_id, p.owner_id)
-       WHERE m.id = ?`,
+       WHERE m.id = ? AND m.archived_at IS NULL`,
     )
     .get(id) as MemberRecord | undefined;
   if (!row) {

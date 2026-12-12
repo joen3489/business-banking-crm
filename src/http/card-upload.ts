@@ -26,15 +26,19 @@ export function emptyReceived(): Received {
   return { form: new URLSearchParams(), photo: null, photoNote: null };
 }
 
-type LimitedRequest = AsyncIterable<Uint8Array> & {
+export type LimitedRequest = AsyncIterable<Uint8Array> & {
   /** Reads and drops what is left of the request, so a reply can follow; never throws. */
   discard: () => Promise<void>;
 };
 
 /** The request as a stream that fails with 413 once more than `limit` bytes have arrived. */
-function limitedRequest(req: IncomingMessage, limit: number): LimitedRequest {
+export function limitedRequest(
+  req: IncomingMessage,
+  limit: number,
+  message = TOO_LARGE,
+): LimitedRequest {
   if (Number(req.headers['content-length'] ?? 0) > limit) {
-    throw new AppError(413, TOO_LARGE);
+    throw new AppError(413, message);
   }
   const source = (req as AsyncIterable<Uint8Array>)[Symbol.asyncIterator]();
   let total = 0;
@@ -42,7 +46,7 @@ function limitedRequest(req: IncomingMessage, limit: number): LimitedRequest {
     const step = await source.next();
     total += step.done ? 0 : step.value.length;
     if (total > limit) {
-      throw new AppError(413, TOO_LARGE);
+      throw new AppError(413, message);
     }
     return step;
   };

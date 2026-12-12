@@ -64,7 +64,7 @@ function clientsOf(db: DatabaseSync): Map<string, Book> {
   const rows = db
     .prepare(
       `SELECT c.id, c.legal_name, c.owner_id, u.display_name AS owner_name,
-         (SELECT m.member_number FROM memberships m WHERE m.company_id = c.id AND m.closed_on IS NULL
+         (SELECT m.member_number FROM memberships m WHERE m.company_id = c.id AND m.closed_on IS NULL AND m.archived_at IS NULL
           ORDER BY m.member_number LIMIT 1) AS member_number
        FROM companies c LEFT JOIN users u ON u.id = c.owner_id WHERE ${CLIENT}
        ORDER BY c.legal_name COLLATE NOCASE, c.id`,

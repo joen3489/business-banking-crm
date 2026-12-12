@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { ROLES, SIGN_IN_ACTOR } from '../auth/actor.ts';
 import { AppError } from '../errors.ts';
 import { branchArchiveCommands } from './branches.ts';
+import { userPreRegister } from './user-register.ts';
 import { defineCommand } from './gateway.ts';
 import {
   ADMIN_ONLY,
@@ -229,6 +230,7 @@ export const userEnable = defineCommand({
 export const userCommands = {
   ...branchArchiveCommands,
   'user.signIn': userSignIn,
+  'user.preRegister': userPreRegister,
   'user.setBranch': userSetBranch,
   'user.setUnit': userSetUnit,
   'user.disable': userDisable,

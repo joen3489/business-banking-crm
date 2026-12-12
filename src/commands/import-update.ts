@@ -1,3 +1,4 @@
+import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { SIGHT_CHECKED } from '../auth/scope.ts';
 import { AppError } from '../errors.ts';
@@ -7,7 +8,7 @@ import { applyExtras, extrasSchema } from './import-extras.ts';
 import type { Extras } from './import-extras.ts';
 import { defineCommand, runNested } from './gateway.ts';
 import type { AuditEntry, CommandRegistry, HandlerContext, HandlerOutcome } from './gateway.ts';
-import { ADMIN_ONLY, idField, requireRow } from './shared.ts';
+import { ADMIN_ONLY, idField, reload, requireRow, updateRow } from './shared.ts';
 import type { Row } from './shared.ts';
 
 type Data = Record<string, unknown>;
@@ -116,7 +117,7 @@ function applyChanges(input: Input, row: Row, run: Run): void {
 type Input = {
   kind: Kind;
   recordId: string;
-  sourceRecordId: string;
+  sourceRecordId?: string | undefined;
   changes: Data;
   extras?: Extras | undefined;
   balanceAsOf?: string | undefined;
@@ -125,6 +126,42 @@ type Input = {
 function auditOf(step: HandlerOutcome): AuditEntry {
   const { recordType, recordId, before, after } = step;
   return { recordType, recordId, before, after };
+}
+
+const RECORD_TYPES: Partial<Record<Kind, string>> = {
+  companies: 'company',
+  contacts: 'contact',
+  deals: 'deal',
+};
+
+/** A changed `Create Date` moves the record's created time, as the first import set it. */
+function setCreated(
+  db: DatabaseSync,
+  step: { table: string; kind: Kind; extras: Extras | undefined; now: string },
+  id: string,
+): HandlerOutcome | null {
+  const type = RECORD_TYPES[step.kind];
+  if (!step.extras?.createdAt || !type) {
+    return null;
+  }
+  const before = requireRow<Row>(db, step.table, id, 'Record');
+  updateRow(db, step.table, id, step.now, { created_at: step.extras.createdAt });
+  return reload(db, step.table, type, id, before);
+}
+
+/** The new source version, when there is one, becomes the record's source and is linked to it. */
+function linkVersion(db: DatabaseSync, table: string, input: Input): void {
+  if (!input.sourceRecordId) {
+    return;
+  }
+  db.prepare(`UPDATE ${table} ${SIGHT_CHECKED} SET source_record_id = ? WHERE id = ?`).run(
+    input.sourceRecordId,
+    input.recordId,
+  );
+  db.prepare("UPDATE source_records SET record_id = ? WHERE id = ? AND record_id = ''").run(
+    input.recordId,
+    input.sourceRecordId,
+  );
 }
 
 function importUpdate({ db, actor, input, now, registry }: HandlerContext<Input>): HandlerOutcome {
@@ -141,14 +178,15 @@ function importUpdate({ db, actor, input, now, registry }: HandlerContext<Input>
   };
   applyChanges(input, row, run);
   applyExtras(db, input.kind, input.recordId, input.extras ?? {}, run);
-  db.prepare(`UPDATE ${table} ${SIGHT_CHECKED} SET source_record_id = ? WHERE id = ?`).run(
-    input.sourceRecordId,
+  const created = setCreated(
+    db,
+    { table, kind: input.kind, extras: input.extras, now },
     input.recordId,
   );
-  db.prepare("UPDATE source_records SET record_id = ? WHERE id = ? AND record_id = ''").run(
-    input.recordId,
-    input.sourceRecordId,
-  );
+  if (created) {
+    audits.push(created);
+  }
+  linkVersion(db, table, input);
   const [main, ...rest] = audits;
   if (!main) {
     throw new AppError(400, 'Nothing to change');
@@ -161,7 +199,7 @@ const importUpdateCommand = defineCommand({
   schema: z.strictObject({
     kind: z.enum(KINDS),
     recordId: idField,
-    sourceRecordId: idField,
+    sourceRecordId: idField.optional(),
     changes: z.record(z.string(), z.unknown()),
     extras: extrasSchema.optional(),
     balanceAsOf: z.string().optional(),

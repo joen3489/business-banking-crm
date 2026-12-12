@@ -56,6 +56,8 @@ export type ImportSummary = {
 export type Outcome = 'created' | 'updated' | 'skipped' | 'error';
 export type Counters = {
   createdBy: Map<string, number>;
+  /** The row and content of each source key's first appearance in this file. */
+  keyRows: Map<string, { row: number; sha: string }>;
   rows: { row: number; outcome: Outcome }[];
 };
 

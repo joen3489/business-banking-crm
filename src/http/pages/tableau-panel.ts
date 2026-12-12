@@ -170,7 +170,9 @@ function factValue(row: FactRow): SafeHtml {
 function openLink(db: DatabaseSync, companyId: string, first: FactRow): SafeHtml | '' {
   const plain = first.key_kind === 'member_number' || first.key_kind === 'loan_number';
   const member = db
-    .prepare('SELECT member_number FROM memberships WHERE company_id = ? AND closed_on IS NULL')
+    .prepare(
+      'SELECT member_number FROM memberships WHERE company_id = ? AND closed_on IS NULL AND archived_at IS NULL',
+    )
     .get(companyId) as { member_number: string } | undefined;
   const target = plain
     ? viewLink(first.view_path, first.key_column, first.row_key)

@@ -41,7 +41,7 @@ async function fetchAs(actor: typeof ADMIN, pathFor: (batchId: string) => string
 test('admins see the batch list and a detail page with duplicates and dropped columns', async () => {
   const list = await fetchAs(ADMIN, () => '/admin/imports');
   assert.equal(list.status, 200);
-  assert.match(list.body, /hubspot companies/);
+  assert.match(list.body, /hubspot-companies\.csv/);
   const detail = await fetchAs(ADMIN, (id) => `/admin/imports/${id}`);
   assert.equal(detail.status, 200);
   assert.match(detail.body, /Duplicates/);

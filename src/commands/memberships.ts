@@ -47,7 +47,7 @@ function holderOf(membership: MembershipRow): Holder {
 export function lifecycleFromMemberships(db: DatabaseSync, holder: Holder): Lifecycle {
   const column = holder.type === 'company' ? 'company_id' : 'contact_id';
   const rows = db
-    .prepare(`SELECT closed_on FROM memberships WHERE ${column} = ?`)
+    .prepare(`SELECT closed_on FROM memberships WHERE ${column} = ? AND archived_at IS NULL`)
     .all(holder.id) as { closed_on: string | null }[];
   if (rows.some((row) => row.closed_on === null)) {
     return 'member';
@@ -89,7 +89,9 @@ function withLifecycle(
 function refuseOpenOne(db: DatabaseSync, holder: Holder, exceptId: string): void {
   const column = holder.type === 'company' ? 'company_id' : 'contact_id';
   const found = db
-    .prepare(`SELECT 1 FROM memberships WHERE ${column} = ? AND closed_on IS NULL AND id <> ?`)
+    .prepare(
+      `SELECT 1 FROM memberships WHERE ${column} = ? AND closed_on IS NULL AND id <> ? AND archived_at IS NULL`,
+    )
     .get(holder.id, exceptId);
   if (found) {
     throw new AppError(409, `This ${holder.type} already has an open membership.`);

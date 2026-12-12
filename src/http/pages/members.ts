@@ -70,6 +70,7 @@ function textClause(text: string): Clause {
 function scopeClauses(filters: MemberFilters): Clause[] {
   const none: string[] = [];
   return [
+    { sql: 'm.archived_at IS NULL', params: none },
     { sql: filters.status === 'open' ? 'm.closed_on IS NULL' : '', params: none },
     { sql: filters.status === 'closed' ? 'm.closed_on IS NOT NULL' : '', params: none },
     { sql: filters.kind === 'company' ? 'm.company_id IS NOT NULL' : '', params: none },

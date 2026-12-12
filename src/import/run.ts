@@ -62,6 +62,19 @@ type RowJob = {
   counters: Counters;
 };
 
+/**
+ * The stored version of this exact row, if the key already holds one (a file that goes back to older
+ * content), so it is reused instead of colliding with the unique key and content hash.
+ */
+function versionOf(job: RowJob, row: { number: number; payload: string }, key: string) {
+  const old = job.db
+    .prepare(
+      `SELECT id FROM source_records WHERE source_system = ? AND source_key = ? AND raw_sha256 = ?`,
+    )
+    .get(MAPPINGS[job.options.kind].system, key, sha256(row.payload)) as { id: string } | undefined;
+  return old ? { id: old.id, fresh: false } : { id: insertSource(job, row, key), fresh: true };
+}
+
 function insertSource(job: RowJob, row: { number: number; payload: string }, key: string): string {
   const id = randomUUID();
   job.db
@@ -142,6 +155,19 @@ function linkVersion(job: RowJob, sourceRecordId: string, recordId: string): voi
     .run(recordId, sourceRecordId);
 }
 
+/** The CRM already matches, or only unapplied columns differ: keep the new version so the row stops showing as changed. */
+function keepVersion(
+  job: RowJob,
+  source: { id: string; fresh: boolean },
+  recordId: string,
+): Outcome {
+  if (source.fresh) {
+    linkVersion(job, source.id, recordId);
+  }
+  job.summary.matched = (job.summary.matched ?? 0) + 1;
+  return 'skipped';
+}
+
 /** A source row that changed since the last import: show its field differences and apply them unless a person edited the CRM. */
 function applyChange(
   job: RowJob,
@@ -159,15 +185,11 @@ function applyChange(
   );
   const shown = [...plan.changes, ...plan.conflicts];
   (summary.changed ??= []).push({ row: row.number, key: found.mapped.key, fields: shown });
-  for (const message of plan.warnings) {
-    summary.warnings.push({ row: row.number, message });
-  }
-  for (const column of plan.ignored) {
-    summary.warnings.push({
-      row: row.number,
-      message: `${column} changed; a re-import does not apply it`,
-    });
-  }
+  const notes = [
+    ...plan.warnings,
+    ...plan.ignored.map((column) => `${column} changed; a re-import does not apply it`),
+  ];
+  summary.warnings.push(...notes.map((message) => ({ row: row.number, message })));
   if (plan.conflicts.length > 0) {
     (summary.conflicts ??= []).push({
       row: row.number,
@@ -176,12 +198,9 @@ function applyChange(
     });
     return 'skipped';
   }
-  const sourceRecordId = insertSource(job, row, found.key);
+  const source = versionOf(job, row, found.key);
   if (plan.changes.length === 0) {
-    // The CRM already matches, or only unapplied columns differ: keep the new version so the row stops showing as changed.
-    linkVersion(job, sourceRecordId, plan.recordId);
-    summary.matched = (summary.matched ?? 0) + 1;
-    return 'skipped';
+    return keepVersion(job, source, plan.recordId);
   }
   runCommandWithin(job.db, job.actor, {
     command: 'import.update',
@@ -189,7 +208,7 @@ function applyChange(
     input: {
       kind: job.options.kind,
       recordId: plan.recordId,
-      sourceRecordId,
+      ...(source.fresh ? { sourceRecordId: source.id } : {}),
       changes: plan.apply,
       extras: plan.extras,
       balanceAsOf: job.context.today,
@@ -208,6 +227,13 @@ function processRow(job: RowJob, row: RowCells): Outcome {
     summary.warnings.push({ row: row.number, message });
   }
   const payload = JSON.stringify(row.cells);
+  const earlier = job.counters.keyRows.get(key);
+  if (earlier && earlier.sha !== sha256(payload)) {
+    throw new CellError(
+      `${mapping.keyHeader} ${mapped.key} is already on row ${earlier.row} with different content; a key may appear once in a file`,
+    );
+  }
+  job.counters.keyRows.set(key, earlier ?? { row: row.number, sha: sha256(payload) });
   const prior = priorImport(db, mapping.system, key, sha256(payload));
   if (prior === 'same') {
     summary.skippedAlreadyImported += 1;
@@ -311,7 +337,7 @@ export function runImport(db: DatabaseSync, options: ImportOptions): ImportResul
     role: 'admin',
     via: 'import',
   };
-  const counters: Counters = { createdBy: new Map(), rows: [] };
+  const counters: Counters = { createdBy: new Map(), keyRows: new Map(), rows: [] };
   const context = { db, adminUserId: admin.id, today: configuredToday() };
   const file = summary.file;
   const job: RowJob = { db, actor, batchId, options, file, context, custom, summary, counters };

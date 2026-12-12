@@ -5,7 +5,7 @@ import type { Sight } from '../../auth/sight.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { card, listCard, pageHeader, pill, words } from './layout-widgets.ts';
-import { checkboxField, postForm, selectField, table, textField } from './widgets.ts';
+import { checkboxField, plain, postForm, selectField, table, textField } from './widgets.ts';
 import type { Option } from './widgets.ts';
 
 type UserRow = {
@@ -98,7 +98,37 @@ function userRow(user: UserRow, pickers: Pickers | null, sight: Sight): SafeHtml
 }
 
 /** Everyone who has signed in. Managers read it; admins also change branch and status. */
-export function usersPage(db: DatabaseSync, actor: Actor): SafeHtml {
+/** Adds a person before their first sign-in so an import can name them as an owner. */
+function preRegisterCard(db: DatabaseSync, saved: boolean): SafeHtml {
+  const form = postForm(
+    '/admin/users/register',
+    'Add this person',
+    [
+      textField('Email', 'email', '', { required: true, max: 200 }),
+      textField('Name', 'displayName', '', { required: true, max: 200 }),
+      selectField('Role', 'role', plain(['banker', 'manager', 'analyst', 'admin']), 'banker'),
+      selectField('Team', 'unitId', teamOptions(db)),
+    ],
+    undefined,
+    { variant: 'primary' },
+  );
+  const notice = saved
+    ? html`<p class="notice" role="status">
+        Saved. They can now be named as an owner in an import.
+      </p>`
+    : '';
+  return card(
+    'Pre-register a user',
+    html`${notice}
+      <p>
+        For someone who has not signed in yet. When they first sign in with Microsoft, this entry
+        becomes their account and their role comes from Microsoft.
+      </p>
+      ${form}`,
+  );
+}
+
+export function usersPage(db: DatabaseSync, actor: Actor, saved = false): SafeHtml {
   const isAdmin = actor.role === 'admin';
   const pickers = isAdmin ? { branches: branchOptions(db), teams: teamOptions(db) } : null;
   const headers = ['Email', 'Name', 'Role', 'Branch', 'Team', 'Status', 'Last sign-in', 'Handover'];
@@ -113,7 +143,8 @@ export function usersPage(db: DatabaseSync, actor: Actor): SafeHtml {
     )}
     ${listCard(
       table(isAdmin ? [...headers, 'Change'] : headers, rows, 'Nobody has signed in yet.'),
-    )}`,
+    )}
+    ${isAdmin ? preRegisterCard(db, saved) : ''}`,
   );
 }
 

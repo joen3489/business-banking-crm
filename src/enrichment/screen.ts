@@ -21,7 +21,9 @@ function holdsNumber(text: string, number: string): boolean {
 
 function holdsKnownNumber(db: DatabaseSync, companyId: string, text: string): boolean {
   const own = db
-    .prepare('SELECT member_number AS number FROM memberships WHERE company_id = ?')
+    .prepare(
+      'SELECT member_number AS number FROM memberships WHERE company_id = ? AND archived_at IS NULL',
+    )
     .all(companyId) as { number: string }[];
   // Loan numbers of any team: this is a system check, not a view of the actor's own work.
   const loans = db

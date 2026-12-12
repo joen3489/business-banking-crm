@@ -26,7 +26,7 @@ function historyOf(db: DatabaseSync, column: string, holderId: string): HistoryR
       `SELECT m.id, m.member_number, m.opened_on, m.closed_on, m.branch_id, m.version,
               b.name AS branch_name
        FROM memberships m LEFT JOIN branches b ON b.id = m.branch_id
-       WHERE m.${column} = ?
+       WHERE m.${column} = ? AND m.archived_at IS NULL
        ORDER BY m.closed_on IS NOT NULL, m.opened_on DESC, m.id`,
     )
     .all(holderId) as HistoryRow[];

@@ -7,6 +7,7 @@ import type { Kind } from '../import/mappings.ts';
 import { defineCommand, runNested } from './gateway.ts';
 import type { AuditEntry, CommandRegistry, HandlerContext, HandlerOutcome } from './gateway.ts';
 import { importMappingCommands } from './import-mappings.ts';
+import { importUndoCommands } from './import-undo.ts';
 import { importUpdateCommands } from './import-update.ts';
 import { ADMIN_ONLY, idField } from './shared.ts';
 
@@ -207,5 +208,6 @@ const importRowCommand = defineCommand({
 export const importCommands: CommandRegistry = {
   'import.row': importRowCommand,
   ...importUpdateCommands,
+  ...importUndoCommands,
   ...importMappingCommands,
 };

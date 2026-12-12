@@ -12,6 +12,8 @@ const ALLOWED: Record<string, string> = {
   'auth/sight.ts': 'loads units and users only; its table names are unit tables',
   'commands/gateway.ts': 'the gateway reads the receipts and the audit table, never work',
   'commands/shared.ts': 'findRow, insertRow and updateRow: the generic, sight-aware accessors',
+  'commands/import-undo.ts':
+    'admin-only undo of one import batch: it reads what that batch created, by id, in every team, and archives it',
   'db/migrate.ts': 'applies migrations',
   'enrichment/screen.ts':
     'the outbound screen checks the loan numbers of every team on purpose: a system check whose answer is a fixed sentence, never the loan',

@@ -31,7 +31,7 @@ test('visibleSql is parameter-free, marked, and 1 = 1 when everything is visible
   assert.match(sql, /^\/\*sight:deals\*\/ d\.unit_id IN \('/);
   assert.equal(sql.includes('?'), false);
   const admin = loadSight(db, { id: 'test-admin', name: 'A', role: 'admin' });
-  assert.equal(visibleSql(admin, 'deals', 'd'), '/*sight:deals*/ 1 = 1');
+  assert.equal(visibleSql(admin, 'deals', 'd'), '/*sight:deals*/ 1 = 1 AND d.archived_at IS NULL');
   assert.equal(visibleSql(admin, 'custom_values', 'v'), '/*sight:custom_values*/ 1 = 1');
 });
 

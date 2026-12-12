@@ -73,6 +73,7 @@ test('the messy companies file: blank rows skipped, markers read as empty, state
       [6, '9005', ''],
       [8, '9007', '"Big Al\'s" Auto Body'],
       [9, '', 'Orphan No Record Id Inc'],
+      [10, '9001', 'Harborview Marine Supply, LLC'],
     ],
   );
   assert.match(

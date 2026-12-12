@@ -20,6 +20,7 @@ export const extrasSchema = z.strictObject({
   email: z.string().optional(),
   phone: z.string().optional(),
   companyId: idField.optional(),
+  createdAt: z.string().optional(),
 });
 
 export type Extras = z.infer<typeof extrasSchema>;
@@ -80,6 +81,9 @@ function applyMethod(
 }
 
 function applyContactExtras(db: DatabaseSync, id: string, extras: Extras, run: ExtrasRun) {
+  if (extras.ownerId) {
+    run('contact.setOwner', { id, ownerId: extras.ownerId }, versionNow(db, 'contacts', id));
+  }
   if (extras.email) {
     applyMethod(db, id, 'email', extras.email, run);
   }
