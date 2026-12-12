@@ -6,6 +6,7 @@ import { KINDS } from '../import/mappings.ts';
 import type { Kind } from '../import/mappings.ts';
 import { defineCommand, runNested } from './gateway.ts';
 import type { AuditEntry, CommandRegistry, HandlerContext, HandlerOutcome } from './gateway.ts';
+import { importHistoryCommands } from './import-history.ts';
 import { importMappingCommands } from './import-mappings.ts';
 import { importUndoCommands } from './import-undo.ts';
 import { importUpdateCommands } from './import-update.ts';
@@ -20,6 +21,8 @@ const TABLES: Record<Kind, string> = {
   memberships: 'memberships',
   deals: 'deals',
   loans: 'loans',
+  activities: 'activities',
+  tasks: 'tasks',
 };
 
 type Run = (command: string, input: Data, version?: number) => { id: string; version: number };
@@ -133,12 +136,29 @@ function loanSteps(data: Data, run: Run): string {
   return created.id;
 }
 
+/** A task keeps its owner and due date; a completed one is closed in the same import. */
+function taskSteps(data: Data, run: Run): string {
+  const { status, ...fields } = data;
+  const created = run('task.create', fields);
+  if (status === 'done') {
+    run('task.complete', { id: created.id }, created.version);
+  }
+  return created.id;
+}
+
+/** An activity is written by `import.activity`, which keeps its date, author and team. */
+function activitySteps(data: Data, run: Run): string {
+  return run('import.activity', data).id;
+}
+
 const STEPS: Record<Kind, (data: Data, run: Run) => string> = {
   companies: companySteps,
   contacts: contactSteps,
   memberships: membershipSteps,
   deals: dealSteps,
   loans: loanSteps,
+  activities: activitySteps,
+  tasks: taskSteps,
 };
 
 /** Claims the source record for the new row; an import row starts as `manual` and is marked here. */
@@ -210,4 +230,5 @@ export const importCommands: CommandRegistry = {
   ...importUpdateCommands,
   ...importUndoCommands,
   ...importMappingCommands,
+  ...importHistoryCommands,
 };

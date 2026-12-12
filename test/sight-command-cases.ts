@@ -330,6 +330,7 @@ export const UNSCOPED_COMMANDS: Record<string, string> = {
   'report.save': 'a new definition; reports run under each viewer sight',
   'import.row': 'import, admin and system sight',
   'import.update': 'import, admin and system sight',
+  'import.activity': 'import, admin and system sight; only an import actor may run it',
   'import.undo': 'admin only; archives what one import batch created',
   'user.preRegister': 'user directory, admin only',
   'importMapping.set': setting,

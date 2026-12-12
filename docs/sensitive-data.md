@@ -18,7 +18,7 @@ This covers every free-text field of every command, among them:
 
 Not screened by this check: identifiers (any field whose name ends in `Id` or `Ids`, `email`, `Url`, `loanNumber`) and the mail, calendar and email commands, which run their own screen. Mail and calendar items that fail it are skipped and counted; a sent email that fails it is refused. A sequence message whose merged text fails it stops the enrollment with reason `sensitive`. Record ids pasted into text are ignored.
 
-An import row with such text is a row error and the row is not stored. Loan numbers like `DL-1002`, amounts, 10 and 11 digit phone numbers, ZIP codes and dates without birth wording pass. The exact rules are in [mail](mail.md).
+An import row with such text is a row error and the row is not stored; for notes, calls, meetings and tasks loaded from HubSpot the failed-rows CSV and the batch summary also withhold the cell and the row's name (see [import](import.md)). Loan numbers like `DL-1002`, amounts, 10 and 11 digit phone numbers, ZIP codes and dates without birth wording pass. The exact rules are in [mail](mail.md).
 
 ## File names
 

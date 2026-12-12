@@ -10,17 +10,26 @@ import {
 } from './cells.ts';
 import { list, state, text } from './cells.ts';
 import type { Parser } from './cells.ts';
+import { HISTORY_MAPPINGS } from './history-mappings.ts';
 
 export { CellError } from './cells.ts';
 /** A date cell on its own, for readers outside the mappings. */
 export const parseDateCell = (value: string) => date(value, () => undefined);
 
-export const KINDS = ['companies', 'contacts', 'memberships', 'deals', 'loans'] as const;
+export const KINDS = [
+  'companies',
+  'contacts',
+  'memberships',
+  'deals',
+  'loans',
+  'activities',
+  'tasks',
+] as const;
 export type Kind = (typeof KINDS)[number];
 export const SYSTEMS = ['hubspot', 'core'] as const;
 export type System = (typeof SYSTEMS)[number];
 
-type Column = { header: string; field: string; parse: Parser; required?: boolean };
+export type Column = { header: string; field: string; parse: Parser; required?: boolean };
 
 export type Mapping = {
   system: System;
@@ -124,6 +133,7 @@ export const MAPPINGS: Record<Kind, Mapping> = {
       { header: 'product', field: 'productText', parse: text },
     ],
   },
+  ...HISTORY_MAPPINGS,
 };
 
 /** Headers that look like Social Security, tax ID, account or routing numbers are never read. */

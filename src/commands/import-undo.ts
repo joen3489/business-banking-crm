@@ -21,6 +21,8 @@ const KINDS: Record<string, { table: string; type: string; name: string }> = {
   deal: { table: 'deals', type: 'deal', name: 'name' },
   membership: { table: 'memberships', type: 'membership', name: 'member_number' },
   loan: { table: 'loans', type: 'loan', name: 'loan_number' },
+  activity: { table: 'activities', type: 'activity', name: 'COALESCE(subject, kind)' },
+  task: { table: 'tasks', type: 'task', name: 'title' },
 };
 
 /** A number that must stay unique is renamed on archive so the same file can be imported again. */
@@ -67,6 +69,8 @@ const ADDED: Record<string, [string, string][]> = {
     ['an activity', activityOn('loan_id')],
   ],
   memberships: [],
+  activities: [],
+  tasks: [],
 };
 
 /** The records the batch created: the first stored version of each source key sits in this batch. */

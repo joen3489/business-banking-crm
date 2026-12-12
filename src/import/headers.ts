@@ -1,3 +1,4 @@
+import { sensitiveReason } from '../domain/sensitive.ts';
 import { MAPPINGS } from './mappings.ts';
 import type { Kind } from './mappings.ts';
 
@@ -5,6 +6,12 @@ import type { Kind } from './mappings.ts';
  * HubSpot's own export headers, by the header the CRM mapping reads. Capitalisation and spacing never
  * matter, so "Postal Code" and "postal  code" already match "Postal code"; only other wordings are here.
  */
+const ASSOCIATIONS = {
+  'Associated company record ID': ['Associated Company IDs', 'Associated Company ID'],
+  'Associated contact record IDs': ['Associated Contact IDs', 'Associated Contact ID'],
+  'Associated deal record IDs': ['Associated Deal IDs', 'Associated Deal ID'],
+};
+
 export const HEADER_ALIASES: Record<Kind, Record<string, string[]>> = {
   companies: {
     Domain: ['Company Domain Name', 'Domain Name'],
@@ -24,6 +31,22 @@ export const HEADER_ALIASES: Record<Kind, Record<string, string[]>> = {
   },
   memberships: {},
   loans: {},
+  activities: {
+    'Activity type': ['Type', 'Engagement type'],
+    'Activity date': ['Date', 'Timestamp', 'Create Date', 'Created date'],
+    'Activity owner email': ['Activity assigned to', 'Assigned to', 'Owner', 'Created by'],
+    Subject: ['Title', 'Call title', 'Meeting name', 'Note title'],
+    Body: ['Notes', 'Note body', 'Call notes', 'Meeting description', 'Description'],
+    ...ASSOCIATIONS,
+  },
+  tasks: {
+    Title: ['Task title', 'Task name', 'Subject'],
+    'Due date': ['Due Date', 'Task due date'],
+    Status: ['Task status'],
+    'Task owner email': ['Task owner', 'Assigned to', 'Owner', 'Task assigned to'],
+    Notes: ['Body', 'Description', 'Task notes'],
+    ...ASSOCIATIONS,
+  },
 };
 
 /** The columns an import of each kind is expected to find; the others are optional extras. */
@@ -58,6 +81,25 @@ const EXPECTED: Partial<Record<Kind, string[]>> = {
     'Associated company record ID',
     'Associated contact record IDs',
     'Deal owner email',
+  ],
+  activities: [
+    'Activity type',
+    'Activity date',
+    'Activity owner email',
+    'Subject',
+    'Body',
+    'Associated company record ID',
+    'Associated contact record IDs',
+    'Associated deal record IDs',
+  ],
+  tasks: [
+    'Title',
+    'Due date',
+    'Status',
+    'Task owner email',
+    'Associated company record ID',
+    'Associated contact record IDs',
+    'Associated deal record IDs',
   ],
 };
 
@@ -118,12 +160,16 @@ const NAME_HEADERS: Record<Kind, string[]> = {
   deals: ['Deal name'],
   memberships: ['holder_name'],
   loans: ['borrower_name'],
+  activities: ['Subject'],
+  tasks: ['Title'],
 };
 
 /** The record's name as the file gives it, to show beside a row number. */
 export function rowName(kind: Kind, cells: Record<string, string>): string {
-  return NAME_HEADERS[kind]
+  const name = NAME_HEADERS[kind]
     .map((header) => cells[header] ?? '')
     .filter(Boolean)
     .join(' ');
+  // A name with a number in it is never echoed onto a page or into a report.
+  return sensitiveReason(name) ? '' : name;
 }

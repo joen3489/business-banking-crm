@@ -1,0 +1,5 @@
+Record ID,Task title,Due date,Task status,Task owner,Associated Company IDs,Associated Contact IDs,Associated Deal IDs
+2001,Call Pat about the quote,2026-12-18,Not started,test-banker@example.test,101,201,301
+2002,Send Birch the rate sheet,2026-11-02,Completed,test-banker@example.test,102,,
+2003,Collect insurance certificate,2026-12-30,In progress,test-banker@example.test,101,,301
+2004,Review the Birch annual file,,Waiting,nobody@example.test,102,,

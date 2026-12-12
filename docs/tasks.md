@@ -39,6 +39,10 @@ Sections in `todaySections`, in order: stat tiles; goal tiles; Next meeting; Ove
 
 The sidebar Tasks badge counts the user's open tasks due before today (`navCounts`).
 
+## Imported tasks
+
+Tasks loaded from a HubSpot file (`docs/import.md`) are made by `task.create` (and `task.complete` when the file says Completed) as `import:<admin id>`, with the file's owner, due date and notes. An import undo archives them (`archived_at`); `visibleSql` leaves archived tasks out of every list, count and badge.
+
 ## Teams
 
 A task is stamped with a unit by trigger: its deal's, else its loan's, else its owner's, else its creator's. Every task read goes through `visibleSql` (`taskSelect(sight)` in `task-data.ts` puts the check on the owner join, so every caller of the select gets it): the lists, the CSV, the record-page panels and Today show only tasks the viewer's sight covers. A task in another team answers 404 on `/tasks/:id`, like a missing one. A visible task whose linked deal or loan is hidden shows no link to it. The new-task form offers only the deals and loans the viewer can see.

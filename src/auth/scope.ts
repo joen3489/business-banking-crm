@@ -81,8 +81,8 @@ function ownMailboxSql(sight: Sight, alias: string): string {
       WHERE own_s.message_id = ${alias}.mail_message_id AND own_c.user_id = ${user})))`;
 }
 
-/** A deal or loan archived by an import undo is out of every list, count and page. */
-const ARCHIVABLE = new Set(['deals', 'loans']);
+/** A deal, loan, activity or task archived by an import undo is out of every list, count and page. */
+const ARCHIVABLE = new Set(['deals', 'loans', 'activities', 'tasks']);
 
 function stampedSql(sight: Sight, table: string, alias: string): string {
   const live = ARCHIVABLE.has(table) ? ` AND ${alias}.archived_at IS NULL` : '';
@@ -91,7 +91,7 @@ function stampedSql(sight: Sight, table: string, alias: string): string {
   }
   const units = sight.unitIds.length > 0 ? `${alias}.unit_id IN (${unitList(sight)})` : '0 = 1';
   return table === 'activities'
-    ? `(${units} OR ${ownMailboxSql(sight, alias)})`
+    ? `(${units} OR ${ownMailboxSql(sight, alias)})${live}`
     : `${units}${live}`;
 }
 

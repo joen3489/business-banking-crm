@@ -24,7 +24,13 @@ import { eventPath } from '../paths.ts';
 import { PATHS, linkedRecords } from './timeline-links.ts';
 import type { LinkedRecord } from './timeline-links.ts';
 import { emailControls } from './mail-message.ts';
-import { CRM_SENT_COLUMN, authorLabel, bodyBlock, sourceLabel } from './timeline-source.ts';
+import {
+  CRM_SENT_COLUMN,
+  IMPORTED_FROM,
+  authorLabel,
+  bodyBlock,
+  sourceLabel,
+} from './timeline-source.ts';
 
 export type TimelineTarget = Partial<Record<LinkKey, string>>;
 export type TimelineOptions = {
@@ -212,6 +218,14 @@ function eventLink(row: TimelineRow): SafeHtml | '' {
 
 type ItemContext = { current: string; related: Set<string>; db: DatabaseSync; actor: Actor };
 
+/** Small markers after the kind: imported history, hidden and cancelled entries. */
+function flagPills(row: TimelineRow): SafeHtml {
+  const imported = row.origin === 'import' ? pill(IMPORTED_FROM) : '';
+  const hidden = row.hidden_at ? pill('Hidden', 'warn') : '';
+  const cancelled = row.cancelled ? pill('Cancelled', 'warn') : '';
+  return html`${imported} ${hidden} ${cancelled}`;
+}
+
 function itemHtml(row: TimelineRow, links: LinkedRecord[], context: ItemContext): SafeHtml {
   const direct = links.some((link) => link.recordId === context.current);
   const via = direct ? undefined : links.find((link) => context.related.has(link.recordId));
@@ -219,8 +233,7 @@ function itemHtml(row: TimelineRow, links: LinkedRecord[], context: ItemContext)
   const linkList = others.map((link) => html`<a href="${link.path}">${link.label}</a> `);
   const directLink = links.find((link) => link.recordId === context.current);
   const controls = emailControls(context.db, context.actor, row, directLink?.linkId);
-  const hidden = row.hidden_at ? pill('Hidden', 'warn') : '';
-  const cancelled = row.cancelled ? pill('Cancelled', 'warn') : '';
+  const flags = flagPills(row);
   return html`<li class="${row.cancelled ? 'timeline-item timeline-cancelled' : 'timeline-item'}">
     <span class="timeline-icon">${icon(KIND_ICONS[row.kind] ?? 'file')}</span>
     <div class="timeline-main">
@@ -228,7 +241,7 @@ function itemHtml(row: TimelineRow, links: LinkedRecord[], context: ItemContext)
         <a class="record-identity" href="${activityPath(row.id)}"
           >${row.subject ?? words(row.kind)}</a
         >
-        ${pill(words(row.kind))} ${hidden} ${cancelled}
+        ${pill(words(row.kind))} ${flags}
         ${
           via
             ? html`<span class="timeline-via">via <a href="${via.path}">${via.name}</a></span>`

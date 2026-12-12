@@ -1,0 +1,21 @@
+Record ID,Activity type,Activity date,Activity assigned to,Title,Notes,Associated Company IDs,Associated Contact IDs,Associated Deal IDs
+1001,NOTE,2024-02-12 09:15,test-banker@example.test,Intro lunch with owner,Met Pat at the chamber lunch. Interested in an equipment line next year.,101,201,
+1002,CALL,2024-03-04 14:30,test-banker@example.test,Check-in call,Pat is comparing two lenders. Wants a quote by month end.,101,201,
+1003,MEETING,2024-04-18 10:00,test-banker@example.test,Site visit at the shop,Toured the plant. Two new presses on order.,101,201;202,
+1004,EMAIL,2024-05-02 16:45,test-banker@example.test,Sent equipment term sheet,Emailed a summary of the term sheet options and next steps.,101,202,
+1005,NOTE,2024-06-20 11:20,test-banker@example.test,CFO background,Patricia joined from a regional manufacturer. Prefers email.,101,202,
+1006,CALL,2024-07-09 13:05,test-banker@example.test,Follow-up on quote,Left a voicemail. Will try again Thursday.,101,201,
+1007,MEETING,2024-09-30 15:00,nobody@example.test,Quarterly review,Reviewed seasonal cash flow. No changes planned.,102,,
+1008,NOTE,2024-11-15 08:40,test-banker@example.test,Birch referral,Referred by their CPA. Wants a small term loan.,102,,
+1009,CALL,2025-01-22 10:10,test-banker@example.test,Term loan questions,Asked about rate lock and prepayment terms.,102,,
+1010,EMAIL,2025-02-06 12:30,test-banker@example.test,Documents list sent,Sent the list of documents we need for underwriting.,102,,
+1011,NOTE,2025-03-11 09:00,test-banker@example.test,Equipment line kickoff,Kickoff for the equipment line. Owner wants to close by spring.,101,201;202,301
+1012,MEETING,2025-04-02 14:00,test-banker@example.test,Underwriting walkthrough,Walked Pat and Patricia through the underwriting steps.,101,201;202,301
+1013,CALL,2025-05-19 11:45,test-banker@example.test,Appraisal timing,Appraiser is booked for next week.,101,201,301
+1014,NOTE,2025-06-27 16:10,test-banker@example.test,Insurance certificate,Insurance certificate received and filed.,101,,301
+1015,EMAIL,2025-08-14 09:25,test-banker@example.test,Closing checklist,Emailed the closing checklist and signing dates.,101,201,301
+1016,NOTE,2025-09-03 13:50,test-banker@example.test,Booked and funded,Funded. Birch term loan booked after a short delay.,102,,302
+1017,CALL,2025-10-21 10:35,test-banker@example.test,Thank-you call,Thanked the owner for the business. Happy with the process.,102,,302
+1018,MEETING,2026-01-15 09:30,test-banker@example.test,Annual relationship review,Reviewed the year. Interested in treasury services.,101,201,301
+1019,NOTE,2026-03-24 15:20,test-banker@example.test,Treasury interest,Pat asked about ACH origination for payroll.,101,201,
+1020,CALL,2026-06-08 12:00,test-banker@example.test,Rate check,Called to share the current rate sheet.,102,,302

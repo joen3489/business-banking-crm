@@ -3,6 +3,7 @@ import { normalizeName } from '../domain/normalize.ts';
 import { CellError, MAPPINGS } from './mappings.ts';
 import type { Kind } from './mappings.ts';
 import { dealData } from './resolve-deals.ts';
+import { activityData, taskData } from './resolve-history.ts';
 import { ids, linkedRecord, productOf, userId } from './resolve-shared.ts';
 import type { ResolveContext, Resolved, Values } from './resolve-shared.ts';
 
@@ -205,6 +206,10 @@ export function resolveRow(
       return dealData(context, values);
     case 'loans':
       return loanData(context, values, key);
+    case 'activities':
+      return activityData(context, values);
+    case 'tasks':
+      return taskData(context, values);
   }
 }
 

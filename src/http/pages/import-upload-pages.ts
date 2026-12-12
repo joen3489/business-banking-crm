@@ -13,6 +13,8 @@ const KIND_LABELS: [string, string][] = [
   ['deals', 'Deals (HubSpot)'],
   ['memberships', 'Memberships (core extract)'],
   ['loans', 'Loans (core extract)'],
+  ['activities', 'Notes, calls and meetings (HubSpot)'],
+  ['tasks', 'Tasks (HubSpot)'],
 ];
 
 /** The notices a redirect asks for with `?notice=`. */
@@ -41,7 +43,8 @@ export function uploadCard(): SafeHtml {
     'Import a file',
     html`<p>
         Nothing is saved until you commit. Load companies before contacts, and contacts before
-        deals. IT can also run imports from the command line.
+        deals. Load notes, calls, meetings and tasks last, so they have records to attach to. IT can
+        also run imports from the command line.
       </p>
       ${form}`,
   );
@@ -121,8 +124,9 @@ export function undoPanel(batchId: string, state: UndoState): SafeHtml {
   return card(
     'Undo',
     html`<p>
-        Archives every company, contact, deal, membership and loan this import created. If a person
-        has changed or added to any of them, the undo is refused and says which.
+        Archives every company, contact, deal, membership, loan, note, call, meeting and task this
+        import created. If a person has changed or added to any of them, the undo is refused and
+        says which.
       </p>
       <details class="confirm">
         <summary class="button danger">Undo this import</summary>

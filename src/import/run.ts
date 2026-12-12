@@ -50,6 +50,9 @@ function priorImport(db: DatabaseSync, system: string, key: string, sha: string)
   return latest.raw_sha256 === sha ? 'same' : 'changed';
 }
 
+/** Notes, calls, meetings and tasks are written once; a changed row is reported and left alone. */
+const HISTORY: ReadonlySet<Kind> = new Set(['activities', 'tasks']);
+
 type RowJob = {
   db: DatabaseSync;
   actor: Actor;
@@ -175,6 +178,9 @@ function applyChange(
   found: { key: string; mapped: Mapped; resolved: ReturnType<typeof resolveRow> },
 ): Outcome {
   const { summary } = job;
+  if (HISTORY.has(job.options.kind)) {
+    return leaveHistory(summary, row.number, found.key);
+  }
   const plan = planUpdate(
     job.context,
     job.options.kind,
@@ -216,6 +222,12 @@ function applyChange(
   });
   summary.updated = (summary.updated ?? 0) + 1;
   return 'updated';
+}
+
+function leaveHistory(summary: ImportSummary, row: number, key: string): Outcome {
+  const message = `${key} changed since it was imported; history already in the CRM is not rewritten`;
+  summary.warnings.push({ row, message });
+  return 'skipped';
 }
 
 function processRow(job: RowJob, row: RowCells): Outcome {

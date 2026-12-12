@@ -111,7 +111,7 @@ An archived pipeline stage appears under **Archived stages** on its pipeline car
 
 **Steps.**
 
-1. Open **Settings**, **Imports**. Under **Import a file** choose what is in the file (companies, contacts, deals, memberships or loans) and a CSV of up to 10 MB, then **Upload and check**. The file is checked as you, as a dry run: every row goes through the real checks and nothing is saved. IT can still run `npm run import` from the command line.
+1. Open **Settings**, **Imports**. Under **Import a file** choose what is in the file (companies, contacts, deals, memberships, loans, notes and calls and meetings, or tasks) and a CSV of up to 10 MB, then **Upload and check**. The file is checked as you, as a dry run: every row goes through the real checks and nothing is saved. IT can still run `npm run import` from the command line.
 2. Read the warning first. If columns will not be read, or an expected column is not in the file, the top of the batch page says so, for example "7 of 10 columns will not be read". Do not commit a file with that warning until you know why. The page then shows the counts, duplicates, errors, warnings and dropped columns.
 3. Fix the file until there are no errors. Every problem of a row is listed at once, with the row number, the HubSpot record ID and the name; **Download the failed rows (CSV)** gives you those rows to fix and upload again.
 4. When the check is clean, click **Commit this import** and confirm. The commit uses the file you uploaded; if the file or the mappings changed since the check, it is refused and you upload again. The uploaded file is deleted after the commit, or after 7 days.
@@ -120,7 +120,7 @@ An archived pipeline stage appears under **Archived stages** on its pipeline car
 **Tips.**
 
 - Real files stay outside Git. Uploads are kept in the server's `data/imports` folder only until they are committed.
-- **Undo this import.** For 30 days after a commit, the batch page has **Undo this import**. It archives every company, contact, deal, membership and loan the import created, in one step. It is refused, with the records named, if a person has changed one or added a task, activity or deal to it. Records the import only updated are listed as "not undone: changed by this import", with their old values.
+- **Undo this import.** For 30 days after a commit, the batch page has **Undo this import**. It archives every company, contact, deal, membership, loan, note, call, meeting and task the import created, in one step. It is refused, with the records named, if a person has changed one or added a task, activity or deal to it. Records the import only updated are listed as "not undone: changed by this import", with their old values.
 - **Owners need a user.** Owner columns match people who exist. For someone who has not signed in yet, use **Settings**, **Users**, **Pre-register a user** (email, name, role, team); their first Microsoft sign-in claims that entry.
 - The list of imports shows the file, who ran it, the kind, counts and status. Enrichment lookups are hidden; click **Include enrichment lookups** to see them.
 - HubSpot's own export headers are read as they are (`Company Domain Name`, `Phone Number`, `State/Region`, `Contact owner`, `Deal Stage` and the rest listed in [import](../import.md)).
@@ -133,6 +133,7 @@ An archived pipeline stage appears under **Archived stages** on its pipeline car
 - A loan whose borrower name matches no company, or several, is imported with the borrower not linked and a warning on the batch page. Bankers link it from the loan page. Import the companies first to avoid this.
 - A re-import also applies changed owners (through the owner mapping, contacts included; a company whose manager is set in Tableau keeps its owner, with a warning), a changed `Create Date`, stages of open deals, contact emails and phones (added as the primary, old ones kept) and company links (added, never removed). HubSpot association labels become deal roles through the **Deal contact roles** mapping; an unmapped label gives Other with a warning.
 - To load a prospect list from a CSV of companies and contacts: `npm run import -- prospects "<list name>" <path> --as <owner email> --actor <your user id>`. Add `--commit` once the dry run looks right.
+- **Bringing history across.** Load companies, contacts and deals first, then HubSpot's notes, calls, meetings and email summaries, then tasks. Each keeps its original date and owner and shows "Imported from HubSpot" on the timeline. A note with an account, routing or Social Security number is refused on its row and never stored; remove the number and upload again. Loading the same file twice adds nothing.
 - Details: [import](../import.md).
 
 ## 6. Feature switches

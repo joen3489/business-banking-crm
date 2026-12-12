@@ -1,6 +1,6 @@
 # CSV import
 
-Companies, contacts, deals (HubSpot exports) and memberships and loans (a core extract) load from CSV files, uploaded by an admin on `/admin/imports` or run on the command line. Real files stay outside Git; the command reads the path it is given and writes only to the database and to the ignored `data/imports/`.
+Companies, contacts, deals, notes, calls, meetings, email summaries and tasks (HubSpot exports) and memberships and loans (a core extract) load from CSV files, uploaded by an admin on `/admin/imports` or run on the command line. Real files stay outside Git; the command reads the path it is given and writes only to the database and to the ignored `data/imports/`.
 
 ## Uploading from Settings
 
@@ -12,21 +12,21 @@ An admin chooses a kind and a CSV file of at most 10 MB on `/admin/imports` (`PO
 
 ## Undo
 
-`import.undo` (admin, one transaction) archives every company, contact, deal, membership and loan whose first source version is in a committed batch no more than 30 days old (`import_undos` records it; a batch undoes once). Each archived record gets an audit entry whose `after` carries `archiveReason` "Undo of import <file>". Deals, loans and memberships have `archived_at` for this: `visibleSql` hides archived deals and loans everywhere, and membership lists, holders' panels, search and reports skip archived memberships. The loan or member number is suffixed `(undone <id>)` and the archived rows' `source_records` keys are renamed `undone:<batch>:<key>`, so the same file can be imported again.
+`import.undo` (admin, one transaction) archives every company, contact, deal, membership, loan, activity and task whose first source version is in a committed batch no more than 30 days old (`import_undos` records it; a batch undoes once). Each archived record gets an audit entry whose `after` carries `archiveReason` "Undo of import <file>". Deals, loans, memberships, activities and tasks have `archived_at` for this: `visibleSql` hides archived deals, loans, activities and tasks everywhere, and membership lists, holders' panels, search and reports skip archived memberships. The loan or member number is suffixed `(undone <id>)` and the archived rows' `source_records` keys are renamed `undone:<batch>:<key>`, so the same file can be imported again.
 
 It is refused with 409, listing the records and why, when a created record has an audit entry from a person, a later import stored another version of its row, or a task, activity, deal, loan or membership was added to it by a person or by another import. Rows the batch only updated stay as they are; the batch page lists them as "not undone: changed by this import" with the value before and after.
 
 ## Running it
 
 ```
-npm run import -- --system hubspot|core --kind companies|contacts|memberships|deals|loans --file <path> [--commit] [--overwrite-crm-edits] --actor <admin email, user id or Entra object id>
+npm run import -- --system hubspot|core --kind companies|contacts|memberships|deals|loans|activities|tasks --file <path> [--commit] [--overwrite-crm-edits] --actor <admin email, user id or Entra object id>
 ```
 
-- `hubspot` covers companies, contacts and deals; `core` covers memberships and loans.
+- `hubspot` covers companies, contacts, deals, activities and tasks; `core` covers memberships and loans.
 - The actor must be an active admin, given by email (any capitalisation), user id or Entra object id. A refusal says which part failed: no user matches, the user is not active, or the user is not an admin. Commands run as `import:<admin id>`, so the audit log and `created_by` show an import, and only an import actor may set `sourceRecordId`.
 - Without `--commit` it is a dry run. It runs every row through the real commands inside a transaction, then rolls everything back. What remains is one `import_batches` row (status `dry_run`, summary JSON) and the report `data/imports/<batch id>.json` (summary plus the outcome of each row).
 - With `--commit` the same run is kept in one transaction per file, and the batch becomes `committed`. If any row has an error nothing is kept and the batch is `failed`; fix the file and run again. Exit code is 1 when there are errors.
-- Order matters for links: companies, then contacts, then deals (they find companies and contacts by the HubSpot record ID imported earlier); memberships, then loans.
+- Order matters for links: companies, then contacts, then deals (they find companies and contacts by the HubSpot record ID imported earlier); memberships, then loans; activities and tasks last, because they attach to companies, contacts and deals by those IDs.
 
 ## What each row becomes
 
@@ -41,6 +41,23 @@ Each kind has one mapping table in `src/import/mappings.ts` (source column, fiel
 | loans       | loan_number, borrower_member_number or borrower_name, original_amount, balance, rate, maturity, status, closed_on, officer_email                            | Status `active` means booked; closed statuses need closed_on. An optional `product` column goes through the product mapping, otherwise `other`. Officer defaults to the admin. A borrower name that matches exactly one company (normalized) links it; no match or several matches import the loan with the borrower not linked, with a warning in the report. No company is created and none is guessed.                                            |
 
 Money becomes integer cents, rates basis points, dates ISO.
+
+## History: notes, calls, meetings, email summaries and tasks
+
+`--kind activities` and `--kind tasks` (or "Notes, calls and meetings" and "Tasks" on the upload form) bring HubSpot's engagement history across. Load them after the companies, contacts and deals they point to. Each row calls `import.row`, which writes an activity through `import.activity` (import actors only) or a task through `task.create`, then `task.complete` for a completed one.
+
+| Kind       | Source columns                                                                                                                                              | Notes |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| activities | Record ID, Activity type, Activity date, Activity owner email, Subject, Body, Associated company record ID, Associated contact record IDs, Associated deal record IDs | Type is note, call, meeting or email (`NOTE`, `CALL`, `MEETING`, `EMAIL`, `Email summary`, `Incoming email`, `Logged email`; anything else is a row error). Date is required. A time without a zone is read on the CRM's clock (`CRM_TIME_ZONE`), a time with `Z` or an offset is kept as given, and a date alone is noon, so it shows on the right day. A subject or a body is required. Several IDs are separated by `;`. At least one named record must already be imported, otherwise the row is an error; IDs that were not imported are warnings. An email summary is an email activity with no stored message. |
+| tasks      | Record ID, Title, Due date, Status, Task owner email, Notes, Associated company record ID, Associated contact record IDs, Associated deal record IDs        | Status Not started, In progress, Waiting, Deferred or Open is open; Completed, Complete or Done is done (any other word is a row error). A task links one company, one contact and one deal, the first of each; the others are named in a warning. |
+
+Also accepted: `Type` and `Engagement type` (Activity type); `Date`, `Timestamp`, `Create Date` and `Created date` (Activity date); `Activity assigned to`, `Assigned to`, `Owner` and `Created by` (Activity owner email); `Title`, `Call title`, `Meeting name` and `Note title` (Subject); `Notes`, `Note body`, `Call notes`, `Meeting description` and `Description` (Body); `Task title`, `Task name` and `Subject` (task Title); `Due Date` and `Task due date`; `Task status`; `Task owner`, `Assigned to`, `Owner` and `Task assigned to`; `Body`, `Description` and `Task notes` (task Notes); and the same `Associated ... IDs` wordings as deals, with `Associated Deal IDs` and `Associated Deal ID`.
+
+- **Date and owner stay.** An activity keeps the file's date (`occurred_at`) and its owner as the author (`created_by`); an owner value that matches no active user is the importing admin, with a warning, as for deals. The timeline and the activity page say "Imported from HubSpot" (`origin` is `import`). A task keeps its owner and due date; its created time is the import time.
+- **Team walls.** An activity takes its owner's team and then, as every note, call or meeting does, the team of the first deal it is linked to, so history on a Special Assets deal stays in Special Assets. A task takes its deal's team, else its owner's. A task whose owner cannot see the deal's team is a row error ("That user cannot see the work this task belongs to").
+- **Sensitive numbers are refused.** A subject, body, title or notes cell that looks like an account, routing or Social Security number, or a date of birth, is a row error with the usual message ("Body: This looks like a Social Security number. Remove it; the CRM never stores it."). Nothing of the row is stored: no activity, no `source_records` row, no audit entry. The failed-rows CSV and the batch summary write such a cell as `[withheld: ...]` and leave the row's name empty, so the number is not copied again. The uploaded file itself stays on disk until it is committed or 7 days old (see Uploading).
+- **Re-import.** The key is `activity:<Record ID>` or `task:<Record ID>` in `source_records`. A row whose content is unchanged is skipped as already imported, so the same file can be loaded twice. A row whose content changed is a warning ("history already in the CRM is not rewritten") and nothing changes.
+- **Undo.** The batch's undo archives its activities and tasks like any other record. It is refused when a person hid an activity or changed or finished a task since. Undoing the companies, contacts or deals of a file that history points to is refused until the history batch is undone first ("has an activity added by someone else").
 
 ## Header names
 

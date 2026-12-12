@@ -7,7 +7,7 @@ import { runProspectImport } from './prospects.ts';
 import { runImport } from './run.ts';
 import type { ImportResult } from './run.ts';
 
-const USAGE = `Usage: npm run import -- --system hubspot|core --kind companies|contacts|memberships|deals|loans --file <path> [--commit] [--overwrite-crm-edits] --actor <user id, entra oid or admin email>
+const USAGE = `Usage: npm run import -- --system hubspot|core --kind companies|contacts|memberships|deals|loans|activities|tasks --file <path> [--commit] [--overwrite-crm-edits] --actor <user id, entra oid or admin email>
        npm run import -- prospects <list name> <path> --as <owner email> --actor <admin> [--commit]
 Without --commit this is a dry run: it records a batch and a report under data/imports and changes nothing else.`;
 

@@ -18,6 +18,9 @@ export function bodyBlock(body: string | null): SafeHtml | '' {
     </details>`;
 }
 
+/** The small marker on history that came in from a HubSpot file, which keeps its own date and author. */
+export const IMPORTED_FROM = 'Imported from HubSpot';
+
 /** Email the CRM sent and logged itself, as opposed to mail the Outlook sync logged. */
 export const CRM_SENT_COLUMN = `EXISTS (SELECT 1 FROM audit_log g WHERE g.record_type = 'activity'
   AND g.record_id = a.id AND g.command = 'email.logSent') AS crm_sent`;
