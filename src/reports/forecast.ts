@@ -4,6 +4,7 @@ import type { Sight } from '../auth/sight.ts';
 import { forecastBuckets } from '../domain/forecast.ts';
 import type { Bucket } from '../domain/forecast.ts';
 import type { GoalRow } from '../goals/progress.ts';
+import { forecastChart } from '../charts/forecast-chart.ts';
 import { compareSection } from './forecast-compare.ts';
 import { bookedGoalsByOwner, bucketGoal, forecastDeals, totalsFor } from './forecast-data.ts';
 import type { ForecastDeal, Totals } from './forecast-data.ts';
@@ -59,10 +60,20 @@ function periodRows(
   buckets: Bucket[],
   filters: ReportFilters,
 ): Cell[][] {
-  const owner = goalsOf(
-    goals,
-    filters.ownerId ? `user:${filters.ownerId}` : `unit:${filters.teamId || ROOT_UNIT_ID}`,
-  );
+  const key = filters.ownerId
+    ? `user:${filters.ownerId}`
+    : `unit:${filters.teamId || ROOT_UNIT_ID}`;
+  return periodRowsFor(deals, goals, buckets, key);
+}
+
+/** The By period rows for the goals of one owner key (`user:<id>` or `unit:<id>`). */
+export function periodRowsFor(
+  deals: ForecastDeal[],
+  goals: Map<string, GoalRow[]>,
+  buckets: Bucket[],
+  ownerKey: string,
+): Cell[][] {
+  const owner = goalsOf(goals, ownerKey);
   return buckets.map((bucket): Cell[] => [
     bucket.label,
     ...figures(totalsFor(deals, bucket), bucketGoal(owner, bucket)),
@@ -182,12 +193,14 @@ export function forecastSections(context: ReportContext): Section[] {
   const everyDeal = forecastDeals(db, sight, filters.teamId);
   const deals = everyDeal.filter((deal) => ownedBy(deal, filters));
   const goals = bookedGoalsByOwner(db, sight);
+  const byPeriod = periodRows(deals, goals, buckets, filters);
   const sections: Section[] = [
     {
       slug: 'forecast-periods',
       title: 'By period',
+      chart: forecastChart(byPeriod),
       headers: ['Period', ...HEADERS],
-      rows: periodRows(deals, goals, buckets, filters),
+      rows: byPeriod,
       numeric: [2, 3, 4, 5, 6, 7, 8, 9],
       empty: 'Nothing to forecast.',
     },

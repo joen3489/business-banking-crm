@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import type { Chart } from '../charts/types.ts';
 import type { Actor } from '../auth/actor.ts';
 import type { ReportFilters } from './filters.ts';
 
@@ -14,6 +15,8 @@ export type Section = {
   headerNotes?: string[];
   /** One line shown under the table, such as a legend. */
   note?: string;
+  /** A chart drawn above the table, from the same figures. */
+  chart?: Chart;
   rows: Cell[][];
   /** 1-based columns to right-align. */
   numeric: number[];

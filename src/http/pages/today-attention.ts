@@ -3,6 +3,7 @@ import type { Actor } from '../../auth/actor.ts';
 import { visibleSql } from '../../auth/scope.ts';
 import { sightOf } from '../../auth/sight.ts';
 import type { Sight } from '../../auth/sight.ts';
+import { teamClause } from '../../reports/team.ts';
 import { MANAGERS } from '../../commands/shared.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
@@ -16,8 +17,14 @@ const ATTENTION_LIMIT = 10;
 const TEAM_PER_BANKER = 5;
 
 /** Open deals the viewer can see: one owner's, or with no owner given everyone's. */
-function openDealsOf(db: DatabaseSync, sight: Sight, ownerId?: string): AttentionDeal[] {
-  const ownerClause = ownerId ? 'AND d.owner_id = ?' : '';
+function openDealsOf(
+  db: DatabaseSync,
+  sight: Sight,
+  ownerId?: string,
+  teamId?: string,
+): AttentionDeal[] {
+  const team = teamClause(db, teamId, 'd');
+  const ownerClause = `${ownerId ? 'AND d.owner_id = ?' : ''} ${team ? `AND ${team}` : ''}`;
   return db
     .prepare(
       `SELECT d.id, d.name, d.company_id, c.legal_name AS company_name, d.expected_close_on,
@@ -33,6 +40,11 @@ function openDealsOf(db: DatabaseSync, sight: Sight, ownerId?: string): Attentio
        ORDER BY d.name COLLATE NOCASE, d.id`,
     )
     .all(...(ownerId ? [ownerId] : [])) as AttentionDeal[];
+}
+
+/** How many open deals in the team (and below) the viewer sees would be listed as stuck on Today. */
+export function stuckDealCount(db: DatabaseSync, sight: Sight, teamId: string, today: string) {
+  return flaggedIn(openDealsOf(db, sight, undefined, teamId), 'stuck', today).length;
 }
 
 type Flagged = { deal: AttentionDeal; reasons: string[] };

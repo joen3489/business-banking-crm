@@ -8,6 +8,7 @@ import { actualOf, measure, visibleGoals } from '../../goals/progress.ts';
 import type { GoalRow, Owner } from '../../goals/progress.ts';
 import { formatTileDollars } from '../../money.ts';
 import type { SafeHtml } from '../html.ts';
+import { percentOf } from './goal-bar.ts';
 import { statTiles } from './layout-widgets.ts';
 import type { StatTile } from './layout-widgets.ts';
 import { MINE_VIEW } from './today-scope.ts';
@@ -26,6 +27,7 @@ function bookedTile(db: DatabaseSync, goal: GoalRow, sight: ReturnType<typeof si
     label,
     value: formatTileDollars(actual),
     note: `of ${formatTileDollars(goal.target)} goal${percent(actual, goal.target)}`,
+    progress: goal.target === 0 ? undefined : percentOf(actual, goal.target),
     href: '/goals',
   };
 }

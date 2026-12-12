@@ -1,6 +1,7 @@
 import { csvLinksHidden } from '../export-policy.ts';
 import { currentPagePath } from '../form-state.ts';
 import { SafeHtml, html } from '../html.ts';
+import { progressBar } from './goal-bar.ts';
 import { NOTICE_PARAMS } from './sorting.ts';
 
 export type Tone = 'neutral' | 'warn' | 'good' | 'bad' | 'info';
@@ -11,6 +12,8 @@ export type StatTile = {
   /** One plain line under the figure, also its tooltip: what the figure means. */
   hint?: string;
   warn?: boolean;
+  /** Percent of a target reached: draws a progress bar under the figure. */
+  progress?: number;
   /** Shows the figure in the danger color while it is above zero, e.g. overdue tasks. */
   bad?: boolean;
   /** A tile that opens a report links to it; `current` marks the open one. */
@@ -62,10 +65,11 @@ export function statTiles(tiles: StatTile[]): SafeHtml {
   const items = tiles.map((tile) => {
     const noteClass = tile.warn ? 'note warn' : 'note';
     const note = tile.note ? html`<div class="${noteClass}">${tile.note}</div>` : '';
+    const bar = tile.progress === undefined ? '' : progressBar(tile.progress);
     const hint = tile.hint ? html`<div class="hint">${tile.hint}</div>` : '';
     const body = html`<div class="label">${tile.label}</div>
       <div class="value">${tileValue(tile.value)}</div>
-      ${note}${hint}`;
+      ${note}${bar}${hint}`;
     const title = tile.hint ? html` title="${tile.hint}"` : '';
     const attributes = html`class="${tileClass(tile)}"${title}`;
     return tile.href

@@ -81,7 +81,8 @@ test('pipeline report totals equal the board for the same filters, and the CSV m
     assert.equal(underwriting[2], '1');
     assert.ok(board.includes(formatCents(Number(underwriting[3]) * 100)));
     assert.ok(board.includes(formatCents(Math.round(Number(underwriting[4]) * 100))));
-    const rows = (await get('/reports/pipeline')).text.match(/<tr/g) ?? [];
+    const page = (await get('/reports/pipeline')).text.replace(/<figure[\s\S]*?<\/figure>/g, '');
+    const rows = page.match(/<tr/g) ?? [];
     assert.equal(rows.length - 1, all.length - 1);
   } finally {
     harness.server.close();

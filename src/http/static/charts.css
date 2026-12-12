@@ -1,0 +1,269 @@
+/* Charts: server-drawn SVG. Colours are the validated categorical slots 1 to 4, light and dark. */
+.chart {
+  --s1: light-dark(#257de0, #338ced);
+  --s2: light-dark(#f47230, #e76624);
+  --s3: light-dark(#00b894, #00a888);
+  --s4: light-dark(#f2a600, #d28e05);
+  margin: 0 0 var(--space-4);
+  max-width: 640px;
+}
+
+.chart figcaption {
+  margin-bottom: var(--space-2);
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.chart-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.chart-svg .grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.chart-svg .axis,
+.chart-svg .value {
+  fill: var(--muted);
+  font-size: 11px;
+}
+
+.chart-svg .value {
+  fill: var(--ink);
+}
+
+.chart-svg rect {
+  stroke: var(--surface);
+  stroke-width: 2;
+  rx: 2;
+}
+
+.chart-svg .s1,
+.chart .swatch.s1 {
+  fill: var(--s1);
+  background: var(--s1);
+}
+
+.chart-svg .s2,
+.chart .swatch.s2 {
+  fill: var(--s2);
+  background: var(--s2);
+}
+
+.chart-svg .s3,
+.chart .swatch.s3 {
+  fill: var(--s3);
+  background: var(--s3);
+}
+
+.chart-svg .s4,
+.chart .swatch.s4 {
+  fill: var(--s4);
+  background: var(--s4);
+}
+
+.chart-svg .line {
+  fill: none;
+  stroke-width: 2;
+}
+
+.chart-svg .line.s1 {
+  stroke: var(--s1);
+}
+
+.chart-svg .line.s2 {
+  stroke: var(--s2);
+}
+
+.chart-svg .dot {
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.chart-svg .goal {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-dasharray: 6 3;
+}
+
+.chart-svg .goal-dot {
+  fill: var(--ink);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.chart .swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 2px;
+}
+
+.chart .swatch.goal-key {
+  background: var(--ink);
+  height: 3px;
+  vertical-align: middle;
+}
+
+.chart-data {
+  margin-top: var(--space-2);
+  font-size: var(--fs-sm);
+}
+
+.chart-data summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.goal-bar {
+  display: block;
+  height: 8px;
+  margin-top: var(--space-1);
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--row-line);
+}
+
+.goal-bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+@media print {
+  .chart-data,
+  .page-head .actions,
+  .scope-switch {
+    display: none;
+  }
+}
+
+.summary-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: var(--space-4);
+}
+
+.grid-input {
+  width: 100%;
+  min-width: 6em;
+  text-align: right;
+}
+
+@media print {
+  @page {
+    size: letter;
+    margin: 0.4in;
+  }
+
+  .sidebar,
+  .topbar,
+  .tabbar,
+  .skip-link,
+  .demo-banner {
+    display: none !important;
+  }
+
+  .shell {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+  }
+
+  html,
+  body,
+  main {
+    min-height: 0 !important;
+    height: auto !important;
+    padding: 0;
+    background: #fff;
+    color: #000;
+    font-size: 8.5pt;
+    max-width: none;
+    overflow: visible;
+  }
+
+  .exec-summary .card {
+    padding: 4pt 6pt;
+    margin-bottom: 4pt;
+  }
+
+  .exec-summary .chart {
+    margin-bottom: 0;
+  }
+
+  .exec-summary .chart-svg {
+    max-height: 1.4in;
+  }
+
+  .exec-summary {
+    zoom: 0.8;
+  }
+
+  .exec-summary .tiles {
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4pt;
+  }
+
+  .exec-summary .summary-deals td:not(:first-child),
+  .exec-summary .summary-deals th:not(:first-child) {
+    white-space: nowrap;
+  }
+
+  .exec-summary .summary-deals td:nth-child(2),
+  .exec-summary .summary-deals th:nth-child(2) {
+    display: none;
+  }
+
+  .exec-summary td,
+  .exec-summary th {
+    padding: 1.5pt 4pt;
+  }
+
+  .exec-summary .card h2 {
+    margin: 0;
+    padding: 2pt 4pt;
+    font-size: 10pt;
+  }
+
+  .exec-summary .card-body {
+    padding: 2pt 4pt;
+  }
+
+  .exec-summary .page-head {
+    margin-bottom: 2pt;
+  }
+
+  .exec-summary .tile {
+    padding: 3pt 6pt;
+  }
+
+  .exec-summary .tile .value {
+    font-size: 12pt;
+  }
+
+  .exec-summary .chart figcaption,
+  .exec-summary .report-note {
+    display: none;
+  }
+
+  .exec-summary .chart-legend {
+    margin: 0;
+  }
+}

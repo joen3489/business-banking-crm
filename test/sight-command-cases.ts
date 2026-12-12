@@ -381,5 +381,8 @@ export const UNSCOPED_COMMANDS: Record<string, string> = {
   'vendor.reviewSweep': `vendor review ${runner}`,
   'goal.set': 'goals are not work rows; the handler refuses a team outside the manager line',
   'goal.remove': 'goals are not work rows; the handler refuses a team outside the manager line',
+  'goal.saveGrid':
+    'goals are not work rows; each cell runs goal.set, which refuses a team outside the manager line',
+  'goal.copyForward': 'goals are not work rows; copies only goals of teams in the manager line',
   'forecast.snapshot': `forecast snapshot ${runner}`,
 };

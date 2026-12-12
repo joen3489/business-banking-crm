@@ -192,9 +192,10 @@ Journeys:
 
 **Steps.**
 
-1. Open **Goals** under Insights. Choose month or quarter, then **Set a target**: pick a banker or team, a metric, the period and the target (dollars for amounts, a count for the rest). Saving again for the same banker, period and metric changes the target. **Remove a target** deletes one.
+1. Open **Goals** under Insights. Choose month or quarter, then **Set a target**: pick a banker or team, a metric, the period and the target (dollars for amounts, a count for the rest). Saving again for the same banker, period and metric changes the target. **Remove a target** deletes one. To set many at once, choose **Edit in a grid**: bankers down the side, metrics across, type in any cell and press **Save targets** once. **Copy to next period** fills next month's (or quarter's) empty cells from this one and never overwrites.
 2. Ask bankers to set the **Forecast** on each open deal (pipeline, best case, commit or omitted) on the deal's edit form or the board card.
-3. Open **Forecast**. The first table shows this month, the next three, this quarter and the next three, and the year: closed won, commit, best case, pipeline, goal, gap to goal and coverage. Pick a period to see it by banker and by team.
+3. Open **Forecast**. The first table shows this month, the next three, this quarter and the next three, and the year: closed won, commit, best case, pipeline, goal, gap to goal and coverage. Pick a period to see it by banker and by team. A chart above the table shows each quarter's closed, commit, best case and pipeline with the goal as a dashed line; **Show the numbers** under any chart gives the same figures as a table.
+4. Open **Executive summary** (first under Insights) for one page of this quarter's goal, closed, commit and pipeline, the forecast chart, the top 10 open deals, deals won and lost this month, calls and meetings by week, Tableau totals by feed and the number of stuck deals. **Team | All** shows your team or everything you can see. Print it from the browser: it fits one page.
 4. Under **Compare with week of**, choose an earlier Monday to list the deals that are new, won, lost, moved in or out of the period, or changed in amount or category since then.
 
 **Tips.**

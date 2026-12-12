@@ -29,7 +29,7 @@ type NavLink = {
   icon: string;
   badge?: keyof NavCounts;
   /** Shown to this role only; the page answers everyone else "No access". */
-  only?: 'admin' | 'manager';
+  only?: 'admin' | 'manager' | 'leader';
 };
 type NavGroup = {
   label: string;
@@ -89,6 +89,7 @@ const GROUPS: NavGroup[] = [
     foldedUnlessManager: true,
     phoneFirstForManagers: true,
     links: [
+      { ...link('/reports/summary', 'Executive summary', 'chart'), only: 'leader' },
       link('/reports', 'Reports', 'chart'),
       link('/reports/forecast', 'Forecast', 'trend'),
       link('/goals', 'Goals', 'flag'),
@@ -132,6 +133,11 @@ const GROUPS: NavGroup[] = [
     ],
   },
 ];
+
+/** `leader` is a manager or an admin. */
+function visibleTo(only: NonNullable<NavLink['only']>, role: string): boolean {
+  return only === 'leader' ? role === 'manager' || role === 'admin' : only === role;
+}
 
 /** A link is current on its own path and below it; `/` only matches itself. */
 function isCurrent(path: string, href: string): boolean {
@@ -202,7 +208,7 @@ export function sidebar(session: CurrentSession, path: string, counts: NavCounts
     ...group,
     folded: group.folded || (group.foldedUnlessManager && !manager && role !== 'analyst'),
     phoneFirstForManagers: group.phoneFirstForManagers && manager,
-    links: group.links.filter((item) => !item.only || item.only === role),
+    links: group.links.filter((item) => !item.only || visibleTo(item.only, role)),
   }));
   // On a phone the nav folds behind Menu; the checkbox toggles it without script.
   return html`<aside class="sidebar">

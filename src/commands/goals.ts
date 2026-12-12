@@ -5,6 +5,7 @@ import { SYSTEM_SIGHT, unitVisible } from '../auth/sight.ts';
 import { GOAL_METRICS, allowsProduct, periodStartOf } from '../domain/forecast.ts';
 import { PRODUCTS, vocabField } from '../domain/vocab.ts';
 import { AppError } from '../errors.ts';
+import { goalGridCommands } from './goal-grid.ts';
 import { forecastSnapshotCommands } from './forecast-snapshots.ts';
 import { defineCommand } from './gateway.ts';
 import type { CommandRegistry } from './gateway.ts';
@@ -116,5 +117,6 @@ const remove = defineCommand({
 export const goalCommands: CommandRegistry = {
   'goal.set': set,
   'goal.remove': remove,
+  ...goalGridCommands,
   ...forecastSnapshotCommands,
 };

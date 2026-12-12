@@ -234,3 +234,31 @@ export function bookOfBusinessSections(context: ReportContext): Section[] {
   }
   return sections;
 }
+
+/**
+ * The sum of every money column the feeds keep for reports, over the same clients as the book, one
+ * row per feed column, with the legend naming each feed and its as-of date. Loans in teams the
+ * viewer cannot see are left out.
+ */
+export function tableauTotals(db: DatabaseSync, sight: Sight): { rows: Cell[][]; note: string } {
+  const wall = loanWallSql('f', 'd.key_kind', sight);
+  const totals = db
+    .prepare(
+      `SELECT f.feed_id, f.column_key, sum(f.sort_value) AS total
+       FROM client_facts f JOIN tableau_feeds d ON d.id = f.feed_id
+       JOIN companies c ON c.id = f.company_id AND ${CLIENT}
+       JOIN tableau_rows r ON r.feed_id = f.feed_id AND r.key_text = f.row_key
+       JOIN tableau_columns k ON k.feed_id = f.feed_id AND k.column_key = f.column_key
+       WHERE k.kind = 'money' AND k.show_reports = 1 AND r.stale_at IS NULL AND ${wall}
+       GROUP BY f.feed_id, f.column_key`,
+    )
+    .all() as Array<{ feed_id: string; column_key: string; total: number }>;
+  const byColumn = new Map(totals.map((row) => [columnId(row.feed_id, row.column_key), row.total]));
+  const columns = moneyColumns(db);
+  const rows = columns.map((column): Cell[] => [
+    column.feed_name,
+    column.label,
+    { cents: byColumn.get(columnId(column.feed_id, column.column_key)) ?? 0 },
+  ]);
+  return { rows, note: legend(db, columns) };
+}

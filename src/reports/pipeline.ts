@@ -3,6 +3,7 @@ import { sightOf } from '../auth/sight.ts';
 import { activePipelines, boardFilters, openBoardDeals } from '../http/pages/board-data.ts';
 import type { BoardDeal } from '../http/pages/board-data.ts';
 import { activeStages } from '../http/pages/deal-data.ts';
+import { stageChart } from '../charts/stage-chart.ts';
 import { teamClause } from './team.ts';
 import { rateBps } from './table.ts';
 import type { Cell, ReportContext, Section } from './table.ts';
@@ -80,6 +81,7 @@ export function pipelineSections(context: ReportContext): Section[] {
     {
       slug: 'pipeline',
       title: 'Open deals by stage',
+      chart: stageChart(rows),
       headers: ['Pipeline', 'Stage', 'Deals', 'Amount', 'Weighted amount', 'Share of weighted'],
       rows,
       numeric: [3, 4, 5, 6],

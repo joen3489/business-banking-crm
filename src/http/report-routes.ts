@@ -7,11 +7,13 @@ import { AppError } from '../errors.ts';
 import { configuredToday } from '../dates.ts';
 import { lastMonths, reportFilters } from '../reports/filters.ts';
 import { REPORTS } from '../reports/registry.ts';
+import { buildSummary } from '../reports/summary.ts';
 import { csvRows } from '../reports/table.ts';
 import type { ReportContext, ReportDefinition, Section } from '../reports/table.ts';
 import { listSavedReports, loadSavedReport } from '../reports/builder-saved.ts';
 import { page, readForm, redirect, runForm } from './forms.ts';
 import { builderPage, savedListCard, savedReportPage } from './pages/report-builder.ts';
+import { summaryPage } from './pages/summary.ts';
 import { reportIndexPage, reportPage } from './pages/report-shell.ts';
 import { csvResult } from './pages/widgets.ts';
 import { roleMayAccess } from './router.ts';
@@ -173,6 +175,16 @@ export const reportRoutes: Route[] = [
           savedListCard(listSavedReports(db, actor), actor),
         ),
       ),
+  },
+  {
+    method: 'GET',
+    pattern: '/reports/summary',
+    access: 'manager',
+    handler: ({ db, actor, url }) => {
+      const scope = url.searchParams.get('scope');
+      const wantsAll = scope === 'team' ? false : scope === 'all' ? true : null;
+      return page(summaryPage(buildSummary(db, actor, configuredToday(), wantsAll)));
+    },
   },
   ...builderRoutes,
   ...REPORTS.flatMap(reportRoutesFor),

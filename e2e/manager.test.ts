@@ -45,6 +45,19 @@ journey('Manager (Marcus)', async (env) => {
   await expect(page.getByRole('heading', { name: 'Banker activity', level: 1 })).toBeVisible();
   await expect(page.getByText('Priya Nair').first()).toBeVisible();
 
+  await expect(page.locator('figure.chart svg title').first()).toBeAttached();
+
+  await page.goto(`${env.origin}/goals/grid?period=month`);
+  const callsCell = page.locator('input[name^="cell|user:"][name$="|calls"]').first();
+  await callsCell.fill('37');
+  await page.getByRole('button', { name: 'Save targets' }).click();
+  await expect(page.getByText(/Saved\. 1 target changed/)).toBeVisible();
+  await expect(page.locator('input[name^="cell|user:"][name$="|calls"]').first()).toBeVisible();
+  await page.goto(`${env.origin}/reports/summary`);
+  await expect(page.getByRole('heading', { name: 'Executive summary', level: 1 })).toBeVisible();
+  await expect(page.getByText('Top 10 open deals')).toBeVisible();
+  await expect(page.locator('figure.chart svg')).toHaveCount(2);
+
   await page.goto(`${env.origin}/reports/builder`);
   await page.locator('input[name="col"][value="name"]').check();
   await page.locator('input[name="col"][value="stage"]').check();

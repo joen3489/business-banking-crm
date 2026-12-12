@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { PRODUCTS } from '../../domain/vocab.ts';
 import { formatCents, formatRate, formatWholeDollars } from '../../money.ts';
 import type { Cell, Control, ReportDefinition, Section } from '../../reports/table.ts';
+import { chartFigure } from '../chart-svg.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { teamOptions } from '../../reports/team.ts';
@@ -182,14 +183,15 @@ export function reportPage(
   const csv = single ? csvLink(report, firstSection, true, query) : '';
   const header = pageHeader(report.title, report.summary, [html`${csv}`, allReports]);
   const body = sections.map((section) => {
+    const chart = section.chart ? chartFigure(section.chart) : html``;
     if (single) {
-      return listCard(sectionTable(section), filterForm(db, sight, report, state));
+      return html`${chart}${listCard(sectionTable(section), filterForm(db, sight, report, state))}`;
     }
     const download = csvLink(report, section, section === firstSection, query);
     return card(
       section.title,
       html`<p class="actions">${download}</p>
-        ${sectionTable(section)}`,
+        ${chart}${sectionTable(section)}`,
     );
   });
   const separate = sections.length === 1 ? '' : filterForm(db, sight, report, state);

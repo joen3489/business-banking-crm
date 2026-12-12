@@ -2,6 +2,7 @@ import { visibleSql } from '../auth/scope.ts';
 import { sightOf } from '../auth/sight.ts';
 import type { Sight } from '../auth/sight.ts';
 import { addDays } from '../domain/key-dates.ts';
+import { activityTrendChart } from '../charts/weeks.ts';
 import { teamClause } from './team.ts';
 import { weekStart } from './relative-dates.ts';
 import type { Cell, ReportContext, Section } from './table.ts';
@@ -164,6 +165,12 @@ function weeklyTrend(context: ReportContext, bankers: BankerCounts[]): Section {
   return {
     slug: 'weekly',
     title: 'Weekly trend, last 8 weeks',
+    chart: activityTrendChart(context.db, {
+      sight,
+      today: context.today,
+      teamId: context.filters.teamId,
+      userIds: bankers.map((banker) => banker.id),
+    }),
     headers: ['Banker', ...weeks.map((week) => `Week of ${week}`)],
     rows: bankers.map((banker): Cell[] => [
       banker.display_name,

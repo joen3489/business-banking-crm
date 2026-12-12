@@ -24,6 +24,7 @@ const STYLESHEET_PARTS = [
   'deals.css',
   'activity.css',
   'reports.css',
+  'charts.css',
   'mail.css',
   'stack.css',
   'phone.css',

@@ -6,11 +6,12 @@ import { METRIC_LABELS } from '../../domain/forecast.ts';
 import type { PeriodKind } from '../../domain/forecast.ts';
 import { PRODUCTS, labelOf } from '../../domain/vocab.ts';
 import { goalGrid, metricColumns, progressText, shiftPeriod } from '../../goals/grid.ts';
-import type { GridRow } from '../../goals/grid.ts';
+import type { GridCell, GridRow } from '../../goals/grid.ts';
 import { encodeVersions } from '../../goals/form-versions.ts';
 import { visibleGoals } from '../../goals/progress.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
+import { percentOf, progressBar } from './goal-bar.ts';
 import { card, csvButton, listCard, pageHeader } from './layout-widgets.ts';
 import { addDetails } from './record-layout.ts';
 import {
@@ -25,11 +26,11 @@ import {
 } from './widgets.ts';
 import type { Option } from './widgets.ts';
 
-const BASE = '/goals';
+export const BASE = '/goals';
 
 export type GoalsView = { kind: PeriodKind; start: string };
 
-function periodLabel(view: GoalsView): string {
+export function periodLabel(view: GoalsView): string {
   const [year, month] = view.start.split('-');
   if (view.kind === 'month') {
     return new Date(`${view.start}T12:00:00Z`).toLocaleString('en-US', {
@@ -41,14 +42,14 @@ function periodLabel(view: GoalsView): string {
   return `Q${Math.floor((Number(month) - 1) / 3) + 1} ${year}`;
 }
 
-function query(view: GoalsView): string {
+export function query(view: GoalsView): string {
   return new URLSearchParams({ period: view.kind, start: view.start }).toString();
 }
 
-function navigation(view: GoalsView): SafeHtml {
+export function navigation(view: GoalsView, base: string = BASE): SafeHtml {
   const other: PeriodKind = view.kind === 'month' ? 'quarter' : 'month';
   const link = (text: string, target: GoalsView) =>
-    html`<a class="button tertiary small" href="${BASE}?${query(target)}">${text}</a>`;
+    html`<a class="button tertiary small" href="${base}?${query(target)}">${text}</a>`;
   return html`<p class="actions">
     ${link('Previous', { kind: view.kind, start: shiftPeriod(view.kind, view.start, -1) })}
     <strong>${periodLabel(view)}</strong>
@@ -57,10 +58,20 @@ function navigation(view: GoalsView): SafeHtml {
   </p>`;
 }
 
+/** "$1,000 of $5,000", a bar and "20%" for a target above zero. */
+function cellProgress(metric: string, cell: GridCell): SafeHtml {
+  const text = progressText(metric, cell.actual, cell.goal.target);
+  if (cell.goal.target === 0) {
+    return html`${text}`;
+  }
+  const percent = percentOf(cell.actual, cell.goal.target);
+  return html`${text}${progressBar(percent)}<span class="muted">${percent}%</span>`;
+}
+
 function gridRow(row: GridRow): SafeHtml {
   const cells = metricColumns().map((metric) => {
     const cell = row.cells.get(metric);
-    return html`<td>${cell ? progressText(metric, cell.actual, cell.goal.target) : ''}</td>`;
+    return html`<td>${cell ? cellProgress(metric, cell) : ''}</td>`;
   });
   const product = row.product ? ` (${labelOf(PRODUCTS, row.product)})` : '';
   const kind = row.ownerType === 'unit' ? 'Team' : 'Banker';
@@ -72,7 +83,7 @@ function gridRow(row: GridRow): SafeHtml {
 }
 
 /** Who a manager may set targets for: people and teams inside their own line. */
-function ownerOptions(db: DatabaseSync, sight: Sight): Option[] {
+export function ownerOptions(db: DatabaseSync, sight: Sight): Option[] {
   const inLine = (unitId: string) => sight.manages === 'all' || sight.manages.includes(unitId);
   const units = db
     .prepare('SELECT id, name FROM units WHERE archived_at IS NULL ORDER BY name COLLATE NOCASE')
@@ -157,11 +168,17 @@ export function goalsPage(db: DatabaseSync, actor: Actor, view: GoalsView): Safe
     ...metricColumns().map((metric) => METRIC_LABELS[metric]),
   ];
   const manager = actor.role === 'admin' || actor.role === 'manager';
+  const gridLink = html`<a class="button small" href="${BASE}/grid?${query(view)}"
+    >Edit in a grid</a
+  >`;
   const editing = manager ? html`${setForm(db, sight, view)}${removeForm(db, sight, view)}` : '';
   const csv = csvButton(`${BASE}.csv?${query(view)}`);
   return layout(
     'Goals',
-    html`${pageHeader('Goals', 'Targets by banker and team, and progress so far.', [csv])}
+    html`${pageHeader('Goals', 'Targets by banker and team, and progress so far.', [
+      manager ? gridLink : html``,
+      csv,
+    ])}
     ${card('Period', navigation(view))}
     ${listCard(table(headers, rows, 'No targets are set for this period.'))} ${editing}`,
   );
