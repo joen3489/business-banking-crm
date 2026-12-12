@@ -103,6 +103,16 @@ function closedLoanNumbers(db: DatabaseSync, numbers: (string | null)[]): string
 
 type LoanLine = { loan_number: string | null; maturity_on: string };
 
+type ReportedMaturity = LoanLine & { last_seen_at: string; feed: string };
+
+/** "; Loan portfolio shows Sep 28, 2027, as of Dec 12, 2026" when the feed disagrees with the CRM's maturity. */
+function tableauSays(other: ReportedMaturity | undefined, maturity: string): string {
+  if (!other || !/^\d{4}-\d{2}-\d{2}$/.test(other.maturity_on) || other.maturity_on === maturity) {
+    return '';
+  }
+  return `; ${other.feed} shows ${shortDate(other.maturity_on)}, as of ${shortDate(configuredDateOf(other.last_seen_at))}`;
+}
+
 /** Maturity dates of the loans the viewer may see, and of loan-keyed Tableau rows that have no CRM loan. */
 export function maturitiesOf(
   db: DatabaseSync,
@@ -127,7 +137,7 @@ export function maturitiesOf(
        JOIN tableau_rows r ON r.feed_id = f.feed_id AND r.key_text = f.row_key AND r.stale_at IS NULL
        WHERE f.company_id = ? AND ${loanWallSql('f', 'd.key_kind', sight)}`,
     )
-    .all(companyId) as (LoanLine & { last_seen_at: string; feed: string })[];
+    .all(companyId) as ReportedMaturity[];
   const known = new Set([
     ...loans.map((loan) => loan.loan_number),
     ...closedLoanNumbers(
@@ -140,14 +150,7 @@ export function maturitiesOf(
     if (!loan.maturity_on) {
       return [];
     }
-    const other = tableauOf.get(loan.loan_number ?? '');
-    const differs =
-      other &&
-      /^\d{4}-\d{2}-\d{2}$/.test(other.maturity_on) &&
-      other.maturity_on !== loan.maturity_on;
-    const said = differs
-      ? `; ${other.feed} shows ${shortDate(other.maturity_on)}, as of ${shortDate(configuredDateOf(other.last_seen_at))}`
-      : '';
+    const said = tableauSays(tableauOf.get(loan.loan_number ?? ''), loan.maturity_on);
     return [
       {
         label: `Loan ${loan.loan_number ?? 'without a number'}`,
