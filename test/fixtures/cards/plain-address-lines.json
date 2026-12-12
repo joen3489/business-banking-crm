@@ -1,0 +1,18 @@
+{
+  "firstName": "Lena",
+  "lastName": "Ortiz",
+  "title": "Controller",
+  "company": "Prairie Wind Dairy",
+  "companyId": null,
+  "emails": ["lena@prairiewinddairy.test"],
+  "phones": [],
+  "website": "",
+  "address": {
+    "street": "77 County Road 12",
+    "city": "Findlay",
+    "state": "OH",
+    "postalCode": ""
+  },
+  "note": "",
+  "unused": []
+}

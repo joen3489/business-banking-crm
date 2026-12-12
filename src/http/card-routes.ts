@@ -75,6 +75,16 @@ function currentPhoto(context: RouteContext, received: Received): StoredPhoto | 
   return received.photo ?? carried;
 }
 
+/** "Saved Jane Doe. Next card." after "Save and scan another". */
+function savedNotice(query: URLSearchParams): string | undefined {
+  const name = (query.get('savedName') ?? '').trim().slice(0, 120);
+  if (name === '') {
+    return undefined;
+  }
+  const photo = query.get('cardPhoto') === 'failed' ? ' The photo was not kept.' : '';
+  return `Saved ${name}. Next card.${photo}`;
+}
+
 function newPageFor(context: RouteContext, values: URLSearchParams): SafeHtml {
   return newCardPage(context.db, {
     today: configuredToday(),
@@ -229,6 +239,25 @@ function saveInput(db: DatabaseSync, form: URLSearchParams, today: string) {
   };
 }
 
+type Saved = { contactId: string; eventId: string | null };
+
+/** The empty card form again, with the event kept and "Saved Jane Doe. Next card." above it. */
+function scanAnotherPath(
+  input: { firstName: string | null; lastName: string | null },
+  saved: Saved,
+  photo: string | null,
+): string {
+  const name = [input.firstName, input.lastName].filter(Boolean).join(' ') || 'the card';
+  const query = new URLSearchParams({ savedName: name.slice(0, 120) });
+  if (saved.eventId) {
+    query.set('eventId', saved.eventId);
+  }
+  if (photo?.startsWith('failed')) {
+    query.set('cardPhoto', 'failed');
+  }
+  return `/cards/new?${query.toString()}`;
+}
+
 async function saveCard(context: RouteContext): Promise<RouteResult> {
   const { db, actor } = context;
   const today = configuredToday();
@@ -239,7 +268,7 @@ async function saveCard(context: RouteContext): Promise<RouteResult> {
       command: 'card.save',
       idempotencyKey: form.get('idempotencyKey') ?? '',
       input,
-    }) as { contactId: string };
+    }) as Saved;
     const query = new URLSearchParams({ cardSaved: input.followUpOn ?? 'none' });
     const photo = findPhoto(actor.id, form.get('photoToken') ?? '');
     if (photo) {
@@ -248,6 +277,9 @@ async function saveCard(context: RouteContext): Promise<RouteResult> {
       } finally {
         discardPhoto(photo);
       }
+    }
+    if (form.get('another') === '1') {
+      return redirect(scanAnotherPath(input, result, query.get('cardPhoto')));
     }
     return redirect(`${contactPath(result.contactId)}?${query.toString()}`);
   } catch (error) {
@@ -270,6 +302,8 @@ export const cardRoutes: Route[] = [
           demo: context.auth.mode === 'demo',
           filesOn: filesEnabled(context.auth),
           ocrOn: ocrEnabled(),
+          eventId: query.get('eventId') ?? '',
+          savedNotice: savedNotice(query),
         }),
       );
     },

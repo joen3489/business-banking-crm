@@ -230,3 +230,71 @@ test('the event picker lists the last 60 days first, then older events by name; 
     ['Mike expo', 'Zulu fair', 'Alpha summit', 'Bravo forum'],
   );
 });
+
+const BRODY = `Dana Brody
+Owner
+Brody Landscape Supply
+2210 Canal Rd, Toledo OH
+dana@brodylandscape.test`;
+
+test('the review page fills the company and address, and keeps the rest behind one fold', async () => {
+  const harness = await start();
+  const priya = await signIn(harness, 'priya');
+  const body = await (await readCard(harness, priya, BRODY)).text();
+  assert.match(body, /name="companyLegalName"[^>]*value="Brody Landscape Supply"/);
+  assert.match(body, /name="street"[^>]*value="2210 Canal Rd"/);
+  assert.match(body, /name="city"[^>]*value="Toledo"/);
+  assert.match(body, /name="state"[^>]*value="OH"/);
+  const fold = body.indexOf('class="terms-fold card-more"');
+  assert.ok(fold > 0, 'one fold');
+  for (const name of ['firstName', 'lastName', 'title', 'email0', 'phone0', 'companyLegalName']) {
+    assert.ok(body.indexOf(`name="${name}"`) < fold, `${name} shows before the fold`);
+  }
+  for (const name of ['street', 'note', 'newEventName', 'followUpOn', 'phoneLabel0']) {
+    assert.ok(body.indexOf(`name="${name}"`) > fold, `${name} is inside the fold`);
+  }
+  await close(harness);
+});
+
+test('Save and scan another keeps the event and returns to an empty card form', async () => {
+  const harness = await start();
+  const priya = await signIn(harness, 'priya');
+  const chamber = eventId(harness, 'Chamber of Commerce breakfast');
+  const contacts = count(harness.db, 'contacts');
+  const saved = await post(harness, priya, '/cards', {
+    ...REVIEWED,
+    eventId: chamber,
+    another: '1',
+  });
+  assert.equal(saved.status, 303);
+  const location = saved.headers.get('location') ?? '';
+  assert.match(location, /^\/cards\/new\?/);
+  assert.equal(count(harness.db, 'contacts'), contacts + 1);
+  const form = await (await get(harness, priya, location)).text();
+  assert.match(form, /Saved Wes Hartigan\. Next card\./);
+  assert.match(form, new RegExp(`<option value="${chamber}" selected`));
+  assert.doesNotMatch(form, /Wants a line of credit/);
+  const plain = await (await get(harness, priya, '/cards/new')).text();
+  assert.doesNotMatch(plain, /Next card\./);
+  const review = await (await readCard(harness, priya, SAMPLE)).text();
+  assert.match(review, /name="another" value="1"/);
+  assert.match(review, /Save and scan another/);
+  await close(harness);
+});
+
+test('the button says Add a card until photo reading is on, then Scan card', () => {
+  const db = freshDatabase();
+  const options = {
+    today: '2026-12-11',
+    companyId: '',
+    sample: false,
+    demo: false,
+    filesOn: false,
+  };
+  const off = newCardPage(db, { ...options, ocrOn: false }).toString();
+  assert.match(off, /<span>Add a card<\/span>/);
+  assert.match(off, /Live Text/);
+  assert.doesNotMatch(off, /Scan card/);
+  const on = newCardPage(db, { ...options, ocrOn: true }).toString();
+  assert.match(on, /<span>Scan card<\/span>/);
+});

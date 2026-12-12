@@ -258,4 +258,4 @@ Journeys:
 
 ## On your iPhone
 
-The bottom bar (Today, Deals, Contacts, Scan card, More) works for managers too; More opens with Insights (Reports, Forecast, Goals) first, then the rest; Pipeline boards and Teams are further down. Boards show one stage at a time, swiped sideways, and report tables become one labelled card per row. On every list and report, tap the Filters line to open its filters in place. To keep the CRM on your Home Screen, tap Share in Safari, then Add to Home Screen.
+The bottom bar (Today, Deals, Contacts, Add a card, More) works for managers too; More opens with Insights (Reports, Forecast, Goals) first, then the rest; Pipeline boards and Teams are further down. Boards show one stage at a time, swiped sideways, and report tables become one labelled card per row. On every list and report, tap the Filters line to open its filters in place. To keep the CRM on your Home Screen, tap Share in Safari, then Add to Home Screen.

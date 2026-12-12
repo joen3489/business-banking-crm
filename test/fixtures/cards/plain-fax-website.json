@@ -2,7 +2,7 @@
   "firstName": "Dale",
   "lastName": "Whitcomb",
   "title": "Broker",
-  "company": "",
+  "company": "Voss Commercial Brokerage",
   "companyId": null,
   "emails": ["dale@vosscommercial.example"],
   "phones": [
@@ -18,6 +18,6 @@
     "state": "",
     "postalCode": ""
   },
-  "note": "(216) 555-0101 (fax)\nVoss Commercial Brokerage\nMember, Realtors Association",
-  "unused": ["(216) 555-0101 (fax)", "Voss Commercial Brokerage", "Member, Realtors Association"]
+  "note": "(216) 555-0101 (fax)\nMember, Realtors Association",
+  "unused": ["(216) 555-0101 (fax)", "Member, Realtors Association"]
 }

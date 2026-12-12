@@ -97,7 +97,7 @@ test('the bottom tab bar is a labelled landmark that marks the current tab', () 
   assert.match(bar, /<nav class="tabbar" aria-label="Quick">/);
   assert.match(bar, /<a href="\/deals"\s+aria-current="page"/);
   assert.doesNotMatch(bar, /<a href="\/contacts"\s+aria-current/);
-  for (const label of ['Today', 'Deals', 'Contacts', 'Scan card', 'More']) {
+  for (const label of ['Today', 'Deals', 'Contacts', 'Add a card', 'More']) {
     assert.ok(bar.includes(`<span>${label}</span>`), label);
   }
 });

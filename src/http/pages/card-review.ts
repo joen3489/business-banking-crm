@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { ParsedCard } from '../../domain/card-parse.ts';
 import { contactMatches, emailMatchId } from '../card-data.ts';
 import type { Match, Probe } from '../card-data.ts';
+import { cardPageTitle } from '../card-wording.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { createAnywayField } from './directory-widgets.ts';
@@ -10,7 +11,7 @@ import { card, pageHeader } from './layout-widgets.ts';
 import { breadcrumb } from './record-layout.ts';
 import { fieldset } from './relationship-new.ts';
 import { contactPath } from '../paths.ts';
-import { FieldHtml, checkboxField, companyOptions, dateField } from './widgets.ts';
+import { FieldGroup, FieldHtml, checkboxField, companyOptions, dateField } from './widgets.ts';
 import { postForm, selectField, textAreaField, textField } from './widgets.ts';
 
 export const MAX_SLOTS = 6;
@@ -116,11 +117,12 @@ const PHONE_TYPES = [
   ['work', 'Work'],
 ] as const;
 
-function detailFields(values: URLSearchParams): SafeHtml[] {
+/** The first email and phone, which show at once; `rest` are the other slots and phone types. */
+function detailFields(values: URLSearchParams): { first: SafeHtml[]; rest: SafeHtml[] } {
   const emails = slots(slotCount(values, 'email')).map((index) =>
     textField('Email', `email${index}`, values.get(`email${index}`), { max: 200 }),
   );
-  const phones = slots(slotCount(values, 'phone')).flatMap((index) => [
+  const phones = slots(slotCount(values, 'phone')).map((index) => [
     textField('Phone', `phone${index}`, values.get(`phone${index}`), { max: 40 }),
     selectField(
       'Phone type',
@@ -130,7 +132,11 @@ function detailFields(values: URLSearchParams): SafeHtml[] {
       'Not set',
     ),
   ]);
-  return [...emails, ...phones];
+  const [firstPhone = [], ...otherPhones] = phones;
+  return {
+    first: [emails[0], firstPhone[0]].filter((field) => field !== undefined),
+    rest: [...emails.slice(1), ...firstPhone.slice(1), ...otherPhones.flat()],
+  };
 }
 
 function companyFields(db: DatabaseSync, values: URLSearchParams): SafeHtml {
@@ -144,13 +150,31 @@ function companyFields(db: DatabaseSync, values: URLSearchParams): SafeHtml {
       'A new company',
     ),
     textField('New company name', 'companyLegalName', get('companyLegalName'), { max: 200 }),
+    ...createAnywayField(CARD_SAVE_ACTION),
+  ]);
+}
+
+function addressFields(values: URLSearchParams): SafeHtml {
+  const get = (name: string) => values.get(name) ?? '';
+  return fieldset('Company website and address', 'Used when the company is new.', [
     textField('Website', 'website', get('website'), { max: 200 }),
     textField('Street', 'street', get('street'), { max: 200 }),
     textField('City', 'city', get('city'), { max: 100 }),
     textField('State', 'state', get('state'), { max: 40 }),
     textField('ZIP', 'postalCode', get('postalCode'), { max: 20 }),
-    ...createAnywayField(CARD_SAVE_ACTION),
   ]);
+}
+
+/** Everything past the first five fields, behind a fold that opens again when a save is refused. */
+function moreFold(inputs: SafeHtml[]): SafeHtml {
+  return new FieldGroup(
+    inputs,
+    (inner, failed) =>
+      html`<details class="terms-fold card-more" ${failed ? 'open' : ''}>
+        <summary>Address, event, note and follow-up</summary>
+        ${inner}
+      </details>`,
+  );
 }
 
 /** What the page says about the photo: it waits for the save, or OneDrive files are off. */
@@ -176,11 +200,12 @@ function readNotice(values: URLSearchParams): SafeHtml {
 export function reviewPage(db: DatabaseSync, today: string, values: URLSearchParams): SafeHtml {
   const get = (name: string) => values.get(name) ?? '';
   const matches = contactMatches(db, probeOf(values));
+  const details = detailFields(values);
   const person = fieldset('Person', 'Check what was read from the card.', [
     textField('First name', 'firstName', get('firstName'), { max: 80 }),
     textField('Last name', 'lastName', get('lastName'), { max: 80 }),
     textField('Title', 'title', get('title'), { max: 120 }),
-    ...detailFields(values),
+    ...details.first,
   ]);
   const followUp = fieldset('Next step', 'A follow-up task is added to your list.', [
     checkboxField('Add a follow-up task', 'followUp', get('followUp') !== ''),
@@ -192,15 +217,30 @@ export function reviewPage(db: DatabaseSync, today: string, values: URLSearchPar
     ...matchesField(matches, emailMatchId(matches) || NEW_CONTACT),
     person,
     companyFields(db, values),
-    eventFields(db, today, get('eventId')),
-    textAreaField('Note (text the reader did not use is kept here)', 'note', get('note'), 4000, 5),
-    followUp,
+    moreFold([
+      ...details.rest,
+      addressFields(values),
+      eventFields(db, today, get('eventId')),
+      textAreaField(
+        'Note (text the reader did not use is kept here)',
+        'note',
+        get('note'),
+        4000,
+        5,
+      ),
+      followUp,
+    ]),
     photoNotice(values),
   ];
-  const form = postForm(CARD_SAVE_ACTION, 'Save card', fields, undefined, { variant: 'primary' });
+  const form = postForm(CARD_SAVE_ACTION, 'Save card', fields, undefined, {
+    variant: 'primary',
+    extraButton: html`<button type="submit" name="another" value="1">
+      Save and scan another
+    </button>`,
+  });
   return layout(
     'Review the card',
-    html`${breadcrumb('Scan a business card', '/cards/new', 'Review')}
+    html`${breadcrumb(cardPageTitle(), '/cards/new', 'Review')}
     ${pageHeader('Review the card', 'Fix anything that was read wrong, then save.')}
     ${card('What was read', form)}`,
   );

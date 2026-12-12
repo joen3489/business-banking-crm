@@ -1,0 +1,18 @@
+{
+  "firstName": "Tomas",
+  "lastName": "Reyes",
+  "title": "",
+  "company": "Marlow Freight Lines",
+  "companyId": "company-marlow",
+  "emails": ["dispatch@marlowfreight.test"],
+  "phones": [],
+  "website": "",
+  "address": {
+    "street": "",
+    "city": "",
+    "state": "",
+    "postalCode": ""
+  },
+  "note": "Dispatcher",
+  "unused": ["Dispatcher"]
+}

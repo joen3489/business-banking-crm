@@ -4,6 +4,7 @@ import { visibleSql } from '../../auth/scope.ts';
 import { sightOf } from '../../auth/sight.ts';
 import type { Sight } from '../../auth/sight.ts';
 import { AppError } from '../../errors.ts';
+import { cardActionLabel } from '../card-wording.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath, contactPath, eventPath } from '../paths.ts';
@@ -49,7 +50,7 @@ export function eventsPage(db: DatabaseSync, actor: Actor): SafeHtml {
     )
     .all() as (EventRow & { people: number })[];
   const scan = WRITE_ROLES.includes(actor.role)
-    ? html`<a class="button primary" href="/cards/new">Scan a card</a>`
+    ? html`<a class="button primary" href="/cards/new">${cardActionLabel()}</a>`
     : undefined;
   return layout(
     'Events',

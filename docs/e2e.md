@@ -20,7 +20,7 @@ Every journey fails if any page answers 4xx or 5xx, or logs a console or page er
 | --- | --- | --- |
 | `banker-morning.test.ts` | Priya (banker) | Today; a deal; logging a call with a follow-up; adding a task; moving the stage twice; Connect Outlook; mail logged from Outlook on the timeline; a template email sent and shown as "Sent from the CRM"; previewing and confirming a sequence enrollment |
 | `banker-files.test.ts` | Priya | Deal files checklist; opening a subfolder; uploading a file; the share link and its timeline note; browsing the Team library |
-| `banker-card.test.ts` | Priya | Scan a card: the sample card, the review page, the saved contact with its meeting, and the follow-up task |
+| `banker-card.test.ts` | Priya | Add a card: the sample card, the review page, the saved contact with its meeting, and the follow-up task; and a card that files its company and scans another, at 393 and 1440 pixels |
 | `prospecting.test.ts` | Priya | A new list; adding a company-only entry from Companies; adding its contact; marking it Converted; creating the deal |
 | `referral-sources.test.ts` | Priya | The Referral sources list's Last contacted column and Not contacted in filter; a source's page with its timeline, a logged meeting, an added task and Add to a prospect list |
 | `vendors.test.ts` | Priya | Adding a vendor to a deal; marking the report received; the vendor list's counts and average turnaround |

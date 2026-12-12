@@ -1,0 +1,23 @@
+{
+  "firstName": "Dana",
+  "lastName": "Brody",
+  "title": "Owner",
+  "company": "Brody Landscape Supply",
+  "companyId": null,
+  "emails": ["dana@brodylandscape.test"],
+  "phones": [
+    {
+      "value": "419-555-0142",
+      "label": "mobile"
+    }
+  ],
+  "website": "",
+  "address": {
+    "street": "2210 Canal Rd",
+    "city": "Toledo",
+    "state": "OH",
+    "postalCode": ""
+  },
+  "note": "",
+  "unused": []
+}

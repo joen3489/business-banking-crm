@@ -6,6 +6,7 @@
 import { companyIndex, companyKey, emptyCard, matchCompany } from './card-types.ts';
 import type { CardAddress, CompanyIndex, KnownCompany, ParsedCard } from './card-types.ts';
 import { MAX_LINE_CHARS, cleanLine, isLabelOnly, splitLines, takeDetails } from './card-lines.ts';
+import { cardStems, pickCompanyLine } from './card-company.ts';
 import { looksLikeVCard, parseVCard } from './card-vcard.ts';
 
 /** The most card text one parse reads; the rest is cut off and the page says so. */
@@ -72,27 +73,59 @@ const STREET =
   /^\d+[A-Za-z]?\s+.*\b(?:St|Street|Ave|Avenue|Rd|Road|Blvd|Boulevard|Dr|Drive|Ln|Lane|Way|Pkwy|Parkway|Hwy|Highway|Ct|Court|Pl|Place|Cir|Circle|Sq|Square)\b/i;
 const UNIT_LINE = /^(?:Suite|Ste|Unit|Floor|Fl)\b\.?\s*\w+/i;
 const STATE_ZIP = /\b([A-Z]{2})\.?\s+(\d{5})(?:-(\d{4}))?$/;
+const STATE_ONLY = /(?:,\s*|\s)([A-Z]{2})\.?$/;
+const STATES = new Set(
+  'AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(
+    ' ',
+  ),
+);
 
-function isAddressLine(line: string): boolean {
-  return PO_BOX.test(line) || STREET.test(line) || UNIT_LINE.test(line) || STATE_ZIP.test(line);
+type StateEnd = { index: number; state: string; postalCode: string };
+
+/** "OH 43604" or "OH" at the end of a line, where the state is a real one ("Toledo OH"). */
+function stateEnd(line: string): StateEnd | null {
+  const zip = STATE_ZIP.exec(line);
+  if (zip) {
+    return {
+      index: zip.index,
+      state: zip[1] ?? '',
+      postalCode: zip[3] ? `${zip[2]}-${zip[3]}` : (zip[2] ?? ''),
+    };
+  }
+  const only = STATE_ONLY.exec(line);
+  const state = only?.[1] ?? '';
+  return only && STATES.has(state) && /[a-z]/.test(line.slice(0, only.index))
+    ? { index: only.index, state, postalCode: '' }
+    : null;
 }
 
-/** Street from the lines before the city line; city, state and ZIP from "City, ST 12345". */
+function isAddressLine(line: string): boolean {
+  const withComma = line.includes(',') && stateEnd(line) !== null;
+  return (
+    PO_BOX.test(line) ||
+    STREET.test(line) ||
+    UNIT_LINE.test(line) ||
+    STATE_ZIP.test(line) ||
+    withComma
+  );
+}
+
+/** Street from the lines before the city line; city, state and ZIP from "City, ST 12345" or "City, ST". */
 export function parseAddress(lines: string[]): CardAddress {
   const address: CardAddress = { street: '', city: '', state: '', postalCode: '' };
   const streets: string[] = [];
   for (const line of lines) {
-    const zip = STATE_ZIP.exec(line);
-    if (!zip) {
+    const end = stateEnd(line);
+    if (!end) {
       streets.push(line);
       continue;
     }
-    const before = line.slice(0, zip.index).replace(/[,\s]+$/, '');
+    const before = line.slice(0, end.index).replace(/[,\s]+$/, '');
     const parts = before.split(/\s*,\s*/).filter(Boolean);
     address.city = parts.pop() ?? '';
     streets.push(...parts);
-    address.state = zip[1] ?? '';
-    address.postalCode = zip[3] ? `${zip[2]}-${zip[3]}` : (zip[2] ?? '');
+    address.state = end.state;
+    address.postalCode = end.postalCode;
   }
   address.street = streets.join(', ');
   return address;
@@ -181,17 +214,39 @@ function takeLine(work: Work, raw: string): void {
   }
 }
 
-/** The first leftover line that looks like a person's name, when the card had none with credentials. */
+/** The unplaced line that looks like the business name, when the card printed no company line. */
+function pickCompany(work: Work): number {
+  const { card } = work;
+  if (card.company) {
+    return -1;
+  }
+  const signals = {
+    stems: cardStems(card.emails, card.website),
+    personLines: [[card.firstName, card.lastName].filter(Boolean).join(' ')],
+    isAddress: isAddressLine,
+  };
+  const line = pickCompanyLine(work.candidates, signals);
+  const index = line === null ? -1 : work.candidates.indexOf(line);
+  // With no other line that could be the person, a name-shaped line is the person.
+  const names = work.candidates.filter((candidate) => nameWords(candidate));
+  const onlyName = !card.lastName && names.length === 1 && names[0] === line;
+  return onlyName ? -1 : index;
+}
+
+/** Leftover lines: the business name, then the first line that looks like a person's name. */
 function takeNameFromCandidates(work: Work): void {
   const { card } = work;
-  for (const line of work.candidates) {
-    const words = card.lastName ? null : nameWords(line);
-    if (words) {
+  const companyAt = pickCompany(work);
+  work.candidates.forEach((line, index) => {
+    const words = card.lastName || index === companyAt ? null : nameWords(line);
+    if (index === companyAt) {
+      card.company = line;
+    } else if (words) {
       setName(card, words);
     } else {
       card.unused.push(line);
     }
-  }
+  });
 }
 
 function parsePlain(text: string, companies: CompanyIndex): ParsedCard {

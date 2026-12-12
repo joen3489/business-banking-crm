@@ -217,6 +217,8 @@ export type FormOptions = {
   grid?: boolean;
   /** The button's spoken name when its visible text is shorter, e.g. "Next stage ›". */
   ariaLabel?: string;
+  /** A second submit button drawn after the first, such as "Save and scan another". */
+  extraButton?: SafeHtml;
 };
 
 const PRIMARY_LABEL = /^(New|Save|Create|Log|Add|Open)\b/;
@@ -258,6 +260,7 @@ function resolveButton(label: string, options: FormOptions) {
   return {
     classes: buttonClasses(variant, options.small ?? variant === 'danger'),
     confirm: options.confirm ?? (variant === 'danger' && CONFIRM_LABEL.test(label)),
+    extra: options.extraButton ?? '',
   };
 }
 
@@ -272,7 +275,7 @@ export function postForm(
   const grid =
     options.grid === true ||
     (fields.length >= 4 && fields.every((field) => field instanceof FieldHtml));
-  const { classes, confirm } = resolveButton(button, options);
+  const { classes, confirm, extra } = resolveButton(button, options);
   const label = confirm ? `Yes, ${button.charAt(0).toLowerCase()}${button.slice(1)}` : button;
   const attributes = html`${classes ? html`class="${classes}"` : ''}${options.ariaLabel ? html` aria-label="${options.ariaLabel}"` : ''}`;
   const encoding = options.multipart ? html`enctype="multipart/form-data"` : '';
@@ -285,6 +288,7 @@ export function postForm(
     ${parts.hidden} ${parts.fields}
     <div class="actions">
       <button type="submit" ${attributes}>${label}</button>
+      ${extra}
     </div>
   </form>`;
   if (!confirm) {

@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { eventChoices } from '../card-data.ts';
+import { cardActionLabel, cardPageTitle } from '../card-wording.ts';
 import { html, layout } from '../html.ts';
 import { icon } from '../icons.ts';
 import type { SafeHtml } from '../html.ts';
@@ -47,6 +48,9 @@ type NewCardOptions = {
   ocrOn: boolean;
   /** A photo already received, kept while the banker pastes the text. */
   photoToken?: string;
+  /** The event kept from the card just saved, and the line saying who was saved. */
+  eventId?: string;
+  savedNotice?: string;
 };
 
 /** The photo button leads the form; the CSRF field still comes first, so the photo is checked. */
@@ -57,7 +61,7 @@ function photoField(options: NewCardOptions): SafeHtml {
     : '';
   return html`<div>
     <label class="photo-button"
-      >${icon('camera')}<span>Take a photo of the card</span>
+      >${icon('camera')}<span>${cardActionLabel(options.ocrOn)}</span>
       <input type="file" name="photo" accept="image/*" capture="environment" />
     </label>
     ${waiting}
@@ -69,9 +73,7 @@ function photoNotes(options: NewCardOptions): SafeHtml {
   const keeps = options.filesOn
     ? "The photo is saved to the contact's OneDrive folder when you save the card."
     : 'The photo is not kept because OneDrive files are off.';
-  const reads = options.ocrOn
-    ? 'If the card text is empty, the photo is read for it.'
-    : 'The photo is not read for text; paste the text instead.';
+  const reads = options.ocrOn ? 'If the card text is empty, the photo is read for it.' : '';
   return html`<p class="muted">${keeps} ${reads}</p>`;
 }
 
@@ -93,7 +95,13 @@ export function newCardPage(db: DatabaseSync, options: NewCardOptions): SafeHtml
       4000,
       10,
     ),
-    html`<p class="muted">iPhone: Live Text, then paste. QR codes work too.</p>`,
+    html`<p class="muted">
+      ${
+        options.ocrOn
+          ? 'Photo or text: either works. A QR code on the card is read too.'
+          : 'Take a photo to keep it, then copy its text with Live Text (iPhone) or Lens (Android) and paste it here.'
+      }
+    </p>`,
     sampleLink(options),
     selectField(
       'Company (optional)',
@@ -102,17 +110,21 @@ export function newCardPage(db: DatabaseSync, options: NewCardOptions): SafeHtml
       options.companyId,
       'Not sure',
     ),
-    eventFields(db, options.today),
+    eventFields(db, options.today, options.eventId ?? ''),
     photoNotes(options),
   ];
   const form = postForm(CARD_READ_ACTION, 'Read card', fields, undefined, {
     variant: 'primary',
     multipart: true,
   });
+  const title = cardPageTitle(options.ocrOn);
+  const saved = options.savedNotice
+    ? html`<p class="notice" role="status">${options.savedNotice}</p>`
+    : '';
   return layout(
-    'Scan a business card',
-    html`${breadcrumb('Contacts', '/contacts', 'Scan a business card')}
-    ${pageHeader('Scan a business card', 'Turn a card into a contact and a follow-up.')}
+    title,
+    html`${breadcrumb('Contacts', '/contacts', title)}
+    ${pageHeader(title, 'Turn a card into a contact and a follow-up.')} ${saved}
     ${card('Card', form)}`,
   );
 }

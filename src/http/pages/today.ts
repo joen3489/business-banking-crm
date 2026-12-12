@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { cardActionLabel } from '../card-wording.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { card, pageHeader } from './layout-widgets.ts';
@@ -68,7 +69,7 @@ function newRelationship(actor: Actor): SafeHtml[] | undefined {
   return actor.role === 'analyst'
     ? undefined
     : [
-        html`<a class="button" href="/cards/new">Scan a card</a>`,
+        html`<a class="button" href="/cards/new">${cardActionLabel()}</a>`,
         html`<a class="button primary" href="/relationships/new">New relationship</a>`,
       ];
 }

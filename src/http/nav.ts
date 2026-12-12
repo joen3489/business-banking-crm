@@ -3,6 +3,7 @@ import type { Actor } from '../auth/actor.ts';
 import { visibleSql } from '../auth/scope.ts';
 import { sightOf } from '../auth/sight.ts';
 import type { CurrentSession } from '../auth/sessions.ts';
+import { cardActionLabel } from './card-wording.ts';
 import { html } from './html.ts';
 import type { SafeHtml } from './html.ts';
 import { icon } from './icons.ts';
@@ -185,16 +186,17 @@ const TABS: Tab[] = [
   { href: '/', label: 'Today', icon: 'home', badge: 'overdueTasks' },
   { href: '/deals', label: 'Deals', icon: 'briefcase' },
   { href: '/contacts', label: 'Contacts', icon: 'people' },
-  { href: '/cards/new', label: 'Scan card', icon: 'camera' },
+  { href: '/cards/new', label: 'Add a card', icon: 'camera' },
 ];
 
 function tabBar(path: string, counts: NavCounts | null): SafeHtml {
   const tabs = TABS.map((tab) => {
+    const label = tab.href === '/cards/new' ? cardActionLabel() : tab.label;
     const count = tab.badge && counts ? counts[tab.badge] : 0;
     const badge = count ? html`<span class="badge">${count}</span>` : '';
     const current = isCurrent(path, tab.href) ? html` aria-current="page"` : '';
     return html`<a href="${tab.href}" ${current}
-      >${icon(tab.icon)}<span>${tab.label}</span>${badge}</a
+      >${icon(tab.icon)}<span>${label}</span>${badge}</a
     >`;
   });
   return html`<nav class="tabbar" aria-label="Quick">

@@ -116,8 +116,8 @@ journey('iPhone 17: tab bar, deal, call, card, board (Priya)', async (env) => {
   await assertFits(page, 'the deal after a call');
   await assertTabBarClear(page, 'a deal');
 
-  await tabs.getByRole('link', { name: 'Scan card' }).click();
-  await expect(page.getByText('Take a photo of the card')).toBeVisible();
+  await tabs.getByRole('link', { name: 'Add a card' }).click();
+  await expect(page.getByRole('heading', { name: 'Add a business card', level: 1 })).toBeVisible();
   await assertFits(page, 'Scan a card');
   await page.getByRole('link', { name: 'Try a sample card' }).click();
   await page.getByRole('button', { name: 'Read card' }).click();
