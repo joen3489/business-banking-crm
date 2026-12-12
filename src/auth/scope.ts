@@ -224,6 +224,7 @@ export const RECORD_TYPES: Record<string, string | null> = {
   folder_share: 'folder_shares',
   folder_copy: 'folder_copies',
   access_settings: null,
+  after_meeting_save: null,
   import_batch: null,
   export: null,
   branch: null,

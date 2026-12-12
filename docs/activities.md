@@ -53,3 +53,17 @@ Activities are stamped with a team (`unit_id`; `docs/teams.md`). A timeline, `/a
 ## Log a call or note from anywhere
 
 `GET /activities/new` (admins, managers, bankers) is first in the New menu, on desktop and phone. "What kind" links choose Call, Meeting or Note (`?kind=`); the form has a "Who with" contact picker and a Company picker, each listing the viewer's own records first, then the same When, Subject, Notes and Follow up fields as the deal log form. It posts to `POST /activities/log/:kind` (`activity.log`) and lands on the first linked record with `?saved=log`, which every page draws as a "Saved." notice. The same redirect and notice follow the log forms on record pages.
+
+## After the meeting
+
+`GET /meetings/after?activity=<Outlook meeting id>`, `?deal=<id>` or `?company=<id>` (admins, managers, bankers) is one form with one Save. It holds notes, how it went (Moving ahead, Needs more time, Not interested: the member's outcome, never a credit decision), a follow-up task (Tomorrow, In 3 days, Next week, a picked date, or none; In 3 days is preselected), a "Move to <next stage>" box when an open deal has a next open stage, "Someone new you met" (first, last, title, email, phone, role at the company and role on the deal; an empty role follows the title, so a CFO becomes CFO and an unmatched title becomes Other, never Employee) and the open tasks of the deal as "Mark done" boxes. `POST /meetings/after` runs `meeting.afterSave`, which nests `contact.create` (the duplicate guard and its "Create anyway" box apply), `dealContact.add`, `deal.move`, `task.create` and `task.complete` in one transaction, and returns to the deal (or company) with "Saved. Follow-up due Tue Dec 15. Undo".
+
+Notes go onto the Outlook meeting when the sheet was opened from one (no second timeline entry): they are added after the calendar's own lines under "After the meeting:", and the calendar sync keeps them when the meeting is moved or renamed. Otherwise a new meeting "Meeting: <deal or company>" is logged, linked to the deal, company and new person. No notes and no outcome writes no meeting.
+
+Each save keeps a receipt (`after_meeting_saves`: ids and versions, plus an Outlook meeting's earlier text). Undo (`POST /meetings/after/:id/undo`, `meeting.afterUndo`, only the person who saved) removes the new person from the deal and archives them, moves the deal back, reopens the tasks it finished, cancels the follow-up, deletes a meeting it logged or restores an Outlook meeting's earlier text. If any of those rows changed after the save, nothing is undone and the page says so. A save can be undone once.
+
+Where the sheet opens: **Log it** on Today's meeting rows and the Next meeting card; **After the meeting** beside the log buttons on a deal and a company; **Add notes and follow-up** on a past or today's Outlook meeting page; **Log this meeting** on the prep sheet. A meeting on another banker's calendar is a 404 on the sheet, the save and the undo; only the calendar's owner and admins may use it, and only they see "From your Outlook calendar" on the meeting page.
+
+## Add a person on a deal
+
+"Add a person" on a deal lists this company's people first. Under it, "Not in the list? Add them here" takes a new person (first, last, title, email, phone, role at the company, role on the deal) through `dealContact.addNew`, which creates them at the company through the duplicate guard and puts them on the deal. It returns to the deal with "Person added to this deal."

@@ -118,8 +118,20 @@ function logForm(kind: LogKind, context: LogContext): SafeHtml {
   });
 }
 
+/** The records whose timeline offers the After the meeting sheet, and the address name each uses. */
+const AFTER_PARAMS: Record<string, string> = { dealId: 'deal', companyId: 'company' };
+
 /** The three log forms at the top of a record's timeline, posting with the record prefilled. */
 export function logForms(db: DatabaseSync, actor: Actor, key: LinkKey, recordId: string) {
   const context = { db, actor, key, recordId };
-  return html`<div class="timeline-log">${LOG_KINDS.map((kind) => logForm(kind, context))}</div>`;
+  const after = AFTER_PARAMS[key as string]
+    ? html`<a
+        class="button"
+        href="/meetings/after?${AFTER_PARAMS[key as string]}=${encodeURIComponent(recordId)}"
+        >After the meeting</a
+      >`
+    : '';
+  return html`<div class="timeline-log">
+    ${LOG_KINDS.map((kind) => logForm(kind, context))} ${after}
+  </div>`;
 }

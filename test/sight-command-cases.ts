@@ -66,6 +66,10 @@ export const SCOPED_COMMANDS: Record<string, Make> = {
   'dealContact.remove': (w) => ({
     input: { dealId: east(w).deal, contactId: w.contactId, role: 'guarantor' },
   }),
+  'dealContact.addNew': (w) => ({
+    input: { dealId: east(w).deal, firstName: 'Sam', lastName: 'Visitor' },
+  }),
+  'meeting.afterSave': (w) => ({ input: { dealId: east(w).deal, notes: 'x' } }),
   'activity.log': (w) => ({ input: { kind: 'note', subject: 'x', dealId: east(w).deal } }),
   'activity.update': (w) => ({ input: { id: east(w).activity, subject: 'x' }, version: 1 }),
   'activity.link': (w) => ({ input: { id: east(w).activity, contactId: w.otherContactId } }),
@@ -295,6 +299,8 @@ export const UNSCOPED_COMMANDS: Record<string, string> = {
   'choice.restore': setting,
   'relationship.create':
     'creates a company, people and a new deal from shared ids; every nested command is checked',
+  'meeting.afterUndo':
+    'undoes the actor own save by its receipt id; every change it reverses runs as a nested command under the actor sight (test/after-meeting.test.ts)',
   'card.save':
     'creates directory rows and the actor own meeting and task; every nested command is checked',
   'event.create': directory,

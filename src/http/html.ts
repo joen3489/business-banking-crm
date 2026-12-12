@@ -73,10 +73,22 @@ function formBanner(): SafeHtml | string {
   return html`<p class="error" role="alert">${banner.message}${discard}</p>`;
 }
 
-/** A page reached right after a call, meeting or note was logged says so (`?saved=log`). */
+type NoticeDraw = (query: URLSearchParams) => SafeHtml;
+const SAVED_NOTICES = new Map<string, NoticeDraw>();
+
+/** Lets a module draw the notice for its own `?saved=<name>` marker (it needs more than text). */
+export function registerSavedNotice(name: string, draw: NoticeDraw): void {
+  SAVED_NOTICES.set(name, draw);
+}
+
+/** A page reached right after a write says so (`?saved=log`, or a registered name). */
 function savedNotice(): SafeHtml | string {
   const query = new URL(currentPagePath() ?? '/', 'http://local').searchParams;
-  return query.get('saved') === 'log' ? html`<p class="notice" role="status">Saved.</p>` : '';
+  const name = query.get('saved') ?? '';
+  if (name === 'log') {
+    return html`<p class="notice" role="status">Saved.</p>`;
+  }
+  return SAVED_NOTICES.get(name)?.(query) ?? '';
 }
 
 let demoBanner = false;

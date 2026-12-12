@@ -35,7 +35,7 @@ export function priorFollowUps(db: DatabaseSync, actor: Actor, dealId: string): 
   return tasks.filter((task) => mayManageTask(actor, task));
 }
 
-function completeBoxes(tasks: OpenFollowUp[]): SafeHtml[] {
+export function completeBoxes(tasks: OpenFollowUp[]): SafeHtml[] {
   return tasks.map(
     (task) =>
       html`<label class="check-row">

@@ -20,6 +20,29 @@ function peopleAction(command: string, verb: string, spec: FieldSpec, idName: st
   };
 }
 
+const NEW_PERSON_FIELDS: FieldSpec = {
+  firstName: 'text',
+  lastName: 'text',
+  title: 'text',
+  email: 'text',
+  phone: 'text',
+  companyRole: 'text',
+  dealRole: 'text',
+  confirmDuplicate: 'flag',
+};
+
+/** A new person typed on the deal: created at the company, put on the deal, and back to the deal. */
+const addNewPerson: Route = {
+  method: 'POST',
+  pattern: '/deals/:id/contacts/new',
+  access: 'writer',
+  handler: async (context: RouteContext) => {
+    const id = context.params.id ?? '';
+    await runForm(context, 'dealContact.addNew', NEW_PERSON_FIELDS, { dealId: id });
+    return redirect(`${dealPath(id)}?saved=person`);
+  },
+};
+
 const ROLE_FIELDS: FieldSpec = { contactId: 'text', role: 'text', makePrimary: 'flag' };
 
 /** B3b: this module's routes, spread into the route table in routes.ts. */
@@ -46,6 +69,7 @@ export const boardRoutes: Route[] = [
     },
   },
   peopleAction('dealContact.add', 'contacts', ROLE_FIELDS, 'dealId'),
+  addNewPerson,
   peopleAction(
     'dealContact.remove',
     'contacts/remove',

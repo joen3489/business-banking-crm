@@ -22,12 +22,13 @@ type PrepCompany = Record<string, string | number | null> & {
 };
 
 type Person = { id: string; name: string };
+type Reachable = Person & { email: string | null; phone: string | null };
 export type PrepMeeting = {
   id: string;
   subject: string;
   startAt: string;
   minutes: number | null;
-  contacts: Person[];
+  contacts: Reachable[];
   crmSide: Person[];
 };
 export type PrepDeal = {
@@ -66,6 +67,10 @@ export type Prep = {
   people: PrepPerson[];
   industry: IndustryContent | null;
 };
+
+/** A contact's primary email or phone (the kind is the query's next `?`). */
+const REACH = `(SELECT value FROM contact_methods m WHERE m.contact_id = p.id AND m.kind = ?
+                ORDER BY m.is_primary DESC, m.created_at LIMIT 1)`;
 
 function loadCompany(db: DatabaseSync, id: string): PrepCompany {
   const company = db
@@ -108,11 +113,12 @@ function loadMeeting(db: DatabaseSync, sight: Sight, companyId: string, id: stri
   }
   const contacts = db
     .prepare(
-      `SELECT p.id, p.display_name AS name FROM activity_links l JOIN contacts p ON p.id = l.contact_id
+      `SELECT p.id, p.display_name AS name, ${REACH} AS email, ${REACH} AS phone
+       FROM activity_links l JOIN contacts p ON p.id = l.contact_id
        WHERE l.activity_id = ? AND ${visibleSql(sight, 'activity_links', 'l')}
        ORDER BY l.rowid`,
     )
-    .all(id) as Person[];
+    .all('email', 'phone', id) as Reachable[];
   const crmSide = db
     .prepare(
       `SELECT u.id, u.display_name AS name FROM users u

@@ -4,7 +4,7 @@ import { sightOf } from '../../auth/sight.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath } from '../paths.ts';
-import { calendarSynced, ownMeetings } from './calendar.ts';
+import { afterMeetingLink, calendarSynced, ownMeetings } from './calendar.ts';
 import { card } from './layout-widgets.ts';
 import { whenText } from './timeline.ts';
 import { linkedRecords } from './timeline-links.ts';
@@ -31,7 +31,7 @@ export function nextMeetingSection(db: DatabaseSync, actor: Actor): SafeHtml | '
         >Prep</a
       >`
     : '';
-  const log = record ? html`<a class="button" href="${record.path}#log-meeting">Log it</a>` : '';
+  const log = record ? afterMeetingLink(next, 'Log it', 'button') : '';
   return card(
     'Next meeting',
     html`<div class="next-meeting">

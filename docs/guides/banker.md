@@ -26,7 +26,7 @@ Journeys:
 
 **Steps.**
 
-1. Click **Today** in the sidebar. The tiles show your open deals and their weighted pipeline, deals won this month, overdue tasks and tasks due today. Only your own deals and tasks count. Weighted pipeline is each deal's amount times its chance to close. On a phone the next meeting comes first, with Prep and Log it.
+1. Click **Today** in the sidebar. The tiles show your open deals and their weighted pipeline, deals won this month, overdue tasks and tasks due today. Only your own deals and tasks count. Weighted pipeline is each deal's amount times its chance to close. On a phone the next meeting comes first, with Prep and Log it. **Log it** opens the After the meeting sheet.
 2. Work **Overdue** first, then **Due today**. Each task has a **Done** button, a **Snooze** control (choose Tomorrow or Next week, then press Snooze) and links to the deal, company or contact it is about.
 3. Open **Stuck**: deals with no activity for 21 days, no next step, too long in one stage, or a close date that has passed. Each row says why. Then **Closing soon**: deals due to close within 14 days that are not stuck. A deal is in one list only. Click the deal.
 4. Scan **Upcoming this week** and **Key dates** (loan reviews and maturities, membership anniversaries in the next 30 days). **All key dates** opens the full list.
@@ -57,6 +57,7 @@ Journeys:
 **Tips.**
 
 - **Log a meeting** and **Log a note** work the same way. Notes have no direction or minutes.
+- **After the meeting** (beside the log buttons on a deal or company, **Log it** on Today, **Add notes and follow-up** on an Outlook meeting, **Log this meeting** on the prep sheet) is one form for what you did when you walk out: notes, how it went, a follow-up (In 3 days is preselected), a tick to move the deal to its next stage, someone new you met, and old tasks to finish. One Save, then "Saved. Follow-up due Tue Dec 15. Undo". Undo puts everything back unless something changed since. Notes on an Outlook meeting go on that meeting, not a second entry.
 - No record open yet? Click **New**, then **Log a call or note**, choose Call, Meeting or Note, pick who it was with (your own contacts come first), and save. You land on that record with "Saved.".
 - On a deal, "Spoke with" starts on the deal's primary contact.
 - On a deal, open follow-up tasks for the primary contact show as checked "Mark done" boxes in the form, so one log can finish the old task and start the next.
@@ -107,7 +108,7 @@ New, then Relationship (or the button on Today) takes the company, the main cont
 
 **Tips.**
 
-- The person must already be a contact. If not, use "New contact for this company" in the Add a person form.
+- A person who is not a contact yet can be typed in under "Not in the list? Add them here" in the Add a person form: name, title, email, phone and roles. The CRM warns if the email is already on a contact, and you can tick Create anyway. Leave the roles as "From their title" and a CFO becomes CFO.
 - The same person can be a borrower on one deal and a guarantor on another. The contact's page lists every deal and role.
 - Guarantors on a booked loan are recorded on the loan page ("Add a guarantor").
 

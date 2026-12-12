@@ -49,3 +49,7 @@ Vertical IQ is asked for a NAICS code and nothing else: no company, no state, no
 - The real adapter is a thin one behind the placeholder map `VIQ_INDUSTRY_MAP` in `src/enrichment/viq-map.ts`. While it is a placeholder, `CRM_VIQ=1` stops the server at startup. The demo uses an in-process fake whose talking points are marked "Sample text, fictional".
 
 A local economy summary by state is not built.
+
+## Where and who on the prep sheet
+
+The header shows the company address as one line that opens `https://maps.apple.com/?q=<address>` (a plain link, no map service call), and each person on the meeting with a tap-to-call phone and tap-to-write email (their primary ones). **Log this meeting** (**Log a meeting** when there is no meeting) opens the After the meeting sheet.

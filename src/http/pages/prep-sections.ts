@@ -12,6 +12,34 @@ import { whenText } from './timeline.ts';
 import { dayTag } from './when.ts';
 import { postForm, table } from './widgets.ts';
 
+type Reach = { id: string; name: string; email: string | null; phone: string | null };
+
+/** A person at the meeting with a tap-to-call phone and a tap-to-write email. */
+function contactLine(person: Reach): SafeHtml {
+  const phone = person.phone ? html`<a href="tel:${person.phone}">${person.phone}</a>` : '';
+  const email = person.email ? html`<a href="mailto:${person.email}">${person.email}</a>` : '';
+  return html`<div>
+    <a href="${contactPath(person.id)}">${person.name}</a>
+    <span class="sub">${phone} ${email}</span>
+  </div>`;
+}
+
+/** The company's address as one line that opens in Maps (a plain link, no map service call). */
+function addressItems(company: Prep['company']): { label: string; value: SafeHtml }[] {
+  const line = [
+    company.street,
+    company.city,
+    [company.state, company.postal_code].filter(Boolean).join(' '),
+  ]
+    .filter(Boolean)
+    .join(', ');
+  if (!line) {
+    return [];
+  }
+  const href = `https://maps.apple.com/?q=${encodeURIComponent(line)}`;
+  return [{ label: 'Address', value: html`<a href="${href}">${line}</a>` }];
+}
+
 /** The header: the meeting when there is one, the official relationship manager and member since. */
 export function headerSection(prep: Prep): SafeHtml {
   const { company, meeting } = prep;
@@ -27,10 +55,7 @@ export function headerSection(prep: Prep): SafeHtml {
             label: 'From our side',
             value: meeting.crmSide.map((p) => p.name).join(', ') || 'None',
           },
-          {
-            label: 'Contacts',
-            value: html`${meeting.contacts.map((p) => html`<a href="${contactPath(p.id)}">${p.name}</a> `)}`,
-          },
+          { label: 'Contacts', value: html`${meeting.contacts.map(contactLine)}` },
         ]
       : []),
     {
@@ -38,6 +63,7 @@ export function headerSection(prep: Prep): SafeHtml {
       value: html`<a href="${companyPath(company.id)}">${company.legal_name}</a>`,
       strong: true,
     },
+    ...addressItems(company),
     { label: 'Relationship manager', value: company.owner_name ?? 'Unassigned' },
     {
       label: 'Member since',

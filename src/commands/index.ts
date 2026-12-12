@@ -9,6 +9,9 @@ import { pipelineCommands } from './pipelines.ts';
 import { choiceCommands } from './choices.ts';
 import { dealCommands } from './deals.ts';
 import { dealContactCommands } from './deal-contacts.ts';
+import { dealPersonCommands } from './deal-person.ts';
+import { afterMeetingCommands } from './after-meeting.ts';
+import { afterMeetingUndoCommands } from './after-meeting-undo.ts';
 import { referralCommands } from './referrals.ts';
 import { activityCommands } from './activities.ts';
 import { taskCommands } from './tasks.ts';
@@ -59,6 +62,9 @@ export const commandRegistry: CommandRegistry = {
   ...choiceCommands,
   ...dealCommands,
   ...dealContactCommands,
+  ...dealPersonCommands,
+  ...afterMeetingCommands,
+  ...afterMeetingUndoCommands,
   ...referralCommands,
   ...activityCommands,
   ...taskCommands,

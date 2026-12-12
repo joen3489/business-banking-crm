@@ -2,6 +2,8 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { SIGHT_CHECKED } from '../../auth/scope.ts';
 import { sightOf } from '../../auth/sight.ts';
+import { configuredToday } from '../../dates.ts';
+import { localInputToUtc } from '../../domain/time-zone.ts';
 import { html } from '../html.ts';
 import { companyPath } from '../paths.ts';
 import type { SafeHtml } from '../html.ts';
@@ -22,7 +24,12 @@ export type MeetingRow = { activity_id: string; subject: string | null; start_at
  * A meeting on their own calendar is theirs whatever team the shared activity was stamped with, so
  * the connection is the check; the records it links to are filtered by sight when drawn.
  */
-export function ownMeetings(db: DatabaseSync, actor: Actor, from: Date): MeetingRow[] {
+export function ownMeetings(
+  db: DatabaseSync,
+  actor: Actor,
+  from: Date,
+  since: string = from.toISOString(),
+): MeetingRow[] {
   return db
     .prepare(
       `SELECT ${SIGHT_CHECKED} e.activity_id, a.subject, e.start_at
@@ -34,13 +41,24 @@ export function ownMeetings(db: DatabaseSync, actor: Actor, from: Date): Meeting
     )
     .all(
       actor.id,
-      from.toISOString(),
+      since,
       new Date(from.getTime() + UPCOMING_DAYS * DAY_MS).toISOString(),
     ) as MeetingRow[];
 }
 
 function linkList(links: LinkedRecord[]): SafeHtml[] {
   return links.map((link) => html`<a href="${link.path}">${link.name}</a> `);
+}
+
+/** The meetings of the CRM's today that have started or are still to come, so a morning one can be logged. */
+function startOfToday(): string {
+  return localInputToUtc(`${configuredToday()}T00:00`);
+}
+
+/** The After the meeting sheet for one of the banker's own meetings. */
+export function afterMeetingLink(meeting: MeetingRow, label: string, className: string): SafeHtml {
+  const href = `/meetings/after?activity=${encodeURIComponent(meeting.activity_id)}`;
+  return html`<a class="${className}" href="${href}">${label}</a>`;
 }
 
 function meetingRow(meeting: MeetingRow, links: LinkedRecord[]): SafeHtml {
@@ -59,6 +77,7 @@ function meetingRow(meeting: MeetingRow, links: LinkedRecord[]): SafeHtml {
       </div></span
     >
     ${prepPath ? html`<a class="meeting-prep" href="${prepPath}">Prep</a>` : ''}
+    ${afterMeetingLink(meeting, 'Log it', 'meeting-prep')}
   </li>`;
 }
 
@@ -75,7 +94,7 @@ export function upcomingMeetingsSection(db: DatabaseSync, actor: Actor): SafeHtm
   if (!calendarSynced(db, actor)) {
     return '';
   }
-  const meetings = ownMeetings(db, actor, new Date());
+  const meetings = ownMeetings(db, actor, new Date(), startOfToday());
   if (!meetings.length) {
     return emptyRow('Upcoming meetings: none in the next 7 days.');
   }

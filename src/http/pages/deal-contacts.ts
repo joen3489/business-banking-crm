@@ -2,13 +2,24 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { SIGHT_CHECKED, visibleSql } from '../../auth/scope.ts';
 import { sightOf } from '../../auth/sight.ts';
-import { DEAL_ROLES, labelOf } from '../../domain/vocab.ts';
+import { COMPANY_ROLES, DEAL_ROLES, labelOf } from '../../domain/vocab.ts';
+import { submittedForm } from '../form-state.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { contactPath, dealPath } from '../paths.ts';
 import { card, pill } from './layout-widgets.ts';
 import { addDetails, emptyRow } from './record-layout.ts';
-import { checkboxField, contactOptions, postForm, selectField, vocabOptions } from './widgets.ts';
+import { createAnywayField } from './directory-widgets.ts';
+import type { PickerOptions } from './picker.ts';
+import {
+  checkboxField,
+  contactOptions,
+  postForm,
+  selectField,
+  textField,
+  vocabOptions,
+} from './widgets.ts';
+import type { Option } from './widgets.ts';
 
 type PersonRole = {
   contact_id: string;
@@ -105,20 +116,71 @@ type DealInfo = {
   primary_contact_id: string | null;
 };
 
+/** Every contact, with the ones now working at the deal's company first. */
+function companyFirstOptions(db: DatabaseSync, companyId: string): Option[] {
+  const all = contactOptions(db);
+  if ((all as PickerOptions).picker) {
+    return all;
+  }
+  const here = new Set(
+    (
+      db
+        .prepare(
+          'SELECT contact_id FROM company_contacts WHERE company_id = ? AND ended_on IS NULL',
+        )
+        .all(companyId) as { contact_id: string }[]
+    ).map((row) => row.contact_id),
+  );
+  return [...all.filter(([id]) => here.has(id)), ...all.filter(([id]) => !here.has(id))];
+}
+
+function newPersonForm(deal: DealInfo): SafeHtml {
+  const action = dealPath(deal.id, '/contacts/new');
+  return postForm(action, 'Add new person', [
+    textField('First name', 'firstName', '', { max: 80, autocomplete: 'off' }),
+    textField('Last name', 'lastName', '', { max: 80, autocomplete: 'off' }),
+    textField('Title', 'title', '', { max: 120, autocomplete: 'off' }),
+    textField('Email', 'email', '', { max: 200, type: 'email' }),
+    textField('Phone', 'phone', '', { max: 40, type: 'tel' }),
+    selectField(
+      'Role at the company',
+      'companyRole',
+      vocabOptions(COMPANY_ROLES),
+      '',
+      'From their title',
+    ),
+    selectField('Role on the deal', 'dealRole', vocabOptions(DEAL_ROLES), '', 'From their title'),
+    ...createAnywayField(action),
+  ]);
+}
+
 function addForm(db: DatabaseSync, deal: DealInfo): SafeHtml {
   const action = dealPath(deal.id, '/contacts');
   const form = postForm(action, 'Add person', [
-    selectField('Contact', 'contactId', contactOptions(db), '', 'Choose a contact'),
+    selectField(
+      'Contact',
+      'contactId',
+      companyFirstOptions(db, deal.company_id),
+      '',
+      'Choose a contact',
+    ),
     selectField('Role', 'role', vocabOptions(DEAL_ROLES), 'decision_maker'),
     checkboxField('Make primary contact', 'makePrimary', false),
   ]);
-  const create = html`<p>
-    <a href="/contacts/new?companyId=${encodeURIComponent(deal.company_id)}"
-      >New contact for this company</a
-    >
-  </p>`;
-  const body = html`${form}${create}`;
-  return addDetails({ id: 'add-person', summary: 'Add a person', formAction: action, body });
+  const created = html`<h4>Not in the list? Add them here</h4>
+    ${newPersonForm(deal)}
+    <p>
+      <a href="/contacts/new?companyId=${encodeURIComponent(deal.company_id)}"
+        >Open the full new-contact form</a
+      >
+    </p>`;
+  return addDetails({
+    id: 'add-person',
+    summary: 'Add a person',
+    formAction: action,
+    requested: submittedForm(dealPath(deal.id, '/contacts/new')) !== undefined,
+    body: html`${form}${created}`,
+  });
 }
 
 /** The people on a deal, grouped by contact with their roles, and the form to add more. */

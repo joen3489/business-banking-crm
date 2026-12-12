@@ -17,6 +17,7 @@ import { dealRoutes } from './deal-routes.ts';
 import { boardRoutes } from './board-routes.ts';
 import { referralRoutes } from './referral-routes.ts';
 import { activityRoutes } from './activity-routes.ts';
+import { afterMeetingRoutes } from './after-meeting-routes.ts';
 import { taskRoutes } from './task-routes.ts';
 import { loanRoutes } from './loan-routes.ts';
 import { keyDateRoutes } from './key-date-routes.ts';
@@ -125,6 +126,7 @@ export const routes: Route[] = [
   ...boardRoutes,
   ...referralRoutes,
   ...activityRoutes,
+  ...afterMeetingRoutes,
   ...taskRoutes,
   ...loanRoutes,
   ...keyDateRoutes,

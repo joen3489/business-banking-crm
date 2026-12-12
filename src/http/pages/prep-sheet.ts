@@ -1,6 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { SIGHT_CHECKED } from '../../auth/scope.ts';
 import { sightOf } from '../../auth/sight.ts';
+import { onOwnCalendar } from '../../commands/after-meeting-target.ts';
 import { configuredToday } from '../../dates.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
@@ -20,6 +22,20 @@ import {
 import { relationshipNotes } from './prospect-flag.ts';
 import { companyTableauPanel } from './tableau-panel.ts';
 
+/** "Log this meeting": the sheet for the Outlook meeting on the viewer's calendar, else for the company. */
+function logLink(db: DatabaseSync, actor: Actor, companyId: string, meetingId: string | null) {
+  const origin = meetingId
+    ? (db.prepare(`SELECT ${SIGHT_CHECKED} origin FROM activities WHERE id = ?`).get(meetingId) as
+        { origin: string } | undefined)
+    : undefined;
+  const onCalendar = origin?.origin === 'outlook' && onOwnCalendar(db, actor, meetingId!);
+  const href = onCalendar
+    ? `/meetings/after?activity=${encodeURIComponent(meetingId!)}`
+    : `/meetings/after?company=${encodeURIComponent(companyId)}`;
+  const label = meetingId ? 'Log this meeting' : 'Log a meeting';
+  return actor.role === 'analyst' ? '' : html`<a class="button small" href="${href}">${label}</a>`;
+}
+
 /**
  * The meeting prep sheet of one company, or of one meeting at it: a phone-first page whose sections
  * are in the order a banker reads them on the way in. Everything is read through the viewer's sight,
@@ -35,7 +51,10 @@ export function prepSheetPage(
   const { company } = prep;
   const notes = relationshipNotes(db, actor, companyId);
   const book = companyTableauPanel(db, actor, companyId);
-  const back = html`<a class="button small" href="${companyPath(company.id)}">Company page</a>`;
+  const companyPage = html`<a class="button small" href="${companyPath(company.id)}"
+    >Company page</a
+  >`;
+  const back = html`${logLink(db, actor, company.id, prep.meeting?.id ?? null)} ${companyPage}`;
   return layout(
     `Prep: ${company.legal_name}`,
     html`${pageHeader(`Prep: ${company.legal_name}`, prep.meeting?.subject, back)}

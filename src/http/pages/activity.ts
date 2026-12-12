@@ -3,7 +3,9 @@ import type { Actor } from '../../auth/actor.ts';
 import { SIGHT_CHECKED, requireVisible, visibleSql } from '../../auth/scope.ts';
 import { sightOf } from '../../auth/sight.ts';
 import type { Sight } from '../../auth/sight.ts';
+import { onOwnCalendar } from '../../commands/after-meeting-target.ts';
 import { MANAGERS, WRITERS } from '../../commands/shared.ts';
+import { configuredDateOf, configuredToday } from '../../dates.ts';
 import { utcToLocalInput } from '../../domain/time-zone.ts';
 import { labelOf, CALL_OUTCOMES } from '../../domain/vocab.ts';
 import { AppError } from '../../errors.ts';
@@ -26,6 +28,8 @@ import {
   textField,
 } from './widgets.ts';
 import type { Option } from './widgets.ts';
+
+type Calendar = 'mine' | 'admin' | 'other';
 
 type ActivityRow = TimelineRow & { version: number; hidden_by: string | null };
 
@@ -158,12 +162,27 @@ function visibilityForms(row: ActivityRow, actor: Actor): SafeHtml {
   });
 }
 
-function summaryCard(row: ActivityRow): SafeHtml {
+/** Who made an activity: an Outlook meeting says whose calendar it came from, never "system:mail". */
+function sourceItems(row: ActivityRow, calendar: Calendar) {
+  if (row.origin !== 'outlook') {
+    return [
+      { label: 'By', value: row.author ?? row.created_by },
+      { label: 'Origin', value: words(row.origin) },
+    ];
+  }
+  const text = {
+    mine: 'From your Outlook calendar',
+    admin: 'From an Outlook calendar',
+    other: 'Outlook',
+  };
+  return [{ label: 'Origin', value: text[calendar] }];
+}
+
+function summaryCard(row: ActivityRow, calendar: Calendar): SafeHtml {
   const items = [
     { label: 'Kind', value: words(row.kind) },
     { label: 'When', value: whenText(row.occurred_at) },
-    { label: 'By', value: row.author ?? row.created_by },
-    { label: 'Origin', value: words(row.origin) },
+    ...sourceItems(row, calendar),
   ];
   if (row.direction) {
     items.push({ label: 'Direction', value: words(row.direction) });
@@ -181,6 +200,20 @@ function summaryCard(row: ActivityRow): SafeHtml {
   );
 }
 
+/** Whose calendar an Outlook meeting is on, and the button that opens After the meeting for it. */
+function calendarFacts(db: DatabaseSync, actor: Actor, row: ActivityRow, canWrite: boolean) {
+  const own = row.origin === 'outlook' && onOwnCalendar(db, actor, row.id);
+  const calendar: Calendar = own ? (actor.role === 'admin' ? 'admin' : 'mine') : 'other';
+  const due = configuredDateOf(row.occurred_at) <= configuredToday();
+  const open = own && canWrite && due && row.kind === 'meeting' && !row.hidden_at;
+  const wrapUp = open
+    ? html`<a class="button" href="/meetings/after?activity=${encodeURIComponent(row.id)}"
+        >Add notes and follow-up</a
+      >`
+    : undefined;
+  return { calendar, wrapUp };
+}
+
 /** One activity: what was logged, where it is linked, and who may edit or hide it. */
 export function activityPage(db: DatabaseSync, actor: Actor, id: string): SafeHtml {
   const row = loadActivity(db, id, actor);
@@ -188,6 +221,7 @@ export function activityPage(db: DatabaseSync, actor: Actor, id: string): SafeHt
   const isManager = (MANAGERS as readonly string[]).includes(actor.role);
   const canEdit = row.origin === 'manual' && canWrite && (row.created_by === actor.id || isManager);
   const badge = row.hidden_at ? pill('Hidden', 'warn') : pill(words(row.kind));
+  const { calendar, wrapUp } = calendarFacts(db, actor, row, canWrite);
   const manage = canWrite
     ? card(
         'Manage',
@@ -201,9 +235,10 @@ export function activityPage(db: DatabaseSync, actor: Actor, id: string): SafeHt
       collection: { label: 'Today', href: '/' },
       title: row.subject ?? words(row.kind),
       badge,
+      actions: wrapUp,
     })}
     ${recordColumns(
-      [summaryCard(row), linksCard(db, sightOf(db, actor), row, canWrite)],
+      [summaryCard(row, calendar), linksCard(db, sightOf(db, actor), row, canWrite)],
       manage ? [manage] : [],
     )}`,
   );

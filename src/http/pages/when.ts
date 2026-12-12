@@ -1,4 +1,10 @@
-import { dateText, recencyText, stampText, zoneName } from '../../domain/time-format.ts';
+import {
+  dateText,
+  recencyText,
+  stampText,
+  weekdayDateText,
+  zoneName,
+} from '../../domain/time-format.ts';
 import { configuredDateOf } from '../../dates.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
@@ -14,6 +20,11 @@ export function whenTag(stamp: string | null | undefined): SafeHtml {
 /** An ISO date as "Dec 13, 2026" inside a `<time>` element. */
 export function dateTag(iso: string | null | undefined): SafeHtml {
   return iso ? html`<time datetime="${iso}">${dateText(iso)}</time>` : html``;
+}
+
+/** An ISO date as "Tue Dec 15" inside a `<time>` element, for a due date. */
+export function weekdayTag(iso: string | null | undefined): SafeHtml {
+  return iso ? html`<time datetime="${iso}">${weekdayDateText(iso)}</time>` : html``;
 }
 
 /** The date a timestamp falls on in the CRM's time zone, as a `<time>` date. */

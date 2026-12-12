@@ -55,6 +55,18 @@ export function dateText(iso: string | null): string {
   return `${MONTHS[Number(match[2]) - 1]} ${Number(match[3])}, ${match[1]}`;
 }
 
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** "Tue Dec 15" from an ISO date; anything else is returned as given. */
+export function weekdayDateText(iso: string | null): string {
+  const match = PLAIN_DATE.exec(iso ?? '');
+  if (!match) {
+    return iso ?? '';
+  }
+  const weekday = new Date(`${iso}T12:00:00Z`).getUTCDay();
+  return `${WEEKDAYS[weekday]} ${MONTHS[Number(match[2]) - 1]} ${Number(match[3])}`;
+}
+
 /** The instant a stored timestamp names, or null when it is not one. */
 function instantOf(stamp: string): Date | null {
   const instant = new Date(stamp);

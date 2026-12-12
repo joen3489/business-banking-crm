@@ -164,7 +164,7 @@ test('item 4: the next meeting leads the phone Today, with Prep and Log it', asy
     card,
     /class="button"\s+href="\/companies\/[0-9a-f-]+\/prep\?meeting=[0-9a-f-]+"\s*>Prep/,
   );
-  assert.match(card, /href="\/companies\/[0-9a-f-]+#log-meeting">Log it/);
+  assert.match(card, /href="\/meetings\/after\?activity=[0-9a-f-]+"\s*>Log it/);
   const css = readFileSync(new URL('../src/http/static/phone-pages.css', import.meta.url), 'utf8');
   const order = ['b-next', 'b-overdue', 'b-due', 'b-stuck'].map((name) =>
     Number(new RegExp(`\\.${name} \\{\\s*order: (-?\\d+)`).exec(css)?.[1]),

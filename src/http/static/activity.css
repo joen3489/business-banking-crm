@@ -156,3 +156,14 @@
   padding-block: 0;
   font-size: var(--fs-sm);
 }
+
+.timeline-log > a.button {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h-small);
+  font-size: var(--fs-sm);
+}
+
+.add-person {
+  margin: var(--space-3) 0;
+}

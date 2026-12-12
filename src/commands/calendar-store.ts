@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../auth/actor.ts';
+import { SIGHT_CHECKED } from '../auth/scope.ts';
 import { homeUnitOf } from '../auth/sight.ts';
+import { keepNotes } from '../domain/after-meeting.ts';
 import { emailDomain } from '../domain/normalize.ts';
 import { isExcluded, loadExclusions, matchContacts, outsideAddresses } from '../mail/match.ts';
 import type { Exclusions } from '../mail/match.ts';
@@ -187,13 +189,12 @@ function updateMatched(
     return false;
   }
   if (existing.activity_id) {
-    updateRow(
-      state.db,
-      'activities',
-      existing.activity_id,
-      state.now,
-      activityValues(state, event, contacts),
-    );
+    const fresh = activityValues(state, event, contacts);
+    const held = state.db
+      .prepare(`SELECT ${SIGHT_CHECKED} body FROM activities WHERE id = ?`)
+      .get(existing.activity_id) as { body: string | null } | undefined;
+    const body = keepNotes(held?.body ?? null, fresh.body);
+    updateRow(state.db, 'activities', existing.activity_id, state.now, { ...fresh, body });
   }
   updateRow(state.db, 'calendar_events', existing.id, state.now, {
     start_at: event.start,

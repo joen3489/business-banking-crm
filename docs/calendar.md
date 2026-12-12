@@ -36,3 +36,7 @@ An address matches a contact only when it equals the email of exactly one non-ar
 ## Demo
 
 The demo provider answers `calendarView` for Priya and Tom with fictional events dated from now: two upcoming meetings with known contacts, one past meeting, one private event and one internal-only meeting (both skipped), and one upcoming meeting with a known contact that the second read reports as cancelled (use Sync now on the Outlook page).
+
+## Notes after a meeting
+
+A banker can save notes onto the meeting activity itself from the After the meeting sheet (`docs/activities.md`). They sit after the sync's own lines, below "After the meeting:". When the meeting is moved or renamed the sync rewrites its own lines and keeps everything from that mark on. The sheet, its save and its undo answer 404 for any banker whose own connection does not hold the meeting; admins may use any. Today's "Upcoming meetings" also lists the meetings of today that have already started, each with a Log it link.
