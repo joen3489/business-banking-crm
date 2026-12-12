@@ -24,7 +24,7 @@ import { eventPath } from '../paths.ts';
 import { PATHS, linkedRecords } from './timeline-links.ts';
 import type { LinkedRecord } from './timeline-links.ts';
 import { emailControls } from './mail-message.ts';
-import { CRM_SENT_COLUMN, bodyBlock, sourceLabel } from './timeline-source.ts';
+import { CRM_SENT_COLUMN, authorLabel, bodyBlock, sourceLabel } from './timeline-source.ts';
 
 export type TimelineTarget = Partial<Record<LinkKey, string>>;
 export type TimelineOptions = {
@@ -175,7 +175,7 @@ function isManager(actor: Actor): boolean {
 }
 
 function metaText(row: TimelineRow): SafeHtml {
-  const parts = [sourceLabel(row) ?? row.author ?? row.created_by];
+  const parts = [sourceLabel(row) ?? authorLabel(row)];
   if (row.direction) {
     parts.push(words(row.direction));
   }
@@ -290,7 +290,7 @@ function pageEntries(
 function viewOf(key: LinkKey, options: TimelineOptions) {
   const showHidden = options.hidden === true && isManager(options.actor);
   const hasHistory = (key === 'contactId' || key === 'dealId') && !showHidden;
-  const mode: ShowMode = hasHistory ? (options.show ?? 'all') : 'activities';
+  const mode: ShowMode = hasHistory ? (options.show ?? 'activities') : 'activities';
   return { showHidden, hasHistory, mode };
 }
 
@@ -362,7 +362,7 @@ export function timelineCard(
 /** The cursor, hidden switch and filter of the page being drawn, read from its URL. */
 function pageOptions(): { before: string | null; hidden: boolean; show: ShowMode } {
   const query = new URL(currentPagePath() ?? '/', 'http://local').searchParams;
-  const show = SHOW_MODES.find((mode) => mode === query.get('show')) ?? 'all';
+  const show = SHOW_MODES.find((mode) => mode === query.get('show')) ?? 'activities';
   return { before: query.get('before'), hidden: query.get('hidden') === '1', show };
 }
 

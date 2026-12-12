@@ -1,6 +1,6 @@
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
-import { submittedForm } from '../form-state.ts';
+import { currentPagePath, submittedForm } from '../form-state.ts';
 import { icon } from '../icons.ts';
 import { pageHeader } from './layout-widgets.ts';
 import { formatCents } from '../../money.ts';
@@ -89,13 +89,17 @@ type AddDetails = {
   /** The action of the form inside, used to keep the section open after a failed submit. */
   formAction: string;
   body: SafeHtml;
-  /** Open because the page was asked to (`?add=<id>`). */
+  /** Open because the caller asked; the page also opens it for `?add=<id>`, which the action bar links to. */
   requested?: boolean;
 };
 
 /** A collapsed section holding a form. It opens when the form just failed or the page asked for it. */
 export function addDetails(options: AddDetails): SafeHtml {
-  const open = options.requested === true || submittedForm(options.formAction) !== undefined;
+  const asked = new URL(currentPagePath() ?? '/', 'http://local').searchParams.get('add');
+  const open =
+    options.requested === true ||
+    asked === options.id ||
+    submittedForm(options.formAction) !== undefined;
   return html`<details class="add" id="${options.id}" ${open ? 'open' : ''}>
     <summary>${options.summary}</summary>
     ${options.body}

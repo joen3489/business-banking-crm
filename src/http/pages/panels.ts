@@ -8,6 +8,7 @@ import { companyDealsPanel } from './deal-panels.ts';
 import { companyMembershipPanel, contactMembershipPanel } from './membership-panel.ts';
 import { upcomingMeetingsSection } from './calendar.ts';
 import { nextMeetingSection } from './today-meeting.ts';
+import { named } from './record-sections.ts';
 import type { TodayView } from './today-scope.ts';
 import { keyDatesSection } from './key-dates.ts';
 import { companyProspectPanel, contactProspectPanel } from './prospect-panel.ts';
@@ -61,43 +62,53 @@ export type PanelExtras = {
 
 const filesPanel: RecordPanel = (_db, _actor, _id, extras) => extras?.files ?? '';
 
-// One entry per line, so slices adding panels in parallel merge cleanly. Timeline comes first, Changes last.
+const timelineSection = { id: 'timeline', label: 'Timeline', nav: true };
+const tasksSection = { id: 'tasks', label: 'Tasks', nav: true };
+const dealsSection = { id: 'deals', label: 'Deals', nav: true };
+const loansSection = { id: 'loans', label: 'Loans', nav: true };
+const filesSection = { id: 'files', label: 'Files', nav: true, fold: 'auto' } as const;
+const changesSection = { id: 'changes', label: 'Changes', nav: true, fold: 'auto' } as const;
+const sequencesSection = { id: 'sequences', label: 'Sequences', fold: 'auto' } as const;
+const vendorsSection = { id: 'vendors', label: 'Vendors', fold: 'auto' } as const;
+const lookupSection = { id: 'lookup', label: 'Business profile lookup', fold: 'closed' } as const;
+
+// One entry per line, so slices adding panels in parallel merge cleanly. Entries appear in page order.
 export const companyPanels: RecordPanel[] = [
-  timeline.companyTimelinePanel,
+  named(timelineSection, timeline.companyTimelinePanel),
+  named(dealsSection, companyDealsPanel),
+  named(loansSection, companyLoansPanel),
+  named(tasksSection, companyTasksPanel),
   companyMembershipPanel,
   companyTableauPanel,
-  companyEnrichmentPanel,
-  companyDealsPanel,
-  filesPanel,
-  companyLoansPanel,
   companyReferralPanel,
-  companyTasksPanel,
+  named(filesSection, filesPanel),
   companyProspectPanel,
-  companyVendorPanel,
-  companyChangesPanel,
+  named(vendorsSection, companyVendorPanel),
+  named(lookupSection, companyEnrichmentPanel),
+  named(changesSection, companyChangesPanel),
 ];
 export const contactPanels: RecordPanel[] = [
-  timeline.contactTimelinePanel,
+  named(tasksSection, contactTasksPanel),
+  named(timelineSection, timeline.contactTimelinePanel),
+  named(dealsSection, contactDealsPanel),
+  named(loansSection, contactLoansPanel),
   contactMembershipPanel,
   contactTableauPanel,
-  contactDealsPanel,
-  filesPanel,
-  contactLoansPanel,
-  contactTasksPanel,
-  contactSequencePanel,
+  named(filesSection, filesPanel),
+  named(sequencesSection, contactSequencePanel),
   contactProspectPanel,
-  contactChangesPanel,
+  named(changesSection, contactChangesPanel),
 ];
 export const dealPanels: RecordPanel[] = [
-  timeline.dealTimelinePanel,
-  dealContactsPanel,
-  filesPanel,
-  dealLoansPanel,
-  dealTasksPanel,
-  dealSequencePanel,
+  named(tasksSection, dealTasksPanel),
+  named(timelineSection, timeline.dealTimelinePanel),
+  named({ id: 'people', label: 'People', nav: true }, dealContactsPanel),
+  named(loansSection, dealLoansPanel),
+  named(filesSection, filesPanel),
+  named(sequencesSection, dealSequencePanel),
   dealReferralPanel,
-  dealVendorsPanel,
-  dealChangesPanel,
+  named(vendorsSection, dealVendorsPanel),
+  named(changesSection, dealChangesPanel),
 ];
 export const loanPanels: RecordPanel[] = [loanTasksPanel, timeline.loanTimelinePanel];
 

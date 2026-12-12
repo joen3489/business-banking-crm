@@ -5,16 +5,18 @@ import { FORECAST_CATEGORIES, FORECAST_LABELS } from '../../domain/forecast.ts';
 import { PRODUCTS } from '../../domain/vocab.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
-import { dealPath } from '../paths.ts';
+import { companyPath, dealPath } from '../paths.ts';
 import { activeStages, pipelineOptions } from './deal-data.ts';
 import type { DealDetail, StageInfo } from './deal-data.ts';
 import { newRecordInputs } from './custom-details.ts';
-import { nextStepInputs, termInputs } from './deal-terms.ts';
+import { loanTermsFold, nextStepInputs, termInputs } from './deal-terms.ts';
 import { pageHeader, card } from './layout-widgets.ts';
 import { relationshipFlag } from './prospect-flag.ts';
 import { glossary } from './terms.ts';
 import { seenUserOptionsFor } from './user-pickers.ts';
-import { addDetails, breadcrumb, longDate } from './record-layout.ts';
+import { moreActions, openFormLink, stageMeter, actionBar } from './record-bar.ts';
+import { addDetails, breadcrumb } from './record-layout.ts';
+import { dateTag } from './when.ts';
 import {
   companyOptions,
   contactOptions,
@@ -43,11 +45,17 @@ function groupLabel(text: string): SafeHtml {
 
 export function newDealPage(db: DatabaseSync, actor: Actor, companyId: string): SafeHtml {
   const pipelines = pipelineOptions(db);
-  const form = postForm('/deals', 'Create deal', [
-    selectField('Company', 'companyId', companyOptions(db), companyId, 'Choose a company'),
-    selectField('Pipeline', 'pipelineId', pipelines, pipelines[0]?.[0] ?? ''),
+  const fields = [
+    selectField(
+      'Company (required)',
+      'companyId',
+      companyOptions(db),
+      companyId,
+      'Choose a company',
+    ),
+    selectField('Pipeline (required)', 'pipelineId', pipelines, pipelines[0]?.[0] ?? ''),
     textField('Name (default: company and product)', 'name', '', { max: 200 }),
-    selectField('Product', 'product', vocabOptions(PRODUCTS), 'term_loan'),
+    selectField('Product (required)', 'product', vocabOptions(PRODUCTS), 'term_loan'),
     moneyField('Requested amount', 'requestedAmountDollars', null),
     dateField('Expected close', 'expectedCloseOn'),
     selectField('Owner', 'ownerId', seenUserOptionsFor(db, actor), actor.id, 'Unassigned'),
@@ -55,10 +63,10 @@ export function newDealPage(db: DatabaseSync, actor: Actor, companyId: string): 
     selectField('Referral source', 'referralSourceId', referralSourceOptions(db), '', 'None'),
     dateField('Referred on', 'referredOn'),
     ...nextStepInputs(),
-    groupLabel('Loan terms'),
-    ...termInputs(),
+    loanTermsFold(termInputs()),
     ...newRecordInputs(db, 'deal'),
-  ]);
+  ];
+  const form = postForm('/deals', 'Create deal', fields, undefined, { grid: true });
   return layout(
     'New deal',
     html`${breadcrumb('Deals', '/deals', 'New deal')} ${pageHeader('New deal')}
@@ -168,23 +176,30 @@ function otherStageForm(db: DatabaseSync, deal: DealDetail): SafeHtml {
   return addDetails({ id: 'other-stage', summary: 'Other stage', formAction, body });
 }
 
-function openDealActions(db: DatabaseSync, deal: DealDetail): SafeHtml {
+function nextStageForm(db: DatabaseSync, deal: DealDetail): SafeHtml | '' {
   const next = nextStage(db, deal);
-  const moveNext = next
-    ? postForm(action(deal, 'move'), `Move to ${next.name}`, [hiddenStage(next.id)], deal.version, {
-        variant: 'primary',
-      })
-    : '';
-  const win = html`<a class="button ${next ? 'secondary' : 'primary'}" href="${action(deal, 'win')}"
-    >Win</a
-  >`;
-  const lose = html`<a class="button secondary" href="${action(deal, 'lose')}">Lose</a>`;
-  return html`${moveNext}${win}${lose}${otherStageForm(db, deal)}`;
+  if (!next) {
+    return '';
+  }
+  return postForm(action(deal, 'move'), 'Next stage ›', [hiddenStage(next.id)], deal.version, {
+    variant: 'primary',
+    small: true,
+    ariaLabel: `Move to ${next.name}`,
+  });
+}
+
+/** Win, Lose and the jump-to-any-stage select: the less common moves, folded under "More". */
+function moreStageActions(db: DatabaseSync, deal: DealDetail): SafeHtml {
+  const lastStage = nextStage(db, deal) === undefined;
+  const winClass = lastStage ? 'button small primary' : 'button small';
+  const win = html`<a class="${winClass}" href="${action(deal, 'win')}">Win</a>`;
+  const lose = html`<a class="button small" href="${action(deal, 'lose')}">Lose</a>`;
+  return moreActions(html`${win}${lose}${otherStageForm(db, deal)}`);
 }
 
 function closedDealActions(db: DatabaseSync, actor: Actor, deal: DealDetail): SafeHtml {
   const outcome = deal.status === 'won' ? 'Won' : 'Lost';
-  const when = deal.closed_on ? ` on ${longDate(deal.closed_on)}` : '';
+  const when = deal.closed_on ? html` on ${dateTag(deal.closed_on)}` : '';
   const headline = html`<span class="deal-outcome">${outcome}${when}</span>`;
   if (!managesDeal(db, actor, deal)) {
     return html`${headline}<span class="note">A manager can reopen this deal.</span>`;
@@ -195,12 +210,53 @@ function closedDealActions(db: DatabaseSync, actor: Actor, deal: DealDetail): Sa
     [selectField('Reopen at stage', 'stageId', stageChoices(db, deal, false), '')],
     deal.version,
   );
-  return html`${headline}${reopen}`;
+  return html`${headline}${moreActions(reopen)}`;
 }
 
-/** The action bar under a deal's summary: move, win, lose and jump on an open deal; the outcome and reopen on a closed one. */
-export function stageActions(db: DatabaseSync, actor: Actor, deal: DealDetail): SafeHtml {
-  const body =
-    deal.status === 'open' ? openDealActions(db, deal) : closedDealActions(db, actor, deal);
-  return html`<section class="card deal-actions" aria-label="Stage actions">${body}</section>`;
+/** "Underwriting (stage 4 of 6)" as a meter among the pipeline's open stages. */
+function meterOf(db: DatabaseSync, deal: DealDetail): SafeHtml {
+  const open = activeStages(db, deal.pipeline_id).filter((stage) => stage.kind === 'open');
+  const index = Math.max(
+    0,
+    open.findIndex((stage) => stage.id === deal.stage_id),
+  );
+  return stageMeter(
+    open.map((stage) => stage.name),
+    index,
+  );
+}
+
+/**
+ * The bar under a deal's title: the stage meter and "Next stage ›", then the things a banker does
+ * from a deal all day (log a call, add a task, email, prep). Win, Lose and the other-stage jump sit
+ * under "More"; a closed deal shows its outcome, and managers get Reopen there.
+ */
+export function dealBar(
+  db: DatabaseSync,
+  actor: Actor,
+  deal: DealDetail,
+  email: SafeHtml | undefined,
+): SafeHtml {
+  const base = dealPath(deal.id);
+  const writer = actor.role !== 'analyst';
+  const open = deal.status === 'open';
+  const prep = html`<a
+    class="button small"
+    href="${companyPath(deal.company_id, '/prep')}"
+    aria-label="Meeting prep"
+    >Prep</a
+  >`;
+  const first = open ? meterOf(db, deal) : closedDealActions(db, actor, deal);
+  return actionBar('Deal actions', [
+    first,
+    writer && open ? nextStageForm(db, deal) : '',
+    writer ? openFormLink(base, 'log-call', 'Log a call') : '',
+    writer ? openFormLink(base, 'add-task', 'Add task') : '',
+    email ?? '',
+    prep,
+    writer
+      ? html`<a class="button small" href="/meetings/after?deal=${deal.id}">After the meeting</a>`
+      : '',
+    writer && open ? moreStageActions(db, deal) : '',
+  ]);
 }

@@ -31,6 +31,7 @@ const STYLESHEET_PARTS = [
   'lists.css',
   'prep.css',
   'pipeline-page.css',
+  'record.css',
 ];
 
 const STYLESHEET = STYLESHEET_PARTS.map(staticFile).join('\n');

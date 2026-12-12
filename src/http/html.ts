@@ -1,4 +1,5 @@
 import { STYLESHEET_URL } from './static-assets.ts';
+import { companyPath, contactPath } from './paths.ts';
 import { currentBanner, currentPagePath } from './form-state.ts';
 import {
   MANIFEST_URL,
@@ -62,6 +63,10 @@ export function csrfField(): SafeHtml {
   return new SafeHtml(`<input type="hidden" name="_csrf" value="${CSRF_PLACEHOLDER}" />`);
 }
 
+function recordPath(record: { type: 'company' | 'contact'; id: string }): string {
+  return record.type === 'company' ? companyPath(record.id) : contactPath(record.id);
+}
+
 function formBanner(): SafeHtml | string {
   const banner = currentBanner();
   if (!banner) {
@@ -70,7 +75,10 @@ function formBanner(): SafeHtml | string {
   const discard = banner.discardHref
     ? html` <a href="${banner.discardHref}">Discard my edits</a>`
     : '';
-  return html`<p class="error" role="alert">${banner.message}${discard}</p>`;
+  const existing = banner.existing
+    ? html` <a href="${recordPath(banner.existing)}">Open the existing ${banner.existing.type}</a>`
+    : '';
+  return html`<p class="error" role="alert">${banner.message}${existing}${discard}</p>`;
 }
 
 type NoticeDraw = (query: URLSearchParams) => SafeHtml;

@@ -231,7 +231,7 @@ test('the sheet is linked from the company page and the deal page, and prints wi
     const company = companyId(demo, MERIDIAN);
     const priya = await app.signIn('priya');
     const page = await (await app.get(priya, `/companies/${company}`)).text();
-    assert.match(page, new RegExp(`href="/companies/${company}/prep"[^>]*>\\s*Meeting prep`));
+    assert.match(page, new RegExp(`href="/companies/${company}/prep"[^>]*>\\s*Prep`));
     const deal = scalar(demo.db, 'SELECT id FROM deals WHERE company_id = ? LIMIT 1', company);
     const dealPage = await (await app.get(priya, `/deals/${String(deal)}`)).text();
     assert.match(dealPage, new RegExp(`href="/companies/${company}/prep"`));

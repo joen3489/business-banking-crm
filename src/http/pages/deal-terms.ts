@@ -2,7 +2,8 @@ import type { FieldSpec } from '../forms.ts';
 import type { SafeHtml } from '../html.ts';
 import { longDate } from './record-layout.ts';
 import type { SummaryItem } from './record-layout.ts';
-import { dateField, textField } from './widgets.ts';
+import { html } from '../html.ts';
+import { FieldGroup, dateField, textField } from './widgets.ts';
 
 /** The loan terms and next step a deal holds, as stored. */
 export type DealTerms = {
@@ -46,6 +47,18 @@ export function termInputs(terms: Partial<DealTerms> = {}): SafeHtml[] {
     textField('Collateral', 'collateral', terms.collateral, { max: 500 }),
     textField('Property address', 'propertyAddress', terms.property_address, { max: 300 }),
   ];
+}
+
+/** The loan terms behind a fold, which opens again when the form comes back with a problem. */
+export function loanTermsFold(inputs: SafeHtml[]): SafeHtml {
+  return new FieldGroup(
+    inputs,
+    (inner, failed) =>
+      html`<details class="terms-fold" ${failed ? 'open' : ''}>
+        <summary>Loan terms (optional)</summary>
+        <div class="field-grid">${inner}</div>
+      </details>`,
+  );
 }
 
 /** The next step and its date, which sit near the top of a deal. */

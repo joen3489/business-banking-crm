@@ -36,3 +36,18 @@ export function sourceLabel(row: {
   }
   return row.kind === 'meeting' ? 'From Outlook calendar' : 'Logged from Outlook';
 }
+
+/** Who made an entry: the person, or for mail and calendar sync the Outlook feed in words. */
+export function authorLabel(row: {
+  kind: string;
+  author: string | null;
+  created_by: string;
+}): string {
+  if (row.author) {
+    return row.author;
+  }
+  if (row.created_by.startsWith('system:mail')) {
+    return row.kind === 'meeting' ? 'From your Outlook calendar' : 'From your Outlook mail';
+  }
+  return row.created_by;
+}

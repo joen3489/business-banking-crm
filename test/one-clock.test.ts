@@ -28,9 +28,8 @@ test('a deal page shows the same clock time in its timeline and its Changes card
     JSON.stringify({ name: 'North deal', amount_cents: 100_000 }),
     JSON.stringify({ name: 'North deal', amount_cents: 250_000 }),
   );
-  const page = (await crawl(db, actors.northBanker, [`/deals/${deals.north}`]))[
-    `/deals/${deals.north}`
-  ]!;
+  const path = `/deals/${deals.north}?show=all`;
+  const page = (await crawl(db, actors.northBanker, [path]))[path]!;
   assert.equal(page.status, 200);
   assert.equal((page.text.match(TEN_FORTY) ?? []).length, 2, 'timeline and Changes card');
   assert.match(page.text, new RegExp(`<time datetime="${STAMP}">`));

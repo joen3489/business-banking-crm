@@ -11,7 +11,7 @@ import { subline } from './record-layout.ts';
 import { systemActorName } from './record-changes.ts';
 
 export type ShowMode = 'all' | 'activities' | 'history';
-export const SHOW_MODES: ShowMode[] = ['all', 'activities', 'history'];
+export const SHOW_MODES: ShowMode[] = ['activities', 'all', 'history'];
 
 export function eventHtml(event: HistoryRow, showDeal: boolean, when: SafeHtml): SafeHtml {
   const by = event.human ? event.actor_name : systemActorName(event.actor_name);
@@ -33,7 +33,7 @@ const SHOW_LABELS: Record<ShowMode, string> = {
 
 export function showChips(base: string, current: ShowMode): SafeHtml {
   const chips = SHOW_MODES.map((mode) => {
-    const query = mode === 'all' ? '' : `?show=${mode}`;
+    const query = mode === 'activities' ? '' : `?show=${mode}`;
     return html`<a href="${base}${query}#timeline" aria-current="${mode === current}"
       >${SHOW_LABELS[mode]}</a
     >`;

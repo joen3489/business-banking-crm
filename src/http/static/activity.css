@@ -40,19 +40,24 @@
 }
 
 .timeline-log {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(3, max-content) minmax(0, 1fr);
+  justify-content: start;
   gap: var(--space-2);
   margin-bottom: var(--space-3);
 }
 
+/* The three buttons stay in one row; an opened form takes the row beneath them. */
 .timeline-log .add {
-  margin: 0;
+  display: contents;
 }
 
-.timeline-log .add[open] {
-  flex: 1 0 100%;
-  order: 1;
+.timeline-log .add > summary {
+  grid-row: 1;
+}
+
+.timeline-log .add::details-content {
+  grid-column: 1 / -1;
 }
 
 .timeline-log .add > summary {

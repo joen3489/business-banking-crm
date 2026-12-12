@@ -11,6 +11,9 @@ import { customDetailsCard, newRecordInputs } from './custom-details.ts';
 
 import { companyManagerControl, relationshipManagerValue } from './tableau-panel.ts';
 import { companyPanels } from './panels.ts';
+import { actionBar, openFormLink } from './record-bar.ts';
+import { companyCounts } from './record-counts.ts';
+import { drawSlots, layoutSections } from './record-sections.ts';
 import { relationshipBanner } from './prospect-flag.ts';
 import type { PanelExtras } from './panels.ts';
 import { card, pageHeader, pill } from './layout-widgets.ts';
@@ -142,7 +145,7 @@ export function newCompanyPage(db: DatabaseSync): SafeHtml {
   return layout(
     'New company',
     html`${pageHeader('New company')}
-    ${card('Company', postForm('/companies', 'Create company', fields))}`,
+    ${card('Company', postForm('/companies', 'Create company', fields, undefined, { grid: true }))}`,
   );
 }
 
@@ -259,6 +262,29 @@ function sideColumn(db: DatabaseSync, actor: Actor, company: CompanyRow): SafeHt
   return [details, more, panel(html`${owner}${edit}${archiveForm(base, company)}`)];
 }
 
+function companyBar(actor: Actor, id: string, email: SafeHtml | undefined): SafeHtml {
+  const writer = canWrite(actor);
+  const base = companyPath(id);
+  const newDeal = html`<a
+    class="button small primary"
+    href="/deals/new?companyId=${encodeURIComponent(id)}"
+    >New deal</a
+  >`;
+  const prep = html`<a
+    class="button small"
+    href="${companyPath(id, '/prep')}"
+    aria-label="Meeting prep"
+    >Prep</a
+  >`;
+  return actionBar('Company actions', [
+    writer ? openFormLink(base, 'log-call', 'Log a call') : '',
+    writer ? openFormLink(base, 'add-task', 'Add task') : '',
+    writer ? newDeal : '',
+    email ?? '',
+    prep,
+  ]);
+}
+
 export function companyPage(
   db: DatabaseSync,
   actor: Actor,
@@ -267,7 +293,14 @@ export function companyPage(
 ): SafeHtml {
   const company = loadCompany(db, id);
   const badges = html`${lifecyclePill(company.lifecycle)}${company.archived_at ? pill('Archived', 'warn') : ''}`;
-  const panels = companyPanels.map((draw) => html`${draw(db, actor, id, extras)}`);
+  const slots = drawSlots(db, actor, id, extras, companyPanels);
+  const people = {
+    info: { id: 'people', label: 'People', nav: true },
+    out: peopleCard(db, actor, company),
+  };
+  const afterTasks = slots.findIndex((slot) => slot.info?.id === 'tasks') + 1;
+  slots.splice(afterTasks, 0, people);
+  const { nav, body } = layoutSections(slots, companyCounts(db, actor, id));
   return layout(
     company.legal_name,
     html`${extras.notice ?? ''}${recordHeader({
@@ -276,19 +309,8 @@ export function companyPage(
       subtitle: company.dba_name ?? undefined,
       badge: badges,
       symbol: 'building',
-      actions: html`${extras.email ?? ''}<a class="button" href="${companyPath(id, '/prep')}"
-          >Meeting prep</a
-        >`,
     })}
-    ${relationshipBanner(db, actor, id)}
-    ${recordColumns(
-      [
-        summaryCard(company),
-        ...panels.slice(0, 1),
-        peopleCard(db, actor, company),
-        ...panels.slice(1),
-      ],
-      sideColumn(db, actor, company),
-    )}`,
+    ${relationshipBanner(db, actor, id)} ${companyBar(actor, id, extras.email)} ${nav}
+    ${recordColumns(html`${summaryCard(company)}${body}`, sideColumn(db, actor, company))}`,
   );
 }

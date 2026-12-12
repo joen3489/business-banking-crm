@@ -10,6 +10,8 @@ export type FormState = {
   issues: ReadonlyArray<{ path: string; text: string }>;
   /** The record changed under the user: their edits are kept, saving again replaces the newer version. */
   stale: boolean;
+  /** A duplicate create was refused: the record that is already there. */
+  existing?: { type: 'company' | 'contact'; id: string };
   /** Field name to label, filled in by `postForm` while the page renders. */
   labels: Map<string, string>;
 };
@@ -66,12 +68,12 @@ export function submittedForm(formId: string): FormState | undefined {
   return store.form.formId === formId ? store.form : undefined;
 }
 
-function formLabel(path: string, labels: Map<string, string>): string | undefined {
-  return (
+export function formLabel(path: string, labels: Map<string, string>): string | undefined {
+  const label =
     labels.get(path) ??
     labels.get(path.replace(/Cents$/, 'Dollars')) ??
-    labels.get(path.replace(/BasisPoints$/, 'Percent'))
-  );
+    labels.get(path.replace(/BasisPoints$/, 'Percent'));
+  return label?.replace(/ \(required\)$/, '');
 }
 
 /** The error text with each field named by the form's own label, falling back to the plain message. */
@@ -86,7 +88,11 @@ function labelled(form: FormState): string {
 const STALE_MESSAGE =
   'This record changed since you opened it. Your edits are kept below. Saving again will replace the newer version.';
 
-export type Banner = { message: string; discardHref?: string };
+export type Banner = {
+  message: string;
+  discardHref?: string;
+  existing?: FormState['existing'];
+};
 
 /** The error banner for the page being rendered, if a form just failed. */
 export function currentBanner(): Banner | undefined {
@@ -100,5 +106,5 @@ export function currentBanner(): Banner | undefined {
     const specific = form.message.startsWith('Stale version') ? STALE_MESSAGE : form.message;
     return { message: specific, discardHref: store.pagePath };
   }
-  return { message: `Couldn't save: ${labelled(form)}` };
+  return { message: `Couldn't save: ${labelled(form)}`, existing: form.existing };
 }

@@ -137,7 +137,7 @@ export function loanFormFields(
   return [
     ...borrower,
     selectField(
-      'Product',
+      'Product (required)',
       'product',
       vocabOptions(PRODUCTS, values.product),
       values.product ?? 'term_loan',

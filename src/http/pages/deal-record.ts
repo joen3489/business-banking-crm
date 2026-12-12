@@ -4,17 +4,21 @@ import { sightOf } from '../../auth/sight.ts';
 import { configuredToday } from '../../dates.ts';
 import { LOST_REASONS, PRODUCTS, labelOf } from '../../domain/vocab.ts';
 import { AppError } from '../../errors.ts';
+import { currentPagePath } from '../form-state.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath, contactPath, referralSourcePath } from '../paths.ts';
 import { activeStages, loadDealDetail } from './deal-data.ts';
 import type { DealDetail } from './deal-data.ts';
-import { nextStepItems, termItems } from './deal-terms.ts';
-import { editForm, ownerForm, stageActions } from './deal-forms.ts';
+import { termItems } from './deal-terms.ts';
+import { dealBar, editForm, ownerForm } from './deal-forms.ts';
 import { statusPill } from './deals.ts';
-import { card } from './layout-widgets.ts';
-import { customDetailsCard } from './custom-details.ts';
+import { card, pill } from './layout-widgets.ts';
+import { customDetailsCard, missingRequiredLabels } from './custom-details.ts';
 import { dealPanels } from './panels.ts';
+import { dealCounts } from './record-counts.ts';
+import { drawSlots, layoutSections } from './record-sections.ts';
+import { dateTag } from './when.ts';
 import type { PanelExtras } from './panels.ts';
 import { relationshipBanner } from './prospect-flag.ts';
 import { longDate, money, recordColumns, recordHeader, summaryList } from './record-layout.ts';
@@ -36,35 +40,36 @@ function weightedCents(deal: DealDetail): number | null {
     : Math.round((deal.amount_cents * deal.probability_bps) / 10_000);
 }
 
-/** The next step and its date; an open deal's date in the past reads as overdue. */
-function nextStepRows(deal: DealDetail): SummaryItem[] {
+/** The six things a banker scans a deal for. */
+function headlineItems(db: DatabaseSync, deal: DealDetail): SummaryItem[] {
   const overdue =
     deal.status === 'open' && deal.next_step_on !== null && deal.next_step_on < configuredToday();
-  return nextStepItems(deal).map((item) =>
-    overdue && item.label === 'Next step on' ? { ...item, value: `${item.value} (overdue)` } : item,
-  );
+  const step = deal.next_step ?? '';
+  const stepOn = deal.next_step_on
+    ? html` · ${dateTag(deal.next_step_on)}${overdue ? ' (overdue)' : ''}`
+    : '';
+  const contact = deal.primary_contact_id
+    ? html`<a href="${contactPath(deal.primary_contact_id)}">${deal.primary_contact_name}</a>`
+    : 'None';
+  return [
+    { label: 'Amount', value: money(deal.amount_cents), strong: true },
+    { label: 'Stage', value: stagePosition(db, deal), strong: true },
+    { label: 'Expected close', value: dateTag(deal.expected_close_on) },
+    { label: 'Next step', value: html`${step}${stepOn}` },
+    { label: 'Primary contact', value: contact },
+    { label: 'Owner', value: deal.owner_name ?? 'Unassigned' },
+  ];
 }
 
-function summaryItems(db: DatabaseSync, deal: DealDetail): SummaryItem[] {
-  const items: SummaryItem[] = [
-    ...nextStepRows(deal),
-    { label: 'Team', value: deal.unit_name },
-    { label: 'Pipeline', value: deal.pipeline_name },
-    { label: 'Stage', value: stagePosition(db, deal), strong: true },
-    { label: 'Product', value: labelOf(PRODUCTS, deal.product) },
-    { label: 'Amount', value: money(deal.amount_cents), strong: true },
-    { label: 'Requested', value: money(deal.requested_amount_cents) },
-    { label: 'Probability', value: `${deal.probability_bps / 100}%` },
-    { label: 'Weighted amount', value: money(weightedCents(deal)) },
-    { label: 'Expected close', value: longDate(deal.expected_close_on) },
-  ];
-  items.push(...termItems(deal));
+function closedItems(deal: DealDetail): SummaryItem[] {
+  if (deal.status === 'open') {
+    return [];
+  }
+  const items: SummaryItem[] = [];
   if (deal.status === 'won') {
     items.push({ label: 'Closed amount', value: money(deal.closed_amount_cents) });
   }
-  if (deal.status !== 'open') {
-    items.push({ label: 'Closed on', value: longDate(deal.closed_on) });
-  }
+  items.push({ label: 'Closed on', value: dateTag(deal.closed_on) });
   if (deal.status === 'lost') {
     const reason = labelOf(LOST_REASONS, deal.lost_reason);
     items.push({
@@ -75,11 +80,46 @@ function summaryItems(db: DatabaseSync, deal: DealDetail): SummaryItem[] {
   return items;
 }
 
+/** Everything the six headline fields leave out, behind "All details". */
+function otherItems(deal: DealDetail): SummaryItem[] {
+  return [
+    { label: 'Team', value: deal.unit_name },
+    { label: 'Pipeline', value: deal.pipeline_name },
+    { label: 'Product', value: labelOf(PRODUCTS, deal.product) },
+    { label: 'Requested', value: money(deal.requested_amount_cents) },
+    { label: 'Probability', value: `${deal.probability_bps / 100}%` },
+    { label: 'Weighted amount', value: money(weightedCents(deal)) },
+    ...termItems(deal),
+  ];
+}
+
+/** "Needed: Annual review date, Guarantor" for required custom fields still empty; nothing when none. */
+function neededLine(db: DatabaseSync, dealId: string): SafeHtml | '' {
+  const missing = missingRequiredLabels(db, 'deal', dealId);
+  return missing.length
+    ? html`<p class="needed">${pill('Needed', 'warn')} ${missing.join(', ')}</p>`
+    : '';
+}
+
+function summaryCard(db: DatabaseSync, deal: DealDetail): SafeHtml {
+  const all = html`<details class="all-details">
+    <summary>All details</summary>
+    ${relatedLinks(deal)} ${summaryList(otherItems(deal))}
+  </details>`;
+  const top = summaryList([...headlineItems(db, deal), ...closedItems(deal)]);
+  return card('Summary', html`${top}${neededLine(db, deal.id)}${all}`);
+}
+
+/** After "Next stage ›" the page says where the deal went; only the deal's real stage is ever named. */
+function movedNotice(deal: DealDetail): SafeHtml | '' {
+  const query = new URL(currentPagePath() ?? '/', 'http://local').searchParams;
+  return query.get('movedTo') === deal.stage_id
+    ? html`<p class="notice" role="status">Moved to ${deal.stage_name}.</p>`
+    : '';
+}
+
 function relatedLinks(deal: DealDetail): SafeHtml {
   const company = html`<a href="${companyPath(deal.company_id)}">${deal.company_name}</a>`;
-  const contact = deal.primary_contact_id
-    ? html`<a href="${contactPath(deal.primary_contact_id)}">${deal.primary_contact_name}</a>`
-    : 'None';
   const source = deal.referral_source_id
     ? html`<a href="${referralSourcePath(deal.referral_source_id)}">${deal.referral_source_name}</a>
         ${deal.referred_on ? `on ${longDate(deal.referred_on)}` : ''}`
@@ -94,10 +134,6 @@ function relatedLinks(deal: DealDetail): SafeHtml {
     <div>
       <dt>Company</dt>
       <dd>${company}</dd>
-    </div>
-    <div>
-      <dt>Primary contact</dt>
-      <dd>${contact}</dd>
     </div>
     <div>
       <dt>Referral source</dt>
@@ -125,27 +161,25 @@ export function dealPage(
     throw new AppError(404, 'Deal not found');
   }
   const canWrite = actor.role !== 'analyst';
-  const panels = dealPanels.map((panel) => panel(db, actor, id, extras));
-  const main = html`${card('Summary', html`${relatedLinks(deal)} ${summaryList(summaryItems(db, deal))}`)}
-  ${canWrite ? stageActions(db, actor, deal) : ''} ${panels}`;
+  const { nav, body } = layoutSections(
+    drawSlots(db, actor, id, extras, dealPanels),
+    dealCounts(db, actor, id),
+  );
   const ownerBody = html`<p>${deal.owner_name ?? 'Unassigned'}</p>
     ${canWrite ? ownerForm(db, actor, deal) : ''}`;
   const side = html`${canWrite ? card('Details', editForm(db, deal)) : ''}
   ${customDetailsCard(db, actor, 'deal', id)} ${card('Owner', ownerBody)}`;
+  const company = html`<a href="${companyPath(deal.company_id)}">${deal.company_name}</a>`;
   return layout(
     deal.name,
-    html`${recordHeader({
+    html`${movedNotice(deal)}${recordHeader({
       collection: { label: 'Deals', href: '/deals' },
       title: deal.name,
-      subtitle: deal.company_name,
+      subtitle: company,
       badge: statusPill(deal.status),
       symbol: 'briefcase',
-      actions: html`${extras.email ?? ''}<a
-          class="button"
-          href="${companyPath(deal.company_id, '/prep')}"
-          >Meeting prep</a
-        >`,
     })}
-    ${relationshipBanner(db, actor, deal.company_id)} ${recordColumns(main, side)}`,
+    ${relationshipBanner(db, actor, deal.company_id)} ${dealBar(db, actor, deal, extras.email)}
+    ${nav} ${recordColumns(html`${summaryCard(db, deal)}${body}`, side)}`,
   );
 }

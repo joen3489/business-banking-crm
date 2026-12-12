@@ -9,6 +9,10 @@ import type { SafeHtml } from '../html.ts';
 import { companyPath, contactPath } from '../paths.ts';
 import { customDetailsCard, newRecordInputs } from './custom-details.ts';
 import { contactPanels } from './panels.ts';
+import { contactBar, contactIdentity } from './contact-header.ts';
+import { contactMethodsCard, methodFormFailed, methodsEditor } from './contact-methods.ts';
+import { contactCounts } from './record-counts.ts';
+import { drawSlots, layoutSections } from './record-sections.ts';
 import type { PanelExtras } from './panels.ts';
 import { card, pageHeader, pill } from './layout-widgets.ts';
 import {
@@ -29,15 +33,12 @@ import {
   textField,
   vocabOptions,
 } from './widgets.ts';
-import { companiesOfContact, methodsOfContact } from './directory-data.ts';
-import { methodLink } from './contact-links.ts';
+import { companiesOfContact } from './directory-data.ts';
 import { apolloContactCard, apolloMarker } from './contact-apollo.ts';
-import type { MethodRow } from './directory-data.ts';
 import {
   archiveForm,
   canWrite,
   createAnywayField,
-  lifecyclePill,
   ownerForm,
   roleEditForm,
 } from './directory-widgets.ts';
@@ -99,7 +100,7 @@ export function newContactPage(db: DatabaseSync, url: URL): SafeHtml {
   return layout(
     'New contact',
     html`${pageHeader('New contact')}
-    ${card('Contact', postForm('/contacts', 'Create contact', fields))}`,
+    ${card('Contact', postForm('/contacts', 'Create contact', fields, undefined, { grid: true }))}`,
   );
 }
 
@@ -114,95 +115,6 @@ function loadContact(db: DatabaseSync, id: string): ContactRow {
     throw new AppError(404, 'Contact not found');
   }
   return row;
-}
-
-function methodItem(contact: ContactRow, method: MethodRow, writable: boolean): SafeHtml {
-  const base = contactPath(contact.id, `/methods/${encodeURIComponent(method.id)}`);
-  const primary = html`${method.is_primary ? pill('Primary', 'good') : ''}${
-    method.bounced_at ? pill('Email bounced', 'warn') : ''
-  }`;
-  const label = method.label ? html` <span class="sub">${method.label}</span>` : '';
-  if (!writable) {
-    return html`<li>${methodLink(method.kind, method.value)}${label} ${primary}</li>`;
-  }
-  const makePrimary = method.is_primary
-    ? ''
-    : postForm(`${base}/primary`, 'Make primary', [], method.version);
-  const edit = addDetails({
-    id: `edit-${method.id}`,
-    summary: 'Edit',
-    formAction: `${base}/update`,
-    body: postForm(
-      `${base}/update`,
-      'Save',
-      [
-        textField('Value', 'value', method.value, { required: true, max: 200 }),
-        textField('Label', 'label', method.label, { max: 40 }),
-      ],
-      method.version,
-    ),
-  });
-  const remove = postForm(`${base}/remove`, 'Remove', [], method.version);
-  const works = method.bounced_at
-    ? addDetails({
-        id: `works-${method.id}`,
-        summary: 'Email works again',
-        formAction: `${base}/email-works`,
-        body: postForm(
-          `${base}/email-works`,
-          'Clear the bounce flag',
-          [textField('Note', 'note', '', { required: true, max: 200 })],
-          method.version,
-        ),
-      })
-    : '';
-  return html`<li>
-    ${methodLink(method.kind, method.value)}${label} ${primary} ${makePrimary} ${works} ${edit}
-    ${remove}
-  </li>`;
-}
-
-function contactMethodsCard(db: DatabaseSync, actor: Actor, contact: ContactRow): SafeHtml {
-  const writable = canWrite(actor);
-  const methods = methodsOfContact(db, contact.id);
-  const group = (kind: string, title: string) => {
-    const items = methods
-      .filter((method) => method.kind === kind)
-      .map((method) => methodItem(contact, method, writable));
-    return html`<h3>${title}</h3>
-      ${
-        items.length
-          ? html`<ul>
-              ${items}
-            </ul>`
-          : html`<p class="sub">None yet.</p>`
-      }`;
-  };
-  const action = contactPath(contact.id, '/methods');
-  const add = writable
-    ? addDetails({
-        id: 'add-method',
-        summary: 'Add an email or phone',
-        formAction: action,
-        body: postForm(action, 'Add', [
-          selectField(
-            'Kind',
-            'kind',
-            [
-              ['email', 'Email'],
-              ['phone', 'Phone'],
-            ],
-            'email',
-          ),
-          textField('Value', 'value', '', { required: true, max: 200 }),
-          textField('Label', 'label', '', { max: 40 }),
-        ]),
-      })
-    : '';
-  return card(
-    'Emails and phones',
-    html`${group('email', 'Emails')}${group('phone', 'Phones')}${add}`,
-  );
 }
 
 function companiesCard(db: DatabaseSync, actor: Actor, contact: ContactRow): SafeHtml {
@@ -233,6 +145,7 @@ function companiesCard(db: DatabaseSync, actor: Actor, contact: ContactRow): Saf
 
 function sideColumn(db: DatabaseSync, actor: Actor, contact: ContactRow): SafeHtml[] {
   const more = customDetailsCard(db, actor, 'contact', contact.id);
+  const methods = contactMethodsCard(db, contact.id);
   const details = card(
     'Details',
     summaryList([
@@ -242,20 +155,28 @@ function sideColumn(db: DatabaseSync, actor: Actor, contact: ContactRow): SafeHt
     ]),
   );
   if (!canWrite(actor)) {
-    return [details, more];
+    return [methods, details, more];
   }
   const base = contactPath(contact.id);
-  const edit = addDetails({
+  const owner = ownerForm(db, actor, base, contact);
+  return [
+    methods,
+    details,
+    more,
+    panel(html`${owner}${editContact(db, contact)}${archiveForm(base, contact)}`),
+  ];
+}
+
+function editContact(db: DatabaseSync, contact: ContactRow): SafeHtml {
+  const base = contactPath(contact.id);
+  return addDetails({
     id: 'edit',
     summary: 'Edit contact',
     formAction: `${base}/update`,
-    body: postForm(`${base}/update`, 'Save', contactFields(contact), contact.version),
+    requested: methodFormFailed(db, contact.id),
+    body: html`${postForm(`${base}/update`, 'Save', contactFields(contact), contact.version)}
+    ${methodsEditor(db, contact.id)}`,
   });
-  return [
-    details,
-    more,
-    panel(html`${ownerForm(db, actor, base, contact)}${edit}${archiveForm(base, contact)}`),
-  ];
 }
 
 export function contactPage(
@@ -265,27 +186,25 @@ export function contactPage(
   extras: PanelExtras = {},
 ): SafeHtml {
   const contact = loadContact(db, id);
-  const badges = html`${lifecyclePill(contact.lifecycle)}${contact.archived_at ? pill('Archived', 'warn') : ''}${apolloMarker(contact)}`;
-  const panels = contactPanels.map((draw) => html`${draw(db, actor, id, extras)}`);
+  const identity = contactIdentity(db, contact);
+  const badges = html`${identity.lifecycle}${contact.archived_at ? pill('Archived', 'warn') : ''}${apolloMarker(contact)}`;
+  const slots = drawSlots(db, actor, id, extras, contactPanels);
+  const companies = {
+    info: { id: 'companies', label: 'Companies' },
+    out: companiesCard(db, actor, contact),
+  };
+  slots.splice(slots.findIndex((slot) => slot.info?.id === 'timeline') + 1, 0, companies);
+  const { nav, body } = layoutSections(slots, contactCounts(db, actor, id));
   return layout(
     contact.display_name,
     html`${extras.notice ?? ''}${recordHeader({
       collection: { label: 'Contacts', href: '/contacts' },
       title: contact.display_name,
-      subtitle: contact.title ?? undefined,
+      subtitle: identity.subtitle,
       badge: badges,
       symbol: 'people',
-      actions: extras.email,
     })}
-    ${recordColumns(
-      [
-        contactMethodsCard(db, actor, contact),
-        apolloContactCard(db, actor, id),
-        ...panels.slice(0, 1),
-        companiesCard(db, actor, contact),
-        ...panels.slice(1),
-      ],
-      sideColumn(db, actor, contact),
-    )}`,
+    ${contactBar(db, id, canWrite(actor), extras.email)} ${nav}
+    ${recordColumns(html`${apolloContactCard(db, actor, id)}${body}`, sideColumn(db, actor, contact))}`,
   );
 }

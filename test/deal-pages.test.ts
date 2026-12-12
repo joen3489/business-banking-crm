@@ -126,7 +126,7 @@ test('the deal page shows the summary, history and actions; analysts get no form
       { id: deal.id, stageId: stageId(harness.db, pipeline, 'application') },
       1,
     );
-    const page = await (await client(harness, BANKER).get(`/deals/${deal.id}`)).text();
+    const page = await (await client(harness, BANKER).get(`/deals/${deal.id}?show=all`)).text();
     assert.match(page, /Application \(stage 3 of 6\)/);
     assert.match(page, /\$2,000\.00/);
     assert.match(page, /\$800\.00/);
@@ -161,7 +161,7 @@ test('stage actions post through the commands; reopen is refused to bankers', as
     });
     assert.equal(lost.status, 303);
     assert.equal(dealRow(harness.db, deal.id).status, 'lost');
-    const closedPage = await (await banker.get(`/deals/${deal.id}`)).text();
+    const closedPage = await (await banker.get(`/deals/${deal.id}?show=all`)).text();
     assert.match(closedPage, /Withdrew/);
     assert.match(closedPage, /Marked lost/);
     assert.doesNotMatch(closedPage, /\/reopen"/);
@@ -273,7 +273,7 @@ test('on the last open stage there is no next button, Win is primary and the sel
     const closing = stageId(harness.db, pipelineId(harness.db), 'closing');
     const page = await (await client(harness, BANKER).get(`/deals/${deal.id}`)).text();
     assert.doesNotMatch(page, /Move to /);
-    assert.match(page, /<a class="button primary" href="[^"]+\/win"\s*>Win<\/a/);
+    assert.match(page, /<a class="button small primary" href="[^"]+\/win"\s*>Win<\/a/);
     assert.match(page, new RegExp(`<option value="${closing}" selected`));
     assert.doesNotMatch(page, /<option value="[^"]+" selected[^>]*>Lead</);
   } finally {
@@ -287,7 +287,7 @@ test('Win is secondary mid-pipeline; closed deals show the outcome', async () =>
     const deal = dealWithStage(harness, 'Mid one', 'application');
     const banker = client(harness, BANKER);
     const page = await (await banker.get(`/deals/${deal.id}`)).text();
-    assert.match(page, /<a class="button secondary" href="[^"]+\/win"\s*>Win<\/a/);
+    assert.match(page, /<a class="button small" href="[^"]+\/win"\s*>Win<\/a/);
     assert.match(page, /Move to Underwriting/);
     await banker.post(`/deals/${deal.id}/win`, { expectedVersion: String(deal.version) });
     assert.equal(dealRow(harness.db, deal.id).status, 'won');
@@ -313,7 +313,7 @@ test('empty people, task and referral panels render as one-line rows', async () 
     assert.doesNotMatch(page, /table-empty/);
     const summary = page.indexOf('<h2>Summary');
     const timeline = page.indexOf('<h2>Timeline');
-    assert.ok(summary < page.indexOf('deal-actions') && page.indexOf('deal-actions') < timeline);
+    assert.ok(page.indexOf('record-bar') < summary && summary < timeline);
     const company = (dealRow(harness.db, deal.id) as { company_id: string }).company_id;
     const companyPage = await (await banker.get(`/companies/${company}`)).text();
     assert.match(companyPage, /empty-row[^]*No open tasks/);

@@ -118,11 +118,11 @@ New, then Relationship (or the button on Today) takes the company, the main cont
 
 **Steps.**
 
-1. Open the deal. Just under the summary is the action bar: **Move to <next stage>**, **Win**, **Lose** and **Other stage**.
-2. When the deal advances, click **Move to <next stage>**. One click moves it, resets the days in stage and updates the probability.
-3. To jump to any open stage, click **Other stage**, choose the stage and click **Move**.
-4. Keep the deal's rate, term, amortization, purpose, collateral and property address under **Loan terms** (edit details), and set the **Next step** and its date; the board card shows both and flags an overdue step. When the member signs, click **Win**. A confirmation page shows the closed amount (the deal amount, which you can change) and the closed date (today); press **Win this deal** to close it. **Lose** asks for the reason the same way. The deal shows "Won on" and its Loans section offers **Book a loan**.
-5. If it does not go ahead, click **Lose**. Choose the **Reason**, add a Detail if useful, check Closed on and click **Mark lost**.
+1. Open the deal. Under the title is the action bar, which stays on screen as you scroll: the stage, **Next stage ›**, **Log a call**, **Add task**, **Email**, **Prep** and **More** (**Win**, **Lose** and **Other stage**). Below it, a row of links (Tasks, Timeline, People, Loans, Files, Changes, with counts) jumps to each section, and the summary shows the amount, stage, expected close, next step, primary contact and owner. A line starting "Needed:" lists required custom fields still empty. **All details** opens the loan terms and the rest.
+2. When the deal advances, click **Next stage ›**. One click moves it, resets the days in stage and updates the probability, and the page says "Moved to <stage>".
+3. To jump to any open stage, click **More**, then **Other stage**, choose the stage and click **Move**.
+4. Keep the deal's rate, term, amortization, purpose, collateral and property address under **Loan terms** (edit details), and set the **Next step** and its date; the board card shows both and flags an overdue step. When the member signs, click **More**, then **Win**. A confirmation page shows the closed amount (the deal amount, which you can change) and the closed date (today); press **Win this deal** to close it. **Lose** asks for the reason the same way. The deal shows "Won on" and its Loans section offers **Book a loan**.
+5. If it does not go ahead, click **More**, then **Lose**. Choose the **Reason**, add a Detail if useful, check Closed on and click **Mark lost**.
 6. The **Changes** card and the timeline's **Deal history** record each step. Both show the same clock time (for example "Dec 12, 10:40 AM", in Eastern time); the Changes card says "Times are Eastern" at its top.
 
 ![A deal's summary and action bar](img/deal-top.png)
@@ -222,7 +222,7 @@ Sequences: see [sequences](../sequences.md). Your own are under **My sequences**
 
 1. Your Outlook must be connected and calendar sync turned on by your administrator.
 2. On **Today**, open **Upcoming meetings**: time, subject, contact and deal for the next seven days.
-3. Click **Prep**. It opens the meeting prep sheet for the company: talking points, the business profile, the Tableau book of business, open deals, recent activity and open tasks, the people (those on the meeting are marked) and Vertical IQ's industry outlook. Each talking point says why it was raised and where its figures came from; when the CRM loan and Tableau disagree on a maturity or balance, both are named and the Tableau box shows **Differs from Tableau**. The company and deal pages have a **Meeting prep** button too, and the sheet prints on one or two pages.
+3. Click **Prep**. It opens the meeting prep sheet for the company: talking points, the business profile, the Tableau book of business, open deals, recent activity and open tasks, the people (those on the meeting are marked) and Vertical IQ's industry outlook. Each talking point says why it was raised and where its figures came from; when the CRM loan and Tableau disagree on a maturity or balance, both are named and the Tableau box shows **Differs from Tableau**. The company and deal pages have a **Prep** button in their action bar too, and a contact's bar has one for their company, and the sheet prints on one or two pages.
 4. After the meeting, click **Log a note** on the same page.
 
 **Tips.**

@@ -16,6 +16,7 @@ import { addDetails, recordColumns, recordHeader, summaryList } from './record-l
 import { activityFields } from './timeline-forms.ts';
 import { activityPath, whenText } from './timeline.ts';
 import { linkedRecords } from './timeline-links.ts';
+import { authorLabel } from './timeline-source.ts';
 import { redactForm } from './redact.ts';
 import type { TimelineRow } from './timeline.ts';
 import type { LinkedRecord } from './timeline-links.ts';
@@ -166,7 +167,7 @@ function visibilityForms(row: ActivityRow, actor: Actor): SafeHtml {
 function sourceItems(row: ActivityRow, calendar: Calendar) {
   if (row.origin !== 'outlook') {
     return [
-      { label: 'By', value: row.author ?? row.created_by },
+      { label: 'By', value: authorLabel(row) },
       { label: 'Origin', value: words(row.origin) },
     ];
   }

@@ -1,5 +1,5 @@
 /** Manager: reassign a deal, read the boards and reports, save a report, open Missing required fields. */
-import { expect, journey } from './support.ts';
+import { expect, journey, openFolded } from './support.ts';
 
 journey('Manager (Marcus)', async (env) => {
   const { page, assertClean } = await env.signInAs('Marcus Oyelaran');
@@ -73,7 +73,7 @@ journey('Manager (Marcus)', async (env) => {
 
   await page.goto(`${env.origin}/companies`);
   await page.getByRole('link', { name: 'Cobalt Ridge Machining' }).first().click();
-  await expect(page.getByRole('heading', { name: 'Business profile' })).toBeVisible();
+  await openFolded(page, 'Business profile lookup');
   await expect(page.getByText('Apollo is sent: name "Cobalt Ridge Machining"')).toBeVisible();
   await page.getByRole('button', { name: 'Look up' }).click();
   await expect(page.getByText('Apollo says').first()).toBeVisible();
@@ -81,7 +81,6 @@ journey('Manager (Marcus)', async (env) => {
   await expect(accept.first()).toBeVisible();
   const before = await accept.count();
   await accept.first().click();
-  await expect(page.getByRole('heading', { name: 'Business profile' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Accept' })).toHaveCount(before - 1);
 
   await page.getByLabel(/People \(Apollo/).check();
@@ -98,6 +97,9 @@ journey('Manager (Marcus)', async (env) => {
   const enrollOn = async (url: string) => {
     await page.goto(url);
     const form = page.locator('form[action="/sequences/enroll/preview"]');
+    if (!(await form.locator('select[name="sequenceId"]').isVisible())) {
+      await openFolded(page, 'Sequences');
+    }
     await form
       .locator('select[name="sequenceId"]')
       .selectOption({ label: 'Broker intro, 3 touches' });

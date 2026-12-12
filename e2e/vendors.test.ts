@@ -1,6 +1,6 @@
 /** Vendors: order a report on a deal, mark it received, and see the turnaround on the vendor list. */
 import { strict as assert } from 'node:assert';
-import { expect, journey } from './support.ts';
+import { expect, journey, openFolded } from './support.ts';
 
 function daysAgo(days: number): string {
   const date = new Date(Date.now() - days * 86_400_000);
@@ -21,6 +21,7 @@ journey('Vendors (Priya)', async (env) => {
   const { page, assertClean } = await env.signInAs('Priya Nair');
   await page.goto(`${env.origin}/deals?owner=`);
   await page.getByRole('link', { name: 'Foxglove Landscaping Line of credit' }).click();
+  await openFolded(page, 'Vendors');
   await expect(page.getByText('No vendors engaged')).toBeVisible();
 
   await page.locator('summary', { hasText: 'Add a vendor' }).click();

@@ -92,6 +92,6 @@ export function loanNewPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtml 
   ];
   return layout(
     'New loan',
-    html`${header}${card('Loan', html`${note}${postForm('/loans', 'Create loan', fields)}`)}`,
+    html`${header}${card('Loan', html`${note}${postForm('/loans', 'Create loan', fields, undefined, { grid: true })}`)}`,
   );
 }

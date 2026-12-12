@@ -1,12 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
+import { errorNote, fieldErrorFor } from '../field-errors.ts';
+import type { FieldError } from '../field-errors.ts';
 import { currentPagePath, submittedForm } from '../form-state.ts';
+import type { FormState } from '../form-state.ts';
 import { formatWholeDollars } from '../../money.ts';
 import { parseExpectedVersion } from '../forms.ts';
 import { SafeHtml, csrfField, html } from '../html.ts';
 export { table } from './table.ts';
+export { csvCell, csvResult } from './csv.ts';
 import { activeFilterCount } from './layout-widgets.ts';
-import type { RouteResult } from '../router.ts';
 import type { Vocabulary } from '../../domain/vocab.ts';
 import { pickerChoices } from '../../domain/choices.ts';
 import { hintFor } from './field-hints.ts';
@@ -27,12 +30,12 @@ type TextOptions = {
 export class FieldHtml extends SafeHtml {
   readonly name: string;
   readonly label: string;
-  readonly redraw: (posted: URLSearchParams) => SafeHtml;
+  readonly redraw: (posted: URLSearchParams, error?: FieldError) => SafeHtml;
 
   constructor(
     name: string,
     label: string,
-    draw: (posted?: URLSearchParams) => SafeHtml,
+    draw: (posted?: URLSearchParams, error?: FieldError) => SafeHtml,
     secret = false,
   ) {
     super(draw().value);
@@ -55,9 +58,10 @@ export function textField(
   options: TextOptions,
 ): SafeHtml {
   const hint = hintFor(name);
-  const draw = (posted?: URLSearchParams) =>
-    html`<label
-      >${label}
+  const draw = (posted?: URLSearchParams, error?: FieldError) => {
+    const { attributes, note } = errorNote(name, error);
+    return html`<label
+      >${label}${options.required ? ' (required)' : ''}
       <input
         name="${name}"
         type="${options.type ?? hint.type ?? 'text'}"
@@ -65,7 +69,10 @@ export function textField(
         value="${posted ? (posted.get(name) ?? '') : (value ?? '')}"
         maxlength="${options.max}"
         ${options.required ? 'required' : ''}
-    /></label>`;
+        ${attributes}
+      />${note}</label
+    >`;
+  };
   return new FieldHtml(name, label, draw, options.type === 'password');
 }
 
@@ -90,7 +97,8 @@ export function selectField(
   if (picker) {
     return new FieldHtml(name, label, drawPicker(label, name, options, selected, blank));
   }
-  const draw = (posted?: URLSearchParams) => {
+  const draw = (posted?: URLSearchParams, error?: FieldError) => {
+    const { attributes, note } = errorNote(name, error);
     const given = posted ? (multiple ? posted.getAll(name) : [posted.get(name) ?? '']) : selected;
     const chosen = new Set([given].flat().map(String));
     const rows = options.map(
@@ -98,12 +106,10 @@ export function selectField(
         html`<option value="${value}" ${chosen.has(value) ? 'selected' : ''}>${text}</option>`,
     );
     const empty = blank === undefined ? '' : html`<option value="">${blank}</option>`;
-    return html`<label
-      >${label}
-      <select name="${name}" ${multiple ? 'multiple' : ''}>
-        ${empty}${rows}
-      </select></label
-    >`;
+    const control = html`<select name="${name}" ${multiple ? 'multiple' : ''} ${attributes}>
+      ${empty}${rows}
+    </select>`;
+    return html`<label>${label} ${control}${note}</label>`;
   };
   return new FieldHtml(name, label, draw);
 }
@@ -127,19 +133,52 @@ export function checkboxField(
   return new FieldHtml(name, label, draw);
 }
 
-/** Redraws `fields` with the submitted values when `action` is the form that just failed. */
-function redrawSubmitted(action: string, fields: SafeHtml[]) {
-  const failed = submittedForm(action);
-  const values = failed?.values;
+/** Fields drawn inside a wrapper such as a fold; they are redrawn with the form like any other field. */
+export class FieldGroup extends SafeHtml {
+  readonly children: SafeHtml[];
+  readonly wrap: (inner: SafeHtml[], failed: boolean) => SafeHtml;
+
+  constructor(children: SafeHtml[], wrap: (inner: SafeHtml[], failed: boolean) => SafeHtml) {
+    super(wrap(children, false).value);
+    this.children = children;
+    this.wrap = wrap;
+  }
+}
+
+function redrawField(field: SafeHtml, failed: FormState): SafeHtml {
+  if (field instanceof FieldGroup) {
+    return field.wrap(
+      field.children.map((child) => redrawField(child, failed)),
+      true,
+    );
+  }
+  if (!(field instanceof FieldHtml)) {
+    return field;
+  }
+  failed.labels.set(field.name, field.label);
+  return field.redraw(failed.values, fieldErrorFor(failed, field.name));
+}
+
+/** The labels of every field, so the error banner can name them, before any field draws its error. */
+function registerLabels(fields: SafeHtml[], failed: FormState): void {
   for (const field of fields) {
-    if (failed && field instanceof FieldHtml) {
+    if (field instanceof FieldGroup) {
+      registerLabels(field.children, failed);
+    } else if (field instanceof FieldHtml) {
       failed.labels.set(field.name, field.label);
     }
   }
-  const drawn = fields.map((field) =>
-    values && field instanceof FieldHtml ? field.redraw(values) : field,
-  );
-  return { fields: drawn, values, stale: failed?.stale === true };
+}
+
+/** Redraws `fields` with the submitted values when `action` is the form that just failed. */
+function redrawSubmitted(action: string, fields: SafeHtml[]) {
+  const failed = submittedForm(action);
+  if (!failed) {
+    return { fields, values: undefined, stale: false };
+  }
+  registerLabels(fields, failed);
+  const drawn = fields.map((field) => redrawField(field, failed));
+  return { fields: drawn, values: failed.values, stale: failed.stale === true };
 }
 
 /**
@@ -174,6 +213,10 @@ export type FormOptions = {
   confirm?: boolean;
   /** Post as `multipart/form-data`, for a form with a file field. */
   multipart?: boolean;
+  /** Lay the fields out in two columns even when the form holds headings or notes between them. */
+  grid?: boolean;
+  /** The button's spoken name when its visible text is shorter, e.g. "Next stage ›". */
+  ariaLabel?: string;
 };
 
 const PRIMARY_LABEL = /^(New|Save|Create|Log|Add|Open)\b/;
@@ -226,9 +269,12 @@ export function postForm(
   options: FormOptions = {},
 ): SafeHtml {
   const parts = formParts(action, fields, version);
-  const grid = fields.length >= 4 && fields.every((field) => field instanceof FieldHtml);
+  const grid =
+    options.grid === true ||
+    (fields.length >= 4 && fields.every((field) => field instanceof FieldHtml));
   const { classes, confirm } = resolveButton(button, options);
   const label = confirm ? `Yes, ${button.charAt(0).toLowerCase()}${button.slice(1)}` : button;
+  const attributes = html`${classes ? html`class="${classes}"` : ''}${options.ariaLabel ? html` aria-label="${options.ariaLabel}"` : ''}`;
   const encoding = options.multipart ? html`enctype="multipart/form-data"` : '';
   const form = html`<form
     method="post"
@@ -238,7 +284,7 @@ export function postForm(
   >
     ${parts.hidden} ${parts.fields}
     <div class="actions">
-      <button type="submit" ${classes ? html`class="${classes}"` : ''}>${label}</button>
+      <button type="submit" ${attributes}>${label}</button>
     </div>
   </form>`;
   if (!confirm) {
@@ -300,12 +346,15 @@ export function textAreaField(
   max = 2000,
   rows = 2,
 ) {
-  const draw = (posted?: URLSearchParams) =>
-    html`<label
+  const draw = (posted?: URLSearchParams, error?: FieldError) => {
+    const { attributes, note } = errorNote(name, error);
+    return html`<label
       >${label}
-      <textarea name="${name}" maxlength="${max}" rows="${rows}">
-${posted ? (posted.get(name) ?? '') : (value ?? '')}</textarea>
+      <textarea name="${name}" maxlength="${max}" rows="${rows}" ${attributes}>
+${posted ? (posted.get(name) ?? '') : (value ?? '')}</textarea
+      >${note}
     </label>`;
+  };
   return new FieldHtml(name, label, draw);
 }
 
@@ -329,34 +378,6 @@ export function withdrawnStatus(
   active: string,
 ): SafeHtml | string {
   return withdrawnAt ? html`Withdrawn ${dayTag(withdrawnAt)}: ${reason}` : active;
-}
-
-/** One CSV cell: quoted per RFC 4180. Numbers are written as is; text that could run as a formula is defanged with `'`. */
-export function csvCell(value: string | number | null): string {
-  if (typeof value === 'number') {
-    return String(value);
-  }
-  const text = value ?? '';
-  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
-  return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
-}
-
-/** A CSV download. The first row is the header. */
-export function csvResult(
-  filename: string,
-  rows: Array<Array<string | number | null>>,
-): RouteResult {
-  return {
-    status: 200,
-    rowCount: Math.max(rows.length - 1, 0),
-    type: 'text/csv; charset=utf-8',
-    body: rows.map((row) => row.map(csvCell).join(',')).join('\r\n') + '\r\n',
-    headers: {
-      'Content-Disposition': `attachment; filename="${filename.replace(/[^\w.-]/g, '_')}"`,
-      'Cache-Control': 'no-store',
-      'X-Content-Type-Options': 'nosniff',
-    },
-  };
 }
 
 /** A money table cell: a muted dash for zero, the danger color below zero, else the amount. */

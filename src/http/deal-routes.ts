@@ -79,6 +79,9 @@ const moveRoute: Route = {
     const moved = await runForm(context, 'deal.move', { stageId: 'text' }, { id });
     const form = await readForm(context);
     const back = afterAction(form.get('returnTo') ?? '', id);
+    if (back === dealPath(id)) {
+      return redirect(`${back}?movedTo=${encodeURIComponent(form.get('stageId') ?? '')}`);
+    }
     return redirect(withMoveMarks(back, id, form.get('fromStageId') ?? '', moved.version));
   },
 };

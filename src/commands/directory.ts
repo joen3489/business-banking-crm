@@ -88,12 +88,17 @@ function companyColumns(input: CompanyFields) {
 
 function refuseDuplicateCompany(db: DatabaseSync, name: string): void {
   const found = db
-    .prepare('SELECT legal_name FROM companies WHERE name_normalized = ? AND archived_at IS NULL')
-    .get(normalizeName(name)) as { legal_name: string } | undefined;
+    .prepare(
+      'SELECT id, legal_name FROM companies WHERE name_normalized = ? AND archived_at IS NULL',
+    )
+    .get(normalizeName(name)) as { id: string; legal_name: string } | undefined;
   if (found) {
     throw new AppError(
       409,
       `A company named "${found.legal_name}" already exists. ${CREATE_ANYWAY}`,
+      undefined,
+      undefined,
+      { type: 'company', id: found.id },
     );
   }
 }
@@ -162,14 +167,17 @@ function refuseDuplicateContact(db: DatabaseSync, email: string | null): void {
   }
   const found = db
     .prepare(
-      `SELECT c.display_name FROM contact_methods m JOIN contacts c ON c.id = m.contact_id
+      `SELECT c.id, c.display_name FROM contact_methods m JOIN contacts c ON c.id = m.contact_id
        WHERE m.kind = 'email' AND m.value_normalized = ? AND c.archived_at IS NULL LIMIT 1`,
     )
-    .get(normalizeEmail(email)) as { display_name: string } | undefined;
+    .get(normalizeEmail(email)) as { id: string; display_name: string } | undefined;
   if (found) {
     throw new AppError(
       409,
       `${found.display_name} already has the email ${email}. ${CREATE_ANYWAY}`,
+      undefined,
+      undefined,
+      { type: 'contact', id: found.id },
     );
   }
 }

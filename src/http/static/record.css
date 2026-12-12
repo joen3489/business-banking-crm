@@ -1,0 +1,253 @@
+/* Record pages: the sticky action bar, the section bar, folds, the six-field summary and create forms. */
+.record-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.record-bar form,
+.record-bar details.bar-more {
+  margin: 0;
+}
+
+.record-bar form > .actions {
+  margin: 0;
+}
+
+.record-bar .deal-outcome {
+  margin-right: auto;
+  font-weight: 600;
+}
+
+.stage-meter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-right: auto;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.stage-meter .segments {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.stage-meter i {
+  width: 14px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+}
+
+.stage-meter i.done {
+  background: var(--accent-line);
+}
+
+.stage-meter i.now {
+  background: var(--accent);
+}
+
+details.bar-more {
+  position: relative;
+}
+
+details.bar-more > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+details.bar-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.bar-more-body {
+  position: absolute;
+  right: 0;
+  top: calc(100% + var(--space-1));
+  z-index: 21;
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  min-width: 14rem;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 14%);
+}
+
+.bar-more-body details.add {
+  margin: 0;
+}
+
+/* Section bar: anchor links with counts. */
+nav.section-nav {
+  flex-direction: row;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0 0 var(--space-4);
+  font-size: var(--fs-sm);
+}
+
+.section-nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control-h-small);
+  font-weight: 600;
+}
+
+.count {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+[id^='sec-'] {
+  scroll-margin-top: 4.5rem;
+}
+
+details.fold {
+  margin: 0 0 var(--space-4);
+}
+
+details.fold > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-h);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+details.fold[open] > summary {
+  margin-bottom: var(--space-2);
+}
+
+details.fold .card > h2:first-child {
+  display: none;
+}
+
+/* The six-field summary and its folded rest. */
+.needed {
+  margin: var(--space-3) 0 0;
+}
+
+details.all-details {
+  margin: var(--space-4) 0 0;
+}
+
+details.all-details > summary {
+  min-height: var(--control-h);
+  display: flex;
+  align-items: center;
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Create forms: two columns, required marks in the labels, errors beside the field. */
+.field-grid > :not(label) {
+  grid-column: 1 / -1;
+}
+
+.field-grid > h3 {
+  margin: var(--space-2) 0 0;
+}
+
+.field-error {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--bad-ink);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+input[aria-invalid='true'],
+select[aria-invalid='true'],
+textarea[aria-invalid='true'] {
+  border-color: var(--bad-ink);
+}
+
+form.field-grid.wide,
+.field-grid {
+  max-width: 52rem;
+}
+
+details.terms-fold > summary {
+  min-height: var(--control-h);
+  display: flex;
+  align-items: center;
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Names never break inside a word; a long one moves to the next line whole. */
+.record-identity,
+.record-header .page-head > div:first-child {
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+@media (max-width: 559px) {
+  .record-bar {
+    flex-wrap: nowrap;
+    gap: var(--space-2);
+    margin-bottom: var(--space-2);
+    padding: var(--space-1) var(--space-2);
+    overflow-x: auto;
+  }
+
+  .record-bar > * {
+    flex: 0 0 auto;
+  }
+
+  .stage-meter .segments {
+    display: none;
+  }
+
+  .stage-meter {
+    max-width: 8rem;
+    margin-right: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: var(--fs-sm);
+  }
+
+  .bar-more-body {
+    position: fixed;
+    inset: auto var(--space-3) calc(var(--space-6) * 2.4) var(--space-3);
+    min-width: 0;
+  }
+
+  nav.section-nav {
+    flex-wrap: nowrap;
+    gap: var(--space-4);
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+}
+
+/* A sticky bar needs the page, not main, to be the scroller; tables on record pages scroll in their own wrappers. */
+main:has(> .record-bar) {
+  overflow: visible;
+}
+
+details.add {
+  scroll-margin-top: 4.5rem;
+}

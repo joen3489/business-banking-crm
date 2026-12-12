@@ -65,6 +65,7 @@ export async function rerenderForm(
     message: error.message,
     issues: error.issues ?? [],
     stale: error.code === 'stale_version',
+    existing: error.existing,
     labels: new Map(),
   };
   const result = await renderPage(context, target, state);

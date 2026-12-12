@@ -131,6 +131,19 @@ function valueRow(db: DatabaseSync, field: CustomField, held: StoredValue | unde
   </div>`;
 }
 
+/** The labels of required custom fields a record has no value for, for the "Needed" line of a summary. */
+export function missingRequiredLabels(
+  db: DatabaseSync,
+  object: CustomObject,
+  recordId: string,
+): string[] {
+  const product = object === 'deal' ? dealProduct(db, recordId) : undefined;
+  const values = customValues(db, object, recordId);
+  return customFields(db, object, false, product)
+    .filter((field) => field.required && !values.has(field.id))
+    .map((field) => field.label);
+}
+
 function editForm(
   db: DatabaseSync,
   object: CustomObject,
