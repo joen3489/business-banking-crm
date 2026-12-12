@@ -3,3 +3,4 @@ data
 artifacts
 .env
 node_modules
+test-results
