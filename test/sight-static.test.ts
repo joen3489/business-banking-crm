@@ -30,6 +30,8 @@ const ALLOWED: Record<string, string> = {
     'counts open deals of every team before a stage or pipeline is archived: hiding some would orphan them, and the refusal (409) is an accepted inference',
   'http/pages/calendar-timeline.ts':
     'a fragment inside statements that carry the activities marker',
+  'http/pages/timeline-scope.ts':
+    'a fragment of activity ids; timeline.ts wraps it in a statement with visibleSql on activities',
   'reports/builder-custom.ts':
     'the {visible:custom_values:cv} token is bound to the viewer by bindSight',
   'reports/conversion.ts':
