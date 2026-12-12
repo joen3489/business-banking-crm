@@ -56,11 +56,11 @@ export function roomToGrow(data: InsightData): Insight | null {
   ) {
     return null;
   }
-  const times =
-    deposits.cents > 0 ? ` That is ${(revenue.cents / deposits.cents).toFixed(1)} times.` : '';
+  const elsewhere = compactMoney(revenue.cents - deposits.cents);
+  const gap = ` They do about ${elsewhere} of banking elsewhere.`;
   return {
     title: 'Room to grow: ask what banking they do elsewhere',
-    why: `Estimated revenue ${compactMoney(revenue.cents)} (${revenue.source}); deposits with us ${compactMoney(deposits.cents)} (${deposits.source}).${times}`,
+    why: `Estimated revenue ${compactMoney(revenue.cents)} (${revenue.source}); deposits with us ${compactMoney(deposits.cents)} (${deposits.source}).${gap}`,
     source: `${revenue.source}; ${deposits.source}`,
   };
 }

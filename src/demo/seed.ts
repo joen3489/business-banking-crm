@@ -345,6 +345,6 @@ export function seedDemo(db: DatabaseSync, today: string = configuredToday()): D
   seedSpecialAssets(db, seeder.people, today, seed);
   seedEvents(db, seeder.people, today, seed);
   seedGoals(db, person(seeder, 'dana'), seeder.people, today);
-  seedTableau(db, person(seeder, 'dana'));
+  seedTableau(db, person(seeder, 'dana'), [person(seeder, 'priya'), person(seeder, 'tom')]);
   return seed;
 }

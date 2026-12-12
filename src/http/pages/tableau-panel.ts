@@ -5,6 +5,9 @@ import type { Sight } from '../../auth/sight.ts';
 import { isRmSetInTableau } from '../../tableau/lock.ts';
 import { loanWallSql } from '../../tableau/facts-sql.ts';
 import { viewLink } from '../../tableau/links.ts';
+import { loanDifferences } from '../../tableau/loan-diff.ts';
+import type { LoanDifference } from '../../tableau/loan-diff.ts';
+import { differsMarker } from './loan-tableau.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath } from '../paths.ts';
@@ -80,6 +83,13 @@ export function relationshipManagerValue(
   return html`${name} <span class="muted">${note}</span>`;
 }
 
+/** Managers and admins may open the drift report; for others the link would only lead to a refusal. */
+function driftLink(actor: Actor): SafeHtml | '' {
+  return actor.role === 'admin' || actor.role === 'manager'
+    ? html` <a href="/reports/tableau-drift">See where Tableau and the CRM differ</a>`
+    : '';
+}
+
 /** The place to change the manager: the usual form, or a note that Tableau sets it. */
 export function companyManagerControl(
   db: DatabaseSync,
@@ -102,8 +112,10 @@ export function companyManagerControl(
   if (source.managed_in_crm) {
     return html`${ownerForm(db, actor, base, company)}${isAdmin ? toggle : ''}`;
   }
-  return html`<p class="muted">
-      Set in Tableau. Change it there; the CRM follows on the next sync.
+  return html`<p>
+      <strong>Managed by Tableau (${source.feed_name})</strong>
+      <span class="muted">Change it there; the CRM follows on the next sync.</span
+      >${driftLink(actor)}
     </p>
     ${isAdmin ? toggle : ''}`;
 }
@@ -168,13 +180,29 @@ function openLink(db: DatabaseSync, companyId: string, first: FactRow): SafeHtml
   return target ? html`<a href="${target}" rel="noopener">Open in Tableau</a>` : '';
 }
 
-function feedSection(db: DatabaseSync, companyId: string, rows: FactRow[]): SafeHtml {
+/** The "Differs from Tableau" marker of each loan of the feed whose figures differ from the CRM loan. */
+function loanMarkers(rows: FactRow[], differences: Map<string, LoanDifference>): SafeHtml[] {
+  const keys = [...new Set(rows.map((row) => row.row_key))];
+  return keys.flatMap((key) => {
+    const difference = rows[0]?.key_kind === 'loan_number' ? differences.get(key) : undefined;
+    return difference ? [html`<p><strong>${key}</strong> ${differsMarker(difference)}</p>`] : [];
+  });
+}
+
+function feedSection(
+  db: DatabaseSync,
+  companyId: string,
+  rows: FactRow[],
+  differences: Map<string, LoanDifference>,
+): SafeHtml {
   const first = rows[0] as FactRow;
   const keys = [...new Set(rows.map((row) => row.row_key))];
   const labels = [...new Set(rows.map((row) => row.label))];
   const body =
     keys.length === 1
-      ? summaryList(rows.map((row) => ({ label: row.label, value: factValue(row) })))
+      ? summaryList(
+          rows.map((row) => ({ label: `${row.feed_name}: ${row.label}`, value: factValue(row) })),
+        )
       : table(
           [first.key_kind.replace('_', ' '), ...labels],
           keys.map((key) => {
@@ -186,11 +214,13 @@ function feedSection(db: DatabaseSync, companyId: string, rows: FactRow[]): Safe
             </tr>`;
           }),
           '',
+          [],
+          ['', ...labels.map(() => first.feed_name)],
         );
   const synced = longDate(first.last_seen_at.slice(0, 10));
   return html`<h3>${first.feed_name}</h3>
     <p class="muted">Synced ${synced}. ${openLink(db, companyId, first)}</p>
-    ${body}`;
+    ${body} ${loanMarkers(rows, differences)}`;
 }
 
 /** The Book of business (Tableau) panel: kept columns per feed, with what each was before it changed. */
@@ -204,11 +234,20 @@ export function companyTableauPanel(
     return '';
   }
   const feeds = [...new Set(rows.map((row) => row.feed_id))];
+  const loanNumbers = rows
+    .filter((row) => row.key_kind === 'loan_number')
+    .map((row) => row.row_key);
+  const found = loanDifferences(db, sightOf(db, actor), {
+    by: 'loan_number',
+    values: [...new Set(loanNumbers)],
+  });
+  const differences = new Map(found.map((difference) => [difference.loanNumber, difference]));
   const sections = feeds.map((feedId) =>
     feedSection(
       db,
       companyId,
       rows.filter((row) => row.feed_id === feedId),
+      differences,
     ),
   );
   return card('Book of business (Tableau)', html`${sections}`);
@@ -241,7 +280,7 @@ export function contactTableauPanel(
   const lines = shown.map(({ company, rows }) => {
     const values = rows
       .slice(0, 3)
-      .map((row) => `${row.label} ${row.value_text}`)
+      .map((row) => `${row.feed_name}: ${row.label} ${row.value_text}`)
       .join(', ');
     return html`<li>
       <a href="${companyPath(company.company_id)}">${company.legal_name}</a>: relationship manager

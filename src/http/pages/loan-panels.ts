@@ -8,6 +8,8 @@ import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath, loanPath } from '../paths.ts';
 import { card } from './layout-widgets.ts';
+import { differencesOfLoans, differsMarker } from './loan-tableau.ts';
+import type { LoanDifference } from '../../tableau/loan-diff.ts';
 import { outstanding, statusPill, unlinkedPill } from './loan-list.ts';
 import type { LoanListRow } from './loan-list.ts';
 import { emptyRow, longDate } from './record-layout.ts';
@@ -34,10 +36,18 @@ function borrowerLink(loan: LoanListRow): SafeHtml {
     : html`<a href="${companyPath(loan.borrower_company_id)}">${loan.legal_name}</a>`;
 }
 
-function panelRow(loan: LoanListRow, showBorrower: boolean): SafeHtml {
+function panelRow(
+  loan: LoanListRow,
+  showBorrower: boolean,
+  differences: Map<string, LoanDifference>,
+): SafeHtml {
   const borrower = showBorrower ? html`<td>${borrowerLink(loan)}</td>` : '';
+  const difference = differences.get(loan.id);
   return html`<tr>
-    <td><a href="${loanPath(loan.id)}">${loan.loan_number ?? 'No number'}</a></td>
+    <td>
+      <a href="${loanPath(loan.id)}">${loan.loan_number ?? 'No number'}</a
+      >${difference ? differsMarker(difference) : ''}
+    </td>
     ${borrower}
     <td>${labelOf(PRODUCTS, loan.product)}</td>
     <td>${formatCents(outstanding(loan))}</td>
@@ -46,7 +56,18 @@ function panelRow(loan: LoanListRow, showBorrower: boolean): SafeHtml {
   </tr>`;
 }
 
-function loansTable(loans: LoanListRow[], showBorrower: boolean, empty: string): SafeHtml {
+function loansTable(
+  db: DatabaseSync,
+  actor: Actor,
+  loans: LoanListRow[],
+  showBorrower: boolean,
+  empty: string,
+): SafeHtml {
+  const differences = differencesOfLoans(
+    db,
+    actor,
+    loans.map((loan) => loan.id),
+  );
   const headers = [
     'Loan',
     ...(showBorrower ? ['Borrower'] : []),
@@ -55,7 +76,7 @@ function loansTable(loans: LoanListRow[], showBorrower: boolean, empty: string):
     'Matures',
     'Status',
   ];
-  const rows = loans.map((loan) => panelRow(loan, showBorrower));
+  const rows = loans.map((loan) => panelRow(loan, showBorrower, differences));
   const open = loans.filter((loan) => loan.status === 'pending' || loan.status === 'booked');
   const total = open.reduce((sum, loan) => sum + outstanding(loan), 0);
   const footer = open.length
@@ -73,7 +94,7 @@ export function companyLoansPanel(db: DatabaseSync, actor: Actor, companyId: str
   if (loans.length === 0) {
     return emptyRow('No loans', add);
   }
-  return card('Loans', html`${loansTable(loans, false, 'No loans.')}${add}`);
+  return card('Loans', html`${loansTable(db, actor, loans, false, 'No loans.')}${add}`);
 }
 
 /** Loans booked from the deal, and a link to book one while the deal is won. */
@@ -92,7 +113,7 @@ export function dealLoansPanel(db: DatabaseSync, actor: Actor, dealId: string): 
   const book = canBook
     ? html`<p><a href="/loans/new?dealId=${encodeURIComponent(dealId)}">Book a loan</a></p>`
     : '';
-  return card('Loans', html`${loansTable(loans, false, 'No loans booked yet.')}${book}`);
+  return card('Loans', html`${loansTable(db, actor, loans, false, 'No loans booked yet.')}${book}`);
 }
 
 /** Loans the contact guarantees. */
@@ -107,5 +128,5 @@ export function contactLoansPanel(
     'l.id IN (SELECT loan_id FROM loan_guarantors WHERE contact_id = ?)',
     contactId,
   );
-  return loans.length ? card('Guaranteed loans', loansTable(loans, true, '')) : '';
+  return loans.length ? card('Guaranteed loans', loansTable(db, actor, loans, true, '')) : '';
 }

@@ -97,7 +97,7 @@ test('an admin syncs a feed and the company page shows the book of business and 
   const page = await (await get(admin, `/companies/${company.id}`)).text();
   assert.match(page, /Book of business \(Tableau\)/);
   assert.match(page, /Relationship manager/);
-  assert.match(page, /Set in Tableau/);
+  assert.match(page, /Managed by Tableau/);
 });
 
 test('a banker sees the panel only on companies they may see, and never the admin screens', async () => {

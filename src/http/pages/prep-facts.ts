@@ -7,7 +7,7 @@ import type { ProfileField } from '../../enrichment/fields.ts';
 import { PROVIDER_IDS, PROVIDER_LABELS } from '../../enrichment/types.ts';
 import type { Outlook, ProviderId } from '../../enrichment/types.ts';
 import type { InsightData } from '../../insights/rules.ts';
-import { sourceLine } from '../../insights/format.ts';
+import { shortDate, sourceLine } from '../../insights/format.ts';
 import { loanWallSql } from '../../tableau/facts-sql.ts';
 import { formatCents } from '../../money.ts';
 
@@ -66,7 +66,8 @@ export function depositsOf(
 ): InsightData['deposits'] {
   const row = db
     .prepare(
-      `SELECT COUNT(*) AS found, COALESCE(SUM(f.sort_value), 0) AS cents, MAX(r.last_seen_at) AS seen
+      `SELECT COUNT(*) AS found, COALESCE(SUM(f.sort_value), 0) AS cents, MAX(r.last_seen_at) AS seen,
+         MIN(d.name) AS feed
        FROM client_facts f
        JOIN tableau_feeds d ON d.id = f.feed_id
        JOIN tableau_columns c ON c.feed_id = f.feed_id AND c.column_key = f.column_key
@@ -74,11 +75,17 @@ export function depositsOf(
        JOIN tableau_rows r ON r.feed_id = f.feed_id AND r.key_text = f.row_key AND r.stale_at IS NULL
        WHERE f.company_id = ? AND f.sort_value IS NOT NULL AND ${loanWallSql('f', 'd.key_kind', sight)}`,
     )
-    .get(companyId) as { found: number; cents: number; seen: string | null };
+    .get(companyId) as { found: number; cents: number; seen: string | null; feed: string };
   if (row.found === 0 || row.seen === null) {
     return null;
   }
-  return { cents: Math.round(row.cents), source: sourceLine('Tableau', row.seen) };
+  return { cents: Math.round(row.cents), source: tableauSource(row.feed, row.seen) };
+}
+
+/** "Tableau loan portfolio, as of Dec 12, 2026": the feed's name, lower-cased at its first word, and the date it last listed the figure. */
+export function tableauSource(feed: string, seen: string): string {
+  const name = /^[A-Z][a-z]/.test(feed) ? `${feed.charAt(0).toLowerCase()}${feed.slice(1)}` : feed;
+  return `Tableau ${name}, as of ${shortDate(seen)}`;
 }
 
 type LoanLine = { loan_number: string | null; maturity_on: string };
@@ -99,7 +106,7 @@ export function maturitiesOf(
     .all(companyId) as { loan_number: string | null; maturity_on: string | null }[];
   const facts = db
     .prepare(
-      `SELECT f.row_key AS loan_number, f.value_text AS maturity_on, r.last_seen_at
+      `SELECT f.row_key AS loan_number, f.value_text AS maturity_on, r.last_seen_at, d.name AS feed
        FROM client_facts f
        JOIN tableau_feeds d ON d.id = f.feed_id AND d.key_kind = 'loan_number'
        JOIN tableau_columns c ON c.feed_id = f.feed_id AND c.column_key = f.column_key
@@ -107,25 +114,35 @@ export function maturitiesOf(
        JOIN tableau_rows r ON r.feed_id = f.feed_id AND r.key_text = f.row_key AND r.stale_at IS NULL
        WHERE f.company_id = ? AND ${loanWallSql('f', 'd.key_kind', sight)}`,
     )
-    .all(companyId) as (LoanLine & { last_seen_at: string })[];
+    .all(companyId) as (LoanLine & { last_seen_at: string; feed: string })[];
   const known = new Set(loans.map((loan) => loan.loan_number));
-  const own = loans.flatMap((loan) =>
-    loan.maturity_on
-      ? [
-          {
-            label: `Loan ${loan.loan_number ?? 'without a number'}`,
-            on: loan.maturity_on,
-            source: 'CRM loans',
-          },
-        ]
-      : [],
-  );
+  const tableauOf = new Map(facts.map((fact) => [fact.loan_number, fact]));
+  const own = loans.flatMap((loan) => {
+    if (!loan.maturity_on) {
+      return [];
+    }
+    const other = tableauOf.get(loan.loan_number ?? '');
+    const differs =
+      other &&
+      /^\d{4}-\d{2}-\d{2}$/.test(other.maturity_on) &&
+      other.maturity_on !== loan.maturity_on;
+    const said = differs
+      ? `; ${other.feed} shows ${shortDate(other.maturity_on)}, as of ${shortDate(other.last_seen_at)}`
+      : '';
+    return [
+      {
+        label: `Loan ${loan.loan_number ?? 'without a number'}`,
+        on: loan.maturity_on,
+        source: `CRM loan record${said}`,
+      },
+    ];
+  });
   const reported = facts
     .filter((fact) => !known.has(fact.loan_number) && /^\d{4}-\d{2}-\d{2}$/.test(fact.maturity_on))
     .map((fact) => ({
       label: `Loan ${fact.loan_number}`,
       on: fact.maturity_on,
-      source: sourceLine('Tableau', fact.last_seen_at),
+      source: tableauSource(fact.feed, fact.last_seen_at),
     }));
   return { loans: [...own, ...reported], openLoans: loans.length };
 }

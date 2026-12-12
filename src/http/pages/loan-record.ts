@@ -24,6 +24,7 @@ import {
   summaryList,
 } from './record-layout.ts';
 import { companyOptions, dateField, moneyField, postForm, selectField } from './widgets.ts';
+import { tableauMarker } from './loan-tableau.ts';
 import { guarantorsCard } from './loan-guarantors.ts';
 
 export type LoanRecord = LoanFormValues & {
@@ -67,13 +68,13 @@ function rateText(loan: LoanRecord): string {
   return `${formatRate(loan.rate_bps)}${kind}${margin}`;
 }
 
-function summary(loan: LoanRecord): SafeHtml {
+function summary(loan: LoanRecord, marker: SafeHtml | ''): SafeHtml {
   const balance = loan.current_balance_cents;
   const asOf = loan.balance_as_of ? ` as of ${longDate(loan.balance_as_of)}` : '';
   const guaranty = loan.sba_guaranty_bps ? formatRate(loan.sba_guaranty_bps) : '';
   return card(
     'Summary',
-    summaryList([
+    html`${marker}${summaryList([
       { label: 'Product', value: labelOf(PRODUCTS, loan.product ?? null) },
       { label: 'Original amount', value: money(loan.original_amount_cents) },
       {
@@ -89,7 +90,7 @@ function summary(loan: LoanRecord): SafeHtml {
       { label: 'Next annual review', value: longDate(loan.next_review_on ?? null) },
       { label: 'Closed', value: longDate(loan.closed_on) },
       { label: 'Collateral', value: loan.collateral ?? '' },
-    ]),
+    ])}`,
   );
 }
 
@@ -193,7 +194,7 @@ export function loanRecordPage(
   const open = loan.closed_on === null;
   const forms = writable && open ? [balanceCard(loan, today), closeCard(loan, today)] : [];
   const main = [
-    summary(loan),
+    summary(loan, tableauMarker(db, actor, loan.id)),
     guarantorsCard(db, loan.id, writable),
     ...forms,
     ...loanPanels.map((loanPanel) => loanPanel(db, actor, loan.id)),

@@ -88,9 +88,9 @@ test('the sheet has its sections in order, and a flag for the mismatch company s
     assert.match(page, /Room to grow: ask what banking they do elsewhere/);
     assert.match(
       page,
-      /Why: Estimated revenue \$52\.0M \(Apollo, [A-Z][a-z]{2} \d{1,2}, \d{4}\); deposits with us \$730K \(Tableau, [A-Z][a-z]{2} \d{1,2}, \d{4}\)\./,
+      /Why: Estimated revenue \$52\.0M \(Apollo, [A-Z][a-z]{2} \d{1,2}, \d{4}\); deposits with us \$730K \(Tableau commercial book of business, as of [A-Z][a-z]{2} \d{1,2}, \d{4}\)\./,
     );
-    assert.match(page, /Source: Apollo, .*; Tableau, /);
+    assert.match(page, /Source: Apollo, .*; Tableau commercial book of business, as of /);
     assert.match(page, /Industry headwinds/);
     assert.match(page, /Outlook: declining/);
     assert.match(page, /Sample text, fictional:/);

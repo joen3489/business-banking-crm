@@ -2,7 +2,8 @@ import type { DatabaseSync } from 'node:sqlite';
 import { visibleSql } from '../auth/scope.ts';
 import { sightOf } from '../auth/sight.ts';
 import type { Sight } from '../auth/sight.ts';
-import { companyPath, dealPath } from '../http/paths.ts';
+import { companyPath, dealPath, loanPath } from '../http/paths.ts';
+import { loanDifferences, membersInTableauOnly } from '../tableau/loan-diff.ts';
 import { tableauLockSql } from '../tableau/lock.ts';
 import type { Cell, ReportContext, Section } from './table.ts';
 
@@ -191,7 +192,70 @@ function keptByHandover(db: DatabaseSync): Section {
   };
 }
 
-/** Where the CRM and Tableau disagree about who is in charge. Managers and admins only (the route says so). */
+/** Open CRM loans whose balance or maturity differs from the loan-keyed Tableau feed that lists them. */
+function loansThatDiffer(db: DatabaseSync, sight: Sight): Section {
+  const rows = loanDifferences(db, sight).flatMap((loan) => {
+    const borrower = loan.borrowerId
+      ? link(loan.borrowerName ?? '', companyPath(loan.borrowerId))
+      : 'No borrower';
+    const where = [link(loan.loanNumber, loanPath(loan.loanId)), borrower];
+    const balance = loan.balance
+      ? [
+          [
+            ...where,
+            'Balance',
+            { cents: loan.balance.crmCents },
+            loan.balance.crmAsOf,
+            { cents: loan.balance.tableauCents },
+            loan.seenOn,
+            loan.feed,
+          ],
+        ]
+      : [];
+    const maturity = loan.maturity
+      ? [
+          [
+            ...where,
+            'Maturity',
+            loan.maturity.crmOn,
+            null,
+            loan.maturity.tableauOn,
+            loan.seenOn,
+            loan.feed,
+          ],
+        ]
+      : [];
+    return [...balance, ...maturity] as Cell[][];
+  });
+  return {
+    slug: 'loans-differ',
+    title: 'Loans that differ from Tableau',
+    headers: ['Loan', 'Borrower', 'Figure', 'CRM', 'CRM date', 'Tableau', 'Tableau date', 'Feed'],
+    rows,
+    numeric: [],
+    empty: 'No loan has a balance or maturity that differs from Tableau.',
+  };
+}
+
+/** Companies a Tableau member feed lists that the CRM holds as prospects or without a membership. */
+function membersOnlyInTableau(db: DatabaseSync): Section {
+  return {
+    slug: 'members-differ',
+    title: 'Members in Tableau, prospects in the CRM',
+    headers: ['Client', 'Member number', 'In the CRM', 'Feed', 'Tableau date'],
+    rows: membersInTableauOnly(db).map((row) => [
+      link(row.companyName, companyPath(row.companyId)),
+      row.memberNumber,
+      row.why,
+      row.feed,
+      row.seenOn,
+    ]),
+    numeric: [],
+    empty: 'Every member Tableau lists is a member in the CRM.',
+  };
+}
+
+/** Where the CRM and Tableau disagree: who is in charge, loan figures and who is a member. Managers and admins only (the route says so). */
 export function tableauDriftSections(context: ReportContext): Section[] {
   const { db, actor } = context;
   const sight = sightOf(db, actor);
@@ -201,5 +265,7 @@ export function tableauDriftSections(context: ReportContext): Section[] {
     unmappedManagers(db),
     changedInLastSync(db),
     keptByHandover(db),
+    loansThatDiffer(db, sight),
+    membersOnlyInTableau(db),
   ];
 }

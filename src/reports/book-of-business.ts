@@ -3,6 +3,7 @@ import { visibleSql } from '../auth/scope.ts';
 import { sightOf } from '../auth/sight.ts';
 import type { Sight } from '../auth/sight.ts';
 import { addDays } from '../domain/key-dates.ts';
+import { shortDate } from '../insights/format.ts';
 import { companyPath } from '../http/paths.ts';
 import { loanWallSql } from '../tableau/facts-sql.ts';
 import type { Cell, ReportContext, Section } from './table.ts';
@@ -21,7 +22,7 @@ type Client = {
   member_number: string | null;
 };
 
-type MoneyColumn = { feed_id: string; column_key: string; label: string };
+type MoneyColumn = { feed_id: string; column_key: string; label: string; feed_name: string };
 
 type Book = {
   client: Client;
@@ -34,20 +35,29 @@ type Book = {
 
 const columnId = (feedId: string, columnKey: string) => `${feedId}:${columnKey}`;
 
-/** The money columns feeds keep for reports; a label two feeds share also names its feed. */
+/** The money columns feeds keep for reports, each with the name of the feed it comes from. */
 function moneyColumns(db: DatabaseSync): MoneyColumn[] {
-  const rows = db
+  return db
     .prepare(
       `SELECT c.feed_id, c.column_key, c.label, d.name AS feed_name FROM tableau_columns c
        JOIN tableau_feeds d ON d.id = c.feed_id WHERE c.kind = 'money' AND c.show_reports = 1
        ORDER BY d.name COLLATE NOCASE, c.position`,
     )
-    .all() as Array<MoneyColumn & { feed_name: string }>;
-  return rows.map((row) => {
-    const shared = rows.filter((other) => other.label === row.label).length > 1;
-    const label = shared ? `${row.label} (${row.feed_name})` : row.label;
-    return { feed_id: row.feed_id, column_key: row.column_key, label: `Tableau: ${label}` };
+    .all() as MoneyColumn[];
+}
+
+/** One line naming each feed behind a Tableau column and the date its report last listed a client. */
+function legend(db: DatabaseSync, columns: MoneyColumn[]): string {
+  const seen = db.prepare(
+    'SELECT max(last_seen_at) AS at FROM tableau_rows WHERE feed_id = ? AND stale_at IS NULL',
+  );
+  const feeds = [...new Map(columns.map((column) => [column.feed_id, column.feed_name]))];
+  const named = feeds.map(([feedId, name]) => {
+    const at = (seen.get(feedId) as { at: string | null }).at;
+    return at ? `${name} (as of ${shortDate(at)})` : `${name} (no rows yet)`;
   });
+  const tableau = named.length ? `Tableau columns come from ${named.join('; ')}. ` : '';
+  return `${tableau}Open deals on their clients counts deals by the client's relationship manager; the Today page's team pipeline counts deals by deal owner.`;
 }
 
 function clientsOf(db: DatabaseSync): Map<string, Book> {
@@ -183,8 +193,16 @@ export function bookOfBusinessSections(context: ReportContext): Section[] {
   addActivity(db, sight, today, books);
   const columns = moneyColumns(db);
   const all = [...books.values()];
-  const tail = ['Open deals', 'Open amount', 'Weighted amount', 'Activities (30 days)'];
+  const tail = [
+    'Open deals on their clients',
+    'Open amount',
+    'Weighted amount',
+    'Activities (30 days)',
+  ];
   const moneyHeaders = columns.map((column) => column.label);
+  const moneyNotes = columns.map((column) => column.feed_name);
+  const blanks = (length: number) => Array<string>(length).fill('');
+  const note = legend(db, columns);
   const numericFrom = (start: number, length: number) =>
     Array.from({ length }, (_unused, index) => index + start);
   const sections: Section[] = [
@@ -192,6 +210,8 @@ export function bookOfBusinessSections(context: ReportContext): Section[] {
       slug: 'managers',
       title: 'Relationship managers',
       headers: ['Relationship manager', 'Clients', ...moneyHeaders, ...tail],
+      headerNotes: [...blanks(2), ...moneyNotes],
+      note,
       rows: managerRows(all, columns),
       numeric: numericFrom(2, moneyHeaders.length + 5),
       empty: 'No clients yet.',
@@ -205,6 +225,8 @@ export function bookOfBusinessSections(context: ReportContext): Section[] {
       slug: 'clients',
       title: `Clients of ${name}`,
       headers: ['Client', 'Member number', ...moneyHeaders, ...tail],
+      headerNotes: [...blanks(2), ...moneyNotes],
+      note,
       rows: clientRows(mine, columns),
       numeric: numericFrom(3, moneyHeaders.length + 4),
       empty: 'This manager has no clients.',

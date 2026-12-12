@@ -45,7 +45,7 @@ test('room to grow: fires at three times deposits, with the numbers and where th
   assert.match(flag?.title ?? '', /^Room to grow/);
   assert.equal(
     flag?.why,
-    'Estimated revenue $52.0M (Apollo, Dec 11, 2026); deposits with us $14.2M (Tableau, Dec 10, 2026). That is 3.7 times.',
+    'Estimated revenue $52.0M (Apollo, Dec 11, 2026); deposits with us $14.2M (Tableau, Dec 10, 2026). They do about $37.8M of banking elsewhere.',
   );
   assert.equal(flag?.source, 'Apollo, Dec 11, 2026; Tableau, Dec 10, 2026');
 });

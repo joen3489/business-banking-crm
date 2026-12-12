@@ -68,10 +68,10 @@ test('Book of business leaves a loan in a walled team out of Tableau sums for vi
   await syncAll(demo);
   const { renee, priya } = await rowsFor(demo, walledCompany(demo));
   const dollars = (key: string) => (visibleBalances(demo, key) / 100).toFixed(2);
-  assert.equal(renee['Tableau: Outstanding balance'], dollars('renee'));
-  assert.equal(priya['Tableau: Outstanding balance'], dollars('priya'));
-  assert.equal(priya['Tableau: Outstanding balance'], '123456.00');
-  assert.ok(Number(renee['Tableau: Outstanding balance']) >= 987654);
+  assert.equal(renee['Loan portfolio: Outstanding balance'], dollars('renee'));
+  assert.equal(priya['Loan portfolio: Outstanding balance'], dollars('priya'));
+  assert.equal(priya['Loan portfolio: Outstanding balance'], '123456.00');
+  assert.ok(Number(renee['Loan portfolio: Outstanding balance']) >= 987654);
 });
 
 test('Book of business counts only the activities and open deals the viewer sees', async () => {
@@ -84,7 +84,7 @@ test('Book of business counts only the activities and open deals the viewer sees
     ['priya', priya],
   ] as const) {
     assert.equal(row['Activities (30 days)'], String(activitiesSeen(demo, key, company)), key);
-    assert.equal(row['Open deals'], String(dealsSeen(demo, key, company)), key);
+    assert.equal(row['Open deals on their clients'], String(dealsSeen(demo, key, company)), key);
   }
   const seen = (key: string, table: string, id: string) =>
     canSee(demo.db, sightOf(demo.db, actorOf(demo.db, key)), table, id);

@@ -126,7 +126,11 @@ export function sectionTable(section: Section): SafeHtml {
           ${cells}
         </tr>`;
   });
-  return table(section.headers, rows, section.empty, section.numeric);
+  const grid = table(section.headers, rows, section.empty, section.numeric, section.headerNotes);
+  return section.note
+    ? html`${grid}
+        <p class="muted report-note">${section.note}</p>`
+    : grid;
 }
 
 function csvLink(report: ReportDefinition, section: Section, first: boolean, query: string) {

@@ -47,11 +47,23 @@ function createFeed(db: DatabaseSync, admin: Actor, input: Record<string, unknow
   });
 }
 
+/** The loan report names managers as "Priya Nair" and "Tom Reyes"; map each to its demo user, so none shows as unknown. */
+function mapDemoManagers(db: DatabaseSync, admin: Actor, bankers: Actor[]): void {
+  for (const banker of bankers) {
+    runCommand(db, admin, {
+      command: 'tableauRm.map',
+      idempotencyKey: randomUUID(),
+      input: { value: banker.name, userId: banker.id },
+    });
+  }
+}
+
 /**
  * The demo's two Tableau feeds, ready for Sync now. They are manual, so the demo never changes by
  * itself. The balance history, deposit account numbers and tax IDs in the fake reports are not kept.
  */
-export function seedTableau(db: DatabaseSync, admin: Actor): void {
+export function seedTableau(db: DatabaseSync, admin: Actor, bankers: Actor[]): void {
+  mapDemoManagers(db, admin, bankers);
   createFeed(
     db,
     admin,

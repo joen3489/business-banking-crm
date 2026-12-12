@@ -40,7 +40,14 @@ export const tableauRoutes: Route[] = [
     method: 'GET',
     pattern: BASE,
     access: 'admin',
-    handler: (context) => page(tableauHomePage(context.db, context.auth.tableau)),
+    handler: (context) =>
+      page(
+        tableauHomePage(
+          context.db,
+          context.auth.tableau,
+          context.url.searchParams.get('mapped') ?? '',
+        ),
+      ),
   },
   {
     method: 'GET',
@@ -128,7 +135,7 @@ export const tableauRoutes: Route[] = [
     access: 'admin',
     handler: async (context) => {
       await runForm(context, 'tableauRm.map', { value: 'text', userId: 'text' });
-      return redirect(BASE);
+      return redirect(`${BASE}?mapped=1`);
     },
   },
   {

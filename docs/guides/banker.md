@@ -215,7 +215,7 @@ Sequences: see [sequences](../sequences.md).
 
 1. Your Outlook must be connected and calendar sync turned on by your administrator.
 2. On **Today**, open **Upcoming meetings**: time, subject, contact and deal for the next seven days.
-3. Click **Prep**. It opens the meeting prep sheet for the company: talking points, the business profile, the Tableau book of business, open deals, recent activity and open tasks, the people (those on the meeting are marked) and Vertical IQ's industry outlook. Each talking point says why it was raised. The company and deal pages have a **Meeting prep** button too, and the sheet prints on one or two pages.
+3. Click **Prep**. It opens the meeting prep sheet for the company: talking points, the business profile, the Tableau book of business, open deals, recent activity and open tasks, the people (those on the meeting are marked) and Vertical IQ's industry outlook. Each talking point says why it was raised and where its figures came from; when the CRM loan and Tableau disagree on a maturity or balance, both are named and the Tableau box shows **Differs from Tableau**. The company and deal pages have a **Meeting prep** button too, and the sheet prints on one or two pages.
 4. After the meeting, click **Log a note** on the same page.
 
 **Tips.**

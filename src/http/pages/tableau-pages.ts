@@ -49,7 +49,56 @@ function feedRow(db: DatabaseSync, feed: FeedRow): SafeHtml {
 
 type MapRow = { id: string; value_text: string; display_name: string; version: number };
 
-function mappingCard(db: DatabaseSync): SafeHtml {
+type Unmapped = { value: string; n: number };
+
+/** Active users whose display name equals the text, ignoring case and surrounding spaces. */
+function usersNamed(db: DatabaseSync, value: string): { id: string; display_name: string }[] {
+  return db
+    .prepare(
+      "SELECT id, display_name FROM users WHERE status = 'active' AND lower(trim(display_name)) = ?",
+    )
+    .all(value.trim().toLowerCase()) as { id: string; display_name: string }[];
+}
+
+/** Manager values the reports carry that match no user, each with a one-click map when exactly one active user's name matches. */
+function unmappedCard(db: DatabaseSync): SafeHtml | '' {
+  const rows = db
+    .prepare(
+      `SELECT r.rm_value AS value, count(*) AS n FROM tableau_rows r
+       WHERE r.rm_value IS NOT NULL AND r.rm_user_id IS NULL AND r.stale_at IS NULL
+       GROUP BY lower(trim(r.rm_value)) ORDER BY lower(trim(r.rm_value))`,
+    )
+    .all() as Unmapped[];
+  if (rows.length === 0) {
+    return '';
+  }
+  const lines = rows.map((row) => {
+    const matches = usersNamed(db, row.value);
+    const [only] = matches;
+    const suggestion =
+      only && matches.length === 1
+        ? postForm(
+            '/admin/tableau/rm',
+            `Map to ${only.display_name}?`,
+            [
+              html`<input type="hidden" name="value" value="${row.value}" />`,
+              html`<input type="hidden" name="userId" value="${only.id}" />`,
+            ],
+            undefined,
+            { variant: 'secondary' },
+          )
+        : html`<span class="muted">No single user has this name. Use the form below.</span>`;
+    return html`<tr>
+      <td>${row.value}</td>
+      <td>${row.n}</td>
+      <td>${suggestion}</td>
+    </tr>`;
+  });
+  return html`<h3>Values with no CRM user</h3>
+    ${table(['Value in the report', 'Rows', ''], lines, '')}`;
+}
+
+function mappingCard(db: DatabaseSync, mapped: string): SafeHtml {
   const rows = db
     .prepare(
       `SELECT m.id, m.value_text, u.display_name, m.version FROM tableau_rm_map m
@@ -74,11 +123,20 @@ function mappingCard(db: DatabaseSync): SafeHtml {
     textField('Value in the report', 'value', '', { required: true, max: 200 }),
     selectField('CRM user', 'userId', userOptions(db), ''),
   ]);
-  return card('Relationship manager mapping', html`${list}${add}`);
+  const saved = mapped
+    ? html`<p class="notice" role="status">
+        Saved. The mapping is in the list below; the next sync uses it.
+      </p>`
+    : '';
+  return card('Relationship manager mapping', html`${saved}${unmappedCard(db)}${list}${add}`);
 }
 
 /** Settings, Tableau: whether it is on, the feeds with their last run, and the manager mapping. */
-export function tableauHomePage(db: DatabaseSync, runtime: TableauRuntime | undefined): SafeHtml {
+export function tableauHomePage(
+  db: DatabaseSync,
+  runtime: TableauRuntime | undefined,
+  mapped = '',
+): SafeHtml {
   const feeds = listFeeds(db);
   const status = runtime
     ? html`<p>
@@ -104,7 +162,7 @@ export function tableauHomePage(db: DatabaseSync, runtime: TableauRuntime | unde
         'No feeds yet.',
       ),
     )}
-    ${mappingCard(db)}`,
+    ${mappingCard(db, mapped)}`,
   );
 }
 

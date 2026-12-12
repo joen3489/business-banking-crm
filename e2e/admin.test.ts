@@ -63,7 +63,7 @@ journey('Admin (Dana)', async (env) => {
   await page.goto(`${env.origin}/companies`);
   await page.getByRole('link', { name: 'Cobalt Ridge Machining' }).first().click();
   await expect(page.getByText('Book of business (Tableau)')).toBeVisible();
-  await expect(page.getByText('Set in Tableau').first()).toBeVisible();
+  await expect(page.getByText('Managed by Tableau').first()).toBeVisible();
 
   await page.goto(`${env.origin}/admin/tableau`);
   await page.getByRole('link', { name: 'Drift report' }).click();

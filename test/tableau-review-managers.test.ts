@@ -21,13 +21,9 @@ import { startApp } from './tableau-http.ts';
 
 const PRIYA = 'priya.nair@cu-demo.test';
 const TOM = 'tom.reyes@cu-demo.test';
-const SET_IN_TABLEAU = 'Set in Tableau. Change it there; the CRM follows on the next sync.';
-
 /** The loan report as a manager source: its rows DL-1002 and SA-2001 are two loans of one company. */
 function loanFeedAsManagerSource(demo: Demo): string {
   updateFeed(demo, demo.loanId, { role: 'rm_source', rmColumn: 'RM Name' });
-  command(demo, 'tableauRm.map', { value: 'Priya Nair', userId: userId(demo.db, PRIYA) });
-  command(demo, 'tableauRm.map', { value: 'Tom Reyes', userId: userId(demo.db, TOM) });
   const loan = demo.db
     .prepare("SELECT borrower_company_id AS company FROM loans WHERE loan_number = 'DL-1002'")
     .get() as { company: string };
@@ -166,11 +162,11 @@ test('the company page and handover treat a lapsed lock as an ordinary manager',
     const admin = await app.signIn('dana');
     assert.match(
       await (await app.get(admin, `/companies/${company}`)).text(),
-      new RegExp(SET_IN_TABLEAU),
+      /Managed by Tableau \(Commercial book of business\)/,
     );
     updateFeed(demo, demo.bookId, { role: 'info', isPrimary: false });
     const page = await (await app.get(admin, `/companies/${company}`)).text();
-    assert.doesNotMatch(page, new RegExp(SET_IN_TABLEAU));
+    assert.doesNotMatch(page, /Managed by Tableau/);
   } finally {
     app.close();
   }

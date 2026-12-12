@@ -10,6 +10,10 @@ export type Section = {
   slug: string;
   title: string;
   headers: string[];
+  /** A second, smaller line under a heading (where the figure comes from), by column; '' for none. */
+  headerNotes?: string[];
+  /** One line shown under the table, such as a legend. */
+  note?: string;
   rows: Cell[][];
   /** 1-based columns to right-align. */
   numeric: number[];
@@ -61,7 +65,11 @@ export function csvValue(cell: Cell): string | number | null {
 
 /** The header row, then the rows, ready for `csvResult`. */
 export function csvRows(section: Section): Array<Array<string | number | null>> {
-  return [section.headers, ...section.rows.map((row) => row.map(csvValue))];
+  const notes = section.headerNotes ?? [];
+  const headers = section.headers.map((header, index) =>
+    notes[index] ? `${notes[index]}: ${header}` : header,
+  );
+  return [headers, ...section.rows.map((row) => row.map(csvValue))];
 }
 
 /** The rounded rate of `part` in `whole`, in basis points; zero when `whole` is zero. */

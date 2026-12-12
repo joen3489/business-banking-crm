@@ -97,9 +97,13 @@ test('the Book of business report counts clients per manager, sums Tableau money
            AND f.company_id IN (${ids.map((id) => `'${id}'`).join(',') || "''"})`,
       )
       .get() as { total: number };
-    assert.equal(tom['Tableau: Total deposits'], (sums.total / 100).toFixed(2));
+    assert.equal(tom['Commercial book of business: Total deposits'], (sums.total / 100).toFixed(2));
     assert.ok(Number(tom.Clients) >= 1);
-    assert.ok('Open deals' in tom && 'Weighted amount' in tom && 'Activities (30 days)' in tom);
+    assert.ok(
+      'Open deals on their clients' in tom &&
+        'Weighted amount' in tom &&
+        'Activities (30 days)' in tom,
+    );
     const exports = "SELECT count(*) FROM audit_log WHERE command = 'export.csv'";
     assert.equal(scalar(demo.db, exports), 1);
     const drill = await app.get(dana, `/reports/book-of-business?rm=${userId(demo.db, TOM)}`);
