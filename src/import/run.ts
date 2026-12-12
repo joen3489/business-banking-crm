@@ -1,6 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { basename } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../auth/actor.ts';
 import { runCommandWithin } from '../commands/index.ts';
@@ -8,17 +6,20 @@ import { configuredToday } from '../dates.ts';
 import { AppError } from '../errors.ts';
 import { findAdmin } from './admin.ts';
 import { finishBatch, insertBatch, sha256, writeReport } from './batch.ts';
-import { readTable } from './csv.ts';
-import { customColumns, customObjectOf, customValueInputs } from './custom-columns.ts';
+import { failedRowsPath, writeFailedRows } from './failed-rows.ts';
+import { readFile } from './read-file.ts';
+import { errorNotes, mapOrExplain } from './row-problems.ts';
+import type { RowCells } from './row-problems.ts';
+import { customObjectOf, customValueInputs } from './custom-columns.ts';
 import type { CustomColumn } from './custom-columns.ts';
 import { CellError, MAPPINGS, mapRow } from './mappings.ts';
 import type { Kind, System } from './mappings.ts';
 import { noteUnmapped } from './mapping-lookup.ts';
 import { resolveRow } from './resolve.ts';
 import type { ResolveContext } from './resolve.ts';
-import type { UnmappedNote } from './mapping-lookup.ts';
+import { newSummary } from './summary.ts';
+import type { Counters, ImportSummary, Outcome } from './summary.ts';
 import { planUpdate } from './update-plan.ts';
-import type { FieldChange } from './update-plan.ts';
 
 export type ImportOptions = {
   system: System;
@@ -33,45 +34,7 @@ export type ImportOptions = {
   overwriteCrmEdits?: boolean;
 };
 
-type RowNote = { row: number; message: string };
-type DuplicateNote = {
-  row: number;
-  field: string;
-  value: string;
-  existingIds: string[];
-  earlierRows: number[];
-};
-
-type ChangedNote = { row: number; key: string; fields: FieldChange[] };
-type ConflictNote = { row: number; key: string; fields: FieldChange[] };
-
-export type ImportSummary = {
-  system: string;
-  kind: string;
-  file: string;
-  mode: 'dry_run' | 'commit';
-  rowsRead: number;
-  /** Records created (or, in a dry run, that would be). */
-  created: number;
-  skippedAlreadyImported: number;
-  /** Existing records changed from a changed source row (or, in a dry run, that would be). */
-  updated?: number;
-  /** Changed rows the CRM already matched; their new version is stored without a change. */
-  matched?: number;
-  /** Source rows whose content differs from the last import, with the field differences. */
-  changed?: ChangedNote[];
-  /** Changed rows held back because a person edited the same field in the CRM. */
-  conflicts?: ConflictNote[];
-  /** Lost reasons and products with no mapping; the run stops until they are mapped. */
-  unmapped?: UnmappedNote[];
-  duplicates: DuplicateNote[];
-  errors: RowNote[];
-  warnings: RowNote[];
-  droppedColumns: string[];
-};
-
-type Outcome = 'created' | 'updated' | 'skipped' | 'error';
-type Counters = { createdBy: Map<string, number>; rows: { row: number; outcome: Outcome }[] };
+export type { ImportSummary } from './summary.ts';
 
 /** What the database already holds for this source key: the same content, other content, or nothing. */
 function priorImport(db: DatabaseSync, system: string, key: string, sha: string) {
@@ -123,6 +86,18 @@ function insertSource(job: RowJob, row: { number: number; payload: string }, key
   return id;
 }
 
+/** The existing records a duplicate matched, by name, so the batch page can link to them. */
+function existingRecords(job: RowJob, ids: string[]): { id: string; name: string }[] {
+  const people = job.options.kind === 'contacts';
+  const sql = people
+    ? 'SELECT display_name AS name FROM contacts WHERE id = ?'
+    : 'SELECT legal_name AS name FROM companies WHERE id = ?';
+  return ids.map((id) => {
+    const found = job.db.prepare(sql).get(id) as { name: string } | undefined;
+    return { id, name: found?.name ?? id };
+  });
+}
+
 function noteDuplicate(
   job: RowJob,
   row: number,
@@ -130,11 +105,13 @@ function noteDuplicate(
 ) {
   const earlierRows = found.existingIds.flatMap((id) => job.counters.createdBy.get(id) ?? []);
   const existingIds = found.existingIds.filter((id) => !job.counters.createdBy.has(id));
+  const existing = existingRecords(job, existingIds);
   job.summary.duplicates.push({
     row,
     field: found.field,
     value: found.value,
     existingIds,
+    existing,
     earlierRows,
   });
 }
@@ -222,11 +199,14 @@ function applyChange(
   return 'updated';
 }
 
-function processRow(job: RowJob, row: { number: number; cells: Record<string, string> }): Outcome {
+function processRow(job: RowJob, row: RowCells): Outcome {
   const { options, db, summary } = job;
   const mapping = MAPPINGS[options.kind];
-  const mapped = mapRow(mapping, row.cells);
+  const mapped = mapOrExplain(job.context, options.kind, row.cells);
   const key = `${mapping.recordType}:${mapped.key}`;
+  for (const message of mapped.warnings) {
+    summary.warnings.push({ row: row.number, message });
+  }
   const payload = JSON.stringify(row.cells);
   const prior = priorImport(db, mapping.system, key, sha256(payload));
   if (prior === 'same') {
@@ -256,8 +236,9 @@ function processRow(job: RowJob, row: { number: number; cells: Record<string, st
 }
 
 /** One row inside its own savepoint, so a bad row is reported and undone without stopping the file. */
-function attemptRow(job: RowJob, row: { number: number; cells: Record<string, string> }): Outcome {
+function attemptRow(job: RowJob, row: RowCells): Outcome {
   job.db.exec('SAVEPOINT import_row');
+  const warned = job.summary.warnings.length;
   try {
     const outcome = processRow(job, row);
     job.db.exec('RELEASE import_row');
@@ -266,34 +247,21 @@ function attemptRow(job: RowJob, row: { number: number; cells: Record<string, st
     job.db.exec('ROLLBACK TO import_row');
     job.db.exec('RELEASE import_row');
     if (error instanceof CellError || error instanceof AppError) {
-      job.summary.errors.push({ row: row.number, message: error.message });
+      job.summary.warnings.length = warned;
+      job.summary.errors.push(...errorNotes(job.options.kind, row, error));
       return 'error';
     }
     throw error;
   }
 }
 
-export type ImportResult = { batchId: string; summary: ImportSummary; reportPath: string };
-
-function newSummary(options: ImportOptions, rowsRead: number, dropped: string[]): ImportSummary {
-  return {
-    system: options.system,
-    kind: options.kind,
-    file: basename(options.file),
-    mode: options.commit ? 'commit' : 'dry_run',
-    rowsRead,
-    created: 0,
-    skippedAlreadyImported: 0,
-    updated: 0,
-    changed: [],
-    conflicts: [],
-    unmapped: [],
-    duplicates: [],
-    errors: [],
-    warnings: [],
-    droppedColumns: dropped,
-  };
-}
+export type ImportResult = {
+  batchId: string;
+  summary: ImportSummary;
+  reportPath: string;
+  /** The CSV of failed rows, written beside the report when any row failed. */
+  failedRowsPath?: string;
+};
 
 type ReadRow = {
   number: number;
@@ -301,14 +269,19 @@ type ReadRow = {
   cells: Record<string, string>;
 };
 
-/** Every row in turn, unless values with no mapping stopped the run. */
+const isBlank = (row: ReadRow) => Object.values(row.cells).every((cell) => cell === '');
+
+/** Every row in turn, unless values with no mapping stopped the run. Fully blank rows are skipped. */
 function runRows(job: RowJob, rows: ReadRow[]): void {
   if ((job.summary.unmapped ?? []).length > 0) {
     return;
   }
   for (const row of rows) {
-    if (row.error) {
-      job.summary.errors.push({ row: row.number, message: row.error });
+    if (isBlank(row)) {
+      job.summary.blankRows = (job.summary.blankRows ?? 0) + 1;
+      job.counters.rows.push({ row: row.number, outcome: 'skipped' });
+    } else if (row.error) {
+      job.summary.errors.push(...errorNotes(job.options.kind, row, new CellError(row.error)));
       job.counters.rows.push({ row: row.number, outcome: 'error' });
     } else {
       job.counters.rows.push({ row: row.number, outcome: attemptRow(job, row) });
@@ -323,14 +296,8 @@ export function runImport(db: DatabaseSync, options: ImportOptions): ImportResul
     throw new AppError(400, `${options.kind} come from ${mapping.system}, not ${options.system}`);
   }
   const admin = findAdmin(db, options.actor);
-  const table = readTable(readFileSync(options.file, 'utf8'));
-  const allowed = new Set([mapping.keyHeader, ...mapping.columns.map((column) => column.header)]);
-  const custom = customColumns(db, options.kind, table.headers, allowed);
-  for (const column of custom) {
-    allowed.add(column.header);
-  }
-  const dropped = table.headers.filter((name) => !allowed.has(name));
-  const summary = newSummary(options, table.rows.length, dropped);
+  const { rows, custom, facts, kept } = readFile(options, db);
+  const summary = newSummary(options, rows.length, facts);
   const label = `${options.system} ${options.kind}`;
   const batchId = insertBatch(db, {
     label,
@@ -348,11 +315,6 @@ export function runImport(db: DatabaseSync, options: ImportOptions): ImportResul
   const context = { db, adminUserId: admin.id, today: configuredToday() };
   const file = summary.file;
   const job: RowJob = { db, actor, batchId, options, file, context, custom, summary, counters };
-  const keptColumns = (name: string) => allowed.has(name);
-  const rows = table.rows.map((row) => ({
-    ...row,
-    cells: Object.fromEntries(Object.entries(row.cells).filter(([name]) => keptColumns(name))),
-  }));
   noteUnmapped(db, options.kind, rows, summary);
   db.exec('BEGIN IMMEDIATE');
   try {
@@ -362,6 +324,11 @@ export function runImport(db: DatabaseSync, options: ImportOptions): ImportResul
     finishBatch(db, batchId, 'failed', summary);
     throw error;
   }
+  const failedPath =
+    summary.errors.length > 0 ? failedRowsPath(options.reportDir, batchId) : undefined;
+  if (failedPath) {
+    summary.failedRowsFile = failedPath;
+  }
   const keep = options.commit && summary.errors.length === 0;
   if (keep) {
     finishBatch(db, batchId, 'committed', summary);
@@ -370,9 +337,9 @@ export function runImport(db: DatabaseSync, options: ImportOptions): ImportResul
     db.exec('ROLLBACK');
     finishBatch(db, batchId, options.commit ? 'failed' : 'dry_run', summary);
   }
-  return {
-    batchId,
-    summary,
-    reportPath: writeReport(options.reportDir, batchId, summary, counters.rows),
-  };
+  if (failedPath) {
+    writeFailedRows(failedPath, kept, rows, summary.errors);
+  }
+  const reportPath = writeReport(options.reportDir, batchId, summary, counters.rows);
+  return { batchId, summary, reportPath, ...(failedPath ? { failedRowsPath: failedPath } : {}) };
 }

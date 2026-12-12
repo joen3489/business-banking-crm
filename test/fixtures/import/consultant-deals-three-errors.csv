@@ -1,0 +1,3 @@
+Record ID,Deal name,Pipeline,Deal stage,Amount,Close date,Associated company record ID,Associated contact record IDs,Deal owner email,Product,Closed lost reason,Contact association labels,Referral source,Interest rate,Term (months),Account number
+5001,Harborview warehouse purchase,Commercial lending,Underwriting,"$1,850,000",3/15/2027,9001,7001,priya.nair@cu-demo.test,Commercial real estate,,Decision maker,,6.75%,120,000123456789
+5002,Kestrel equipment,Commercial lending,Appointment Scheduling Soon,about 250k,31st of December,9006,7008;7003,priya.nair@cu-demo.test,Equipment,,Decision maker;Influencer,,,60,

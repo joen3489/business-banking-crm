@@ -237,6 +237,7 @@ test('every associated contact lands on the deal, and contacts sharing an email 
 
 test('mappings are admin-only commands', () => {
   const db = freshDatabase();
+  const shipped = count(db, 'import_mappings');
   const input = { kind: 'product', sourceValue: 'x', target: 'equipment' };
   for (const actor of [MANAGER, BANKER, ANALYST]) {
     assert.equal(
@@ -252,7 +253,7 @@ test('mappings are admin-only commands', () => {
     403,
   );
   run(db, ADMIN, 'importMapping.remove', { id: made.id });
-  assert.equal(count(db, 'import_mappings'), 0);
+  assert.equal(count(db, 'import_mappings'), shipped);
 });
 
 test('import.update is refused to everyone but an importing admin', () => {

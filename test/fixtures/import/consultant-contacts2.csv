@@ -1,0 +1,8 @@
+Record ID,First name,Last name,Email,Phone,Job title,Associated company record ID,SSN,Lead Status
+7001,Renata,Okafor,renata@harborviewmarine.example,(216) 555-0143,CFO,9001,,
+7002,Renata,Okafor,RENATA@harborviewmarine.example,,Chief Financial Officer,9002,,dupe
+7003,Luis,,luis@kestrelvet.example,555-0200,Owner,9006,,
+7005,Gwen,Arbuckle,gwen@tidewater.example,555-0112,GM,9999,123-45-6789,company id not in file
+7006,Sam,Pruitt,,555-0113,Guarantor,9008;9001,,
+7007,Al,Bianchi,al@bigals.example,555-0114,Owner,9007,,
+7008,Dr. Mei-Lin,O'Hara-Castañeda,meilin@kestrelvet.example,555 0201 ext 4,Partner,9006,,

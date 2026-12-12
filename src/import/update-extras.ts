@@ -185,9 +185,12 @@ function planContactMethods(db: DatabaseSync, plan: ExtrasPlan, sides: Sides) {
   }
 }
 
+/** The first company of a `;` list: the one a contact is linked to by a re-import. */
+const firstCompanyKey = (value: unknown) => text(value).split(';')[0]?.trim() ?? '';
+
 function planCompanyLink(context: ResolveContext, plan: ExtrasPlan, sides: Sides) {
-  const key = text(sides.newValues.companySourceKey);
-  if (!key || key === text(sides.oldValues.companySourceKey)) {
+  const key = firstCompanyKey(sides.newValues.companySourceKey);
+  if (!key || key === firstCompanyKey(sides.oldValues.companySourceKey)) {
     return;
   }
   const companyId = importedRecord(context.db, key, 'company');
@@ -202,7 +205,7 @@ function planCompanyLink(context: ResolveContext, plan: ExtrasPlan, sides: Sides
     .get(companyId, sides.recordId);
   if (!linked) {
     plan.extras.companyId = companyId;
-    const from = text(sides.oldValues.companySourceKey);
+    const from = firstCompanyKey(sides.oldValues.companySourceKey);
     plan.changes.push({ label: 'Company link added', from, to: key, crm: '' });
   }
 }

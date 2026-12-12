@@ -111,19 +111,22 @@ An archived pipeline stage appears under **Archived stages** on its pipeline car
 
 **Steps.**
 
-1. Imports run from the command line by an admin, not from a web page. Ask IT or run, from the CRM folder: `npm run import -- --system hubspot --kind companies --file <path> --actor <your user id or Entra object id>`. Systems are `hubspot` (companies, contacts, deals) and `core` (memberships, loans).
+1. Imports run from the command line by an admin, not from a web page. Ask IT or run, from the CRM folder: `npm run import -- --system hubspot --kind companies --file <path> --actor <your email>`. The actor is your email, user id or Entra object id; it must be an active admin, and the error says if the user is not found, not active or not an admin. Systems are `hubspot` (companies, contacts, deals) and `core` (memberships, loans).
 2. Without `--commit` it is a dry run: every row goes through the real checks and then everything is rolled back. Nothing changes.
-3. Open **Settings**, **Imports**, then the batch, to see the counts, duplicates, errors, warnings and dropped columns.
-4. Fix the file until there are no errors. Run the same command with `--commit` to keep the result.
+3. Read the warning first. If columns will not be read, or an expected column is not in the file, the output and the top of the batch page say so, for example "7 of 10 columns will not be read". Do not commit a file with that warning until you know why. Then open **Settings**, **Imports**, then the batch, to see the counts, duplicates, errors, warnings and dropped columns.
+4. Fix the file until there are no errors. Every problem of a row is listed at once, with the row number, the HubSpot record ID and the name; the command prints the path of a CSV of the failed rows in `data/imports/`. Run the same command with `--commit` to keep the result.
 5. Run in this order: companies, contacts, deals; memberships, then loans.
 
 **Tips.**
 
 - Real files stay outside Git. The command reads the path you give it.
+- HubSpot's own export headers are read as they are (`Company Domain Name`, `Phone Number`, `State/Region`, `Contact owner`, `Deal Stage` and the rest listed in [import](../import.md)).
+- Spreadsheet mess is forgiven where the meaning is clear: blank rows are skipped, `N/A`, `TBD` and `-` are read as empty with a warning, amounts such as `1.2M`, `250k` and `$1,200,000` are read, a range like `25-50` takes its lower bound, `12/31/26` is a US date and `Ohio` becomes `OH`. A negative amount is refused.
+- `Create Date` becomes the record's created date, so created counts, conversion days and cycle time are true for migrated records.
 - Only mapped columns are read. Others, including any that look like an SSN, tax ID, account or routing number, are dropped and listed.
 - Rows that look like existing records are still created as separate records and listed under duplicates for a person to review. The CRM never merges automatically.
 - A row already imported is skipped on a re-run. A row whose values changed in the file is listed as changed on the batch page, with the old and new values, and a commit applies it. Fields a person edited in the CRM since the last import are kept and listed; add `--overwrite-crm-edits` to replace them.
-- Under **Settings**, **Imports**, the mapping lists turn HubSpot lost reasons, products and owners into CRM ones. A lost reason or product with no mapping stops the run and is listed; owners with no match go to you with a warning.
+- Under **Settings**, **Imports**, the mapping lists turn HubSpot lost reasons, products, owners, pipelines and stages into CRM ones. HubSpot's out-of-the-box stages are mapped for you (Appointment Scheduled to Discovery, Qualified To Buy to Application, Presentation Scheduled to Underwriting, Decision Maker Bought-In to Approved, Contract Sent to Closing, Closed Won to Booked, Closed Lost to Lost); change them if your pipeline differs. A lost reason or product with no mapping stops the run and is listed; a stage or pipeline with no mapping is an error on its row; owners with no match go to you with a warning. Contacts take `Contact owner` the same way.
 - A loan whose borrower name matches no company, or several, is imported with the borrower not linked and a warning on the batch page. Bankers link it from the loan page. Import the companies first to avoid this.
 - A re-import also applies changed owners (through the owner mapping), stages of open deals, contact emails and phones (added as the primary, old ones kept) and company links (added, never removed). HubSpot association labels become deal roles through the **Deal contact roles** mapping; an unmapped label gives Other with a warning.
 - To load a prospect list from a CSV of companies and contacts: `npm run import -- prospects "<list name>" <path> --as <owner email> --actor <your user id>`. Add `--commit` once the dry run looks right.

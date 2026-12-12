@@ -41,7 +41,10 @@ function batchRow(batch: BatchRow): SafeHtml {
       ]
     : [];
   return html`<tr>
-    <td><a href="/admin/imports/${encodeURIComponent(batch.id)}">${batch.label}</a></td>
+    <td>
+      <a href="/admin/imports/${encodeURIComponent(batch.id)}">${batch.label}</a>
+      ${summary?.columnWarning ? pill('Columns dropped', 'warn') : ''}
+    </td>
     <td>${pill(words(batch.status), TONES[batch.status] ?? 'neutral')}</td>
     <td>${batch.started_at.slice(0, 16).replace('T', ' ')}</td>
     <td>${batch.actor_name ?? ''}</td>
@@ -72,7 +75,7 @@ export function importsPage(db: DatabaseSync): SafeHtml {
   ];
   return layout(
     'Imports',
-    html`${pageHeader('Imports', 'Run from the command line: npm run import. Dry runs change nothing. Mappings below translate HubSpot values.')}
+    html`${pageHeader('Imports', 'Run from the command line: npm run import. Dry runs change nothing. Mappings below translate HubSpot values, pipelines and stages.')}
     ${listCard(table(headers, batches.map(batchRow), 'No imports yet.', [5, 6, 7, 8, 9]))}
     ${mappingCards(db)}`,
   );
@@ -92,24 +95,55 @@ function sectionTable(title: string, notes: { row: number; message: string }[], 
   return card(title, table(['Row', 'Message'], noteRows(notes), empty));
 }
 
+/** An existing record by name, linked to its page. */
+function recordLink(kind: string, found: { id: string; name: string }): SafeHtml {
+  const base = kind === 'contacts' ? '/contacts' : '/companies';
+  return html`<a href="${base}/${encodeURIComponent(found.id)}">${found.name}</a> `;
+}
+
 function duplicatesCard(summary: ImportSummary): SafeHtml {
-  const rows = summary.duplicates.map(
-    (duplicate) =>
-      html`<tr>
-        <td>${duplicate.row}</td>
-        <td>${duplicate.field}</td>
-        <td>${duplicate.value}</td>
-        <td>
-          ${duplicate.existingIds.map((id) => html`<a href="/companies/duplicates">${id}</a> `)}
-        </td>
-        <td>${duplicate.earlierRows.join(', ')}</td>
-      </tr>`,
-  );
-  const headers = ['Row', 'Matched on', 'Value', 'Existing record ids', 'Same as earlier rows'];
+  const rows = summary.duplicates.map((duplicate) => {
+    const existing = duplicate.existing ?? duplicate.existingIds.map((id) => ({ id, name: id }));
+    return html`<tr>
+      <td>${duplicate.row}</td>
+      <td>${duplicate.field}</td>
+      <td>${duplicate.value}</td>
+      <td>${existing.map((found) => recordLink(summary.kind, found))}</td>
+      <td>${duplicate.earlierRows.join(', ')}</td>
+    </tr>`;
+  });
+  const headers = ['Row', 'Matched on', 'Value', 'Existing record', 'Same as earlier rows'];
   return card(
     'Duplicates (created as separate records, never merged)',
     table(headers, rows, 'No duplicates found.'),
   );
+}
+
+/** Each problem of each failed row, with the source's own record ID and the record's name. */
+function errorsCard(summary: ImportSummary): SafeHtml {
+  const rows = summary.errors.map(
+    (note) =>
+      html`<tr>
+        <td>${note.row}</td>
+        <td>${note.key ?? ''}</td>
+        <td>${note.name ?? ''}</td>
+        <td>${note.message}</td>
+      </tr>`,
+  );
+  const saved = summary.failedRowsFile
+    ? html`<p>Failed rows saved to <code>${summary.failedRowsFile}</code></p>`
+    : '';
+  return card(
+    'Errors',
+    html`${table(['Row', 'Record ID', 'Name', 'Message'], rows, 'No errors.')} ${saved}`,
+  );
+}
+
+/** Leads the batch page when columns are dropped or expected columns are missing. */
+function columnWarningBlock(summary: ImportSummary): SafeHtml {
+  return summary.columnWarning
+    ? html`<p class="notice error" role="alert">${summary.columnWarning}</p>`
+    : html``;
 }
 
 type FieldNotes = { row: number; key: string; fields: FieldChange[] }[];
@@ -168,6 +202,7 @@ export function importDetailPage(db: DatabaseSync, id: string): SafeHtml {
     ['Created', summary.created],
     ['Skipped, already imported', summary.skippedAlreadyImported],
     ['Existing records updated', summary.updated ?? 0],
+    ['Blank rows skipped', summary.blankRows ?? 0],
   ].map(
     ([label, value]) =>
       html`<tr>
@@ -187,11 +222,10 @@ export function importDetailPage(db: DatabaseSync, id: string): SafeHtml {
     batch.label,
     html`${breadcrumb('Imports', '/admin/imports', batch.label)}
     ${pageHeader(batch.label, summary.file, undefined, pill(words(batch.status), TONES[batch.status] ?? 'neutral'))}
-    ${card('Counts', table(['Measure', 'Rows'], counts, ''))}
+    ${columnWarningBlock(summary)} ${card('Counts', table(['Measure', 'Rows'], counts, ''))}
     ${changesCard('Changed since the last import', summary.changed ?? [], 'No changed rows.')}
     ${changesCard('CRM edits kept (not overwritten)', summary.conflicts ?? [], 'No conflicts.')}
-    ${unmappedCard(summary)} ${duplicatesCard(summary)}
-    ${sectionTable('Errors', summary.errors, 'No errors.')}
+    ${unmappedCard(summary)} ${duplicatesCard(summary)} ${errorsCard(summary)}
     ${sectionTable('Warnings', summary.warnings, 'No warnings.')}
     ${card('Columns not read (not part of the mapping)', table(['Column'], dropped, 'None.'))}`,
   );

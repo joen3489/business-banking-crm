@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { DEAL_ROLES, LOST_REASONS, PRODUCTS, vocabField } from '../domain/vocab.ts';
 import type { Vocabulary } from '../domain/vocab.ts';
 import { AppError } from '../errors.ts';
-import { MAPPING_KINDS, sourceKey } from '../import/mapping-lookup.ts';
+import { MAPPING_KINDS, sourceKey, stageMappingKey } from '../import/mapping-lookup.ts';
 import type { MappingKind } from '../import/mapping-lookup.ts';
 import { defineCommand } from './gateway.ts';
 import type { CommandRegistry } from './gateway.ts';
@@ -18,8 +18,19 @@ import {
 import type { Row } from './shared.ts';
 import type { DatabaseSync } from 'node:sqlite';
 
+function requireActive(db: DatabaseSync, kind: 'pipeline' | 'stage', target: string): void {
+  const table = kind === 'pipeline' ? 'pipelines' : 'pipeline_stages';
+  if (!db.prepare(`SELECT 1 FROM ${table} WHERE id = ? AND archived = 0`).get(target)) {
+    throw new AppError(400, `Choose an active ${kind}`);
+  }
+}
+
 /** A target must be a real lost reason, product or active user, so an import never writes a bad value. */
 function requireTarget(db: DatabaseSync, kind: MappingKind, target: string): void {
+  if (kind === 'pipeline' || kind === 'stage') {
+    requireActive(db, kind, target);
+    return;
+  }
   if (kind === 'owner') {
     const user = db.prepare("SELECT 1 FROM users WHERE id = ? AND status = 'active'").get(target);
     if (!user) {
@@ -36,6 +47,17 @@ function requireTarget(db: DatabaseSync, kind: MappingKind, target: string): voi
   }
 }
 
+/** A stage mapping belongs to the pipeline its target stage is in, so the same HubSpot stage can differ per pipeline. */
+function storedValue(db: DatabaseSync, kind: MappingKind, sourceValue: string, target: string) {
+  if (kind !== 'stage') {
+    return sourceKey(sourceValue);
+  }
+  const stage = db.prepare('SELECT pipeline_id FROM pipeline_stages WHERE id = ?').get(target) as {
+    pipeline_id: string;
+  };
+  return stageMappingKey(stage.pipeline_id, sourceValue);
+}
+
 const set = defineCommand({
   schema: z.strictObject({
     kind: z.enum(MAPPING_KINDS as [MappingKind, ...MappingKind[]]),
@@ -45,7 +67,7 @@ const set = defineCommand({
   roles: ADMIN_ONLY,
   handler: ({ db, input, now }) => {
     requireTarget(db, input.kind, input.target);
-    const value = sourceKey(input.sourceValue);
+    const value = storedValue(db, input.kind, input.sourceValue, input.target);
     const before =
       (db
         .prepare('SELECT * FROM import_mappings WHERE kind = ? AND source_value = ?')

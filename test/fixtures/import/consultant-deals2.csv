@@ -1,0 +1,8 @@
+Record ID,Deal name,Pipeline,Deal stage,Amount,Close date,Associated company record ID,Associated contact record IDs,Deal owner email,Product,Closed lost reason,Contact association labels,Referral source,Interest rate,Term (months),Account number
+5001,Harborview warehouse purchase,Commercial lending,Underwriting,"$1,850,000",3/15/2027,9001,7001,priya.nair@cu-demo.test,Commercial real estate,,Decision maker,,6.75%,120,000123456789
+5002,Kestrel equipment,Commercial lending,Discovery,250000,,9006,7008;7003,priya.nair@cu-demo.test,Equipment,,Decision maker;Influencer,,,60,
+5003,Tidewater LOC,Commercial Lending,closing,300000,12/31/2026,9008,7005,marcus.oyelaran@cu-demo.test,Line of credit,,,Great Lakes CPA,7.25,,
+5004,Big Al expansion,Commercial lending,Lost,125000,2026-09-30,9007,7007,tom.reyes@cu-demo.test,Term loan,Declined by credit,,,,,
+5005,Big Al expansion 2,Commercial lending,Lost,125000,2026-10-30,9007,7007,tom.reyes@cu-demo.test,Term loan,Went with competitor,,,,,
+5006,Harborview treasury,Deposits and treasury,Discovery,,2027-01-31,9001,7001,priya.nair@cu-demo.test,ACH origination,,,,,,
+5008,Kestrel refi (booked),Commercial lending,Booked,900000,2026-11-15,9006,7008,priya.nair@cu-demo.test,Term loan,,,,6.1%,84,

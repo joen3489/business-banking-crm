@@ -2,53 +2,12 @@ import type { DatabaseSync } from 'node:sqlite';
 import { normalizeName } from '../domain/normalize.ts';
 import { CellError, MAPPINGS } from './mappings.ts';
 import type { Kind } from './mappings.ts';
-import { ownerTarget, roleTarget, vocabularyTarget } from './mapping-lookup.ts';
+import { dealData } from './resolve-deals.ts';
+import { ids, linkedRecord, productOf, userId } from './resolve-shared.ts';
+import type { ResolveContext, Resolved, Values } from './resolve-shared.ts';
 
-export type Duplicate = { field: 'name' | 'email'; value: string; existingIds: string[] };
-
-export type Resolved = {
-  /** What the `import.row` command receives, with every link turned into a record id. */
-  data: Record<string, unknown>;
-  warnings: string[];
-  duplicate: Duplicate | null;
-};
-
-export type ResolveContext = { db: DatabaseSync; adminUserId: string; today: string };
-
-type Values = Record<string, unknown>;
-
-function ids(rows: unknown[]): string[] {
-  return (rows as { id: string }[]).map((row) => row.id);
-}
-
-/** The record an earlier import created from this source key, or null. */
-export function importedRecord(db: DatabaseSync, key: string, recordType: string): string | null {
-  const row = db
-    .prepare(
-      `SELECT record_id FROM source_records
-       WHERE source_key = ? AND record_type = ? AND record_id <> '' LIMIT 1`,
-    )
-    .get(`${recordType}:${key}`, recordType) as { record_id: string } | undefined;
-  return row?.record_id ?? null;
-}
-
-/** The user an owner value stands for. An unknown owner goes to the importing admin, with a warning. */
-function userId(context: ResolveContext, value: unknown, warnings: string[]): string | null {
-  if (typeof value !== 'string') {
-    return null;
-  }
-  const found = ownerTarget(context.db, value);
-  if (!found) {
-    warnings.push(`No user matches the owner "${value}"; assigned to the importing admin`);
-  }
-  return found ?? context.adminUserId;
-}
-
-/** A product key for the cell, `other` when the column is empty. Unknown values are stopped earlier. */
-function productOf(db: DatabaseSync, value: unknown): string {
-  const found = typeof value === 'string' ? vocabularyTarget(db, 'product', value) : null;
-  return found ?? 'other';
-}
+export { importedRecord } from './resolve-shared.ts';
+export type { Duplicate, ResolveContext, Resolved } from './resolve-shared.ts';
 
 /** The only record with this normalized name in the table; two or none is an error, never a guess. */
 function onlyNamed(db: DatabaseSync, table: string, name: string): string {
@@ -61,17 +20,6 @@ function onlyNamed(db: DatabaseSync, table: string, name: string): string {
     );
   }
   return found[0] ?? '';
-}
-
-function linkedRecord(db: DatabaseSync, value: unknown, recordType: string, warnings: string[]) {
-  if (typeof value !== 'string') {
-    return null;
-  }
-  const found = importedRecord(db, value, recordType);
-  if (!found) {
-    warnings.push(`${recordType} ${value} has not been imported; link left empty`);
-  }
-  return found;
 }
 
 function companyData(context: ResolveContext, values: Values): Resolved {
@@ -89,10 +37,20 @@ function companyData(context: ResolveContext, values: Values): Resolved {
   };
 }
 
+/** The associated companies of a contact, in the file's order (`9008;9001`); the first one imported is the contact's company. */
+function contactCompanies(db: DatabaseSync, cell: unknown, warnings: string[]) {
+  const keys = typeof cell === 'string' ? cell.split(';').map((key) => key.trim()) : [];
+  const linked = keys
+    .filter(Boolean)
+    .map((key) => linkedRecord(db, key, 'company', warnings))
+    .filter((id): id is string => Boolean(id));
+  return { companyId: linked[0] ?? null, extraCompanyIds: [...new Set(linked.slice(1))] };
+}
+
 function contactData(context: ResolveContext, values: Values): Resolved {
   const { db } = context;
   const warnings: string[] = [];
-  const { companySourceKey, ...fields } = values;
+  const { companySourceKey, ownerEmail, ...fields } = values;
   const address = typeof values.email === 'string' ? values.email : null;
   const existing = address
     ? ids(
@@ -104,9 +62,9 @@ function contactData(context: ResolveContext, values: Values): Resolved {
           .all(address),
       )
     : [];
-  const companyId = linkedRecord(db, companySourceKey, 'company', warnings);
+  const companies = contactCompanies(db, companySourceKey, warnings);
   return {
-    data: { ...fields, companyId },
+    data: { ...fields, ...companies, ownerId: userId(context, ownerEmail, warnings) },
     warnings,
     duplicate: existing.length
       ? { field: 'email', value: address ?? '', existingIds: existing }
@@ -153,130 +111,6 @@ function membershipData(context: ResolveContext, values: Values, key: string): R
     warnings,
     duplicate: null,
   };
-}
-
-/** Pipelines and stages are matched by name exactly (ignoring case); unknown names are errors. */
-function stageOf(db: DatabaseSync, pipelineName: string, stageName: string) {
-  const pipeline = db
-    .prepare('SELECT id FROM pipelines WHERE name = ? COLLATE NOCASE AND archived = 0')
-    .get(pipelineName) as { id: string } | undefined;
-  if (!pipeline) {
-    throw new CellError(`Unknown pipeline "${pipelineName}"`);
-  }
-  const stage = db
-    .prepare(
-      `SELECT id, kind FROM pipeline_stages
-       WHERE pipeline_id = ? AND name = ? COLLATE NOCASE AND archived = 0`,
-    )
-    .get(pipeline.id, stageName) as { id: string; kind: string } | undefined;
-  if (!stage) {
-    throw new CellError(`Unknown stage "${stageName}" in pipeline "${pipelineName}"`);
-  }
-  return { pipelineId: pipeline.id, stageId: stage.id, stageKind: stage.kind };
-}
-
-const TERM_KEYS = [
-  'rateBasisPoints',
-  'termMonths',
-  'amortizationMonths',
-  'purpose',
-  'collateral',
-  'propertyAddress',
-  'nextStep',
-  'nextStepOn',
-];
-
-/** The loan terms of a deal row; blank cells stay null. */
-function dealTerms(values: Values): Values {
-  return Object.fromEntries(TERM_KEYS.map((key) => [key, values[key] ?? null]));
-}
-
-function dealData(context: ResolveContext, values: Values): Resolved {
-  const { db } = context;
-  const warnings: string[] = [];
-  const stage = stageOf(db, String(values.pipelineName), String(values.stageName));
-  const companyKey = String(values.companySourceKey);
-  const companyId = importedRecord(db, companyKey, 'company');
-  if (!companyId) {
-    throw new CellError(`Company ${companyKey} has not been imported`);
-  }
-  const contactKeys = (values.contactSourceKeys as string[] | null) ?? [];
-  const contactIds = [
-    ...new Set(contactKeys.map((key) => linkedRecord(db, key, 'contact', warnings))),
-  ].filter((id): id is string => Boolean(id));
-  return {
-    data: {
-      ...stage,
-      companyId,
-      primaryContactId: contactIds[0] ?? null,
-      contactIds,
-      contactRoles: contactRoles(db, values, contactKeys, warnings),
-      referralSourceId: referralSourceNamed(db, values.referralSourceText, warnings),
-      name: values.name,
-      amountCents: values.amountCents,
-      closeDate: values.closeDate,
-      ownerId: userId(context, values.ownerEmail, warnings),
-      product: productOf(db, values.productText),
-      ...dealTerms(values),
-      ...lostOutcome(db, stage.stageKind, values),
-    },
-    warnings,
-    duplicate: null,
-  };
-}
-
-/** The deal role of each associated contact, by position in the label list; unmapped labels are Other. */
-function contactRoles(db: DatabaseSync, values: Values, keys: string[], warnings: string[]) {
-  const labels = (values.contactLabels as string[] | null) ?? [];
-  const roles: Record<string, string> = {};
-  keys.forEach((key, index) => {
-    const label = labels[index];
-    const found = label ? roleTarget(db, label) : 'other';
-    if (label && !found) {
-      warnings.push(`Association label "${label}" has no mapping; contact ${key} gets role Other`);
-    }
-    const contactId = importedRecord(db, key, 'contact');
-    if (contactId) {
-      roles[contactId] = found ?? 'other';
-    }
-  });
-  return roles;
-}
-
-/** The one active referral source with this name, or null with a warning. */
-function referralSourceNamed(db: DatabaseSync, name: unknown, warnings: string[]): string | null {
-  if (typeof name !== 'string') {
-    return null;
-  }
-  const found = ids(
-    db
-      .prepare('SELECT id FROM referral_sources WHERE name = ? COLLATE NOCASE AND active = 1')
-      .all(name),
-  );
-  if (found.length !== 1) {
-    warnings.push(
-      found.length
-        ? `More than one referral source is named "${name}"; left empty`
-        : `No referral source is named "${name}"; left empty`,
-    );
-  }
-  return found.length === 1 ? (found[0] ?? null) : null;
-}
-
-/** A lost deal records the member's outcome, from the mapped HubSpot reason; never a credit decision. */
-function lostOutcome(db: DatabaseSync, stageKind: string, values: Values): Values {
-  if (stageKind !== 'lost') {
-    return {};
-  }
-  const reason = typeof values.lostReasonText === 'string' ? values.lostReasonText : null;
-  if (!reason) {
-    throw new CellError('A lost deal needs a Closed lost reason');
-  }
-  const lostReason = vocabularyTarget(db, 'lost_reason', reason);
-  if (!lostReason) {
-    throw new CellError(`Lost reason "${reason}" has no mapping`);
-  }
-  return { lostReason, lostDetail: null };
 }
 
 const OPEN_LOAN = ['pending', 'booked'];

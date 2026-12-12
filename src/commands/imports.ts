@@ -32,8 +32,17 @@ function companySteps(data: Data, run: Run): string {
   return created.id;
 }
 
+/** A contact takes the first associated company on creation and the others as further links. */
 function contactSteps(data: Data, run: Run): string {
-  return run('contact.create', { ...data, confirmDuplicate: true }).id;
+  const { ownerId, extraCompanyIds, ...fields } = data;
+  const created = run('contact.create', { ...fields, confirmDuplicate: true });
+  if (ownerId) {
+    run('contact.setOwner', { id: created.id, ownerId }, created.version);
+  }
+  for (const companyId of (extraCompanyIds as string[] | undefined) ?? []) {
+    run('companyContact.add', { companyId, contactId: created.id, role: 'other' });
+  }
+  return created.id;
 }
 
 function membershipSteps(data: Data, run: Run): string {
@@ -152,17 +161,26 @@ function auditOf(step: HandlerOutcome): AuditEntry {
 
 type Input = { kind: Kind; sourceRecordId: string; data: Data };
 
+/**
+ * The commands that make a record and put a new deal in its stage. They run at the source's `Create Date`,
+ * so created counts, conversion days and days in stage see the real age; everything else runs at import time.
+ */
+const CREATING = new Set(['company.create', 'contact.create', 'deal.create', 'deal.move']);
+
 function importRow({ db, actor, input, now, registry }: HandlerContext<Input>): HandlerOutcome {
   if (!registry) {
     throw new AppError(500, 'The import needs the command registry');
   }
+  const { createdAt, ...data } = input.data;
+  const sourceTime = typeof createdAt === 'string' ? createdAt : now;
   const audits: HandlerOutcome[] = [];
-  const run: Run = (command, data, version) => {
-    const done = runNested(db, actor, command, registry, data, version, now);
+  const run: Run = (command, step, version) => {
+    const at = CREATING.has(command) ? sourceTime : now;
+    const done = runNested(db, actor, command, registry, step, version, at);
     audits.push(done);
     return done.result as { id: string; version: number };
   };
-  const id = STEPS[input.kind](input.data, run);
+  const id = STEPS[input.kind](data, run);
   linkSource(db, input.kind, input.sourceRecordId, id);
   const [main, ...rest] = audits;
   if (!main) {

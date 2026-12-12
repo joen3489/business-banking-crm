@@ -112,7 +112,10 @@ test('deals import with their company, contact, owner and stage; unknown stages 
   importFile(db, 'hubspot-contacts.csv', 'contacts', true);
   const bad = importFile(db, 'hubspot-deals-bad-stage.csv', 'deals', true);
   assert.equal(bad.summary.errors.length, 1);
-  assert.match(bad.summary.errors[0]?.message ?? '', /Unknown stage "Negotiating"/);
+  assert.match(
+    bad.summary.errors[0]?.message ?? '',
+    /Stage "Negotiating" in pipeline "Commercial lending" has no mapping.*Imports page/,
+  );
   assert.equal(count(db, 'deals'), 0);
   const failed = db.prepare('SELECT status FROM import_batches WHERE id = ?').get(bad.batchId);
   assert.equal(failed?.status, 'failed');

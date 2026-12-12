@@ -5,11 +5,11 @@ Companies, contacts, deals (HubSpot exports) and memberships and loans (a core e
 ## Running it
 
 ```
-npm run import -- --system hubspot|core --kind companies|contacts|memberships|deals|loans --file <path> [--commit] [--overwrite-crm-edits] --actor <user id or Entra object id>
+npm run import -- --system hubspot|core --kind companies|contacts|memberships|deals|loans --file <path> [--commit] [--overwrite-crm-edits] --actor <admin email, user id or Entra object id>
 ```
 
 - `hubspot` covers companies, contacts and deals; `core` covers memberships and loans.
-- The actor must be an active admin. Commands run as `import:<admin id>`, so the audit log and `created_by` show an import, and only an import actor may set `sourceRecordId`.
+- The actor must be an active admin, given by email (any capitalisation), user id or Entra object id. A refusal says which part failed: no user matches, the user is not active, or the user is not an admin. Commands run as `import:<admin id>`, so the audit log and `created_by` show an import, and only an import actor may set `sourceRecordId`.
 - Without `--commit` it is a dry run. It runs every row through the real commands inside a transaction, then rolls everything back. What remains is one `import_batches` row (status `dry_run`, summary JSON) and the report `data/imports/<batch id>.json` (summary plus the outcome of each row).
 - With `--commit` the same run is kept in one transaction per file, and the batch becomes `committed`. If any row has an error nothing is kept and the batch is `failed`; fix the file and run again. Exit code is 1 when there are errors.
 - Order matters for links: companies, then contacts, then deals (they find companies and contacts by the HubSpot record ID imported earlier); memberships, then loans.
@@ -20,13 +20,49 @@ Each kind has one mapping table in `src/import/mappings.ts` (source column, fiel
 
 | Kind        | Source columns                                                                                                                                             | Notes                                                                                                                                                       |
 | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| companies   | Record ID, Company name, Domain, Phone, City, State, Postal code, Industry, Annual revenue, Number of employees, Company owner email                       | Owner is set from the owner mapping or an active user's email; otherwise the importing admin, with a warning.                                                                                         |
-| contacts    | Record ID, First name, Last name, Email, Phone, Job title, Associated company record ID                                                                    | Linked to the imported company when there is one; otherwise a warning.                                                                                      |
-| deals       | Record ID, Deal name, Pipeline, Deal stage, Amount, Close date, Associated company record ID, Associated contact record IDs, Deal owner email              | Pipeline and stage are matched by name; unknown names are errors. Optional `Product`, `Closed lost reason`, `Contact association labels` and `Referral source` columns are read too. The labels line up with the contact record IDs by position (separated by `;`) and go through the deal contact role mapping, or a role of the same name; an unmapped label gives role Other with a warning. The referral source must match exactly one active referral source by name (case ignored), otherwise the deal has none and the row warns; a won deal then opens the referral thank-you task as usual. The remaining columns go through the mappings below; with no product the deal is `other`. Origin is `import`. Every associated contact goes on the deal with its mapped role (Other by default), never merged on a shared email or name; the first is the primary contact. A Won stage wins the deal; a Lost stage loses it with the mapped reason (a missing reason is a row error), the HubSpot text stays in the source record and is not copied to the lost detail. |
+| companies   | Record ID, Company name, Domain, Phone, City, State, Postal code, Industry, Annual revenue, Number of employees, Company owner email, Create Date          | Owner is set from the owner mapping or an active user's email; otherwise the importing admin, with a warning.                                                                                         |
+| contacts    | Record ID, First name, Last name, Email, Phone, Job title, Associated company record ID, Contact owner email, Create Date                                                                    | The first associated company that was imported becomes the contact's company and the others are linked as additional companies (role Other); an associated company ID that was not imported is named in a warning. Owner like companies (`Contact owner` or `Contact owner email`), otherwise unowned.                                                                                      |
+| deals       | Record ID, Deal name, Pipeline, Deal stage, Amount, Close date, Associated company record ID, Associated contact record IDs, Deal owner email, Create Date | Pipeline and stage go through the pipeline and stage mappings, then match by name; an unmapped pipeline or stage is a row error that names the Imports page. Only the first of several associated company IDs (`;`) is the deal's company; the others are named in a warning. Optional `Product`, `Closed lost reason`, `Contact association labels` and `Referral source` columns are read too. The labels line up with the contact record IDs by position (separated by `;`) and go through the deal contact role mapping, or a role of the same name; an unmapped label gives role Other with a warning. The referral source must match exactly one active referral source by name (case ignored), otherwise the deal has none and the row warns; a won deal then opens the referral thank-you task as usual. The remaining columns go through the mappings below; with no product the deal is `other`. Origin is `import`. Every associated contact goes on the deal with its mapped role (Other by default), never merged on a shared email or name; the first is the primary contact. A Won stage wins the deal; a Lost stage loses it with the mapped reason (a missing reason is a row error), the HubSpot text stays in the source record and is not copied to the lost detail. |
 | memberships | member_number, holder_type (company or person), holder_name, opened_on, closed_on, branch_code                                                             | The holder is found by exact normalized name; none or several is an error. The branch code is matched to a branch name.                                     |
 | loans       | loan_number, borrower_member_number or borrower_name, original_amount, balance, rate, maturity, status, closed_on, officer_email                            | Status `active` means booked; closed statuses need closed_on. An optional `product` column goes through the product mapping, otherwise `other`. Officer defaults to the admin. A borrower name that matches exactly one company (normalized) links it; no match or several matches import the loan with the borrower not linked, with a warning in the report. No company is created and none is guessed.                                            |
 
-Money becomes integer cents, rates basis points, dates ISO (`YYYY-MM-DD`, a timestamp, or `M/D/YYYY`).
+Money becomes integer cents, rates basis points, dates ISO.
+
+## Header names
+
+Headers are matched ignoring capitalisation and extra spaces, so `Postal Code`, `Annual Revenue`, `Number of Employees`, `Create Date`, `Deal Stage`, `Close Date`, `Job Title` and `First Name` are read as they are. These other HubSpot wordings are read as the mapping's own column:
+
+| Read as                         | Also accepted                                  |
+| ------------------------------- | ---------------------------------------------- |
+| Domain (companies)              | `Company Domain Name`, `Domain Name`           |
+| Phone (companies, contacts)     | `Phone Number`                                 |
+| State (companies)               | `State/Region`                                 |
+| Company owner email             | `Company owner`                                |
+| Contact owner email             | `Contact owner`                                |
+| Deal owner email                | `Deal owner`                                   |
+| Associated company record ID    | `Associated Company IDs`, `Associated Company ID` |
+| Associated contact record IDs   | `Associated Contact IDs`, `Associated Contact ID` |
+
+If a file has both a column and its alias, the first is read and the second is listed as not read.
+
+### Columns that will not be read
+
+When a file column is not read, or an expected column is not in the file, the dry-run output and the top of the batch page lead with a warning, for example "7 of 10 columns will not be read: Fax, Tax ID, ...". Expected columns are the key column and every column in the table above for companies, contacts and deals except `Create Date`, and the key and required columns for memberships and loans; each missing one is named. The batch list marks such batches "Columns dropped". Only mapped columns and custom field columns are read; the rest are never stored.
+
+## Reading cells
+
+- A row with every cell empty is skipped without an error and counted as a blank row.
+- `N/A`, `NA`, `TBD`, `-` and `n/a` (any capitalisation) are read as empty, with a warning that names the column. An empty required cell is still an error.
+- Amounts accept `$1,200,000`, `1,200,000.50`, `1.2M` and `250k`. A bracketed or minus amount such as `(15000)` is read as negative and refused with a clear message: no amount, revenue or balance can be negative.
+- A number of employees that is a range such as `25-50` takes the lower bound, with a warning.
+- Dates are `YYYY-MM-DD`, a timestamp that starts with one, or US month/day as `M/D/YYYY` or `M/D/YY` (`12/31/26` is 2026-12-31; two-digit years below 70 are 20xx). An impossible date is a row error.
+- A US state name is stored as its two-letter code (`Ohio` becomes `OH`); text that is no US state stays as typed.
+- Every cell problem of a row is collected before the row is reported. The batch page and the output list each problem with the row number, the source's record ID and the record's name. Names that resolve to nothing (a pipeline, stage or company on a deal) are reported together with the cell problems.
+- When any row has an error, the run writes `data/imports/<batch id>-failed-rows.csv` beside the batch report and prints its path. It holds the row number, the problems, and the failed row's cells under the CRM's header names, so it can be fixed and run again. Columns that are not read are never copied into it.
+
+## Source created date
+
+`Create Date` (companies, contacts and deals) becomes the record's `created_at`: the import runs the creating command at that time, so a deal's created event, a deal's first stage move, and `deals.created_at` all carry the source date. The reports read these columns: the conversion report counts created deals and measures days to close from `deals.created_at`; the banker activity report counts deals created by `deals.created_at`; the report builder's Created field reads `created_at`; the cycle-time report measures days in each stage from the `deal_events` times. A row without the date, or a blank one, keeps the import time. The audit log still records when the import ran. An open deal is placed in its stage at its created time, because HubSpot's date entered stage is not read. A later change to `Create Date` in the file is reported as a column a re-import does not apply.
 
 ## Source records and re-runs
 
@@ -46,9 +82,10 @@ A key that exists with different content is a changed row. The dry run lists it 
 
 ### Mappings
 
-Admins keep four mapping lists on `/admin/imports`: lost reasons, products, owners and deal contact roles. Each maps a source value (case and spacing ignored) to a CRM lost reason, a CRM product, an active user or a deal role (`importMapping.set` and `importMapping.remove`, admin only).
+Admins keep six mapping lists on `/admin/imports`: lost reasons, products, owners, deal contact roles, pipelines and stages. Each maps a source value (case and spacing ignored) to a CRM lost reason, a CRM product, an active user, a deal role, a CRM pipeline or a CRM stage (`importMapping.set` and `importMapping.remove`, admin only).
 
-- A fourth list, deal contact roles, maps HubSpot association labels to deal roles (see deals above).
+- Deal contact roles map HubSpot association labels to deal roles (see deals above).
+- Pipelines map a HubSpot pipeline name to a CRM pipeline; a name that is not mapped is matched to a CRM pipeline of the same name. Stages map a HubSpot stage name to a CRM stage and are kept per CRM pipeline, so the same HubSpot stage can land in different stages of different pipelines (the target stage decides the pipeline it belongs to); an unmapped stage is matched to a stage of the same name in the deal's pipeline, otherwise the row is an error that names the Imports page. A migration ships defaults: the HubSpot pipeline `Sales Pipeline` maps to Commercial lending, and in Commercial lending `Appointment Scheduled` is Discovery, `Qualified To Buy` is Application, `Presentation Scheduled` is Underwriting, `Decision Maker Bought-In` is Approved, `Contract Sent` is Closing, `Closed Won` is Booked and `Closed Lost` is Lost. Admins can change or remove them.
 - A lost reason or product that is neither mapped nor already the name of a CRM choice stops the run before any row is read. The batch page lists each value with its rows, and the run is an error. Map them and run again. Lost reasons record the member's outcome, never a credit decision.
 - An owner value (the owner column may hold an email, a HubSpot owner id or a name) is looked up in the owner mapping, then as an active user's email. No match assigns the record to the importing admin and adds a warning. Users are never created.
 
@@ -66,7 +103,7 @@ Columns: `Company name` (required), `Contact name` and `Contact email` (optional
 
 ## Duplicates and sensitive columns
 
-A row whose normalized company name or email matches an existing record, or an earlier row of the same file, is still created as its own record. It is listed under duplicates with the existing record ids and the earlier row numbers so a person can review it on `/companies/duplicates`. Nothing is merged.
+A row whose normalized company name or email matches an existing record, or an earlier row of the same file, is still created as its own record. It is listed under duplicates with the existing records by name, each linked to its company or contact page, and the earlier row numbers so a person can review it. `/companies/duplicates` lists them all. Nothing is merged.
 
 Only the key column and the mapped columns are read, hashed and stored (in `source_records.payload` and the report). Every other column is dropped and named under `droppedColumns`; the admin page marks the ones whose header looks like an SSN, TIN, tax ID, account number or routing number.
 
@@ -74,7 +111,7 @@ A quote opens a quoted field only at the start of a field; elsewhere it is liter
 
 ## Admin pages
 
-`/admin/imports` (admin only) lists batches with status, counts and who ran them. `/admin/imports/:id` shows the summary as tables: counts, changed rows, kept CRM edits, unmapped values, duplicates, errors, warnings and dropped columns. The page also holds the mapping lists. There is no upload form.
+`/admin/imports` (admin only) lists batches with status, counts and who ran them. `/admin/imports/:id` shows the summary as tables: counts, changed rows, kept CRM edits, unmapped values, duplicates, errors, warnings and dropped columns. The page also holds the mapping lists. When columns are dropped or expected columns are missing, a warning block leads the batch page. Errors show the row, the source record ID, the name and the message, and name the failed rows file. There is no upload form.
 
 ## Teams
 
