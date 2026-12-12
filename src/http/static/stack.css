@@ -1,6 +1,6 @@
 /* On a phone or in landscape a list table becomes a stack of cards: the first cell is the title,
    every other cell shows its column heading from data-label. */
-@media (max-width: 899px) {
+@media screen and (max-width: 899px) {
   table,
   table tbody,
   table tr {

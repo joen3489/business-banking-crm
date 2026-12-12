@@ -46,6 +46,19 @@ A deal carries `rate_bps` (0 to 3000, entered as a percent), `term_months` and `
 
 `/boards` redirects to the first unarchived pipeline; `/boards/:pipelineKey` shows it, with a tab per pipeline. Each unarchived open stage is a column whose header gives the deal count, total amount and weighted total. A card shows the deal (linked), company, amount, owner initials or "Unassigned", days in stage (a warning past 30; "New in stage" when none) and expected close (a warning once past), and the next step with its date (an Overdue warning once past). Filters (GET): owner (mine, unassigned or a person), product, and expected close this month or quarter. Two compact columns at the end count and total the deals won and lost in the last 30 days, linking to `/deals?status=won&pipelineId=` and `status=lost`. Writers get a stage select and Move button on each card; it posts to `/deals/:id/move` with `returnTo` set to the board's own URL including its query (owner, product and close filters), and the move redirects back there. `returnTo` must be `/boards` or a path starting `/boards/` or `/boards?`, with no `//`, `..`, backslash or control character; anything else sends the user to `/boards`. Counts read "1 deal" and "2 deals". Columns are at least 240px wide in a scroll-snapping track that scrolls horizontally inside the page; the stage select and Move button share one line.
 
+## My pipeline
+
+`/pipeline` is the page a banker prints for a pipeline review. Every role can open it; it is in the sidebar under Sales, above Deals. A banker (or analyst) sees their own open deals, whatever `owner` the address carries. A manager or admin opens on their own deals and has a picker: **Team** (`?owner=team`, every open deal they see, with an Owner column) or one person they see (`?owner=<user id>`). A person outside the viewer's teams answers 404, the same as an id that does not exist. The manager's Today links **Prepare for 1:1** per banker to `/pipeline?owner=<id>`, in the Stuck groups and the Team pipeline table.
+
+- **Open deals by stage**, in pipeline then stage order, soonest expected close first. Each row: deal, company, amount, expected close, next step, last touch (the date of the latest visible, unhidden activity linked to the deal, else "None yet"), days in stage, and a **Stuck** flag with its reasons, using the Today page's stuck rule (`classifyDeal` in `src/http/pages/today-deals.ts`). With more than one pipeline in use a stage reads "Pipeline: Stage".
+- **Totals.** A line under each stage and a Grand total card give count, amount and weighted amount (each deal's amount times its stage probability, rounded per deal as the board does); tiles at the top show the same in short dollars.
+- **Changed since last week.** Compares the viewer's deals with the newest weekly forecast snapshot before this week (see [goals](goals.md)) and lists New, Moved stage, Amount changed, Won, Lost and Close date slipped. A deal absent from the snapshot is New if open; a closed one counts only if it closed since that week. With no snapshot the card says so.
+- **Print.** `src/http/static/pipeline-page.css` sets letter paper, hides the navigation, filters and tiles, and shrinks the tables so a normal pipeline prints on one or two pages.
+
+Days in stage is `deals.stage_entered_at` (set by every stage change) counted on the local calendar date. The demo moves each deal's creation, stage entry and event history into the past (`src/demo/seed-history.ts`), so days in stage vary and a few deals pass the stuck threshold.
+
+Code: `src/http/pages/my-pipeline*.ts`, `src/http/my-pipeline-routes.ts`. Tests: `test/my-pipeline.test.ts`, `test/report-mine.test.ts`, `test/whole-dollars.test.ts`.
+
 ## Deal contacts
 
 `deal_contacts` links a deal, a contact and a role from the deal roles choice list (see [configuration](configuration.md)); a contact may hold several roles on one deal.

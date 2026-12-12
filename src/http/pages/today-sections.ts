@@ -5,7 +5,7 @@ import { sightOf } from '../../auth/sight.ts';
 import type { Sight } from '../../auth/sight.ts';
 import { mayManageTask } from '../../commands/tasks.ts';
 import { addDays } from '../../domain/key-dates.ts';
-import { formatCents } from '../../money.ts';
+import { formatTileDollars } from '../../money.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { taskPath } from '../paths.ts';
@@ -43,11 +43,11 @@ function personalTiles(db: DatabaseSync, actor: Actor, today: string): StatTile[
     {
       label: 'Open deals',
       value: open.count,
-      note: formatCents(open.amount),
+      note: formatTileDollars(open.amount),
       href: '/deals?owner=mine',
     },
-    { label: 'Weighted pipeline', value: formatCents(open.weighted), hint: WEIGHTED_HINT },
-    { label: 'Won this month', value: won.count, note: `${formatCents(won.amount)} closed` },
+    { label: 'Weighted pipeline', value: formatTileDollars(open.weighted), hint: WEIGHTED_HINT },
+    { label: 'Won this month', value: won.count, note: `${formatTileDollars(won.amount)} closed` },
     {
       label: 'Overdue tasks',
       value: tasks.overdue,

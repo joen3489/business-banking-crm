@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Sight } from '../auth/sight.ts';
 import { GOAL_METRICS, isMoneyMetric, periodEndOf, periodStartOf } from '../domain/forecast.ts';
 import type { GoalMetric, PeriodKind } from '../domain/forecast.ts';
-import { formatCents } from '../money.ts';
+import { formatWholeDollars } from '../money.ts';
 import { actualOf, visibleGoals } from './progress.ts';
 import type { GoalRow } from './progress.ts';
 
@@ -69,7 +69,7 @@ export function goalGrid(
 /** "actual of target": money in dollars, the rest as counts. */
 export function progressText(metric: string, actual: number, target: number): string {
   return isMoneyMetric(metric)
-    ? `${formatCents(actual)} of ${formatCents(target)}`
+    ? `${formatWholeDollars(actual)} of ${formatWholeDollars(target)}`
     : `${actual} of ${target}`;
 }
 

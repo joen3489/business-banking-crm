@@ -3,8 +3,9 @@ import { visibleSql } from '../auth/scope.ts';
 import type { Sight } from '../auth/sight.ts';
 import { forecastLabel } from '../domain/forecast.ts';
 import type { Bucket } from '../domain/forecast.ts';
-import { formatCents } from '../money.ts';
+import { formatWholeDollars } from '../money.ts';
 import { dealPath } from '../http/paths.ts';
+import type { ReportFilters } from './filters.ts';
 import { teamClause } from './team.ts';
 import type { Cell, Section } from './table.ts';
 
@@ -41,7 +42,7 @@ function counted(close: string | null, category: string, bucket: Bucket): boolea
 }
 
 function money(cents: number | null): string {
-  return cents === null ? 'No amount' : formatCents(cents);
+  return cents === null ? 'No amount' : formatWholeDollars(cents);
 }
 
 function change(row: Compared, kind: string, before: string, after: string): Change {
@@ -108,10 +109,12 @@ export function compareSection(
   sight: Sight,
   week: string,
   bucket: Bucket,
-  teamId: string,
+  filters: ReportFilters,
 ): Section {
-  const team = teamClause(db, teamId, 'd');
-  const extra = team ? `AND ${team}` : '';
+  const team = teamClause(db, filters.teamId, 'd');
+  const owner = filters.ownerId ? ['AND d.owner_id = ?', filters.ownerId] : ['', null];
+  const extra = `${team ? `AND ${team}` : ''} ${owner[0]}`;
+  const ownerParams = owner[1] ? [owner[1]] : [];
   const saved = db
     .prepare(
       `SELECT d.id, d.name, s.expected_close_on AS then_close, s.amount_cents AS then_amount,
@@ -121,7 +124,7 @@ export function compareSection(
        FROM deal_snapshots s JOIN deals d ON d.id = s.deal_id
        WHERE s.week_of = ? AND ${visibleSql(sight, 'deals', 'd')} ${extra}`,
     )
-    .all(week) as Compared[];
+    .all(week, ...ownerParams) as Compared[];
   const added = db
     .prepare(
       `SELECT d.id, d.name, d.expected_close_on AS now_close, d.amount_cents AS now_amount,
@@ -130,7 +133,7 @@ export function compareSection(
        WHERE d.status = 'open' AND ${visibleSql(sight, 'deals', 'd')} ${extra}
          AND NOT EXISTS (SELECT 1 FROM deal_snapshots s WHERE s.week_of = ? AND s.deal_id = d.id)`,
     )
-    .all(week) as Compared[];
+    .all(...ownerParams, week) as Compared[];
   const found = [
     ...saved.flatMap((row) => changesOfSaved(row, bucket)),
     ...added

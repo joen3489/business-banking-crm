@@ -59,6 +59,7 @@ const GROUPS: NavGroup[] = [
   {
     label: 'Sales',
     links: [
+      link('/pipeline', 'My pipeline', 'chart'),
       link('/deals', 'Deals', 'briefcase'),
       link('/boards', 'Pipeline boards', 'list'),
       link('/prospecting', 'Prospecting', 'people'),

@@ -12,6 +12,7 @@ import { newRecordInputs } from './custom-details.ts';
 import { nextStepInputs, termInputs } from './deal-terms.ts';
 import { pageHeader, card } from './layout-widgets.ts';
 import { relationshipFlag } from './prospect-flag.ts';
+import { glossary } from './terms.ts';
 import { seenUserOptionsFor } from './user-pickers.ts';
 import { addDetails, breadcrumb, longDate } from './record-layout.ts';
 import {
@@ -113,6 +114,7 @@ export function editForm(db: DatabaseSync, deal: DealDetail): SafeHtml {
     groupLabel('Loan terms'),
     ...termInputs(deal),
     selectField('Forecast', 'forecastCategory', forecastOptions(), deal.forecast_category),
+    glossary(['commit', 'bestCase', 'pipeline', 'omitted']),
   ];
   // A closed deal keeps its amount; reopen it to change the expected amount.
   const kept = deal.amount_cents === null ? '' : (deal.amount_cents / 100).toFixed(2);

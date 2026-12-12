@@ -16,6 +16,7 @@ export const REPORTS: readonly ReportDefinition[] = [
     title: 'Pipeline',
     summary: 'Open deals by pipeline and stage: count, amount and weighted amount.',
     controls: ['pipeline', 'owner', 'team', 'product', 'close'],
+    defaultMine: true,
     build: pipelineSections,
   },
   {
@@ -59,7 +60,8 @@ export const REPORTS: readonly ReportDefinition[] = [
     title: 'Forecast',
     summary:
       'Closed won, commit, best case and pipeline against goal by month and quarter, and changes since an earlier week.',
-    controls: ['period', 'team', 'compare'],
+    controls: ['period', 'owner', 'team', 'compare'],
+    defaultMine: true,
     build: forecastSections,
   },
   {

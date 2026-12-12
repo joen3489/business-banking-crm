@@ -271,7 +271,7 @@ export function builderPage(
   return layout(
     'Report builder',
     html`${header}${card('Definition', builderForm(db, definition, object, saved?.id ?? ''))}
-    ${card('Preview', preview ? sectionTable(preview) : noticeList(notices))}
+    ${card('Preview', preview ? sectionTable(preview, false) : noticeList(notices))}
     ${card(saved ? 'Saved report' : 'Save this report', saveForms(definition, actor, saved))}`,
   );
 }
@@ -291,7 +291,8 @@ export function savedReportPage(report: SavedReport, section: Section, actor: Ac
   const subtitle = `${object?.label ?? ''} · ${report.shared ? 'Shared' : 'Private'} · ${report.ownerName}`;
   return layout(
     report.name,
-    html`${pageHeader(report.name, subtitle, actions)} ${card(report.name, sectionTable(section))}`,
+    html`${pageHeader(report.name, subtitle, actions)}
+    ${card(report.name, sectionTable(section, false))}`,
   );
 }
 

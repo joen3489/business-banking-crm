@@ -5,7 +5,7 @@ import { sightOf } from '../../auth/sight.ts';
 import type { Sight } from '../../auth/sight.ts';
 import { addDays } from '../../domain/key-dates.ts';
 import { mondayOf } from '../../domain/forecast.ts';
-import { formatCents } from '../../money.ts';
+import { formatTileDollars } from '../../money.ts';
 import type { StatTile } from './layout-widgets.ts';
 import { openDealTotals, wonThisMonth } from './today-deals.ts';
 
@@ -32,9 +32,14 @@ export function teamTiles(db: DatabaseSync, actor: Actor, today: string): StatTi
   const open = openDealTotals(db, sight);
   const won = wonThisMonth(db, sight, null, today);
   return [
-    { label: 'Open deals', value: open.count, note: formatCents(open.amount), href: '/deals' },
-    { label: 'Weighted pipeline', value: formatCents(open.weighted), hint: WEIGHTED_HINT },
-    { label: 'Won this month', value: won.count, note: `${formatCents(won.amount)} closed` },
+    {
+      label: 'Open deals',
+      value: open.count,
+      note: formatTileDollars(open.amount),
+      href: '/deals',
+    },
+    { label: 'Weighted pipeline', value: formatTileDollars(open.weighted), hint: WEIGHTED_HINT },
+    { label: 'Won this month', value: won.count, note: `${formatTileDollars(won.amount)} closed` },
     { label: 'Calls this week', value: activitiesThisWeek(db, sight, 'call', today) },
     { label: 'Meetings this week', value: activitiesThisWeek(db, sight, 'meeting', today) },
   ];

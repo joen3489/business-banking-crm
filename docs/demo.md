@@ -45,6 +45,10 @@ Try it in three steps:
 2. Sign in as Renee: only Special Assets' deals, loan, notes, tasks and the Workout watch list appear on the same shared companies, and Priya's and Tom's work is gone. Sign in as Lena to see both sides through the share link.
 3. Sign in as Dana, who sees everything. Open Settings, Teams: untick the wall on Special Assets or change the Portfolio Review link, then sign in as Priya again.
 
+## Deal history
+
+The seed builds deals through the real commands, which stamp them with the moment of seeding. `seedDealHistory` (`src/demo/seed-history.ts`) then moves each deal's creation date, stage entry date and event history back by a repeatable number of days, so days in stage vary from a few days to several weeks and the cycle time report has real durations. It briefly drops and recreates the `deal_events` append-only update guard for that one rewrite.
+
 ## What is fictional
 
 - 25 companies and 50 contacts with made-up names; email domains end in `.test`.

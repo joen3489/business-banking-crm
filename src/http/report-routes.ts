@@ -17,15 +17,25 @@ import { csvResult } from './pages/widgets.ts';
 import { roleMayAccess } from './router.ts';
 import type { Route, RouteContext } from './router.ts';
 
+/** A banker opening the pipeline or forecast with no owner chosen sees their own deals first. */
+function withDefaultOwner(report: ReportDefinition, context: RouteContext): URLSearchParams {
+  const params = new URLSearchParams(context.url.searchParams);
+  if (report.defaultMine && context.actor.role === 'banker' && !params.has('owner')) {
+    params.set('owner', 'mine');
+  }
+  return params;
+}
+
 function build(report: ReportDefinition, context: RouteContext): [Section[], ReportContext] {
   const today = configuredToday();
+  const params = withDefaultOwner(report, context);
   const reportContext: ReportContext = {
     db: context.db,
     actor: context.actor,
     today,
-    params: context.url.searchParams,
+    params,
     filters: reportFilters(
-      context.url.searchParams,
+      params,
       today,
       context.actor.id,
       report.defaultMonths ? lastMonths(today, report.defaultMonths) : undefined,
@@ -50,7 +60,7 @@ function reportRoutesFor(report: ReportDefinition): Route[] {
             report,
             sections,
             state,
-            context.url.search.slice(1),
+            built.params.toString(),
           ),
         );
       },

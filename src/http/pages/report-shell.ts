@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { PRODUCTS } from '../../domain/vocab.ts';
-import { formatCents, formatRate } from '../../money.ts';
+import { formatCents, formatRate, formatWholeDollars } from '../../money.ts';
 import type { Cell, Control, ReportDefinition, Section } from '../../reports/table.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
@@ -12,6 +12,8 @@ import type { Sight } from '../../auth/sight.ts';
 import { seenUserOptions } from './user-pickers.ts';
 import { pipelineOptions } from './deal-data.ts';
 import { card, csvButton, listCard, pageHeader } from './layout-widgets.ts';
+import { glossary } from './terms.ts';
+import type { Term } from './terms.ts';
 import { dateField, filterActions, selectField, table, vocabOptions } from './widgets.ts';
 import type { Option } from './widgets.ts';
 
@@ -101,7 +103,7 @@ function rateCell(bps: number): SafeHtml {
   ></span>`;
 }
 
-function cellHtml(cell: Cell): SafeHtml | string | number {
+function cellHtml(cell: Cell, whole: boolean): SafeHtml | string | number {
   if (cell === null) {
     return '';
   }
@@ -109,15 +111,16 @@ function cellHtml(cell: Cell): SafeHtml | string | number {
     return cell;
   }
   if ('cents' in cell) {
-    return formatCents(cell.cents);
+    return whole ? formatWholeDollars(cell.cents) : formatCents(cell.cents);
   }
   return 'bps' in cell ? rateCell(cell.bps) : html`<a href="${cell.href}">${cell.text}</a>`;
 }
 
-export function sectionTable(section: Section): SafeHtml {
+/** A section as a table: whole dollars on the built-in reports, cents in the report builder. */
+export function sectionTable(section: Section, whole = true): SafeHtml {
   const rows = section.rows.map((row) => {
     const total = row[1] === 'Total';
-    const cells = row.map((cell) => html`<td>${cellHtml(cell)}</td>`);
+    const cells = row.map((cell) => html`<td>${cellHtml(cell, whole)}</td>`);
     return total
       ? html`<tr class="report-total">
           ${cells}
@@ -140,6 +143,28 @@ function csvLink(report: ReportDefinition, section: Section, first: boolean, que
   }
   const text = params.toString();
   return csvButton(`/reports/${report.slug}.csv${text ? `?${text}` : ''}`);
+}
+
+const REPORT_TERMS: Record<string, readonly Term[]> = {
+  pipeline: ['weighted'],
+  forecast: ['commit', 'bestCase', 'pipeline', 'omitted', 'weighted', 'coverage'],
+};
+
+/** "Mine | Team" above a report that opens on a banker's own deals; Team is an empty owner. */
+function ownerSwitch(report: ReportDefinition, sight: Sight, params: URLSearchParams) {
+  if (!report.defaultMine) {
+    return '';
+  }
+  const mine = params.get('owner') === 'mine';
+  const link = (owner: string, label: string, current: boolean) => {
+    const next = new URLSearchParams(params);
+    next.set('owner', owner);
+    const href = `/reports/${report.slug}?${next.toString()}`;
+    return html`<a href="${href}" aria-current="${current ? 'true' : 'false'}">${label}</a>`;
+  };
+  return html`<div class="scope-switch" role="group" aria-label="Whose deals">
+    ${link('mine', 'Mine', mine)} ${link('', sight.all ? 'All' : 'Team', !mine)}
+  </div>`;
 }
 
 /** One report: its filter form, then each section as a table with a CSV link. */
@@ -168,7 +193,10 @@ export function reportPage(
     );
   });
   const separate = sections.length === 1 ? '' : filterForm(db, sight, report, state);
-  return layout(report.title, html`${header}${separate}${body}`);
+  const terms = REPORT_TERMS[report.slug];
+  const explain = terms ? glossary(terms) : '';
+  const switcher = ownerSwitch(report, sight, state.params);
+  return layout(report.title, html`${header}${switcher}${separate}${body}${explain}`);
 }
 
 /** The list of built-in reports. */

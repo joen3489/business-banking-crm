@@ -6,7 +6,7 @@ import type { GoalMetric } from '../../domain/forecast.ts';
 import { addDays } from '../../domain/key-dates.ts';
 import { actualOf, measure, visibleGoals } from '../../goals/progress.ts';
 import type { GoalRow, Owner } from '../../goals/progress.ts';
-import { formatCents } from '../../money.ts';
+import { formatTileDollars } from '../../money.ts';
 import type { SafeHtml } from '../html.ts';
 import { statTiles } from './layout-widgets.ts';
 import type { StatTile } from './layout-widgets.ts';
@@ -24,8 +24,8 @@ function bookedTile(db: DatabaseSync, goal: GoalRow, sight: ReturnType<typeof si
   const label = goal.period === 'month' ? 'Booked this month' : 'Booked this quarter';
   return {
     label,
-    value: formatCents(actual),
-    note: `of ${formatCents(goal.target)} goal${percent(actual, goal.target)}`,
+    value: formatTileDollars(actual),
+    note: `of ${formatTileDollars(goal.target)} goal${percent(actual, goal.target)}`,
     href: '/goals',
   };
 }

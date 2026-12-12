@@ -14,6 +14,7 @@ import type { StageInfo } from './deal-data.ts';
 import { activePipelines, boardFilters, closedSummary, openBoardDeals } from './board-data.ts';
 import type { BoardDeal, BoardFilters, BoardPipeline } from './board-data.ts';
 import { forecastOptions } from './deal-forms.ts';
+import { glossary } from './terms.ts';
 import { foldFilters, pageHeader, pill } from './layout-widgets.ts';
 import { daysUntil, longDate } from './record-layout.ts';
 import { filterActions, postForm, selectField, userOptions, vocabOptions } from './widgets.ts';
@@ -234,6 +235,7 @@ export function boardPage(
           ${columns} ${closedColumn(pipeline, 'won', won, filters.owner)}
           ${closedColumn(pipeline, 'lost', lost, filters.owner)}
         </div>
-      </div>`,
+      </div>
+      ${glossary(['weighted', 'commit', 'bestCase', 'pipeline', 'omitted'])}`,
   );
 }

@@ -1,0 +1,114 @@
+/* My pipeline: the Thursday page, on screen and on letter paper. */
+.pipe-sub {
+  margin: 0 0 var(--space-2);
+}
+
+.pipe-why {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+
+.pipe-changes {
+  margin: var(--space-1) 0 var(--space-3);
+  padding-left: var(--space-5);
+}
+
+.pipe-pick {
+  margin-bottom: var(--space-3);
+}
+
+.glossary {
+  margin: var(--space-3) 0;
+  padding-left: var(--space-5);
+  font-size: var(--fs-xs);
+}
+
+@media print {
+  @page {
+    size: letter;
+    margin: 0.5in;
+  }
+
+  .sidebar,
+  .topbar,
+  .tabbar,
+  .skip-link,
+  .demo-banner,
+  .page-head .actions,
+  .mypipe .pipe-pick,
+  .mypipe .tiles {
+    display: none !important;
+  }
+
+  body,
+  main {
+    padding: 0;
+    background: #fff;
+    color: #000;
+    font-size: 9pt;
+    max-width: none;
+    overflow: visible;
+  }
+
+  .mypipe {
+    gap: 6pt;
+  }
+
+  .mypipe .card {
+    break-inside: avoid;
+    border: 1px solid #888;
+    box-shadow: none;
+    background: #fff;
+    margin-bottom: 6pt;
+  }
+
+  .mypipe a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .mypipe .card > h2 {
+    padding: 2pt 6pt;
+    font-size: 10pt;
+  }
+
+  .mypipe .card-body {
+    padding: 2pt 6pt;
+  }
+
+  .mypipe .card h3,
+  .mypipe .pipe-sub,
+  .mypipe .card p {
+    margin: 1pt 0;
+    font-size: 8pt;
+  }
+
+  .mypipe .card-body > ul > li,
+  .mypipe .pipe-changes li {
+    display: block;
+    padding: 0;
+    font-size: 8pt;
+  }
+
+  .mypipe table {
+    margin-bottom: 2pt;
+  }
+
+  .mypipe th,
+  .mypipe td {
+    padding: 1.5pt 3pt;
+    font-size: 8pt;
+  }
+
+  .mypipe .pipe-why {
+    display: inline;
+    margin-left: 3pt;
+  }
+
+  .mypipe .glossary {
+    margin: 2pt 0;
+    font-size: 7pt;
+  }
+}

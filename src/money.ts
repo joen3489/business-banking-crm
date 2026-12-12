@@ -34,3 +34,25 @@ export function parsePercent(text: string): number {
   const hundredths = Math.floor(Number(fraction) / 10) + (Number(fraction[2]) >= 5 ? 1 : 0);
   return Number(match[1]) * 100 + hundredths;
 }
+
+/** Dollars for management pages: 125050 becomes $1,251. Exports and record pages keep cents. */
+export function formatWholeDollars(cents: number): string {
+  const dollars = Math.round(Math.abs(cents) / 100);
+  const text = dollars.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return `${cents < 0 && dollars > 0 ? '-' : ''}$${text}`;
+}
+
+/** Short dollars for a tile: $900, $450K, $9.5K, $1.2M. */
+export function formatTileDollars(cents: number): string {
+  const dollars = Math.round(Math.abs(cents) / 100);
+  const sign = cents < 0 && dollars > 0 ? '-' : '';
+  const short = (value: number, unit: string) =>
+    `${sign}$${(Math.round(value * 10) / 10).toString()}${unit}`;
+  if (dollars >= 999_500) {
+    return short(dollars / 1_000_000, 'M');
+  }
+  if (dollars >= 10_000) {
+    return `${sign}$${Math.round(dollars / 1000)}K`;
+  }
+  return dollars >= 1000 ? short(dollars / 1000, 'K') : `${sign}$${dollars}`;
+}

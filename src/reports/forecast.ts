@@ -7,6 +7,7 @@ import type { GoalRow } from '../goals/progress.ts';
 import { compareSection } from './forecast-compare.ts';
 import { bookedGoalsByOwner, bucketGoal, forecastDeals, totalsFor } from './forecast-data.ts';
 import type { ForecastDeal, Totals } from './forecast-data.ts';
+import type { ReportFilters } from './filters.ts';
 import type { Cell, ReportContext, Section } from './table.ts';
 
 const HEADERS = [
@@ -56,9 +57,12 @@ function periodRows(
   deals: ForecastDeal[],
   goals: Map<string, GoalRow[]>,
   buckets: Bucket[],
-  teamId: string,
+  filters: ReportFilters,
 ): Cell[][] {
-  const owner = goalsOf(goals, `unit:${teamId || ROOT_UNIT_ID}`);
+  const owner = goalsOf(
+    goals,
+    filters.ownerId ? `user:${filters.ownerId}` : `unit:${filters.teamId || ROOT_UNIT_ID}`,
+  );
   return buckets.map((bucket): Cell[] => [
     bucket.label,
     ...figures(totalsFor(deals, bucket), bucketGoal(owner, bucket)),
@@ -71,6 +75,7 @@ function bankerSection(
   goals: Map<string, GoalRow[]>,
   bucket: Bucket,
   sight: Sight,
+  filters: ReportFilters,
 ): Section {
   const names = new Map(
     (
@@ -93,9 +98,10 @@ function bankerSection(
       const mine = deals.filter((deal) => (deal.owner_id ?? '') === id);
       const totals = totalsFor(mine, bucket);
       const goal = bucketGoal(goalsOf(goals, `user:${id}`), bucket);
-      return { name: names.get(id)?.display_name ?? 'Unassigned', totals, goal };
+      return { id, name: names.get(id)?.display_name ?? 'Unassigned', totals, goal };
     })
     .filter((row) => !isEmpty(row.totals, row.goal))
+    .filter((row) => !filters.ownerId || row.id === filters.ownerId)
     .sort((left, right) => left.name.localeCompare(right.name))
     .map((row): Cell[] => [row.name, ...figures(row.totals, row.goal)]);
   return {
@@ -154,6 +160,14 @@ function teamSection(
   };
 }
 
+/** Whether the deal belongs to the owner the report was opened on; every deal when none is chosen. */
+function ownedBy(deal: ForecastDeal, filters: ReportFilters): boolean {
+  if (filters.owner === 'unassigned') {
+    return deal.owner_id === null;
+  }
+  return !filters.ownerId || deal.owner_id === filters.ownerId;
+}
+
 /** The bucket the `period` parameter names; this quarter when missing or unknown. */
 export function chosenBucket(buckets: Bucket[], key: string): Bucket {
   return buckets.find((bucket) => bucket.key === key) ?? (buckets[4] as Bucket);
@@ -165,20 +179,21 @@ export function forecastSections(context: ReportContext): Section[] {
   const sight = sightOf(db, actor);
   const buckets = forecastBuckets(today);
   const bucket = chosenBucket(buckets, params.get('period') ?? '');
-  const deals = forecastDeals(db, sight, filters.teamId);
+  const everyDeal = forecastDeals(db, sight, filters.teamId);
+  const deals = everyDeal.filter((deal) => ownedBy(deal, filters));
   const goals = bookedGoalsByOwner(db, sight);
   const sections: Section[] = [
     {
       slug: 'forecast-periods',
       title: 'By period',
       headers: ['Period', ...HEADERS],
-      rows: periodRows(deals, goals, buckets, filters.teamId),
+      rows: periodRows(deals, goals, buckets, filters),
       numeric: [2, 3, 4, 5, 6, 7, 8, 9],
       empty: 'Nothing to forecast.',
     },
-    bankerSection(db, deals, goals, bucket, sight),
-    teamSection(db, deals, goals, bucket, sight),
+    bankerSection(db, deals, goals, bucket, sight, filters),
+    teamSection(db, everyDeal, goals, bucket, sight),
   ];
   const week = params.get('compare') ?? '';
-  return week ? [...sections, compareSection(db, sight, week, bucket, filters.teamId)] : sections;
+  return week ? [...sections, compareSection(db, sight, week, bucket, filters)] : sections;
 }

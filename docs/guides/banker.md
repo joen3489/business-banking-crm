@@ -16,6 +16,9 @@ Journeys:
 10. [Referral sources and the thank-you task](#10-referral-sources-and-the-thank-you-task)
 11. [Loans and key dates](#11-loans-and-key-dates)
 12. [Mark mail private or exclude an address](#12-mark-mail-private-or-exclude-an-address)
+13. [Vendors on a deal](#13-vendors-on-a-deal)
+14. [Review your pipeline](#14-review-your-pipeline)
+15. [Forecast category and your goals](#15-forecast-category-and-your-goals)
 
 ## 1. Start the day on Today
 
@@ -322,7 +325,23 @@ Every activity from every record is listed at `/activities`, newest first, with 
 - Search takes words in any order, each the start of a word: "dental term" finds "Larkspur Dental Group Term loan". It also searches trade names, emails, phones and the text of notes and calls you can see, and suggests a spelling ("Did you mean Harrow?") when nothing matches. Click the search box to pick one of your last ten records.
 - Deals, Boards, Loans and Key dates open on your own work. Change the owner filter once and the page remembers it.
 - After you click **Done** on Today, the page shows an **Undo** link for that one view.
-## 14. Forecast category and your goals
+## 14. Review your pipeline
+
+**Goal.** See every open deal by stage, what changed since last week and what is stuck, and print it for a pipeline review.
+
+**Steps.**
+
+1. Click **My pipeline** in the sidebar, under Sales.
+2. Read **Changed since last week** first: new deals, stage moves, amount changes, wins, losses and close dates that slipped.
+3. Go down the stages. Each row shows amount, expected close, next step, last touch and days in stage. **Stuck** deals say why (no activity, too long in a stage, no next step, or a passed close date).
+4. To print, use your browser's Print. The page prints on letter paper with no menus.
+
+**Tips.**
+
+- Pipeline and Forecast under Insights open on your own deals; click **Team** above the filters for everyone you can see.
+- Weighted is each deal's amount times its chance to close.
+
+## 15. Forecast category and your goals
 
 **Goal.** Say how sure you are of each open deal, and see your progress against your targets.
 

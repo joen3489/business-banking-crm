@@ -5,7 +5,7 @@ import { sightOf } from '../../auth/sight.ts';
 import type { Sight } from '../../auth/sight.ts';
 import { MANAGERS } from '../../commands/shared.ts';
 import { addDays } from '../../domain/key-dates.ts';
-import { formatCents } from '../../money.ts';
+import { formatWholeDollars } from '../../money.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { card } from './layout-widgets.ts';
@@ -131,6 +131,15 @@ export function classifyDeal(
 
 type OwnerTotals = DealTotals & { owner_id: string | null; owner_name: string | null };
 
+/** "Prepare for 1:1", the banker's pipeline page; nothing for unassigned deals. */
+function prepareLink(ownerId: string | null): SafeHtml | '' {
+  return ownerId
+    ? html` <a class="small" href="/pipeline?owner=${encodeURIComponent(ownerId)}"
+        >Prepare for 1:1</a
+      >`
+    : '';
+}
+
 /** Managers: open deals by owner, with Unassigned linking to its filtered deal list. */
 export function teamPipelineSection(db: DatabaseSync, actor: Actor): SafeHtml | '' {
   if (!(MANAGERS as readonly string[]).includes(actor.role)) {
@@ -149,10 +158,12 @@ export function teamPipelineSection(db: DatabaseSync, actor: Actor): SafeHtml | 
       ? `/deals?owner=${encodeURIComponent(owner.owner_id)}`
       : '/deals?owner=unassigned';
     return html`<tr>
-      <td><a href="${href}">${owner.owner_name ?? 'Unassigned'}</a></td>
+      <td>
+        <a href="${href}">${owner.owner_name ?? 'Unassigned'}</a>${prepareLink(owner.owner_id)}
+      </td>
       <td>${owner.count}</td>
       <td>${moneyCell(owner.amount)}</td>
-      <td>${formatCents(owner.weighted)}</td>
+      <td>${formatWholeDollars(owner.weighted)}</td>
     </tr>`;
   });
   const headers = ['Owner', 'Open deals', 'Amount', 'Weighted'];

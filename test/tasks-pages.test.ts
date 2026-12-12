@@ -159,14 +159,11 @@ test('the Today tiles show the signed-in user figures', () => {
   task(db, OTHER_BANKER, 'Not mine', { dueOn: '2026-12-01' });
   const tiles = statTilesSection(db, BANKER, TODAY).toString();
   assert.match(tiles, /Open deals[\s\S]*?<div class="value">2<\/div>/);
-  assert.match(
-    tiles,
-    /Won this month[\s\S]*?<div class="value">1<\/div>[\s\S]*?\$75,000\.00 closed/,
-  );
+  assert.match(tiles, /Won this month[\s\S]*?<div class="value">1<\/div>[\s\S]*?\$75K closed/);
   assert.match(tiles, /Weighted pipeline[\s\S]*?\$?[\d,]+/);
   assert.match(tiles, /Overdue tasks[\s\S]*?<div class="value">1<\/div>/);
   assert.match(tiles, /Due today[\s\S]*?<div class="value">1<\/div>/);
-  assert.match(tiles, /\$200,000/);
+  assert.match(tiles, /\$200K/);
 });
 
 test('Stuck and Closing soon give each reason, never list a deal twice and skip healthy or others deals', () => {

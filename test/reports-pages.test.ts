@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { formatCents } from '../src/money.ts';
+import { formatCents, formatWholeDollars } from '../src/money.ts';
 import { sightOf } from '../src/auth/sight.ts';
 import { openBoardDeals } from '../src/http/pages/board-data.ts';
 import { configuredToday } from '../src/dates.ts';
@@ -71,7 +71,7 @@ test('pipeline report totals equal the board for the same filters, and the CSV m
         (weighted / 100).toFixed(2),
       ]);
       const view = (await get(`/reports/pipeline${query}`)).text;
-      assert.ok(view.includes(formatCents(weighted)));
+      assert.ok(view.includes(formatWholeDollars(weighted)));
     }
     const board = (await get('/boards/commercial')).text;
     const all = csvLines((await get('/reports/pipeline.csv')).text);

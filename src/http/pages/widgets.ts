@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { currentPagePath, submittedForm } from '../form-state.ts';
-import { formatCents } from '../../money.ts';
+import { formatWholeDollars } from '../../money.ts';
 import { parseExpectedVersion } from '../forms.ts';
 import { SafeHtml, csrfField, html } from '../html.ts';
 export { table } from './table.ts';
@@ -365,6 +365,6 @@ export function moneyCell(cents: number): SafeHtml {
     return html`<span class="zero">—</span>`;
   }
   return cents < 0
-    ? html`<span class="over">${formatCents(cents)}</span>`
-    : html`${formatCents(cents)}`;
+    ? html`<span class="over">${formatWholeDollars(cents)}</span>`
+    : html`${formatWholeDollars(cents)}`;
 }

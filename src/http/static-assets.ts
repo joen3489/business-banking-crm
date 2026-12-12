@@ -30,6 +30,7 @@ const STYLESHEET_PARTS = [
   'phone-pages.css',
   'lists.css',
   'prep.css',
+  'pipeline-page.css',
 ];
 
 const STYLESHEET = STYLESHEET_PARTS.map(staticFile).join('\n');

@@ -1,0 +1,140 @@
+import type { DatabaseSync } from 'node:sqlite';
+import type { Actor } from '../../auth/actor.ts';
+import { sightOf } from '../../auth/sight.ts';
+import { shortDate } from '../../insights/format.ts';
+import { formatTileDollars, formatWholeDollars } from '../../money.ts';
+import { html, layout } from '../html.ts';
+import type { SafeHtml } from '../html.ts';
+import { companyPath, dealPath } from '../paths.ts';
+import { CHANGE_KINDS, changesSinceLastWeek } from './my-pipeline-changes.ts';
+import type { WeekChanges } from './my-pipeline-changes.ts';
+import {
+  daysInStageOf,
+  groupByStage,
+  myPipelineDeals,
+  stuckReasonsOf,
+  totalsOf,
+} from './my-pipeline-data.ts';
+import type { PipelineDeal, StageGroup, Totals } from './my-pipeline-data.ts';
+import { card, pageHeader, pill, statTiles } from './layout-widgets.ts';
+import { TERMS, glossary } from './terms.ts';
+import { seenUserOptions } from './user-pickers.ts';
+import { selectField, table } from './widgets.ts';
+
+/** Whose deals the page shows: one banker's, or the whole team the viewer sees (`ownerId` null). */
+export type PipelineScope = { ownerId: string | null; title: string; canPick: boolean };
+
+const WEEK_LABEL = 'Changed since last week';
+
+function totalsLine(totals: Totals): string {
+  const deals = `${totals.count} deal${totals.count === 1 ? '' : 's'}`;
+  return `${deals}, ${formatWholeDollars(totals.amount)}, weighted ${formatWholeDollars(totals.weighted)}`;
+}
+
+function dealRow(deal: PipelineDeal, today: string, showOwner: boolean): SafeHtml {
+  const reasons = stuckReasonsOf(deal, today);
+  const flag = reasons.length
+    ? html`${pill('Stuck', 'warn')}<small class="pipe-why">${reasons.join('; ')}</small>`
+    : '';
+  const touched = deal.last_activity ? shortDate(deal.last_activity.slice(0, 10)) : 'None yet';
+  const owner = showOwner ? html`<td>${deal.owner_name ?? 'Unassigned'}</td>` : '';
+  return html`<tr>
+    <td><a href="${dealPath(deal.id)}">${deal.name}</a></td>
+    <td><a href="${companyPath(deal.company_id)}">${deal.company_name}</a></td>
+    ${owner}
+    <td>${deal.amount_cents === null ? 'No amount' : formatWholeDollars(deal.amount_cents)}</td>
+    <td>${deal.expected_close_on ? shortDate(deal.expected_close_on) : ''}</td>
+    <td>${deal.next_step ?? ''}</td>
+    <td>${touched}</td>
+    <td>${daysInStageOf(deal, today)}</td>
+    <td>${flag}</td>
+  </tr>`;
+}
+
+function stageCard(group: StageGroup, today: string, showOwner: boolean): SafeHtml {
+  const headers = ['Deal', 'Company', 'Amount', 'Expected close', 'Next step', 'Last touch'];
+  const owner = showOwner ? ['Owner'] : [];
+  const columns = [...headers.slice(0, 2), ...owner, ...headers.slice(2), 'Days in stage', 'Flag'];
+  const rows = group.deals.map((deal) => dealRow(deal, today, showOwner));
+  const numeric = showOwner ? [4, 8] : [3, 7];
+  return card(
+    group.title,
+    html`<p class="pipe-sub muted">${totalsLine(group.totals)}</p>
+      ${table(columns, rows, 'No open deals.', numeric)}`,
+  );
+}
+
+function changesCard(found: WeekChanges): SafeHtml {
+  if (!found.week) {
+    return card(
+      WEEK_LABEL,
+      html`<p class="muted">No weekly snapshot has been saved yet to compare with.</p>`,
+    );
+  }
+  const blocks = CHANGE_KINDS.map((kind) => ({
+    kind,
+    items: found.changes.filter((item) => item.kind === kind),
+  }))
+    .filter((block) => block.items.length > 0)
+    .map(
+      ({ kind, items }) =>
+        html`<h3>${kind} (${items.length})</h3>
+          <ul class="pipe-changes">
+            ${items.map(
+              (item) =>
+                html`<li><a href="${dealPath(item.dealId)}">${item.name}</a>: ${item.detail}</li>`,
+            )}
+          </ul>`,
+    );
+  const body = blocks.length
+    ? html`${blocks}`
+    : html`<p class="muted">Nothing has changed in these deals.</p>`;
+  return card(
+    WEEK_LABEL,
+    html`<p class="muted">
+        Compared with the saved forecast of the week of ${shortDate(found.week)}.
+      </p>
+      ${body}`,
+  );
+}
+
+function picker(db: DatabaseSync, actor: Actor, ownerId: string | null): SafeHtml {
+  const options = [['team', 'Team'] as const, ...seenUserOptions(db, sightOf(db, actor))];
+  return html`<form class="filters pipe-pick" method="get" action="/pipeline">
+    ${selectField('Show', 'owner', options, ownerId ?? 'team')}
+    <div class="filter-actions"><button type="submit">Show</button></div>
+  </form>`;
+}
+
+function tiles(totals: Totals): SafeHtml {
+  return statTiles([
+    { label: 'Open deals', value: totals.count },
+    { label: 'Amount', value: formatTileDollars(totals.amount) },
+    { label: 'Weighted', value: formatTileDollars(totals.weighted), hint: TERMS.weighted },
+  ]);
+}
+
+/** My pipeline: open deals by stage with totals, what changed since last week, and a printable layout. */
+export function myPipelinePage(
+  db: DatabaseSync,
+  actor: Actor,
+  today: string,
+  scope: PipelineScope,
+): SafeHtml {
+  const sight = sightOf(db, actor);
+  const deals = myPipelineDeals(db, sight, scope.ownerId);
+  const total = totalsOf(deals);
+  const showOwner = scope.ownerId === null;
+  const stages = groupByStage(deals).map((group) => stageCard(group, today, showOwner));
+  const empty = deals.length ? '' : card('Open deals', html`<p class="muted">No open deals.</p>`);
+  const subtitle = `Open deals by stage, as of ${shortDate(today)}.`;
+  return layout(
+    scope.title,
+    html`<div class="mypipe">
+      ${pageHeader(scope.title, subtitle)} ${scope.canPick ? picker(db, actor, scope.ownerId) : ''}
+      ${tiles(total)} ${changesCard(changesSinceLastWeek(db, sight, scope.ownerId, today))}
+      ${stages}${empty} ${card('Grand total', html`<p class="pipe-sub">${totalsLine(total)}</p>`)}
+      ${glossary(['weighted'])}
+    </div>`,
+  );
+}

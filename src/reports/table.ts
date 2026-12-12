@@ -47,6 +47,8 @@ export type ReportDefinition = {
   controls: Control[];
   /** Months the date range covers when none is chosen; this quarter when absent. */
   defaultMonths?: number;
+  /** A banker opening it with no owner chosen sees their own deals; a Team link widens it. */
+  defaultMine?: boolean;
   /** Who may open it: every signed-in role when absent. */
   access?: 'manager';
   build: (context: ReportContext) => Section[];

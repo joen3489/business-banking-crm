@@ -74,7 +74,13 @@ function teamStuck(flagged: Flagged[]): SafeHtml {
       .slice(0, TEAM_PER_BANKER);
     const href = `/deals?owner=${encodeURIComponent(owner)}&attention=1`;
     const name = entries[0]?.deal.owner_name ?? 'Unassigned';
-    return html`<h3><a href="${href}">${name} (${entries.length})</a></h3>
+    const prepare =
+      owner === 'unassigned'
+        ? ''
+        : html` <a class="small" href="/pipeline?owner=${encodeURIComponent(owner)}"
+            >Prepare for 1:1</a
+          >`;
+    return html`<h3><a href="${href}">${name} (${entries.length})</a>${prepare}</h3>
       <ul class="attention">
         ${shown.map((entry) => attentionItem(entry))}
       </ul>`;
