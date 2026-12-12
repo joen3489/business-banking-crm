@@ -60,10 +60,35 @@ export const enrichmentPlanPeople = defineCommand({
   },
 });
 
-function countNote(created: number, noted: number, unnamed: number): string {
+/**
+ * Writes the units a people lookup has been charged so far, as each match returns, so that a
+ * lookup ended before it finishes (a restart) still counts the credits already spent. It refuses
+ * once the lookup has ended; the caller then stops matching.
+ */
+export const enrichmentRecordPeopleUnits = defineCommand({
+  schema: z.strictObject({ lookupId: idField, units: z.number().int().min(0).max(10) }),
+  roles: ADMIN_ONLY,
+  internal: true,
+  handler: ({ db, input }) => {
+    const lookup = pendingPeopleLookup(db, input.lookupId);
+    db.prepare('UPDATE enrichment_lookups SET units = ? WHERE id = ?').run(input.units, lookup.id);
+    return {
+      recordType: 'enrichment_lookup',
+      recordId: lookup.id,
+      before: { units: lookup.units },
+      after: { units: input.units },
+      result: { id: lookup.id, version: 1 },
+    };
+  },
+});
+
+type Counts = { created: number; noted: number; known: number; unnamed: number };
+
+function countNote({ created, noted, known, unnamed }: Counts): string {
   const parts = [
     created ? `${created} new ${created === 1 ? 'contact' : 'contacts'}` : '',
     noted ? `${noted} already in the CRM (a Possible match was noted, nothing merged)` : '',
+    known ? `${known} found by an earlier lookup, nothing to add` : '',
     unnamed ? `${unnamed} without a name, not kept` : '',
   ].filter(Boolean);
   return parts.length > 0 ? ` ${parts.join('; ')}.` : '';
@@ -99,13 +124,17 @@ export const enrichmentApplyPeople = defineCommand({
     };
     const placed = input.people.map((person: FoundPerson) => placePerson(db, at, person));
     const created = placed.flatMap((item) => (item.kind === 'created' ? [item.entry] : []));
-    const noted =
-      placed.filter((item) => item.kind === 'noted').length +
-      input.known.filter((person) => noteKnownPerson(db, at, person)).length;
-    const unnamed = placed.filter((item) => item.kind === 'unnamed').length;
-    const message = `${input.message}${countNote(created.length, noted, unnamed)}`;
+    const heard = input.known.map((person) => noteKnownPerson(db, at, person));
+    const count = (kind: string) => placed.filter((item) => item.kind === kind).length;
+    const counts = {
+      created: created.length,
+      noted: count('noted') + heard.filter((item) => item === 'noted').length,
+      known: count('known') + heard.filter((item) => item === 'known').length,
+      unnamed: count('unnamed'),
+    };
+    const message = `${input.message}${countNote(counts)}`;
     finishLookup(db, lookup, { ...input, message }, batchId, now);
-    return outcomeOf(lookup.id, input.units, created, noted);
+    return outcomeOf(lookup.id, input.units, created, counts.noted);
   },
 });
 
@@ -122,5 +151,6 @@ function outcomeOf(id: string, units: number, created: AuditEntry[], noted: numb
 
 export const enrichmentPeopleCommands: CommandRegistry = {
   'enrichment.planPeople': enrichmentPlanPeople,
+  'enrichment.recordPeopleUnits': enrichmentRecordPeopleUnits,
   'enrichment.applyPeople': enrichmentApplyPeople,
 };

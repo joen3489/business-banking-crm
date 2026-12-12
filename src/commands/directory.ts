@@ -37,7 +37,10 @@ export const companyFields = {
     .refine((name) => normalizeName(name).length > 0, 'must contain letters or numbers'),
   dbaName: optionalText(200),
   entityType: nullable(vocabField(ENTITY_TYPES)),
-  naicsCode: optionalText(10),
+  naicsCode: optionalText(10).refine(
+    (code) => code === null || /^\d{2,6}$/.test(code),
+    'must be a NAICS code of 2 to 6 digits',
+  ),
   industry: optionalText(120),
   annualRevenueCents: nullable(nonNegativeCents),
   employeeCount: nullable(z.number().int().min(0).max(10_000_000)),

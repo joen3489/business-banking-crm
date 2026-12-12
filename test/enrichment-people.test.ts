@@ -100,7 +100,9 @@ test('each matched person becomes a contact at the company, marked found by Apol
     assert.equal(source.record_type, 'contact');
   }
   const pat = contacts.find((contact) => contact.display_name === 'Pat Placeholder')!;
-  assert.deepEqual(emailsOf(demo, pat.id), ['pat.placeholder.brindlecreekbakery@example.test']);
+  assert.deepEqual(emailsOf(demo, pat.id), [
+    'pat.placeholder.brindlecreekbakery@brindlecreekbakery.test',
+  ]);
   const role = demo.db
     .prepare('SELECT role FROM company_contacts WHERE contact_id = ?')
     .get(pat.id) as { role: string };
@@ -165,7 +167,7 @@ test('two contacts with the same name are allowed: a name alone never blocks or 
   );
 });
 
-test('a person already linked to the same Apollo id is noted without another match or another credit', async () => {
+test('a person an earlier lookup made at this company is not matched, charged or noted again', async () => {
   const { demo, apollo } = await setup();
   const marcus = actorOf(demo, 'marcus');
   await people(demo, marcus, BRINDLE);
@@ -178,7 +180,7 @@ test('a person already linked to the same Apollo id is noted without another mat
   const notes = demo.db
     .prepare("SELECT count(*) AS n FROM contact_possible_matches WHERE reason = 'apollo_id'")
     .get() as { n: number };
-  assert.equal(notes.n, 4);
+  assert.equal(notes.n, 0, "Apollo's own contacts at the same company get no Possible match note");
   const used = demo.db
     .prepare("SELECT units FROM enrichment_usage WHERE provider = 'apollo'")
     .get();

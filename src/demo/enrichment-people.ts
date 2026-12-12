@@ -1,6 +1,6 @@
 /**
  * The demo's fake Apollo people: a free search by organization id and a match by person id. The
- * people are obviously fictional with `example.test` emails. One person at Cobalt Ridge Machining
+ * people are obviously fictional with emails at the company's own `.test` domain. One person at Cobalt Ridge Machining
  * has the work email of a contact the demo already holds, so the "Possible match" path shows.
  */
 import { SEED_COMPANIES, demoContactEmail } from './seed-data.ts';
@@ -31,7 +31,7 @@ function personOf(company: number, slot: number): Json {
   const duplicate = company === COBALT_RIDGE && slot === DUPLICATE_SLOT;
   const email = duplicate
     ? demoContactEmail(COBALT_RIDGE, 1)
-    : `${slug(template.first)}.${slug(template.last)}.${slug(entry.name)}@example.test`;
+    : `${slug(template.first)}.${slug(template.last)}.${slug(entry.name)}@${slug(entry.name)}.test`;
   return {
     id: demoPersonId(company, slot),
     first_name: duplicate ? 'Imani' : template.first,

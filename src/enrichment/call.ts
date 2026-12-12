@@ -47,3 +47,34 @@ export function isStillPending(db: DatabaseSync, lookupId: string): boolean {
     { outcome: string } | undefined;
   return row?.outcome === 'pending' && !inFlight.has(lookupId);
 }
+
+/** Whether the log row is still waiting for its result, whoever is making the call. */
+export function isPendingRow(db: DatabaseSync, lookupId: string): boolean {
+  const row = db.prepare('SELECT outcome FROM enrichment_lookups WHERE id = ?').get(lookupId) as
+    { outcome: string } | undefined;
+  return row?.outcome === 'pending';
+}
+
+/** Bulk runs this process is working on now. */
+export const runsInFlight = new Set<string>();
+
+let shuttingDown = false;
+
+/** True once the server has begun to shut down: lookups and runs stop at their next safe point. */
+export function stopping(): boolean {
+  return shuttingDown;
+}
+
+/** Marks the shutdown and waits, up to the given time, for in-flight lookups and runs to end. */
+export async function settleEnrichment(timeoutMs = 10_000): Promise<void> {
+  shuttingDown = true;
+  const end = Date.now() + timeoutMs;
+  while ((inFlight.size > 0 || runsInFlight.size > 0) && Date.now() < end) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
+
+/** Clears the shutdown mark; for tests that start the server's pieces again. */
+export function resumeEnrichment(): void {
+  shuttingDown = false;
+}

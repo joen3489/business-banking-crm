@@ -1,42 +1,14 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { visibleSql } from '../auth/scope.ts';
-import { SYSTEM_SIGHT } from '../auth/sight.ts';
+import { expireApolloPeople } from './retention-contacts.ts';
+import type { ArchivedContact } from './retention-contacts.ts';
 import { PROVIDER_IDS } from './types.ts';
 import type { ProviderId } from './types.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type Removed = { facts: number; sources: number; batches: number; contacts: number };
-
-/**
- * Apollo people once their licence period is over. The Possible match notes go. A contact stays,
- * because it became CRM data when it was created, unless nobody ever acted on it: never marked met,
- * never given a business purpose, no activity, deal role, list entry, edit or addition by a person.
- * Such a contact is archived. Returns how many were archived.
- */
-function expireApolloPeople(db: DatabaseSync, cutoff: string, now: Date): number {
-  // A system sweep: whatever team's activity, deal or list holds the contact counts as acting on it.
-  const seen = (table: string, alias: string) => visibleSql(SYSTEM_SIGHT, table, alias);
-  db.prepare(
-    `DELETE FROM contact_possible_matches WHERE created_at < ?
-     AND lookup_id IN (SELECT id FROM enrichment_lookups WHERE provider = 'apollo')`,
-  ).run(cutoff);
-  const archived = db
-    .prepare(
-      `UPDATE contacts SET archived_at = ?, updated_at = ?, version = version + 1
-       WHERE found_by = 'apollo' AND archived_at IS NULL AND created_at < ?
-         AND met_at IS NULL AND business_purpose IS NULL AND version = 1
-         AND NOT EXISTS (SELECT 1 FROM activity_links a WHERE ${seen('activity_links', 'a')} AND a.contact_id = contacts.id)
-         AND NOT EXISTS (SELECT 1 FROM deal_contacts d WHERE ${seen('deal_contacts', 'd')} AND d.contact_id = contacts.id)
-         AND NOT EXISTS (SELECT 1 FROM prospect_entries e WHERE ${seen('prospect_entries', 'e')} AND e.contact_id = contacts.id)
-         AND NOT EXISTS (SELECT 1 FROM contact_methods m
-           WHERE m.contact_id = contacts.id AND (m.created_at <> contacts.created_at OR m.version > 1))
-         AND NOT EXISTS (SELECT 1 FROM company_contacts l
-           WHERE l.contact_id = contacts.id AND (l.created_at <> contacts.created_at OR l.version > 1))`,
-    )
-    .run(now.toISOString(), now.toISOString(), cutoff);
-  return Number(archived.changes);
-}
+/** What was removed, and which contacts were archived (the sweep command audits each one). */
+export type Swept = Removed & { archived: ArchivedContact[] };
 
 /**
  * Deletes each provider's data older than its retention: the facts (and Vertical IQ's industry profiles), then the source records no
@@ -48,8 +20,8 @@ export function deleteExpired(
   db: DatabaseSync,
   retainDays: Record<ProviderId, number>,
   now: Date,
-): Removed {
-  const removed: Removed = { facts: 0, sources: 0, batches: 0, contacts: 0 };
+): Swept {
+  const removed: Swept = { facts: 0, sources: 0, batches: 0, contacts: 0, archived: [] };
   for (const provider of PROVIDER_IDS) {
     const cutoff = new Date(now.getTime() - retainDays[provider] * DAY_MS).toISOString();
     const facts = db
@@ -69,7 +41,8 @@ export function deleteExpired(
       .run(`enrichment:${provider}`, cutoff);
     removed.facts += Number(facts.changes) + Number(industries.changes);
     if (provider === 'apollo') {
-      removed.contacts += expireApolloPeople(db, cutoff, now);
+      removed.archived = expireApolloPeople(db, cutoff, now);
+      removed.contacts = removed.archived.length;
     }
     removed.sources += Number(sources.changes);
   }

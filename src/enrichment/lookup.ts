@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../auth/actor.ts';
 import { ENRICHMENT_ACTOR } from '../commands/enrichment.ts';
 import { sensitiveReason } from '../domain/sensitive.ts';
-import { INTERNAL, failure, inFlight, isStillPending, send } from './call.ts';
+import { INTERNAL, failure, inFlight, isPendingRow, isStillPending, send } from './call.ts';
 import type { EnrichmentRuntime } from './config.ts';
 import { lookupPeople } from './people.ts';
 import { EnrichmentError } from './types.ts';
@@ -17,6 +17,8 @@ export type LookupSummary = {
   outcome: string;
   message: string;
   people?: boolean;
+  /** The provider was paused by this answer (a rate limit, or a refused key). */
+  paused: boolean;
 };
 
 type Applied = {
@@ -75,6 +77,9 @@ function record(db: DatabaseSync, lookupId: string, applied: Applied): Applied {
     return applied;
   } catch (error) {
     console.error('Enrichment write failed:', error instanceof Error ? error.name : 'unknown');
+    if (!isPendingRow(db, lookupId)) {
+      return { ...applied, outcome: 'error', message: INTERNAL, facts: [] };
+    }
     const failed: Applied = {
       ...applied,
       outcome: 'error',
@@ -117,11 +122,15 @@ export async function lookupCompany(
         provider: lookup.provider,
         outcome: summary.outcome,
         message: summary.message,
+        paused: summary.retryAfterSeconds !== null,
       });
     }
   }
   for (const lookup of pending.filter((item) => item.people)) {
-    const paused = summaries.find((item) => item.provider === 'apollo')?.outcome === 'rate_limited';
+    const stopped = summaries.find((item) => item.provider === 'apollo' && item.paused);
+    const paused = stopped
+      ? { outcome: stopped.outcome as 'rate_limited' | 'error', message: stopped.message }
+      : null;
     const summary = await runOne(db, lookup.id, () =>
       lookupPeople(db, runtime, { lookupId: lookup.id, companyId, paused }),
     );
@@ -131,6 +140,7 @@ export async function lookupCompany(
         outcome: summary.outcome,
         message: summary.message,
         people: true,
+        paused: summary.paused,
       });
     }
   }

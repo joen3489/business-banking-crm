@@ -86,7 +86,10 @@ export type EnrichmentProvider = {
   people?: PeopleLookup;
 };
 
-export type ErrorKind = 'failed' | 'rate_limited';
+export type ErrorKind = 'failed' | 'rate_limited' | 'refused';
+
+/** A provider that refuses the key (401 or 403) is left alone for a day, as a rate limit pauses it. */
+export const REFUSED_PAUSE_SECONDS = 86_400;
 
 /** A failure told as one fixed sentence. It never carries the key or any part of a response. */
 export class EnrichmentError extends Error {
@@ -101,6 +104,7 @@ export class EnrichmentError extends Error {
     super(message);
     this.kind = options.kind ?? 'failed';
     this.code = options.code ?? null;
-    this.retryAfterSeconds = options.retryAfterSeconds ?? null;
+    const pause = this.kind === 'refused' ? REFUSED_PAUSE_SECONDS : null;
+    this.retryAfterSeconds = options.retryAfterSeconds ?? pause;
   }
 }

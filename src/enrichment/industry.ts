@@ -4,7 +4,7 @@ import { ENRICHMENT_ACTOR } from '../commands/enrichment.ts';
 import { sensitiveReason } from '../domain/sensitive.ts';
 import { AppError } from '../errors.ts';
 import type { EnrichmentRuntime } from './config.ts';
-import { failure, send } from './call.ts';
+import { failure, inFlight, isStillPending, send, stopping } from './call.ts';
 import { EnrichmentError } from './types.ts';
 import type { IndustryResult } from './types.ts';
 
@@ -14,6 +14,8 @@ const DAY_MS = 86_400_000;
 const MAX_POINTS = 5;
 const POINT_CHARS = 300;
 const CHECK_EVERY_MS = 60 * 60_000;
+/** After an error or a rate limit a code is tried again after a day; otherwise it waits a week. */
+const RETRY_AFTER_ERROR_DAYS = 1;
 
 export type IndustrySummary = { outcome: string; message: string };
 
@@ -39,7 +41,7 @@ export function screenIndustry(result: IndustryResult): {
 }
 
 async function attempt(runtime: EnrichmentRuntime, naics: string) {
-  const empty = { code: null, retryAfterSeconds: null, units: 0, profile: null };
+  const empty = { naics, code: null, retryAfterSeconds: null, units: 0, profile: null };
   try {
     const client = runtime.providers.viq.client;
     if (!client?.industry) {
@@ -74,31 +76,66 @@ export async function refreshIndustry(
   runtime: EnrichmentRuntime,
   actor: Actor,
   naics: string,
+  idempotencyKey?: string,
 ): Promise<IndustrySummary> {
-  const started = send(db, actor, 'enrichment.startIndustryLookup', { naics }) as Started;
-  const applied = await attempt(runtime, naics);
-  send(db, ENRICHMENT_ACTOR, 'enrichment.applyIndustry', { lookupId: started.id, ...applied });
-  return { outcome: applied.outcome, message: applied.message };
+  const started = send(
+    db,
+    actor,
+    'enrichment.startIndustryLookup',
+    { naics },
+    idempotencyKey,
+  ) as Started;
+  if (!isStillPending(db, started.id)) {
+    return { outcome: 'skipped', message: 'That industry lookup was already made.' };
+  }
+  inFlight.add(started.id);
+  try {
+    const applied = await attempt(runtime, naics);
+    send(db, ENRICHMENT_ACTOR, 'enrichment.applyIndustry', { lookupId: started.id, ...applied });
+    return { outcome: applied.outcome, message: applied.message };
+  } catch (error) {
+    if (error instanceof AppError && error.status === 409) {
+      return { outcome: 'error', message: 'The lookup was ended before its answer was written.' };
+    }
+    throw error;
+  } finally {
+    inFlight.delete(started.id);
+  }
 }
 
-/** The NAICS codes of companies still in use, with no fresher content than the staleness allows. */
+/**
+ * The NAICS codes of companies still in use that are due: content a week old or missing, and no
+ * attempt in the last week (a day after an error). Codes that are not 2 to 6 digits are skipped.
+ */
 export function industriesDue(db: DatabaseSync, now: Date): string[] {
-  const cutoff = new Date(now.getTime() - INDUSTRY_STALE_DAYS * DAY_MS).toISOString();
+  const days = (count: number) => new Date(now.getTime() - count * DAY_MS).toISOString();
   const rows = db
     .prepare(
       `SELECT DISTINCT c.naics_code AS naics FROM companies c
        LEFT JOIN industry_profiles p ON p.naics = c.naics_code
-       WHERE c.archived_at IS NULL AND c.naics_code GLOB '[0-9][0-9]*' AND length(c.naics_code) <= 6
+       LEFT JOIN industry_attempts a ON a.naics = c.naics_code
+       WHERE c.archived_at IS NULL AND c.naics_code NOT GLOB '*[^0-9]*'
+         AND length(c.naics_code) BETWEEN 2 AND 6
          AND (p.naics IS NULL OR p.fetched_at < ?)
+         AND (a.naics IS NULL OR a.attempted_at < CASE
+           WHEN a.outcome IN ('error', 'rate_limited') THEN ? ELSE ? END)
        ORDER BY c.naics_code`,
     )
-    .all(cutoff) as { naics: string }[];
+    .all(days(INDUSTRY_STALE_DAYS), days(RETRY_AFTER_ERROR_DAYS), days(INDUSTRY_STALE_DAYS)) as {
+    naics: string;
+  }[];
   return rows.map((row) => row.naics);
 }
 
+/** True when the run ends here: the provider erred or limited us, or a pause or cap refused the call. */
+function endsRun(error: unknown): boolean {
+  return error instanceof AppError && error.status === 409;
+}
+
 /**
- * Refreshes every NAICS code in use whose content is a week old or missing. It sends the code only,
- * obeys the cap and the rate-limit pause, and stops at the first refusal. Returns how many it refreshed.
+ * Refreshes every NAICS code in use that is due. It sends the code only and obeys the cap and the
+ * pauses. The run ends at the first provider error, rate limit, cap or pause; any other trouble with
+ * one code is logged and the next code goes on. Returns how many it tried.
  */
 export async function refreshIndustriesInUse(
   db: DatabaseSync,
@@ -107,17 +144,20 @@ export async function refreshIndustriesInUse(
 ): Promise<number> {
   let done = 0;
   for (const naics of industriesDue(db, now)) {
+    if (stopping()) {
+      break;
+    }
     try {
       const summary = await refreshIndustry(db, runtime, ENRICHMENT_ACTOR, naics);
       done += 1;
-      if (summary.outcome === 'rate_limited') {
+      if (summary.outcome === 'rate_limited' || summary.outcome === 'error') {
         break;
       }
     } catch (error) {
-      if (error instanceof AppError && error.status === 409) {
+      if (endsRun(error)) {
         break;
       }
-      throw error;
+      console.error('Industry refresh failed:', error instanceof Error ? error.name : 'unknown');
     }
   }
   return done;

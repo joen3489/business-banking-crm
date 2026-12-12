@@ -14,6 +14,23 @@ import { ADMIN_ONLY, MANAGERS, requireRow } from './shared.ts';
 
 const naicsField = z.string().regex(/^\d{2,6}$/, 'must be a NAICS code of 2 to 6 digits');
 
+const STALE_MINUTES = 10;
+
+/** Refuses a second lookup of the same NAICS code while one is still pending (and not abandoned as stale). */
+function assertIndustryNotRunning(db: DatabaseSync, sentJson: string, now: string): void {
+  const since = new Date(Date.parse(now) - STALE_MINUTES * 60_000).toISOString();
+  const running = db
+    .prepare(
+      `SELECT 1 FROM enrichment_lookups
+       WHERE provider = 'viq' AND company_id IS NULL AND outcome = 'pending'
+         AND sent_json = ? AND started_at > ?`,
+    )
+    .get(sentJson, since);
+  if (running) {
+    throw new AppError(409, 'A lookup of this industry is already running');
+  }
+}
+
 /**
  * Starts an industry lookup: checks that Vertical IQ is on, its pause and its cap, and logs a
  * pending row with the NAICS code, which is all that is sent. No company is named. The call is made
@@ -30,6 +47,7 @@ export const enrichmentStartIndustryLookup = defineCommand({
     if (!sent) {
       throw new AppError(409, 'Vertical IQ cannot look up an industry.');
     }
+    assertIndustryNotRunning(db, JSON.stringify(sent), now);
     const id = randomUUID();
     db.prepare(
       `INSERT INTO enrichment_lookups
@@ -99,10 +117,20 @@ function writeProfile(db: DatabaseSync, profile: Profile, source: string, now: s
   );
 }
 
+/** The latest attempt at a NAICS code, whatever came of it; the weekly runner waits on it. */
+function recordAttempt(db: DatabaseSync, naics: string, outcome: string, now: string): void {
+  db.prepare(
+    `INSERT INTO industry_attempts (naics, outcome, attempted_at) VALUES (?, ?, ?)
+     ON CONFLICT (naics) DO UPDATE SET outcome = excluded.outcome,
+       attempted_at = excluded.attempted_at`,
+  ).run(naics, outcome, now);
+}
+
 /** Writes the result of an industry lookup the server made: the profile (already screened), its source and the log row. */
 export const enrichmentApplyIndustry = defineCommand({
   schema: z.strictObject({
     lookupId: z.uuid(),
+    naics: naicsField,
     outcome: z.enum(['ok', 'no_match', 'error', 'rate_limited']),
     message: z.string().max(500),
     code: z.string().max(60).nullable(),
@@ -123,11 +151,12 @@ export const enrichmentApplyIndustry = defineCommand({
       writeProfile(db, keep, storeSource(db, keep, batchId, now), now);
     }
     finishLookup(db, lookup, input, batchId, now);
+    recordAttempt(db, input.naics, input.outcome, now);
     return {
       recordType: 'enrichment_lookup',
       recordId: lookup.id,
       before: { outcome: 'pending' },
-      after: { outcome: input.outcome, units: input.units, naics: keep?.naics ?? null },
+      after: { outcome: input.outcome, units: input.units, naics: input.naics },
       result: { id: lookup.id, version: 1 },
     };
   },

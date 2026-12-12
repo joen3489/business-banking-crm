@@ -17,7 +17,15 @@ function errorCode(json: Json): string | null {
   return typeof code === 'string' && /^[A-Za-z0-9_.-]{1,60}$/.test(code) ? code : null;
 }
 
-export function failure(status: number, json: Json, retryAfter: number | null): EnrichmentError {
+const PEOPLE_422 = 'Apollo could not read that request';
+
+/** A refused key (401 or 403) pauses the provider for a day; `people` is for the two people calls. */
+export function failure(
+  status: number,
+  json: Json,
+  retryAfter: number | null,
+  people = false,
+): EnrichmentError {
   const code = errorCode(json);
   if (status === 429) {
     return new EnrichmentError(RATE_SENTENCE, {
@@ -26,11 +34,20 @@ export function failure(status: number, json: Json, retryAfter: number | null): 
       retryAfterSeconds: retryAfter ?? 60,
     });
   }
-  const known = STATUS_SENTENCES[status];
-  const sentence =
-    known ??
-    (status >= 500
-      ? 'Apollo had an internal problem. Try again later.'
-      : `Apollo answered with status ${status}.`);
-  return new EnrichmentError(sentence, { code });
+  if (status === 401 || status === 403) {
+    return new EnrichmentError(STATUS_SENTENCES[status] ?? '', { kind: 'refused', code });
+  }
+  return new EnrichmentError(sentenceOf(status, people), { code });
+}
+
+function sentenceOf(status: number, people: boolean): string {
+  if (status === 422 && people) {
+    return PEOPLE_422;
+  }
+  if (STATUS_SENTENCES[status]) {
+    return STATUS_SENTENCES[status];
+  }
+  return status >= 500
+    ? 'Apollo had an internal problem. Try again later.'
+    : `Apollo answered with status ${status}.`;
 }

@@ -14,6 +14,7 @@ import {
   PEOPLE_MAX_UNITS,
   assertMayLookUp,
   assertNotRunning,
+  countUnits,
   logLookup,
   logPeople,
 } from './enrichment-start.ts';
@@ -41,6 +42,7 @@ export type LookupRow = Row & {
   outcome: string;
   started_by: string;
   people: number;
+  units: number;
 };
 
 type LookupInput = { companyId: string; providers: ProviderId[]; people: boolean };
@@ -217,15 +219,6 @@ export function startBatch(db: DatabaseSync, lookup: LookupRow, now: string): st
      VALUES (?, ?, 'enrichment', ?, ?, 'committed', ?)`,
   ).run(id, label, now, now, lookup.started_by);
   return id;
-}
-
-function countUnits(db: DatabaseSync, provider: ProviderId, units: number, now: string): void {
-  if (units > 0) {
-    db.prepare(
-      `INSERT INTO enrichment_usage (provider, month, units) VALUES (?, ?, ?)
-       ON CONFLICT (provider, month) DO UPDATE SET units = units + excluded.units`,
-    ).run(provider, monthOf(configuredDateOf(now)), units);
-  }
 }
 
 export type Finish = {

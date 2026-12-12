@@ -1,15 +1,19 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { ENRICHMENT_ACTOR } from '../commands/enrichment.ts';
 import { sensitiveReason } from '../domain/sensitive.ts';
-import { INTERNAL, failure, send } from './call.ts';
+import { INTERNAL, failure, isPendingRow, send, stopping } from './call.ts';
 import type { Failed } from './call.ts';
 import type { EnrichmentRuntime } from './config.ts';
 import { choosePeople } from './people-rank.ts';
-import { apolloOrganizationId } from './query.ts';
+import { linkedinOf, workEmailOf } from './person-values.ts';
+import { apolloOrganizationId, companyQuery } from './query.ts';
 import type { PeopleLookup, PersonFound, PersonHit } from './types.ts';
 
-export type PeopleSummary = { outcome: string; message: string };
-type Context = { lookupId: string; companyId: string; paused: boolean };
+export type PeopleSummary = { outcome: string; message: string; paused: boolean };
+/** Why the company lookup before this one left Apollo paused, when it did. */
+export type Paused = { outcome: 'rate_limited' | 'error'; message: string };
+type Context = { lookupId: string; companyId: string; paused: Paused | null };
+const DEFAULT_PAUSE_MS = 1000;
 
 type Applied = {
   lookupId: string;
@@ -22,8 +26,15 @@ type Applied = {
   known: { id: string; title: string }[];
 };
 
-/** Vendor text that looks like an account, routing or Social Security number is dropped. */
-export function screenPerson(person: PersonFound): { person: PersonFound; dropped: number } {
+/**
+ * What is kept of one matched person. A value that looks like an account, routing or Social Security
+ * number is dropped and counted in `dropped`. A free-mail address, an email at another company's
+ * domain and a LinkedIn link that is not https on linkedin.com are dropped and counted in `unfit`.
+ */
+export function screenPerson(
+  person: PersonFound,
+  companyDomain: string | null = null,
+): { person: PersonFound; dropped: number; unfit: number } {
   let dropped = 0;
   const clean = (value: string): string => {
     if (value && sensitiveReason(value)) {
@@ -32,23 +43,27 @@ export function screenPerson(person: PersonFound): { person: PersonFound; droppe
     }
     return value;
   };
+  const email = workEmailOf(person.email, companyDomain);
+  const link = linkedinOf(person.linkedinUrl);
+  const unfit =
+    Number(person.email !== null && email === null) +
+    Number(person.linkedinUrl !== '' && link === '');
   const screened: PersonFound = {
     ...person,
     firstName: clean(person.firstName),
     lastName: clean(person.lastName),
     title: clean(person.title),
-    email: person.email ? clean(person.email) || null : null,
-    linkedinUrl: clean(person.linkedinUrl),
+    email: email ? clean(email) || null : null,
+    linkedinUrl: clean(link),
     city: clean(person.city),
     state: clean(person.state),
   };
-  return { person: screened, dropped };
+  return { person: screened, dropped, unfit };
 }
 
+/** The Apollo person ids the CRM already holds a contact for, archived or not: no match, no credit. */
 function knownPersonIds(db: DatabaseSync, hits: PersonHit[]): Set<string> {
-  const lookup = db.prepare(
-    'SELECT 1 FROM contacts WHERE apollo_person_id = ? AND archived_at IS NULL LIMIT 1',
-  );
+  const lookup = db.prepare('SELECT 1 FROM contacts WHERE apollo_person_id = ? LIMIT 1');
   return new Set(hits.filter((hit) => lookup.get(hit.id) !== undefined).map((hit) => hit.id));
 }
 
@@ -56,33 +71,77 @@ function plan(db: DatabaseSync, lookupId: string, organizationId: string, person
   send(db, ENRICHMENT_ACTOR, 'enrichment.planPeople', { lookupId, organizationId, personIds });
 }
 
+/**
+ * Writes the lookup's result. If the write fails the lookup ends as an error with the units charged;
+ * if the row has already ended (the lookup was abandoned while it ran) nothing more is written and
+ * nothing is thrown: the units already charged were counted when it was ended.
+ */
 function finish(db: DatabaseSync, applied: Applied): PeopleSummary {
+  const paused = applied.retryAfterSeconds !== null;
   try {
     send(db, ENRICHMENT_ACTOR, 'enrichment.applyPeople', applied);
-    return { outcome: applied.outcome, message: applied.message };
+    return { outcome: applied.outcome, message: applied.message, paused };
   } catch (error) {
     console.error('Enrichment write failed:', error instanceof Error ? error.name : 'unknown');
+    if (!isPendingRow(db, applied.lookupId)) {
+      return { outcome: 'error', message: INTERNAL, paused };
+    }
     const failed = { ...applied, outcome: 'error' as const, message: INTERNAL, people: [] };
     send(db, ENRICHMENT_ACTOR, 'enrichment.applyPeople', { ...failed, code: null, known: [] });
-    return { outcome: 'error', message: INTERNAL };
+    return { outcome: 'error', message: INTERNAL, paused };
   }
 }
 
 const EMPTY = { code: null, retryAfterSeconds: null, units: 0, people: [], known: [] };
 
-type Matched = { people: PersonFound[]; units: number; dropped: number; stop: Failed | null };
+type Matched = {
+  people: PersonFound[];
+  units: number;
+  dropped: number;
+  unfit: number;
+  stop: Failed | null;
+};
+type MatchPlan = { lookupId: string; ids: string[]; domain: string | null; pauseMs: number };
 
-/** One match for each chosen person, one after another; a refusal or rate limit stops the rest. */
-async function matchAll(client: PeopleLookup, ids: string[]): Promise<Matched> {
-  const result: Matched = { people: [], units: 0, dropped: 0, stop: null };
-  for (const id of ids) {
+function wait(ms: number): Promise<void> {
+  return ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve();
+}
+
+/** Writes the units charged so far to the pending row; false once the lookup was ended meanwhile. */
+function keepUnits(db: DatabaseSync, lookupId: string, units: number): boolean {
+  try {
+    send(db, ENRICHMENT_ACTOR, 'enrichment.recordPeopleUnits', { lookupId, units });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * One match for each chosen person, one after another with a pause between them; a refusal or rate
+ * limit stops the rest. Each match's unit is written to the lookup's row as it returns, and the
+ * matching ends if the lookup was ended or the server is shutting down.
+ */
+async function matchAll(db: DatabaseSync, client: PeopleLookup, plan: MatchPlan): Promise<Matched> {
+  const result: Matched = { people: [], units: 0, dropped: 0, unfit: 0, stop: null };
+  for (const [position, id] of plan.ids.entries()) {
+    if (stopping()) {
+      break;
+    }
+    if (position > 0) {
+      await wait(plan.pauseMs);
+    }
     try {
       const found = await client.match(id);
       result.units += found.units;
       if (found.person) {
-        const { person, dropped } = screenPerson(found.person);
+        const { person, dropped, unfit } = screenPerson(found.person, plan.domain);
         result.people.push(person);
         result.dropped += dropped;
+        result.unfit += unfit;
+      }
+      if (found.units > 0 && !keepUnits(db, plan.lookupId, result.units)) {
+        break;
       }
     } catch (error) {
       result.stop = failure(error);
@@ -93,9 +152,13 @@ async function matchAll(client: PeopleLookup, ids: string[]): Promise<Matched> {
 }
 
 function summaryMessage(found: number, matched: Matched, wanted: number): string {
-  const note = matched.dropped
+  const sensitive = matched.dropped
     ? ` ${matched.dropped} values not kept because they looked like an account or Social Security number.`
     : '';
+  const unfit = matched.unfit
+    ? ` ${matched.unfit} not kept because they were a personal email, another company's email or not a LinkedIn link.`
+    : '';
+  const note = `${sensitive}${unfit}`;
   return `Apollo found ${found} people; matched ${matched.people.length} of ${wanted}.${note}`;
 }
 
@@ -116,7 +179,10 @@ function appliedOf(base: Applied, found: Found): Applied {
       (hits.length === 0 ? none : summaryMessage(hits.length, matched, toMatch.length)),
     units: matched.units,
     people: matched.people,
-    known: known.map((hit) => ({ id: hit.id, title: hit.title })),
+    known: known.map((hit) => ({
+      id: hit.id,
+      title: sensitiveReason(hit.title) ? '' : hit.title,
+    })),
   };
 }
 
@@ -124,23 +190,21 @@ function appliedOf(base: Applied, found: Found): Applied {
 async function searchAndMatch(
   db: DatabaseSync,
   client: PeopleLookup,
-  lookupId: string,
-  organizationId: string,
+  ctx: Context & { organizationId: string; pauseMs: number },
 ): Promise<Found> {
-  const hits = await client.search(organizationId);
+  const hits = await client.search(ctx.organizationId);
   const chosen = choosePeople(hits);
   const known = knownPersonIds(db, chosen);
   const toMatch = chosen.filter((hit) => !known.has(hit.id));
-  plan(
-    db,
-    lookupId,
-    organizationId,
-    toMatch.map((hit) => hit.id),
-  );
-  const matched = await matchAll(
-    client,
-    toMatch.map((hit) => hit.id),
-  );
+  const ids = toMatch.map((hit) => hit.id);
+  plan(db, ctx.lookupId, ctx.organizationId, ids);
+  const domain = companyQuery(db, ctx.companyId).domain;
+  const matched = await matchAll(db, client, {
+    lookupId: ctx.lookupId,
+    ids,
+    domain,
+    pauseMs: ctx.pauseMs,
+  });
   return { hits, toMatch, known: chosen.filter((hit) => known.has(hit.id)), matched };
 }
 
@@ -160,8 +224,7 @@ export async function lookupPeople(
   const base: Applied = { ...EMPTY, lookupId: ctx.lookupId, outcome: 'error', message: '' };
   const organizationId = apolloOrganizationId(db, ctx.companyId);
   if (ctx.paused) {
-    const message = "Apollo's rate limit was reached; try again later";
-    return finish(db, { ...base, outcome: 'rate_limited', message });
+    return finish(db, { ...base, ...ctx.paused });
   }
   if (!client) {
     return finish(db, { ...base, message: 'That provider is not turned on.' });
@@ -172,10 +235,9 @@ export async function lookupPeople(
   }
   try {
     plan(db, ctx.lookupId, organizationId, []);
-    return finish(
-      db,
-      appliedOf(base, await searchAndMatch(db, client, ctx.lookupId, organizationId)),
-    );
+    const pauseMs = (runtime.pauseMs ?? DEFAULT_PAUSE_MS) / 4;
+    const found = await searchAndMatch(db, client, { ...ctx, organizationId, pauseMs });
+    return finish(db, appliedOf(base, found));
   } catch (error) {
     return finish(db, { ...base, ...failure(error) });
   }

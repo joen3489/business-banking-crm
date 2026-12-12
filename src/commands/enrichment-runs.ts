@@ -8,7 +8,7 @@ import { monthOf } from '../enrichment/query.ts';
 import { PROVIDER_IDS } from '../enrichment/types.ts';
 import type { ProviderId } from '../enrichment/types.ts';
 import { AppError } from '../errors.ts';
-import { assertMayLookUp } from './enrichment-start.ts';
+import { assertMayLookUp, logSkipped } from './enrichment-start.ts';
 import { defineCommand } from './gateway.ts';
 import type { CommandRegistry } from './gateway.ts';
 import { ADMIN_ONLY, MANAGERS, idField, requireRow } from './shared.ts';
@@ -118,7 +118,37 @@ export const enrichmentFinishRun = defineCommand({
   },
 });
 
+/**
+ * Records that a run passed over a company without looking it up, with the reason, as skipped log
+ * rows of the run (one for each provider the run asks, and for its people lookup). The run goes on.
+ */
+export const enrichmentSkipRunCompany = defineCommand({
+  schema: z.strictObject({
+    runId: idField,
+    companyId: idField,
+    reason: z.string().min(1).max(200),
+  }),
+  roles: ADMIN_ONLY,
+  internal: true,
+  handler: ({ db, input, now }) => {
+    const run = requireRow<
+      Row & { status: string; providers: string; people: number; started_by: string }
+    >(db, 'enrichment_runs', input.runId, 'Run');
+    const providers = JSON.parse(run.providers) as ProviderId[];
+    const start = { companyId: input.companyId, actorId: run.started_by, now, runId: run.id };
+    const logged = logSkipped(db, start, providers, run.people === 1, input.reason);
+    return {
+      recordType: 'enrichment_run',
+      recordId: run.id,
+      before: null,
+      after: { skipped: input.companyId, reason: input.reason, rows: logged },
+      result: { id: run.id, version: 1 },
+    };
+  },
+});
+
 export const enrichmentRunCommands: CommandRegistry = {
+  'enrichment.skipRunCompany': enrichmentSkipRunCompany,
   'enrichment.startRun': enrichmentStartRun,
   'enrichment.finishRun': enrichmentFinishRun,
 };

@@ -25,7 +25,10 @@ export type PeopleContext = {
 };
 
 export type Placed =
-  { kind: 'created'; entry: AuditEntry } | { kind: 'noted' } | { kind: 'unnamed' };
+  | { kind: 'created'; entry: AuditEntry }
+  | { kind: 'noted' }
+  | { kind: 'known' }
+  | { kind: 'unnamed' };
 
 /** The role at the company a title suggests; anything unclear is a plain employee. */
 export function roleOfTitle(title: string): string {
@@ -42,8 +45,8 @@ function existingByEmail(db: DatabaseSync, email: string): string | null {
   const row = db
     .prepare(
       `SELECT c.id FROM contact_methods m JOIN contacts c ON c.id = m.contact_id
-       WHERE m.kind = 'email' AND m.value_normalized = ? AND c.archived_at IS NULL
-       ORDER BY c.created_at, c.id LIMIT 1`,
+       WHERE m.kind = 'email' AND m.value_normalized = ?
+       ORDER BY c.archived_at IS NOT NULL, c.created_at, c.id LIMIT 1`,
     )
     .get(normalizeEmail(email)) as { id: string } | undefined;
   return row?.id ?? null;
@@ -52,11 +55,22 @@ function existingByEmail(db: DatabaseSync, email: string): string | null {
 function existingByApolloId(db: DatabaseSync, apolloId: string): string | null {
   const row = db
     .prepare(
-      `SELECT id FROM contacts WHERE apollo_person_id = ? AND archived_at IS NULL
-       ORDER BY created_at, id LIMIT 1`,
+      `SELECT id FROM contacts WHERE apollo_person_id = ?
+       ORDER BY archived_at IS NOT NULL, created_at, id LIMIT 1`,
     )
     .get(apolloId) as { id: string } | undefined;
   return row?.id ?? null;
+}
+
+/** Whether the held contact is one an earlier Apollo lookup made at this same company. */
+function isApolloFoundHere(db: DatabaseSync, contactId: string, companyId: string): boolean {
+  const row = db
+    .prepare(
+      `SELECT 1 FROM contacts c JOIN company_contacts l ON l.contact_id = c.id
+       WHERE c.id = ? AND c.found_by = 'apollo' AND l.company_id = ?`,
+    )
+    .get(contactId, companyId);
+  return row !== undefined;
 }
 
 /** Notes that Apollo found someone already in the CRM. Nothing is created and nothing is merged. */
@@ -83,22 +97,29 @@ export function noteMatch(
   );
 }
 
-/** Notes a person Apollo found at a company where a contact already carries that Apollo person id. */
+/**
+ * A person Apollo found again at a company where a contact already carries that Apollo person id.
+ * A contact an earlier lookup made at this company is no match worth a note; any other holder gets one.
+ */
 export function noteKnownPerson(
   db: DatabaseSync,
   at: PeopleContext,
   known: { id: string; title: string },
-): boolean {
+): 'noted' | 'known' | 'none' {
   const contactId = existingByApolloId(db, known.id);
-  if (contactId) {
-    noteMatch(db, at, contactId, {
-      apolloId: known.id,
-      name: '',
-      title: known.title,
-      reason: 'apollo_id',
-    });
+  if (!contactId) {
+    return 'none';
   }
-  return contactId !== null;
+  if (isApolloFoundHere(db, contactId, at.companyId)) {
+    return 'known';
+  }
+  noteMatch(db, at, contactId, {
+    apolloId: known.id,
+    name: '',
+    title: known.title,
+    reason: 'apollo_id',
+  });
+  return 'noted';
 }
 
 function storeSource(db: DatabaseSync, at: PeopleContext, person: FoundPerson): string | null {
@@ -155,8 +176,8 @@ function createContact(db: DatabaseSync, at: PeopleContext, person: FoundPerson)
 
 /**
  * Puts one matched person in the CRM: a new contact linked to the company, or, when a contact
- * already has the same work email or Apollo person id, a "Possible match" note on that contact.
- * The same name alone never blocks and never merges.
+ * (archived or not) already has the same work email or Apollo person id, a "Possible match" note on
+ * that contact and nothing created. The same name alone never blocks and never merges.
  */
 export function placePerson(db: DatabaseSync, at: PeopleContext, input: FoundPerson): Placed {
   const person = { ...input, email: input.email && isEmail(input.email) ? input.email : null };
@@ -167,10 +188,13 @@ export function placePerson(db: DatabaseSync, at: PeopleContext, input: FoundPer
   const byId = existingByApolloId(db, person.apolloId);
   const byEmail = person.email ? existingByEmail(db, person.email) : null;
   const held = byId ?? byEmail;
-  if (held) {
-    const reason = byId ? 'apollo_id' : 'email';
-    noteMatch(db, at, held, { apolloId: person.apolloId, name, title: person.title, reason });
-    return { kind: 'noted' };
+  if (!held) {
+    return { kind: 'created', entry: createContact(db, at, person) };
   }
-  return { kind: 'created', entry: createContact(db, at, person) };
+  if (isApolloFoundHere(db, held, at.companyId)) {
+    return { kind: 'known' };
+  }
+  const reason = byId ? 'apollo_id' : 'email';
+  noteMatch(db, at, held, { apolloId: person.apolloId, name, title: person.title, reason });
+  return { kind: 'noted' };
 }

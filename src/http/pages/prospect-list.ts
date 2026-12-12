@@ -17,6 +17,7 @@ import type { EntryFilters, EntryRow } from './prospect-data.ts';
 import { prospectActions } from './prospect-actions.ts';
 import { relationshipFlag } from './prospect-flag.ts';
 import { entryEnrollForm, entryPickBox } from './sequence-enroll.ts';
+import { bulkLookupLink } from './enrichment-bulk.ts';
 import { csvQuery, pageOf, pager } from './paging.ts';
 import { addDetails, longDate, recordIdentity } from './record-layout.ts';
 import {
@@ -192,6 +193,15 @@ function manageCard(list: ProspectListRow): SafeHtml {
   );
 }
 
+/** The query of the "Look up these companies" link: this list, with the filters it is showing. */
+function lookupQuery(listId: string, params: URLSearchParams): string {
+  const query = new URLSearchParams(params);
+  query.delete('page');
+  query.set('source', 'list');
+  query.set('list', listId);
+  return query.toString();
+}
+
 export function prospectListPage(
   db: DatabaseSync,
   actor: Actor,
@@ -222,12 +232,13 @@ export function prospectListPage(
   const base = writable ? [...HEADERS, ''] : HEADERS;
   const headers = enroll !== '' ? ['', ...base] : base;
   const csv = csvButton(`${listPath(list.id, '/csv')}${csvQuery(url.searchParams)}`);
+  const lookup = bulkLookupLink(actor, lookupQuery(list.id, url.searchParams));
   const owner = db.prepare('SELECT display_name FROM users WHERE id = ?').get(list.owner_user_id);
   const subtitle = `${(owner as { display_name: string }).display_name}${list.description ? `. ${list.description}` : ''}`;
   const archivedPill = list.archived_at ? pill('Archived', 'warn') : undefined;
   return layout(
     list.name,
-    html`${pageHeader(list.name, subtitle, [csv], archivedPill)}
+    html`${pageHeader(list.name, subtitle, [csv, lookup], archivedPill)}
     ${listCard(
       html`${enroll}${table(headers, rows, 'No entries match.')}${pager(slice, url.searchParams)}`,
       filterForm(filters),

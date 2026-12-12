@@ -85,7 +85,7 @@ function loadCompany(db: DatabaseSync, id: string): PrepCompany {
 /**
  * The meeting the sheet was opened from. It must be a visible, uncancelled meeting linked to this
  * company; any other id answers 404 as if there were no such meeting. The CRM side is whoever logged
- * it and whoever's calendar holds it (their names only, never their connection).
+ * it, and the official RM when the RM's own calendar holds it (a name, never a connection).
  */
 function loadMeeting(db: DatabaseSync, sight: Sight, companyId: string, id: string): PrepMeeting {
   const row = requireVisible<{
@@ -116,12 +116,13 @@ function loadMeeting(db: DatabaseSync, sight: Sight, companyId: string, id: stri
   const crmSide = db
     .prepare(
       `SELECT u.id, u.display_name AS name FROM users u
-       WHERE u.id = ? OR u.id IN (
-         SELECT k.user_id FROM calendar_events e JOIN mail_connections k ON k.id = e.connection_id
-         WHERE e.activity_id = ? AND e.cancelled = 0 AND ${visibleSql(sight, 'calendar_events', 'e')})
+       WHERE u.id = ? OR u.id = ?
        ORDER BY u.display_name COLLATE NOCASE`,
     )
-    .all(row.created_by, id) as Person[];
+    .all(
+      row.created_by,
+      officialRmOnCalendar(db, sight, companyId, id) ?? row.created_by,
+    ) as Person[];
   return {
     id,
     subject: row.subject ?? 'Meeting',
@@ -130,6 +131,28 @@ function loadMeeting(db: DatabaseSync, sight: Sight, companyId: string, id: stri
     contacts,
     crmSide,
   };
+}
+
+/**
+ * The official RM's id when the RM's own calendar connection holds this meeting, else null. It asks
+ * one yes or no about one user, the company's RM, and reads no other banker's connection or name.
+ */
+function officialRmOnCalendar(
+  db: DatabaseSync,
+  sight: Sight,
+  companyId: string,
+  activityId: string,
+): string | null {
+  const row = db
+    .prepare(
+      `SELECT c.owner_id AS id FROM companies c
+       WHERE c.id = ? AND c.owner_id IS NOT NULL AND EXISTS (
+         SELECT 1 FROM calendar_events e JOIN mail_connections k ON k.id = e.connection_id
+         WHERE e.activity_id = ? AND e.cancelled = 0 AND k.user_id = c.owner_id
+           AND ${visibleSql(sight, 'calendar_events', 'e')})`,
+    )
+    .get(companyId, activityId) as { id: string } | undefined;
+  return row?.id ?? null;
 }
 
 function loadDeals(db: DatabaseSync, sight: Sight, companyId: string, today: string): PrepDeal[] {

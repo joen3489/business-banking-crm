@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { visibleSql } from '../../auth/scope.ts';
+import { SIGHT_CHECKED, visibleSql } from '../../auth/scope.ts';
 import type { Sight } from '../../auth/sight.ts';
 import { configuredDateOf } from '../../dates.ts';
 import { PROFILE_FIELDS } from '../../enrichment/fields.ts';
@@ -71,7 +71,7 @@ export function depositsOf(
        FROM client_facts f
        JOIN tableau_feeds d ON d.id = f.feed_id
        JOIN tableau_columns c ON c.feed_id = f.feed_id AND c.column_key = f.column_key
-         AND c.is_deposits = 1
+         AND c.is_deposits = 1 AND c.show_company = 1
        JOIN tableau_rows r ON r.feed_id = f.feed_id AND r.key_text = f.row_key AND r.stale_at IS NULL
        WHERE f.company_id = ? AND f.sort_value IS NOT NULL AND ${loanWallSql('f', 'd.key_kind', sight)}`,
     )
@@ -85,7 +85,20 @@ export function depositsOf(
 /** "Tableau loan portfolio, as of Dec 12, 2026": the feed's name, lower-cased at its first word, and the date it last listed the figure. */
 export function tableauSource(feed: string, seen: string): string {
   const name = /^[A-Z][a-z]/.test(feed) ? `${feed.charAt(0).toLowerCase()}${feed.slice(1)}` : feed;
-  return `Tableau ${name}, as of ${shortDate(seen)}`;
+  return `Tableau ${name}, as of ${shortDate(configuredDateOf(seen))}`;
+}
+
+/**
+ * Which of these loan numbers the CRM holds as a closed (or any other not open) loan. A report row
+ * for such a loan is stale news, so its maturity is ignored. This hides a figure and shows nothing.
+ */
+function closedLoanNumbers(db: DatabaseSync, numbers: (string | null)[]): string[] {
+  const find = db.prepare(
+    `${SIGHT_CHECKED} SELECT 1 FROM loans WHERE loan_number = ? AND (closed_on IS NOT NULL OR status NOT IN ('pending', 'booked'))`,
+  );
+  return numbers.flatMap((number) =>
+    number !== null && find.get(number) !== undefined ? [number] : [],
+  );
 }
 
 type LoanLine = { loan_number: string | null; maturity_on: string };
@@ -110,12 +123,18 @@ export function maturitiesOf(
        FROM client_facts f
        JOIN tableau_feeds d ON d.id = f.feed_id AND d.key_kind = 'loan_number'
        JOIN tableau_columns c ON c.feed_id = f.feed_id AND c.column_key = f.column_key
-         AND c.kind = 'date' AND lower(c.label) LIKE '%matur%'
+         AND c.kind = 'date' AND c.show_company = 1 AND lower(c.label) LIKE '%matur%'
        JOIN tableau_rows r ON r.feed_id = f.feed_id AND r.key_text = f.row_key AND r.stale_at IS NULL
        WHERE f.company_id = ? AND ${loanWallSql('f', 'd.key_kind', sight)}`,
     )
     .all(companyId) as (LoanLine & { last_seen_at: string; feed: string })[];
-  const known = new Set(loans.map((loan) => loan.loan_number));
+  const known = new Set([
+    ...loans.map((loan) => loan.loan_number),
+    ...closedLoanNumbers(
+      db,
+      facts.map((fact) => fact.loan_number),
+    ),
+  ]);
   const tableauOf = new Map(facts.map((fact) => [fact.loan_number, fact]));
   const own = loans.flatMap((loan) => {
     if (!loan.maturity_on) {
@@ -127,7 +146,7 @@ export function maturitiesOf(
       /^\d{4}-\d{2}-\d{2}$/.test(other.maturity_on) &&
       other.maturity_on !== loan.maturity_on;
     const said = differs
-      ? `; ${other.feed} shows ${shortDate(other.maturity_on)}, as of ${shortDate(other.last_seen_at)}`
+      ? `; ${other.feed} shows ${shortDate(other.maturity_on)}, as of ${shortDate(configuredDateOf(other.last_seen_at))}`
       : '';
     return [
       {

@@ -15,7 +15,7 @@ Sections, in this order:
 7. **People**: the company's current contacts with their company and deal roles; the ones on the meeting are marked "At this meeting".
 8. **Industry**: Vertical IQ's outlook, profile title and talking points for the company's NAICS code, as the vendor wrote them, with the date. Managers and admins see **Refresh industry**.
 
-Everything is read through the viewer's sight (`docs/teams.md`): a deal, task, activity, loan or walled loan fact that the viewer cannot see is not on the sheet, in the flags or in a count. A `?meeting=` that is not a visible, uncancelled meeting linked to this company answers 404, like a missing one. The meeting's "from our side" is whoever logged it and whoever's calendar holds it; only their names are read, never their mailbox connection.
+Everything is read through the viewer's sight (`docs/teams.md`): a deal, task, activity, loan or walled loan fact that the viewer cannot see is not on the sheet, in the flags or in a count. A `?meeting=` that is not a visible, uncancelled meeting linked to this company answers 404, like a missing one. The meeting's "from our side" is whoever logged it, and the official relationship manager when the RM's own calendar connection holds the meeting. That is one yes or no about one user: no other banker's connection or name is read, and no mailbox is shown.
 
 The sheet is linked from the Prep link on Today (when the meeting has a company; otherwise it still opens the deal or contact), from the company page header and from the deal page header. It has a print stylesheet (`src/http/static/prep.css`): the menus, buttons and forms are left off and each section stays whole, so it prints on one or two pages.
 
@@ -29,7 +29,7 @@ The thresholds are one exported constant, `INSIGHT_THRESHOLDS` in `src/insights/
 | 2 | Room to grow | Estimated revenue is at least 3 times deposits with us. Estimated revenue is a provider's figure (Apollo, then RelPro) when one was looked up, else the CRM's annual revenue. Deposits are the sum of the Tableau column an admin marked as deposits. With no column marked, or no live row, the rule is skipped. | `roomToGrowRatio` 3 |
 | 3 | Industry headwinds | Vertical IQ's outlook for the company's NAICS code is declining. It suggests asking about headwinds and reviewing covenants on existing loans. | outlook `declining` |
 | 4 | Stalled deal | An open deal has been in its stage for more than 30 days. | `stalledDays` 30 |
-| 5 | Loop in the RM | The sheet is for a meeting, the company has an official relationship manager, and that person is neither who logged the meeting nor holds it on their calendar. | none |
+| 5 | Loop in the RM | The sheet is for a meeting, the company has an official relationship manager, and that person neither logged the meeting nor has it on their own calendar. | none |
 | 6 | Gone quiet | The company has an open deal or an open loan, and the last activity the viewer may see is more than 90 days ago (or there is none). | `quietDays` 90 |
 | 7 | No decision-maker known | None of the company's current contacts has the deal role "Decision maker" on a deal the viewer may see, or a title of owner, president, CEO, CFO or controller. | titles in `DECISION_TITLE` |
 
@@ -37,7 +37,7 @@ Each flag shows `Why:` (for example "Estimated revenue $52.0M (Apollo, Dec 11, 2
 
 ## The deposits column
 
-On a Tableau feed (Settings, Tableau) an admin picks "Deposits column (meeting prep sheet)" among the report's columns. It must be a kept money column; at most one per feed (`tableau_columns.is_deposits`, migration `0045_prep_industry.sql`). The sheet adds that column over the company's live rows of every feed that has one. A loan-keyed row follows the loan wall.
+On a Tableau feed (Settings, Tableau) an admin picks "Deposits column (meeting prep sheet)" among the report's columns. It must be a kept money column; at most one per feed (`tableau_columns.is_deposits`, migration `0045_prep_industry.sql`). The sheet adds that column over the company's live rows of every feed that has one. A loan-keyed row follows the loan wall. Only columns shown on the company page (`show_company`) count, for deposits and for maturity dates alike, and a source date such as "Tableau, Dec 10, 2026" is the date in the configured time zone. A Tableau maturity is ignored when the CRM holds that loan number as a closed loan.
 
 ## Industry content (Vertical IQ)
 

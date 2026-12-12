@@ -39,7 +39,8 @@ export const prepRoutes: Route[] = [
         throw new AppError(409, 'Add a NAICS code to the company first.');
       }
       const form = await readForm(context);
-      await refreshIndustry(context.db, runtime, context.actor, company.naics_code);
+      const key = form.get('idempotencyKey') || undefined;
+      await refreshIndustry(context.db, runtime, context.actor, company.naics_code, key);
       const back =
         form.get('to') === 'prep'
           ? `${companyPath(id, '/prep')}#industry`

@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
+import { configuredDateOf } from '../dates.ts';
 import { currentEnrichment } from '../enrichment/config.ts';
-import { unitsUsed } from '../enrichment/query.ts';
+import { monthOf, unitsUsed } from '../enrichment/query.ts';
 import { outboundRefusal } from '../enrichment/screen.ts';
 import { PROVIDER_LABELS } from '../enrichment/types.ts';
 import type { CompanyQuery, ProviderId } from '../enrichment/types.ts';
@@ -10,6 +11,8 @@ import { AppError } from '../errors.ts';
 /** The units an Apollo people lookup reserves: one match for each of at most 10 people. */
 export const PEOPLE_MAX_UNITS = 10;
 const STALE_MINUTES = 10;
+/** The sentence of the refusal when a company's lookup is still pending; a bulk run skips such a company. */
+export const ALREADY_RUNNING = 'A lookup for this company is already running';
 
 export type Started = { id: string; provider: ProviderId; pending: boolean; people: boolean };
 export type StartContext = {
@@ -18,6 +21,16 @@ export type StartContext = {
   now: string;
   runId: string | null;
 };
+
+/** Adds the units a lookup used to the provider's count for the month. */
+export function countUnits(db: DatabaseSync, provider: ProviderId, units: number, now: string) {
+  if (units > 0) {
+    db.prepare(
+      `INSERT INTO enrichment_usage (provider, month, units) VALUES (?, ?, ?)
+       ON CONFLICT (provider, month) DO UPDATE SET units = units + excluded.units`,
+    ).run(provider, monthOf(configuredDateOf(now)), units);
+  }
+}
 
 /** Units counted this month plus units reserved by lookups still pending. */
 export function usedUnits(db: DatabaseSync, provider: ProviderId, month: string): number {
@@ -28,6 +41,23 @@ export function usedUnits(db: DatabaseSync, provider: ProviderId, month: string)
     )
     .get(provider) as { held: number };
   return unitsUsed(db, provider, month) + held.held;
+}
+
+/** Refuses while a rate limit or a refused key has the provider paused. */
+function assertNotPaused(db: DatabaseSync, provider: ProviderId, now: string): void {
+  const label = PROVIDER_LABELS[provider];
+  const paused = db
+    .prepare(
+      `SELECT outcome FROM enrichment_lookups WHERE provider = ? AND retry_after_at > ?
+       ORDER BY retry_after_at DESC LIMIT 1`,
+    )
+    .get(provider, now) as { outcome: string } | undefined;
+  if (paused?.outcome === 'rate_limited') {
+    throw new AppError(409, `${label}'s rate limit was reached; try again later.`);
+  }
+  if (paused) {
+    throw new AppError(409, `${label} refused the key; lookups are paused for a day.`);
+  }
 }
 
 /**
@@ -46,16 +76,7 @@ export function assertMayLookUp(
   if (!slot?.info.enabled || !slot.client) {
     throw new AppError(409, `${label} is not turned on.`);
   }
-  const paused = db
-    .prepare(
-      `SELECT retry_after_at FROM enrichment_lookups
-       WHERE provider = ? AND outcome = 'rate_limited' AND retry_after_at > ?
-       ORDER BY retry_after_at DESC LIMIT 1`,
-    )
-    .get(provider, now) as { retry_after_at: string } | undefined;
-  if (paused) {
-    throw new AppError(409, `${label}'s rate limit was reached; try again later.`);
-  }
+  assertNotPaused(db, provider, now);
   const cap = slot.info.monthlyCap;
   if (cap > 0 && usedUnits(db, provider, month) + (units ?? slot.client.unitsPerLookup) > cap) {
     throw new AppError(409, `${label}'s monthly limit of ${cap} would be passed. Try next month.`);
@@ -78,7 +99,7 @@ export function assertNotRunning(
     )
     .get(companyId, provider, people ? 1 : 0, since);
   if (running) {
-    throw new AppError(409, 'A lookup for this company is already running');
+    throw new AppError(409, ALREADY_RUNNING);
   }
 }
 
@@ -156,4 +177,22 @@ export function logPeople(db: DatabaseSync, start: StartContext, query: CompanyQ
     reserved: PEOPLE_MAX_UNITS,
   } as const;
   return insertLog(db, start, row);
+}
+
+/** Writes skipped log rows for a company a run passed over: one for each provider, and for people. */
+export function logSkipped(
+  db: DatabaseSync,
+  start: StartContext,
+  providers: ProviderId[],
+  people: boolean,
+  message: string,
+): number {
+  const rows = providers.map((provider) => ({ provider, people: false }));
+  if (people) {
+    rows.push({ provider: 'apollo', people: true });
+  }
+  for (const row of rows) {
+    insertLog(db, start, { ...row, pending: false, sent: {}, message, reserved: 0 });
+  }
+  return rows.length;
 }

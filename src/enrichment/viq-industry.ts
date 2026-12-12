@@ -37,8 +37,9 @@ function outlookOf(map: IndustryMap, value: unknown): Outlook | null {
 
 function refusal(status: number, retryAfter: number | null): EnrichmentError {
   const limited = status === 429;
+  const refused = status === 401 || status === 403;
   return new EnrichmentError(`${WHO} answered with status ${status}.`, {
-    kind: limited ? 'rate_limited' : 'failed',
+    kind: limited ? 'rate_limited' : refused ? 'refused' : 'failed',
     retryAfterSeconds: limited ? (retryAfter ?? 60) : null,
   });
 }

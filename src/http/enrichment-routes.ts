@@ -1,5 +1,5 @@
 import { AppError } from '../errors.ts';
-import { runBulk } from '../enrichment/bulk.ts';
+import { startBulk } from '../enrichment/bulk.ts';
 import { send } from '../enrichment/call.ts';
 import { lookupCompany } from '../enrichment/lookup.ts';
 import { PROVIDER_IDS } from '../enrichment/types.ts';
@@ -74,7 +74,7 @@ export const enrichmentRoutes: Route[] = [
         id: string;
       };
       // The lookups go on after the answer is sent; a second submission finds the run already going.
-      void runBulk(context.db, runtime, context.actor, run.id);
+      void startBulk(context.db, runtime, context.actor, run.id);
       return redirect(runPath(run.id));
     },
   },

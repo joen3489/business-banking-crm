@@ -44,7 +44,7 @@ export function matchParams(personId: string): URLSearchParams {
 
 function checked(reply: Reply): Json {
   if (reply.status < 200 || reply.status >= 300) {
-    throw failure(reply.status, reply.json, reply.retryAfter);
+    throw failure(reply.status, reply.json, reply.retryAfter, true);
   }
   return reply.json;
 }

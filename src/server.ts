@@ -22,6 +22,7 @@ import {
 import { enrichmentStartupLine, loadEnrichmentRuntime, retentionOf } from './enrichment/config.ts';
 import { demoEnrichmentRuntime } from './demo/enrichment.ts';
 import { industryWeeklyOn, startIndustryRefresh } from './enrichment/industry.ts';
+import { settleEnrichment } from './enrichment/call.ts';
 import { abandonStaleLookups } from './enrichment/lookup.ts';
 import { sweepEnrichment } from './enrichment/sweep.ts';
 import { loadTableauConfig } from './tableau/client.ts';
@@ -120,13 +121,21 @@ function closeServer(): Promise<void> {
   });
 }
 
-/** Stops the timers and the mail runner, drains the server, then checkpoints the WAL and closes. */
+/** How long a shutdown waits for lookups and bulk runs to reach a safe point. */
+const ENRICHMENT_SETTLE_MS = 10_000;
+const SHUTDOWN_LIMIT_MS = ENRICHMENT_SETTLE_MS + 5_000;
+
+/**
+ * Stops the timers and the mail runner, lets in-flight lookups and bulk runs reach a safe point
+ * (up to ten seconds), drains the server, then checkpoints the WAL and closes.
+ */
 async function shutDown(): Promise<void> {
   stopOptimize();
   stopPrune();
   clearInterval(photoSweep);
   await stopMailSync();
   await stopTableau();
+  await settleEnrichment(ENRICHMENT_SETTLE_MS);
   await stopIndustry();
   await closeServer();
   db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
@@ -135,6 +144,11 @@ async function shutDown(): Promise<void> {
 }
 
 process.on('SIGTERM', () => {
-  setTimeout(() => process.exit(1), 10_000).unref();
+  setTimeout(() => process.exit(1), SHUTDOWN_LIMIT_MS).unref();
   void shutDown();
+});
+
+// A promise nobody caught is logged by the error's name only: its text could quote a request.
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled rejection:', reason instanceof Error ? reason.name : 'unknown');
 });
