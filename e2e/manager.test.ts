@@ -140,11 +140,11 @@ journey('Manager (Marcus)', async (env) => {
     page.getByRole('heading', { name: 'Broker intro, 3 touches', level: 1 }),
   ).toBeVisible();
 
-  await page.goto('/admin/audit');
+  await page.goto(`${env.origin}/admin/audit`);
   await expect(page.getByRole('heading', { name: 'Audit report', level: 1 })).toBeVisible();
-  await expect(page.getByText("Moved a deal's stage").first()).toBeVisible();
-  await page.goto('/admin/audit?view=views');
-  await expect(page.getByText('Opened a record page').first()).toBeVisible();
+  await expect(page.getByRole('cell', { name: "Moved a deal's stage" }).first()).toBeVisible();
+  await page.goto(`${env.origin}/admin/audit?view=views`);
+  await expect(page.getByRole('cell', { name: 'Opened the page' }).first()).toBeVisible();
 
   assertClean();
 });
