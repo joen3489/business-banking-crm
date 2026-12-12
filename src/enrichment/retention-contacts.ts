@@ -8,7 +8,7 @@ export const IDLE_CONTACT_REASON =
 /**
  * Every column that points at a contact, where a row means a person did something with it: a task, a
  * deal, a loan guarantee, a referral source, a membership, a vendor order, a sequence, a logged
- * activity or a list. The retention rule below is a NOT EXISTS over each of them, and a test reads
+ * activity, a list or a merge into it. The retention rule below is a NOT EXISTS over each of them, and a test reads
  * the schema's foreign keys so a new table that points at contacts cannot be forgotten.
  */
 export const CONTACT_ACTED_ON: readonly (readonly [table: string, column: string])[] = [
@@ -22,6 +22,8 @@ export const CONTACT_ACTED_ON: readonly (readonly [table: string, column: string
   ['sequence_enrollments', 'contact_id'],
   ['tasks', 'contact_id'],
   ['deal_vendors', 'contact_id'],
+  // A person merged another contact into this one.
+  ['contacts', 'merged_into_id'],
 ];
 
 /** Tables that point at a contact but are not an act on it, each with the reason (or its own rule). */
