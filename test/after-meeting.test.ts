@@ -15,8 +15,9 @@ import {
   priyaWithMeeting,
 } from './after-meeting-harness.ts';
 
-test('one save puts notes on the Outlook meeting, adds a follow-up, moves the stage and adds a person', async () => {
+test('one save puts notes on the Outlook meeting, adds a follow-up, moves the stage and adds a person', async (t) => {
   const harness = await start();
+  t.after(() => close(harness));
   const { priya, meeting } = await priyaWithMeeting(harness);
   const priyaActor = actorOf(harness, 'priya');
   const open = runCommand(harness.db, priyaActor, {
@@ -67,11 +68,11 @@ test('one save puts notes on the Outlook meeting, adds a follow-up, moves the st
     /Saved\.\s*Follow-up due <time datetime="[\d-]+">\w{3} \w{3} \d+<\/time>\./,
   );
   assert.match(landing, new RegExp(`/meetings/after/${back.searchParams.get('receipt')}/undo`));
-  await close(harness);
 });
 
-test('Undo puts back everything the save created or changed, once', async () => {
+test('Undo puts back everything the save created or changed, once', async (t) => {
   const harness = await start();
+  t.after(() => close(harness));
   const { priya, meeting } = await priyaWithMeeting(harness);
   const priyaActor = actorOf(harness, 'priya');
   const open = runCommand(harness.db, priyaActor, {
@@ -106,11 +107,11 @@ test('Undo puts back everything the save created or changed, once', async () => 
   assertUndone(harness, meeting, deal.stage_id, open.id);
   const again = await post(harness, priya, `/meetings/after/${receipt}/undo`, {});
   assert.equal(again.status, 409);
-  await close(harness);
 });
 
-test('a save from a deal logs one new meeting, and Undo deletes it', async () => {
+test('a save from a deal logs one new meeting, and Undo deletes it', async (t) => {
   const harness = await start();
+  t.after(() => close(harness));
   const { priya, meeting } = await priyaWithMeeting(harness);
   const before = one<{ n: number }>(harness, 'SELECT count(*) AS n FROM activities').n;
   const saved = await post(harness, priya, '/meetings/after', {
@@ -136,5 +137,4 @@ test('a save from a deal logs one new meeting, and Undo deletes it', async () =>
     one(harness, 'SELECT 1 FROM activity_links WHERE activity_id = ?', logged.id),
     undefined,
   );
-  await close(harness);
 });

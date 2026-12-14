@@ -150,7 +150,8 @@ export function assertFollowUpAndStage(
   const { due, taskId, stageBefore } = saved;
   const task = one<{ due_on: string; deal_id: string; type: string }>(
     harness,
-    "SELECT due_on, deal_id, type FROM tasks WHERE type = 'follow_up' AND status = 'open' AND deal_id = ?",
+    // The follow-up the save made; the seeded deal has another open follow-up of its own.
+    "SELECT due_on, deal_id, type FROM tasks WHERE type = 'follow_up' AND status = 'open' AND deal_id = ? AND title LIKE 'Follow up: Meeting: %'",
     meeting.dealId,
   );
   assert.equal(task.due_on, due);
