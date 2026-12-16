@@ -4,6 +4,82 @@
   font-size: var(--fs-sm);
 }
 
+/* Loan page: "Companies / <borrower> / Loan DL-1002" on one line. */
+.loan-crumb {
+  margin-bottom: var(--space-3);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.loan-crumb .breadcrumb {
+  display: inline;
+  margin: 0;
+}
+
+/* Small buttons beside a summary figure (Update balance, Create task, Start renewal deal); a form opens below them. */
+.loan-date-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.loan-date-actions details.add {
+  margin: 0;
+}
+
+.loan-date-actions details.add > summary {
+  min-height: var(--control-h-small);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--input-line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--fs-sm);
+}
+
+.loan-date-actions details.add[open] {
+  flex-basis: 100%;
+}
+
+/* An opened form takes the whole width of the summary instead of its narrow column. */
+.loan-summary .summary > div:has(details.add[open]) {
+  grid-column: 1 / -1;
+  flex-direction: column;
+}
+
+.loan-summary .summary > div:has(details.add[open]) > dd {
+  text-align: left;
+}
+
+/* On a phone the summary stacks label over value; a tall neighbour must not push them apart. */
+@media (max-width: 559px) {
+  .loan-summary .summary > div {
+    justify-content: flex-start;
+  }
+}
+
+.loan-people {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.loan-people li {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.loan-reach {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  overflow-wrap: anywhere;
+}
+
 /* Boards: the page uses the full width; six columns share it at 1440px and the row scrolls past that. */
 .board-scroll {
   overflow-x: auto;

@@ -16,12 +16,17 @@ import type { Route, RouteContext } from './router.ts';
 
 const mayWrite = (context: RouteContext) => roleMayAccess('writer', context.actor.role);
 
-/** A POST that runs a command on the loan in the path and returns to its page. */
-function loanAction(command: string, spec: FieldSpec) {
+/** The loan page saying what was just done (`?saved=<notice>`). */
+function savedAt(loanId: string, notice: string): string {
+  return `${loanPath(loanId)}?saved=${notice}`;
+}
+
+/** A POST that runs a command on the loan in the path and returns to its page with a notice. */
+function loanAction(command: string, spec: FieldSpec, notice = 'log') {
   return async (context: RouteContext) => {
     const id = context.params.id ?? '';
     await runForm(context, command, spec, { id });
-    return redirect(loanPath(id));
+    return redirect(savedAt(id, notice));
   };
 }
 
@@ -34,7 +39,7 @@ async function addGuarantor(context: RouteContext) {
     limitCents: 'dollars',
   } as const;
   await runForm(context, 'loanGuarantor.add', spec, { loanId });
-  return redirect(loanPath(loanId));
+  return redirect(savedAt(loanId, 'guarantor'));
 }
 
 async function removeGuarantor(context: RouteContext) {
@@ -48,7 +53,7 @@ async function removeGuarantor(context: RouteContext) {
     throw new AppError(404, 'Guarantor not found');
   }
   await runForm(context, 'loanGuarantor.remove', {}, { id });
-  return redirect(loanPath(loanId));
+  return redirect(savedAt(loanId, 'unguaranteed'));
 }
 
 export const loanRoutes: Route[] = [
@@ -128,10 +133,14 @@ export const loanRoutes: Route[] = [
     method: 'POST',
     pattern: '/loans/:id/balance',
     access: 'writer',
-    handler: loanAction('loan.updateBalance', {
-      currentBalanceCents: 'dollars',
-      balanceAsOf: 'text',
-    }),
+    handler: loanAction(
+      'loan.updateBalance',
+      {
+        currentBalanceCents: 'dollars',
+        balanceAsOf: 'text',
+      },
+      'balance',
+    ),
   },
   {
     method: 'POST',
@@ -143,7 +152,7 @@ export const loanRoutes: Route[] = [
     method: 'POST',
     pattern: '/loans/:id/close',
     access: 'writer',
-    handler: loanAction('loan.close', { status: 'text', closedOn: 'text' }),
+    handler: loanAction('loan.close', { status: 'text', closedOn: 'text' }, 'closed'),
   },
   { method: 'POST', pattern: '/loans/:id/guarantors', access: 'writer', handler: addGuarantor },
   {

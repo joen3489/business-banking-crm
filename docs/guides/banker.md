@@ -275,6 +275,7 @@ Every activity from every record is listed at `/activities`, newest first, with 
 **Tips.**
 
 - The loan page records the relationship. Credit decisions stay in the loan system.
+- On the loan page, the pills beside Matures and Next annual review count the days. Click **Create task** there for a reminder linked to the loan, or **Start renewal deal** for a new deal filled in from the loan. **Update balance** sits beside the balance; **Close this loan** sits under Edit loan in the side column.
 - A loan's dates belong to its loan officer; an anniversary belongs to the member's owner.
 
 ## 12. Mark mail private or exclude an address

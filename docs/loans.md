@@ -30,7 +30,11 @@ The booking form copies the deal's company, product and closed amount. It prefil
 - Loans without a borrower company show a "Borrower not linked" pill in lists, panels and key dates. `/loans?borrower=unlinked` lists only those. On the loan page writers see "Link borrower company" (a company picker).
 - `/loans/new`: the new loan form (custom loan fields included); `?companyId=` preselects the borrower. `?dealId=` shows the booking form when the deal is won, with the custom loan fields.
 - The loan officer counts as the loan's owner for unlinking logged email from the loan (see mail.md).
-- `/loans/:id`: summary, guarantors (add and remove), balance form, close form, then the panels registered in `loanPanels`; the side column holds the edit form.
+- `/loans/:id`: the crumb reads "Companies / <borrower> / Loan <number>" when the borrower is linked (else "Loans / <loan>"). Under the title an action bar: Log a call and Add task (writers; they open the timeline's call form and the task quick-add), Email borrower (a `mailto:` to the first person at the borrower with a primary email, owners first; absent when nobody has one) and Prep (the borrower's prep sheet). Section links follow: Summary, Guarantors, Tasks, Timeline, Changes.
+  - Summary: Current balance with an **Update balance** fold beside it (writers, open loans). Matures and Next annual review carry an "In N days" pill ("Today", or "N days overdue" in red); on an open loan writers get **Create task** (a folded task form linked to the loan, titled "Loan <number> matures" or "… annual review", due on the date or today when it has passed, returning to the loan with "Task added.") and, on a maturity with a borrower, **Start renewal deal** (`/deals/new` with the borrower, product, current balance, the maturity as expected close and the name "Renewal: Loan <number>"; deals have no kind field).
+  - Guarantors (add and remove; a contact guarantor links to the contact), then the panels registered in `loanPanels` (tasks, timeline), then Changes: the loan's audit entries (the record changes panel used on companies, contacts and deals; managers and admins also get Viewed by, admins Redact).
+  - Side column: Details (borrower, member number linking to the borrower's membership page, the open one first, officer, originating deal), then **Edit loan** with **Close this loan** under it (writers, open loans). Then People: the borrower's current, unarchived contacts (owners first, with role) and the loan's contact guarantors, each linking to the contact with `tel:` and `mailto:` links.
+  - Writes from the page return with a notice: "Saved." (edit, link borrower), "Balance updated.", "Loan closed.", "Guarantor added.", "Guarantor removed."
 - A Loans panel appears on company pages (borrower's loans and open total), deal pages (loans booked from the deal, and a link to book one while the deal is won) and contact pages (loans the contact guarantees).
 
 ## Key dates
@@ -47,6 +51,6 @@ The booking form copies the deal's company, product and closed amount. It prefil
 Loans are stamped with a unit (see teams.md) and every read goes through `visibleSql`.
 
 - `/loans`, `/loans.csv`, the tiles and totals, the Loans panels on company, deal and contact pages, and the membership page list only loans the viewer's team can see. A loan outside the viewer's sight answers 404, like a missing one; so do its balance, close, edit and guarantor actions.
-- The loan page links its originating deal only when the viewer can see that deal.
+- The loan page links its originating deal only when the viewer can see that deal. Its People list comes from the shared directory (borrower contacts and the loan's own guarantors), never from a deal's people, and leaves out archived contacts. Its Changes panel is drawn only for a loan the viewer can see.
 - Key dates list loan maturities and reviews only for visible loans. Membership anniversaries come from the shared directory and show to everyone.
 - A loan number already used by another team's loan is still refused as a duplicate (409).

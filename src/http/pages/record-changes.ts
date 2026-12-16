@@ -5,7 +5,7 @@ import { formatCents } from '../../money.ts';
 import { currentPagePath } from '../form-state.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
-import { companyPath, contactPath, dealPath } from '../paths.ts';
+import { companyPath, contactPath, dealPath, loanPath } from '../paths.ts';
 import { customChangeReader } from './custom-changes.ts';
 import type { CustomChangeReader } from './custom-changes.ts';
 import { card, words } from './layout-widgets.ts';
@@ -51,7 +51,7 @@ const SYSTEM_ACTORS: [prefix: string, name: string][] = [
   ['system:', 'System'],
 ];
 
-type RecordType = 'company' | 'contact' | 'deal';
+type RecordType = 'company' | 'contact' | 'deal' | 'loan';
 export type AuditRow = {
   at: string;
   actor_id: string;
@@ -196,7 +196,7 @@ function rowHtml(names: Names, custom: CustomChangeReader, row: AuditRow): SafeH
 }
 
 /**
- * The record's recent audit entries as field changes. Only the three record types are read, so
+ * The record's recent audit entries as field changes. Only the four record types are read, so
  * mail tables never appear, and fields that could carry mail text are never shown.
  */
 export function changesCard(
@@ -237,10 +237,13 @@ export function changesCard(
   );
 }
 
+const WORK_TABLES: Partial<Record<RecordType, string>> = { deal: 'deals', loan: 'loans' };
+
 function panelFor(type: RecordType, pathOf: (id: string) => string): RecordPanel {
   return (db, actor, recordId) => {
-    // A deal's changes belong to its team; the shared directory's changes are open to everyone.
-    if (type === 'deal' && !canSee(db, sightOf(db, actor), 'deals', recordId)) {
+    // Deal and loan changes belong to their team; the shared directory's are open to everyone.
+    const work = WORK_TABLES[type];
+    if (work && !canSee(db, sightOf(db, actor), work, recordId)) {
       return '';
     }
     const query = new URL(currentPagePath() ?? '/', 'http://local').searchParams;
@@ -259,3 +262,4 @@ function panelFor(type: RecordType, pathOf: (id: string) => string): RecordPanel
 export const companyChangesPanel = panelFor('company', companyPath);
 export const contactChangesPanel = panelFor('contact', contactPath);
 export const dealChangesPanel = panelFor('deal', dealPath);
+export const loanChangesPanel = panelFor('loan', loanPath);
