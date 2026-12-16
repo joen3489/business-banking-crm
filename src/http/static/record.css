@@ -117,28 +117,107 @@ nav.section-nav {
   scroll-margin-top: 4.5rem;
 }
 
+/* One collapsible card: the header with its count or one-line message, the body inside the same border. */
 details.fold {
   margin: 0 0 var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
 }
 
 details.fold > summary {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   min-height: var(--control-h);
-  padding: 0 var(--space-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--surface);
+  padding: var(--space-2) var(--space-5);
+  font-size: var(--fs-lg);
   font-weight: 600;
   cursor: pointer;
 }
 
 details.fold[open] > summary {
-  margin-bottom: var(--space-2);
+  border-bottom: 1px solid var(--line);
+}
+
+details.fold > .card,
+details.fold > div > .card {
+  margin: 0;
+  border: 0;
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
+  box-shadow: none;
 }
 
 details.fold .card > h2:first-child {
+  display: none;
+}
+
+.fold-note {
+  color: var(--muted);
+  font-size: var(--fs-md);
+  font-weight: 400;
+}
+
+details.fold-empty .empty-message {
+  display: none;
+}
+
+/* The timeline keeps the call form the action bar opens, without a second button for it. */
+.timeline-log.bar-led > details#log-call:not([open]) {
+  display: none;
+}
+
+/* The relationship strip under a company's title: the figures that size the relationship. */
+.relationship-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--space-3) var(--space-4);
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.relationship-strip .strip-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* The label, then the figure and its date, then the explanation. */
+.relationship-strip dt,
+.relationship-strip dd {
+  display: contents;
+}
+
+.relationship-strip .strip-label {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.relationship-strip .strip-value {
+  font-size: 1.15rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.relationship-strip .strip-as-of,
+.relationship-strip .tip-text {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: 400;
+}
+
+.relationship-strip .tip-text {
+  order: 3;
+  font-size: 0.75rem;
+}
+
+.relationship-strip .phone-only {
   display: none;
 }
 
@@ -205,6 +284,29 @@ details.terms-fold > summary {
 }
 
 @media (max-width: 559px) {
+  .relationship-strip {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .relationship-strip .phone-only {
+    display: flex;
+  }
+
+  details.fold > summary {
+    padding: var(--space-2) var(--space-4);
+  }
+
+  .relationship-strip .phone-only .strip-value {
+    font-size: var(--fs-lg);
+    white-space: nowrap;
+  }
+
+  .relationship-strip .tip-text {
+    display: none;
+  }
+
   .record-bar {
     flex-wrap: nowrap;
     gap: var(--space-2);

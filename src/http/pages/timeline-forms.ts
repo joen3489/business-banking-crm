@@ -119,7 +119,13 @@ function logForm(kind: LogKind, context: LogContext): SafeHtml {
 }
 
 /** The records whose timeline offers the After the meeting sheet, and the address name each uses. */
-const AFTER_PARAMS: Record<string, string> = { dealId: 'deal', companyId: 'company' };
+const AFTER_PARAMS: Record<string, string> = { dealId: 'deal' };
+
+/**
+ * Records whose action bar already holds Log a call and After the meeting. Their timeline keeps the
+ * call form for the bar to open but shows no second button for it.
+ */
+const BAR_LED: readonly string[] = ['companyId'];
 
 /** The three log forms at the top of a record's timeline, posting with the record prefilled. */
 export function logForms(db: DatabaseSync, actor: Actor, key: LinkKey, recordId: string) {
@@ -131,7 +137,8 @@ export function logForms(db: DatabaseSync, actor: Actor, key: LinkKey, recordId:
         >After the meeting</a
       >`
     : '';
-  return html`<div class="timeline-log">
+  const led = BAR_LED.includes(key as string);
+  return html`<div class="${led ? 'timeline-log bar-led' : 'timeline-log'}">
     ${LOG_KINDS.map((kind) => logForm(kind, context))} ${after}
   </div>`;
 }

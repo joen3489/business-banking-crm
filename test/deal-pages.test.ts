@@ -183,7 +183,7 @@ test('stage actions post through the commands; reopen is refused to bankers', as
   }
 });
 
-test('the company deals panel lists open deals first with a new deal link', () => {
+test('the company deals panel lists open deals first; New deal is left to the action bar', () => {
   const db = freshDatabase();
   const companyId = addCompany(db, 'Panel Co');
   const input = { companyId, pipelineId: pipelineId(db), product: 'term_loan' };
@@ -192,7 +192,7 @@ test('the company deals panel lists open deals first with a new deal link', () =
   run(db, BANKER, 'deal.create', { ...input, name: 'Open one' });
   const panel = companyPanels.map((draw) => draw(db, BANKER, companyId).toString()).join('');
   assert.ok(panel.indexOf('Open one') < panel.indexOf('Closed one'));
-  assert.match(panel, new RegExp(`/deals/new\\?companyId=${companyId}`));
+  assert.doesNotMatch(panel, new RegExp(`/deals/new\\?companyId=${companyId}`));
   const readOnly = companyPanels.map((draw) => draw(db, ANALYST, companyId).toString()).join('');
   assert.doesNotMatch(readOnly, /New deal/);
 });

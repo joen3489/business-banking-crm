@@ -9,7 +9,8 @@ import type { SafeHtml } from '../html.ts';
 import { companyPath, contactPath } from '../paths.ts';
 import { customDetailsCard, newRecordInputs } from './custom-details.ts';
 
-import { companyManagerControl, relationshipManagerValue } from './tableau-panel.ts';
+import { companyManagerControl } from './tableau-panel.ts';
+import { relationshipStrip } from './company-header.ts';
 import { companyPanels } from './panels.ts';
 import { actionBar, openFormLink } from './record-bar.ts';
 import { companyCounts } from './record-counts.ts';
@@ -30,6 +31,7 @@ import {
   recordTitle,
   summaryList,
 } from './record-layout.ts';
+import type { SummaryItem } from './record-layout.ts';
 import {
   contactOptions,
   dateField,
@@ -227,36 +229,36 @@ function peopleCard(db: DatabaseSync, actor: Actor, company: CompanyRow): SafeHt
   return card('People', html`${body}${add}`);
 }
 
-function summaryCard(company: CompanyRow): SafeHtml {
+/** Only the rows that hold something: an empty label is noise. */
+function filled(items: SummaryItem[]): SummaryItem[] {
+  return items.filter((item) => String(item.value).trim() !== '');
+}
+
+function detailsCard(company: CompanyRow): SafeHtml {
+  const address = [company.street, company.city, company.state, company.postal_code];
+  const industry = [company.industry, company.naics_code].filter(Boolean).join(' / ');
   return card(
-    'Summary',
-    summaryList([
-      { label: 'Entity type', value: labelOf(ENTITY_TYPES, company.entity_type) },
-      {
-        label: 'Industry',
-        value: [company.industry, company.naics_code].filter(Boolean).join(' / '),
-      },
-      { label: 'Annual revenue', value: money(company.annual_revenue_cents) },
-      { label: 'Employees', value: String(company.employee_count ?? '') },
-      { label: 'Founded', value: String(company.founded_year ?? '') },
-    ]),
+    'Details',
+    summaryList(
+      filled([
+        { label: 'Phone', value: phoneLink(company.phone) },
+        { label: 'Address', value: address.filter(Boolean).join(', ') },
+        { label: 'Branch', value: company.branch_name ?? '' },
+        { label: 'Website', value: company.website ?? '' },
+        { label: 'Entity type', value: labelOf(ENTITY_TYPES, company.entity_type) },
+        { label: 'Industry', value: industry },
+        { label: 'Annual revenue', value: money(company.annual_revenue_cents) },
+        { label: 'Employees', value: String(company.employee_count ?? '') },
+        { label: 'Founded', value: String(company.founded_year ?? '') },
+        { label: 'Notes', value: company.notes ?? '' },
+      ]),
+    ),
   );
 }
 
 function sideColumn(db: DatabaseSync, actor: Actor, company: CompanyRow): SafeHtml[] {
   const more = customDetailsCard(db, actor, 'company', company.id);
-  const address = [company.street, company.city, company.state, company.postal_code];
-  const details = card(
-    'Details',
-    summaryList([
-      { label: 'Relationship manager', value: relationshipManagerValue(db, company) },
-      { label: 'Branch', value: company.branch_name ?? '' },
-      { label: 'Phone', value: phoneLink(company.phone) },
-      { label: 'Website', value: company.website ?? '' },
-      { label: 'Address', value: address.filter(Boolean).join(', ') },
-      { label: 'Notes', value: company.notes ?? '' },
-    ]),
-  );
+  const details = detailsCard(company);
   if (!canWrite(actor)) {
     return [details, more];
   }
@@ -285,10 +287,16 @@ function companyBar(actor: Actor, id: string, email: SafeHtml | undefined): Safe
     aria-label="Meeting prep"
     >Prep</a
   >`;
+  const after = html`<a
+    class="button small"
+    href="/meetings/after?company=${encodeURIComponent(id)}"
+    >After the meeting</a
+  >`;
   return actionBar('Company actions', [
     writer ? openFormLink(base, 'log-call', 'Log a call') : '',
     writer ? openFormLink(base, 'add-task', 'Add task') : '',
     writer ? newDeal : '',
+    writer ? after : '',
     email ?? '',
     prep,
   ]);
@@ -319,7 +327,8 @@ export function companyPage(
       badge: badges,
       symbol: 'building',
     })}
-    ${relationshipBanner(db, actor, id)} ${companyBar(actor, id, extras.email)} ${nav}
-    ${recordColumns(html`${summaryCard(company)}${body}`, sideColumn(db, actor, company))}`,
+    ${relationshipBanner(db, actor, id)} ${relationshipStrip(db, actor, company)}
+    ${companyBar(actor, id, extras.email)} ${nav}
+    ${recordColumns(body, sideColumn(db, actor, company))}`,
   );
 }

@@ -256,3 +256,20 @@ test('files scopes are added only when the flag is on', () => {
   assert.equal(filesEnabled({ mode: 'entra' }, { CRM_MS_FILES: '1' }), true);
   assert.equal(filesEnabled({ mode: 'demo' }, {}), true);
 });
+
+test('without Outlook and without a folder, Files is one line with the way to connect', async () => {
+  const harness = await start();
+  try {
+    const priya = await signIn(harness, 'priya');
+    const text = await (await get(harness, priya, `/deals/${freshDeal(harness.seed)}`)).text();
+    assert.match(
+      text,
+      /<summary>Files <span class="fold-note">Connect Outlook to see files<\/span><\/summary>/,
+    );
+    assert.match(text, /<div id="files">\s*<section class="card empty-row">/);
+    assert.match(text, /href="\/me\/outlook"/);
+    assert.match(text, /href="\/library">Team Library/);
+  } finally {
+    await close(harness);
+  }
+});

@@ -63,25 +63,20 @@ function lastSeen(db: DatabaseSync, feedId: string, companyId: string): Seen {
   return { run_id: run?.id ?? null, finished_at: run?.finished_at ?? null, seen: seen ? 1 : 0 };
 }
 
-/** The relationship manager line: the person, and where it came from while Tableau sets it. */
-export function relationshipManagerValue(
-  db: DatabaseSync,
-  company: { id: string; owner_name: string | null },
-): string | SafeHtml {
-  const name = company.owner_name ?? 'Unassigned';
-  const source = sourceOf(db, company.id);
+/** Where the relationship manager comes from, when Tableau has a say: "from Tableau (feed), Dec 16, 2026". */
+export function managerSourceNote(db: DatabaseSync, companyId: string): string | null {
+  const source = sourceOf(db, companyId);
   if (source?.managed_in_crm === 1) {
-    return html`${name} <span class="muted">managed in the CRM</span>`;
+    return 'managed in the CRM';
   }
   if (!source || (!source.locked && !source.unlisted)) {
-    return name;
+    return null;
   }
-  const seen = lastSeen(db, source.feed_id, company.id);
+  const seen = lastSeen(db, source.feed_id, companyId);
   const when = longDate(seen.finished_at ? configuredDateOf(seen.finished_at) : null);
-  const note = seen.seen
+  return seen.seen
     ? `from Tableau (${source.feed_name}), ${when}`
     : `Not in the last Tableau sync (${when})`;
-  return html`${name} <span class="muted">${note}</span>`;
 }
 
 /** Managers and admins may open the drift report; for others the link would only lead to a refusal. */
@@ -203,9 +198,7 @@ function feedSection(
   const labels = [...new Set(rows.map((row) => row.label))];
   const body =
     keys.length === 1
-      ? summaryList(
-          rows.map((row) => ({ label: `${row.feed_name}: ${row.label}`, value: factValue(row) })),
-        )
+      ? summaryList(rows.map((row) => ({ label: row.label, value: factValue(row) })))
       : table(
           [first.key_kind.replace('_', ' '), ...labels],
           keys.map((key) => {
@@ -217,8 +210,6 @@ function feedSection(
             </tr>`;
           }),
           '',
-          [],
-          ['', ...labels.map(() => first.feed_name)],
         );
   const synced = longDate(configuredDateOf(first.last_seen_at));
   return html`<h3>${first.feed_name}</h3>

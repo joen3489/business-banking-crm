@@ -13,6 +13,8 @@ import type { LoanDifference } from '../../tableau/loan-diff.ts';
 import { outstanding, statusPill, unlinkedPill } from './loan-list.ts';
 import type { LoanListRow } from './loan-list.ts';
 import { emptyRow } from './record-layout.ts';
+import { companyLoanDates, loanDatesTable } from './company-key-dates.ts';
+import { configuredToday } from '../../dates.ts';
 import { table } from './widgets.ts';
 import { dateTag } from './when.ts';
 
@@ -86,7 +88,7 @@ function loansTable(
   return html`${table(headers, rows, empty, [showBorrower ? 4 : 3])}${footer}`;
 }
 
-/** The company's loans as borrower, with the open total. */
+/** The company's loans as borrower, with the open total and the open loans' key dates. */
 export function companyLoansPanel(db: DatabaseSync, actor: Actor, companyId: string): SafeHtml {
   const loans = loansWhere(db, actor, 'l.borrower_company_id = ?', companyId);
   const add = WRITE_ROLES.includes(actor.role)
@@ -95,7 +97,9 @@ export function companyLoansPanel(db: DatabaseSync, actor: Actor, companyId: str
   if (loans.length === 0) {
     return emptyRow('No loans', add);
   }
-  return card('Loans', html`${loansTable(db, actor, loans, false, 'No loans.')}${add}`);
+  const dates = companyLoanDates(db, sightOf(db, actor), companyId);
+  const keyDates = loanDatesTable(dates, configuredToday());
+  return card('Loans', html`${loansTable(db, actor, loans, false, 'No loans.')}${keyDates}${add}`);
 }
 
 /** Loans booked from the deal, and a link to book one while the deal is won. */

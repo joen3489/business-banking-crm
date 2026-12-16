@@ -77,7 +77,7 @@ Journeys:
 1. Search first, so you do not add a duplicate. Type the business name in the search box at the top.
 2. Click **New**, then **Company**. Enter the Legal name (required), and fill in what you know: DBA name, Entity type, industry, revenue, employees, website, phone, address, branch. Click **Create company**. The page opens with a "Prospect" tag.
 3. Click **New**, then **Contact**. Enter First name and Last name, then Title, Email and Phone. In **Company**, start typing the company name and choose it from the list; choose the Role at company (Owner, Officer, CFO and so on). Click **Create contact**.
-4. On the company page, click **New deal** (in the Deals section). Choose the Pipeline and Product, enter the Requested amount and Expected close, choose the Primary contact and, if someone referred them, the Referral source and Referred on date. Leave Name empty to get "<company> <product>". You are the owner. Click **Create deal**.
+4. On the company page, click **New deal** in the bar under the title. Choose the Pipeline and Product, enter the Requested amount and Expected close, choose the Primary contact and, if someone referred them, the Referral source and Referred on date. Leave Name empty to get "<company> <product>". You are the owner. Click **Create deal**.
 5. The new deal starts at the first stage of its pipeline.
 
 **Tips.**
@@ -85,7 +85,8 @@ Journeys:
 - If the CRM thinks a company or contact already exists it refuses and shows a **Create anyway** checkbox. Check the existing record first.
 - The CRM never merges two records because they share an email or a name.
 - A deal can also be started from **New**, then **Deal**, and choosing the company there.
-- A company becomes a member when someone records a membership (the "Open a membership" link on the company page). Creating a deal does not change that.
+- A company becomes a member when someone records a membership (the "Open a membership" link on the company page). Creating a deal does not change that. The member number links to the member page; **Close membership** opens its date and button when you need them.
+- The strip under a company's name answers "how big is this relationship and what is next": relationship manager, deposits, loans, open pipeline, last contact and the next key date, each with what it counts and how current it is. Firmographics (entity type, industry, revenue, employees) are under **Details** in the side column. The Loans section lists each open loan's maturity and annual review under **Key dates**.
 
 ### New relationship in one form
 

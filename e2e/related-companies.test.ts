@@ -12,6 +12,9 @@ journey('Link related companies (Priya)', async (env) => {
   ).toBeVisible();
   await expect(page.getByText('Cobalt Ridge Machining')).toBeVisible();
   await expect(page.getByText('Household total')).toBeVisible();
+  const strip = page.getByRole('term').filter({ hasText: 'Open pipeline' });
+  await expect(strip).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Key dates', level: 3 })).toBeVisible();
 
   await openFolded(page, 'Link a company');
   await page.locator('input[name="otherCompanyId"]').fill('Ironwood Fabrication');

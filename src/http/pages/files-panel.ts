@@ -6,7 +6,7 @@ import { companyPath, contactPath, dealPath } from '../paths.ts';
 import type { ChecklistEntry, Crumb, FilesState, FolderLink, FolderObject } from '../files-data.ts';
 import { icon } from '../icons.ts';
 import { card, pill } from './layout-widgets.ts';
-import { longDate } from './record-layout.ts';
+import { emptyRow, longDate } from './record-layout.ts';
 import { postForm, table } from './widgets.ts';
 import { configuredDateOf } from '../../dates.ts';
 
@@ -199,12 +199,9 @@ function unlinkedBody(where: Where, state: FilesState & { kind: 'unlinked' }, wr
   if (!writable) {
     return html`<p>No folder is linked yet.</p>`;
   }
-  if (state.access !== 'ok') {
-    const text =
-      state.access === 'reconnect'
-        ? 'Reconnect Outlook to turn on files'
-        : 'Connect Outlook to see files';
-    return html`<p>${text}.</p>
+  const offline = notConnected(state, writable);
+  if (offline) {
+    return html`<p>${offline}.</p>
       ${connectionLink()}`;
   }
   const label = where.object === 'deal' ? 'Create deal folder' : 'Create folder';
@@ -221,6 +218,20 @@ function unlinkedBody(where: Where, state: FilesState & { kind: 'unlinked' }, wr
     ${create}${findForm(where, state.query)}${results}`;
 }
 
+function libraryLink(): SafeHtml {
+  return html`<p class="muted"><a href="/library">Team Library</a></p>`;
+}
+
+/** The one line a writer sees while Outlook is not connected, or null when files can be listed. */
+function notConnected(state: FilesState, writable: boolean): string | null {
+  if (!writable || state.kind !== 'unlinked' || state.access === 'ok') {
+    return null;
+  }
+  return state.access === 'reconnect'
+    ? 'Reconnect Outlook to turn on files'
+    : 'Connect Outlook to see files';
+}
+
 function connectionLink(): SafeHtml {
   return html`<p><a href="/me/outlook">Go to your Outlook connection</a></p>`;
 }
@@ -234,6 +245,12 @@ export function filesCard(
   handoff: SafeHtml | '' = '',
 ): SafeHtml {
   const note = notice ? html`<p class="notice" role="status">${notice}</p>` : '';
+  const offline = notConnected(state, writable);
+  if (offline && !note && !handoff) {
+    return html`<div id="files">
+      ${emptyRow(offline, html`${connectionLink()}${libraryLink()}`)}
+    </div>`;
+  }
   let body: SafeHtml;
   if (state.kind === 'listing') {
     body = listingBody(where, state, writable);
@@ -245,6 +262,7 @@ export function filesCard(
   } else {
     body = unlinkedBody(where, state, writable);
   }
-  const library = html`<p class="muted"><a href="/library">Team Library</a></p>`;
-  return html`<div id="files">${card('Files', html`${note}${handoff}${body}${library}`)}</div>`;
+  return html`<div id="files">
+    ${card('Files', html`${note}${handoff}${body}${libraryLink()}`)}
+  </div>`;
 }

@@ -19,7 +19,7 @@ type CompanyDeal = {
   amount_cents: number | null;
 };
 
-/** The company page's list of its deals, open first, with a link to start a new one. */
+/** The company page's list of its deals, open first. New deal is in the page's action bar. */
 export function companyDealsPanel(db: DatabaseSync, actor: Actor, companyId: string): SafeHtml {
   const deals = db
     .prepare(
@@ -38,21 +38,8 @@ export function companyDealsPanel(db: DatabaseSync, actor: Actor, companyId: str
         <td>${statusPill(deal.status)}</td>
       </tr>`,
   );
-  const add =
-    actor.role === 'analyst'
-      ? ''
-      : html`<p>
-          <a
-            class="button primary small"
-            href="/deals/new?companyId=${encodeURIComponent(companyId)}"
-            >New deal</a
-          >
-        </p>`;
   if (deals.length === 0) {
-    return emptyRow('No deals yet', add);
+    return emptyRow('No deals yet');
   }
-  return card(
-    'Deals',
-    html`${add} ${table(['Deal', 'Stage', 'Amount', 'Status'], rows, 'No deals yet.', [3])}`,
-  );
+  return card('Deals', table(['Deal', 'Stage', 'Amount', 'Status'], rows, 'No deals yet.', [3]));
 }

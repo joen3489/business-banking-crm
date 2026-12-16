@@ -143,16 +143,19 @@ test('the company page orders Timeline, Deals, Loans, Tasks, then the rest, with
 
 test('folds are open only when they hold something, a closed fold never is, and a phone folds all', () => {
   const full = html`<p>content</p>`;
-  const empty = html`<section class="card empty-row">Nothing</section>`;
+  const empty = html`<section class="card empty-row">
+    <span class="empty-message">Nothing</span>
+  </section>`;
   const slots = [
     { info: { id: 'a', label: 'A', fold: 'auto' as const }, out: full },
     { info: { id: 'b', label: 'B', fold: 'auto' as const }, out: empty },
     { info: { id: 'c', label: 'C', fold: 'closed' as const }, out: full },
   ];
   const text = layoutSections(slots, {}).body.join('');
-  assert.match(text, /<details class="fold" id="sec-a" open\s*>/);
-  assert.match(text, /<details class="fold" id="sec-b"\s*>/);
-  assert.match(text, /<details class="fold" id="sec-c"\s*>/);
+  assert.match(text, /<details\s+class="fold"\s+id="sec-a"\s+open\s*>/);
+  assert.match(text, /<details\s+class="fold fold-empty"\s+id="sec-b"\s*>/);
+  assert.match(text, /<summary>B <span class="fold-note">Nothing<\/span><\/summary>/);
+  assert.match(text, /<details\s+class="fold"\s+id="sec-c"\s*>/);
   const phone = withScope('/', undefined, () => layoutSections(slots, {}).body.join(''), true);
   assert.doesNotMatch(phone, /<details[^>]* open/);
 });

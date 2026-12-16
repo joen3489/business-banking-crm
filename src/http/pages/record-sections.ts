@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { isPhoneRequest } from '../form-state.ts';
-import { html } from '../html.ts';
+import { SafeHtml as Markup, html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { sectionNav } from './record-bar.ts';
 import type { SectionLink } from './record-bar.ts';
@@ -45,6 +45,12 @@ function isEmpty(out: SafeHtml): boolean {
   return out.value.includes('card empty-row') || out.value.includes('No changes yet.');
 }
 
+/** The one-line message of an empty panel, already escaped, so a folded header can say it. */
+function emptyMessage(out: SafeHtml): SafeHtml {
+  const found = /<span class="empty-message">([^<]*)<\/span>/.exec(out.value);
+  return new Markup(found?.[1] ?? 'Nothing yet');
+}
+
 function shown(slot: Slot & { out: SafeHtml }): SafeHtml {
   const { info, out } = slot;
   if (!info) {
@@ -53,9 +59,15 @@ function shown(slot: Slot & { out: SafeHtml }): SafeHtml {
   if (!info.fold) {
     return html`<div class="record-section" id="sec-${info.id}">${out}</div>`;
   }
-  const open = info.fold === 'auto' && !isEmpty(out) && !isPhoneRequest();
-  return html`<details class="fold" id="sec-${info.id}" ${open ? 'open' : ''}>
-    <summary>${info.label}${isEmpty(out) ? html` <span class="count">none</span>` : ''}</summary>
+  const empty = isEmpty(out);
+  const open = info.fold === 'auto' && !empty && !isPhoneRequest();
+  const note = empty ? html` <span class="fold-note">${emptyMessage(out)}</span>` : '';
+  return html`<details
+    class="${empty ? 'fold fold-empty' : 'fold'}"
+    id="sec-${info.id}"
+    ${open ? 'open' : ''}
+  >
+    <summary>${info.label}${note}</summary>
     ${out}
   </details>`;
 }

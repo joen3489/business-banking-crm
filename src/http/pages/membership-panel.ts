@@ -33,17 +33,25 @@ function historyOf(db: DatabaseSync, column: string, holderId: string): HistoryR
     .all(holderId) as HistoryRow[];
 }
 
+const memberHref = (id: string) => `/members/${encodeURIComponent(id)}`;
+
 function rowActions(db: DatabaseSync, actor: Actor, row: HistoryRow, hasOpen: boolean): SafeHtml {
-  const base = `/members/${encodeURIComponent(row.id)}`;
+  const base = memberHref(row.id);
   const parts: SafeHtml[] = [];
   if (canWrite(actor) && row.closed_on === null) {
+    const close = postForm(
+      `${base}/close`,
+      'Close membership',
+      [dateField('Closed on', 'closedOn', configuredToday(), true)],
+      row.version,
+    );
     parts.push(
-      postForm(
-        `${base}/close`,
-        'Close membership',
-        [dateField('Closed on', 'closedOn', configuredToday(), true)],
-        row.version,
-      ),
+      addDetails({
+        id: `close-${row.id}`,
+        summary: 'Close membership',
+        formAction: `${base}/close`,
+        body: close,
+      }),
     );
   }
   if (isManager(actor) && row.closed_on !== null && !hasOpen) {
@@ -70,7 +78,7 @@ function rowActions(db: DatabaseSync, actor: Actor, row: HistoryRow, hasOpen: bo
 function historyRow(db: DatabaseSync, actor: Actor, row: HistoryRow, hasOpen: boolean): SafeHtml {
   const status = row.closed_on ? `Closed ${longDate(row.closed_on)}` : 'Open';
   return html`<tr>
-    <td>${row.member_number}</td>
+    <td><a href="${memberHref(row.id)}">${row.member_number}</a></td>
     <td>${dateTag(row.opened_on)}</td>
     <td>${status}</td>
     <td>${row.branch_name ?? ''}</td>
@@ -106,8 +114,9 @@ function panelFor(
   const current = rows.find((row) => row.closed_on === null);
   const headline = current
     ? html`<p>
-        ${pill('Member', 'good')} Member number <strong>${current.member_number}</strong>, since
-        ${longDate(current.opened_on)}.
+        ${pill('Member', 'good')} Member number
+        <a href="${memberHref(current.id)}"><strong>${current.member_number}</strong></a
+        >, since ${longDate(current.opened_on)}.
       </p>`
     : html`<p>No open membership.</p>`;
   const headers = ['Member number', 'Opened', 'Status', 'Branch', ''];

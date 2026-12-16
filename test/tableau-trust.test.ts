@@ -242,11 +242,13 @@ test('the company page says Managed by Tableau instead of Set owner, and links t
   });
 });
 
-test('the company panel labels each fact with its feed', async () => {
+test('the company panel names the feed once and each fact plainly', async () => {
   await withApp(async (demo, app) => {
     await syncAll(demo);
     const company = companyOfMember(demo.db, 'M-1002');
     const page = await (await app.get(await app.signIn('dana'), `/companies/${company}`)).text();
-    assert.match(page, /Commercial book of business: Total deposits/);
+    assert.match(page, /<h3>Commercial book of business<\/h3>/);
+    assert.match(page, /<dt>Total deposits<\/dt>/);
+    assert.doesNotMatch(page, /Commercial book of business: Total deposits/);
   });
 });
