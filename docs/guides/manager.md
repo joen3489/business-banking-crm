@@ -66,7 +66,7 @@ Journeys:
 
 **Steps.**
 
-1. Open **Reports**. The built-in reports are Pipeline, Conversion, Cycle time, Referral sources, Maturities and reviews, Banker activity, Book of business and Missing required fields. Book of business shows each relationship manager's clients, Tableau figures (each column names its feed, and a line under the table gives the date), open pipeline on their clients and recent activity; click a manager for their clients.
+1. Open **Reports**. The built-in reports are Pipeline, Conversion, Cycle time, Referral sources, Maturities and reviews, Banker activity, Book of business, Relationships and Missing required fields. Book of business shows each relationship manager's clients, Tableau figures (each column names its feed, and a line under the table gives the date), open pipeline on their clients and recent activity; click a manager for their clients.
 2. Open one (on Banker activity, managers see every banker; bankers see their own branch), set the filters (a date range, owner, product) and click **Filter**. The default range is the current quarter.
 3. Click **Download CSV** for a spreadsheet of the same rows.
 4. For a question the built-ins do not answer, click **New report** (the report builder). Choose what to report on (deals, companies, contacts, loans, memberships, activities, tasks or referral sources), tick the columns (grouped under Deal, Company, Owner and team and so on), add up to three filters ("is", "is not", "is one of", "at least", "at most", "between"), optionally group, and click **Preview**. To switch objects, click **Change object**. Filter values become choice lists after you pick the field and Preview (Stage and Pipeline too), and each row's name and its company link to their records.
@@ -82,6 +82,7 @@ Journeys:
 
 - In the builder, a date filter can use the operator "is in the period" (this month, last quarter, next 30 days and so on), a date can be grouped by month or quarter, and "Then by" adds a second grouping. Choose the Weighted amount column on Deals for a weighted total. The Referral sources report opens on the last 12 months.
 - The Pipeline report's totals equal the pipeline board's for the same filters.
+- Pipeline, Forecast, Conversion and goals count product deals only, so a company on the Relationships pipeline is never counted twice. **Relationships** lists each company on a relationship pipeline by stage, with its product deals, their open and weighted totals and the product families they cover.
 - Missing required fields lists, for each record type, the open records that lack a required custom field, with the owner and a link. Bankers see only their own records; you see everyone's.
 - Conversion also shows why deals were lost, using the member-outcome reasons.
 - A private saved report is visible only to its owner and admins.
@@ -96,7 +97,7 @@ Journeys:
 1. Open **Settings**, then **Pipelines**.
 2. Each pipeline lists its stages with probability and the number of open deals. Click **Edit** on a stage to rename it or change its probability. **Up** and **Down** reorder open stages. **Archive** hides a stage.
 3. To add a stage, use **Add a stage**: enter the Name and the default probability, then click **Add stage**. Left on its default, **Place after** puts it before the first stage with a higher probability. Probabilities must rise as stages advance: a save that breaks this is refused with a sentence naming the two stages.
-4. To start a pipeline, scroll to **New pipeline**, name it and click **Add a pipeline**. It starts with Lead, Won and Lost stages.
+4. To start a pipeline, scroll to **New pipeline**, name it, choose its **Kind** and click **Add a pipeline**. A product pipeline starts with Lead, Won and Lost stages; a relationship pipeline (one deal per company, no product, like the seeded **Relationships**) starts with Target, Banking with us and Not now. Stage rules on a relationship pipeline cannot require loan terms or be limited to products.
 5. **Rename pipeline** renames it. **Archive pipeline** removes it from boards and pickers; its deals and history stay.
 6. **Stage rules.** On a stage, open **Required to enter**, choose a field (amount, expected close, rate, the company's NAICS code, a deal custom field and so on), optionally limit it to some products, and click **Require**. A banker moving a deal forward into or past that stage, or winning it when Won requires it, is told what to fill in ("Before Underwriting, fill in: Expected close, Appraised value."); the deal page shows "Needed for Underwriting" beforehand. **Remove** drops a requirement.
 7. In a stage's **Edit**, **Stuck after (days)** sets how long a deal there may go without activity, or stay in the stage, before Today, boards and My pipeline flag it Stuck (blank keeps 21 days without activity and 30 in the stage). **Guidance for bankers** shows on the deal page under the stage.

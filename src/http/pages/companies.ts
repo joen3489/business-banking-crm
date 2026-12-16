@@ -16,6 +16,7 @@ import { actionBar, openFormLink } from './record-bar.ts';
 import { companyCounts } from './record-counts.ts';
 import { drawSlots, layoutSections } from './record-sections.ts';
 import { relationshipBanner } from './prospect-flag.ts';
+import { pipelinesStrip } from './relationship-links.ts';
 import type { PanelExtras } from './panels.ts';
 import { card, pageHeader, pill } from './layout-widgets.ts';
 import {
@@ -330,7 +331,7 @@ export function companyPage(
       symbol: 'building',
     })}
     ${relationshipBanner(db, actor, id)} ${relationshipStrip(db, actor, company)}
-    ${companyBar(actor, id, extras.email)} ${nav}
+    ${pipelinesStrip(db, actor, id)} ${companyBar(actor, id, extras.email)} ${nav}
     ${recordColumns(body, sideColumn(db, actor, company))}`,
   );
 }

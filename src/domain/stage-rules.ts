@@ -42,6 +42,16 @@ export const REQUIRABLE_FIELDS: readonly (readonly [string, string, keyof RuleDe
   ['company_entity_type', 'Company type', 'entity_type'],
 ];
 
+/** Fields only a product deal holds; a relationship pipeline's stages cannot require them. */
+export const PRODUCT_ONLY_FIELDS: readonly string[] = [
+  'rate',
+  'term',
+  'amortization',
+  'purpose',
+  'collateral',
+  'property_address',
+];
+
 const CUSTOM_PREFIX = 'custom:';
 
 export function isBuiltInRequirement(field: string): boolean {

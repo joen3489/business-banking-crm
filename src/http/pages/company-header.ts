@@ -5,6 +5,7 @@ import { sightOf } from '../../auth/sight.ts';
 import type { Sight } from '../../auth/sight.ts';
 import { configuredDateOf, configuredToday } from '../../dates.ts';
 import { daysSinceContact, lastContactSql, nextMeetingSql } from '../../domain/last-contact.ts';
+import { productDealSql } from '../../domain/relationships.ts';
 import { dateText } from '../../domain/time-format.ts';
 import { formatWholeDollars } from '../../money.ts';
 import { tip } from './tip.ts';
@@ -77,7 +78,8 @@ function pipelineItem({ db, sight, company, today }: Context): StripItem {
   const row = db
     .prepare(
       `SELECT count(*) AS n, COALESCE(SUM(d.amount_cents), 0) AS cents FROM deals d
-       WHERE d.company_id = ? AND d.status = 'open' AND ${visibleSql(sight, 'deals', 'd')}`,
+       WHERE d.company_id = ? AND d.status = 'open' AND ${productDealSql('d')}
+         AND ${visibleSql(sight, 'deals', 'd')}`,
     )
     .get(company.id) as { n: number; cents: number };
   return {

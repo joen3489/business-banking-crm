@@ -7,6 +7,7 @@ import { maturitySections } from './maturities.ts';
 import { missingFieldSections } from './missing-fields.ts';
 import { pipelineSections } from './pipeline.ts';
 import { referralSections } from './referrals.ts';
+import { relationshipSections } from './relationships.ts';
 import { tableauDriftSections } from './tableau-drift.ts';
 import type { ReportDefinition } from './table.ts';
 
@@ -18,6 +19,14 @@ export const REPORTS: readonly ReportDefinition[] = [
     controls: ['pipeline', 'owner', 'team', 'product', 'family', 'close', 'renewal'],
     defaultMine: true,
     build: pipelineSections,
+  },
+  {
+    slug: 'relationships',
+    title: 'Relationships',
+    summary:
+      'Companies by relationship stage: product deals, open and weighted totals, and families covered.',
+    controls: ['owner', 'team'],
+    build: relationshipSections,
   },
   {
     slug: 'conversion',

@@ -16,6 +16,27 @@ Commands (managers and admins):
 
 `/admin/pipelines` lists each pipeline's stages and the number of open deals per stage; admins get the forms, managers read it. An admin's Archive on a stage or a pipeline confirms with what it affects ("No open deals use this stage. It leaves the board…"); while open deals use it, the line reads "3 open deals use this pipeline. Move them first." and there is no button. A folded "Archived stages" list under each pipeline has an Unarchive button per stage.
 
+## Relationship pipelines
+
+`pipelines.kind` (migration 0064) is `product` or `relationship`. The seeded **Relationships** pipeline (key `relationships`) runs Target, Contacted, Discovery, Proposing, Banking with us (won) and Not now (lost); `pipeline.create` with `kind: 'relationship'` starts a pipeline with Target, Banking with us and Not now. Stages are changed as on any pipeline.
+
+A relationship deal names no product (`product` is empty) and keeps its optional "Estimated relationship size" in `relationship_size_cents`; `amount_cents` stays empty, so no sum of deal amounts counts a relationship beside its product deals. `productDealSql` and `isRelationshipPipeline` live in `src/domain/relationships.ts`.
+
+- `deal.startRelationship` (writers; `src/commands/relationship-deals.ts`): company, optional pipeline (default the first relationship pipeline), estimated size, expected date and owner. Named "<company> relationship", it starts on the first stage. A company has at most one open deal per relationship pipeline: a second is refused with 409 ("This company already has an open relationship on this pipeline"), and so is `deal.reopen` of an old one while another is open. The check reads every team's deals and the sentence names none.
+- `deal.create` refuses a relationship pipeline, and `deal.update` refuses a product there and an empty product elsewhere. On a relationship deal `deal.update`'s amount writes the estimated size. `deal.win` takes a relationship with no closed amount. `product.create` and `product.update` refuse a relationship pipeline.
+- Stage rules on a relationship pipeline refuse the loan-term fields (rate, term, amortization, purpose, collateral, property address), a custom field limited to products, and any product limit, with a sentence saying a relationship pipeline has no product. Stuck thresholds and guidance work as on product pipelines.
+
+Pages:
+
+- **Company page.** A **Pipelines** line under the relationship strip lists every pipeline the company is on, each a link to its deal ("Relationships: Proposing", "Deposits and treasury: Proposal · Operating deposits"), or "Not on any pipeline"; writers get **Start relationship** while the company has no open relationship they see. A **Share of basket** section follows Deals. The strip's Open pipeline counts product deals only.
+- **Share of basket** (`src/http/pages/share-of-basket.ts`): the company's open product deals the viewer sees, in family order, with product (a link), stage, amount, weighted amount and owner; a line with the open total, weighted total and won this year; and one row per active product family with no open deal, "Not yet discussed", with **Start a deal** (`/deals/new?family=<key>&companyId=`; the form opens on that family's first product and its pipeline). Hidden deals are counted nowhere and never linked.
+- **Start relationship** (`GET /companies/:id/relationship`): pipeline, estimated size and expected date; it lists the relationships the company is already on. Saving lands on the deal with "Saved. Relationship started."
+- **Relationship deal page**: the subtitle reads "<company> · Relationship", the summary shows Estimated relationship size in place of Amount, and Share of basket opens the page with **Add a product deal** (`/deals/new?companyId=`). The edit form has no product and no loan terms.
+- **Product deal page**: under the action bar, "Part of the relationship with <company> (<stage>)" links to each open relationship deal the viewer sees.
+- **Boards**: a relationship card reads "Relationship" and "4 products · $2.4M open" (the company's open product deals the viewer sees) in place of the amount and product.
+- **Prospecting**: a Converted company entry has **Start relationship** beside **Create a deal**.
+- **Reports**: with no pipeline chosen, Pipeline, Conversion, Cycle time, Referral sources and Forecast read product pipelines only, as do goals; choosing a relationship pipeline in a report's filter shows it. **Relationships** (`/reports/relationships`, CSV twin) lists open relationship deals by pipeline and stage with product deals, open and weighted totals and families covered ("3 of 8").
+
 ## Stage rules
 
 Storage: `stage_requirements` (migration 0062: `stage_id`, `field`, `products`, `version`; unique on stage and field) and two columns on `pipeline_stages`, `stuck_after_days` (1 to 365) and `guidance` (500 characters). `src/domain/stage-rules.ts` holds the fields a stage may require (amount, expected close, primary contact, referral source, next step, rate, term, amortization, purpose, collateral, property address, company NAICS code, company type, or a deal custom field as `custom:<field id>`) and the pure `missingForStage(deal, rules)`; a rule limited to products applies only to deals of those products, and a rule on an archived custom field no longer applies.

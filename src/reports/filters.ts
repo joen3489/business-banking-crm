@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { visibleSql } from '../auth/scope.ts';
+import { productDealSql } from '../domain/relationships.ts';
 import type { Sight } from '../auth/sight.ts';
 import { addMonths } from '../dates.ts';
 import { addDays } from '../domain/key-dates.ts';
@@ -80,6 +81,9 @@ export function dealClauses(db: DatabaseSync, filters: ReportFilters, sight: Sig
   if (filters.pipelineId) {
     clauses.sql.push('d.pipeline_id = ?');
     clauses.params.push(filters.pipelineId);
+  } else {
+    // With no pipeline chosen, reports read product deals, so a relationship never counts twice.
+    clauses.sql.push(productDealSql('d'));
   }
   if (filters.owner === 'unassigned') {
     clauses.sql.push('d.owner_id IS NULL');

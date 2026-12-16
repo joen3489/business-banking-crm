@@ -1,7 +1,7 @@
 import { productTag } from './deal-product.ts';
 import type { SafeHtml } from '../html.ts';
 import { html } from '../html.ts';
-import { formatCents } from '../../money.ts';
+import { formatCents, formatTileDollars } from '../../money.ts';
 import { dealPath } from '../paths.ts';
 import type { StageInfo } from './deal-data.ts';
 import type { BoardDeal } from './board-data.ts';
@@ -125,10 +125,20 @@ function stuckFlag(deal: BoardDeal, today: string): SafeHtml | '' {
   return html`<span class="pill warn" title="${stuckTip(reasons)}">Stuck</span>`;
 }
 
+/** A product card names its product; a relationship card counts the company's product deals. */
+function productLine(deal: BoardDeal): SafeHtml {
+  if (deal.product !== '') {
+    return productTag(deal.product, deal.product_family);
+  }
+  const products = `${deal.basket_count} product${deal.basket_count === 1 ? '' : 's'}`;
+  return html`<span>${products} · ${formatTileDollars(deal.basket_cents)} open</span>`;
+}
+
 /** The compact card: name, amount, owner, close date, stuck flag, next step and the controls. */
 export function boardCard(deal: BoardDeal, context: BoardContext): SafeHtml {
   const pastClose = deal.expected_close_on !== null && deal.expected_close_on < context.today;
   const amount = deal.amount_cents === null ? 'No amount' : formatCents(deal.amount_cents);
+  const shown = deal.product === '' ? 'Relationship' : amount;
   const close = deal.expected_close_on
     ? `Close ${longDate(deal.expected_close_on)}`
     : 'No close date';
@@ -139,11 +149,9 @@ export function boardCard(deal: BoardDeal, context: BoardContext): SafeHtml {
       >
       ${context.writable ? moreControls(deal, context) : ''}
     </div>
-    <div class="board-card-line board-card-product">
-      ${productTag(deal.product, deal.product_family)}
-    </div>
+    <div class="board-card-line board-card-product">${productLine(deal)}</div>
     <div class="board-card-line">
-      <strong>${amount}</strong>
+      <strong>${shown}</strong>
       <span title="${deal.owner_name ?? 'Unassigned'}">${initials(deal.owner_name)}</span>
     </div>
     <div class="board-card-line">

@@ -6,7 +6,8 @@ Date range filters (`from`, `to`, both inclusive) default to the current quarter
 
 | Report | Page | What it counts |
 | --- | --- | --- |
-| Pipeline | `/reports/pipeline` | Open deals per pipeline and stage: count, amount, weighted amount, share of weighted. Filters: pipeline, owner, product, product family, expected close. It uses the board's own query, so each pipeline's total row equals its board for the same filters. |
+| Pipeline | `/reports/pipeline` | Open deals per product pipeline and stage (a relationship pipeline only when chosen): count, amount, weighted amount, share of weighted. Filters: pipeline, owner, product, product family, expected close. It uses the board's own query, so each pipeline's total row equals its board for the same filters. |
+| Relationships | `/reports/relationships` | Open relationship deals by pipeline and stage, then company: the company (a link to the relationship deal), its open product deals the viewer sees, their open and weighted totals, the product families they cover and the owner. Filters: owner, team. See [deals](deals.md#relationship-pipelines). |
 | Conversion | `/reports/conversion` | Per pipeline: deals created in the range; deals won and lost (closed in the range); win rate; average and median days from creation to close. A second table (`lost-reasons`) breaks lost deals down by the member's outcome. |
 | Cycle time | `/reports/cycle-time` | Per open stage: deals that entered it in the range and the average days they stayed, from `deal_events` (a deal still in a stage counts to today). |
 | Referral sources | `/reports/referrals` | Per source: deals referred (by referral date, else creation date), wins and won amount, booked loans (pending excluded) and their current balance. With no dates chosen the range is the last 12 months. |

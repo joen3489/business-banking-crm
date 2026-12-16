@@ -40,9 +40,17 @@ function requireProduct(db: DatabaseSync, id: string): ProductRecord {
 }
 
 function requireOpenPipeline(db: DatabaseSync, pipelineId: string): void {
-  const pipeline = requireRow<Row & { archived: number }>(db, 'pipelines', pipelineId, 'Pipeline');
+  const pipeline = requireRow<Row & { archived: number; kind: string }>(
+    db,
+    'pipelines',
+    pipelineId,
+    'Pipeline',
+  );
   if (pipeline.archived) {
     throw new AppError(409, 'This pipeline is archived');
+  }
+  if (pipeline.kind === 'relationship') {
+    throw new AppError(400, 'A relationship pipeline has no products. Choose a product pipeline.');
   }
 }
 

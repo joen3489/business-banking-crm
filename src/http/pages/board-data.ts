@@ -6,6 +6,7 @@ import type { Sight } from '../../auth/sight.ts';
 import { ownerFilter } from './filters.ts';
 import { STAGE_RULE_COLUMNS } from './today-deals.ts';
 import { addMonths } from '../../dates.ts';
+import { productDealSql } from '../../domain/relationships.ts';
 
 export type BoardFilters = { owner: string; product: string; family?: string; close: string };
 
@@ -28,6 +29,9 @@ export type BoardDeal = {
   last_activity: string | null;
   product: string;
   product_family: string | null;
+  /** On a relationship card: the company's open product deals the viewer sees, and their total. */
+  basket_count: number;
+  basket_cents: number;
 };
 
 export type BoardPipeline = { id: string; key: string; name: string };
@@ -73,6 +77,13 @@ function sharedWhere(filters: BoardFilters, actorId: string, sight: Sight) {
   return { sql, params };
 }
 
+/** A figure over the open product deals of the card's company that the viewer sees. */
+function basketSql(figure: string, sight: Sight): string {
+  return `CASE WHEN d.product = '' THEN (SELECT ${figure} FROM deals pd
+    WHERE pd.company_id = d.company_id AND pd.status = 'open' AND pd.archived_at IS NULL
+      AND ${productDealSql('pd')} AND ${visibleSql(sight, 'deals', 'pd')}) ELSE 0 END`;
+}
+
 /** Open deals of a pipeline that match the filters and the viewer's sight, oldest expected close first. */
 export function openBoardDeals(
   db: DatabaseSync,
@@ -95,7 +106,9 @@ export function openBoardDeals(
               ${PRODUCT_FAMILY_SQL} AS product_family,
               d.stage_entered_at, d.expected_close_on, d.next_step, d.next_step_on, d.forecast_category, d.created_at,
               ${STAGE_RULE_COLUMNS},
-              ${lastTouchSql('d.id', sight)} AS last_activity
+              ${lastTouchSql('d.id', sight)} AS last_activity,
+              ${basketSql('count(*)', sight)} AS basket_count,
+              ${basketSql('COALESCE(SUM(pd.amount_cents), 0)', sight)} AS basket_cents
        FROM deals d JOIN companies c ON c.id = d.company_id
        LEFT JOIN users u ON u.id = d.owner_id
        WHERE d.status = 'open' AND ${sql.join(' AND ')}

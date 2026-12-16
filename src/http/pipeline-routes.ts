@@ -20,7 +20,7 @@ export const pipelineRoutes: Route[] = [
     pattern: BACK,
     access: 'manager',
     handler: async (context) => {
-      await runForm(context, 'pipeline.create', { name: 'text' });
+      await runForm(context, 'pipeline.create', { name: 'text', kind: 'text' });
       return redirect(BACK);
     },
   },

@@ -3,6 +3,8 @@ import { requireManages } from '../auth/scope.ts';
 import { AppError } from '../errors.ts';
 import { configuredToday } from '../dates.ts';
 import { LOST_REASONS, vocabField } from '../domain/vocab.ts';
+import { isRelationshipPipeline } from '../domain/relationships.ts';
+import { requireNoOpenRelationship } from './relationship-deals.ts';
 import { closingStageOf, openStageOf, recordDealEvent, requireOpenDeal } from './deal-support.ts';
 import type { DealRow } from './deal-support.ts';
 import { openReferralThanks } from './referrals.ts';
@@ -34,7 +36,8 @@ const win = defineCommand({
     const before = requireRow<DealRow>(db, 'deals', input.id, 'Deal');
     requireOpenDeal(before);
     const closedAmount = input.closedAmountCents ?? before.amount_cents;
-    if (closedAmount === null) {
+    // A relationship won ("Banking with us") needs no amount; its product deals carry the money.
+    if (closedAmount === null && !isRelationshipPipeline(db, before.pipeline_id)) {
       throw new AppError(400, 'Enter the closed amount to win this deal');
     }
     const stage = closingStageOf(db, before.pipeline_id, 'won');
@@ -105,6 +108,7 @@ const reopen = defineCommand({
     if (before.status === 'open') {
       throw new AppError(409, 'This deal is still open');
     }
+    requireNoOpenRelationship(db, before.company_id, before.pipeline_id);
     const stage = openStageOf(db, before.pipeline_id, input.stageId);
     updateRow(db, 'deals', input.id, now, {
       stage_id: stage.id,

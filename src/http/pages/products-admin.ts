@@ -28,7 +28,12 @@ function productFields(db: DatabaseSync, values: Defaults): SafeHtml[] {
   return [
     textField('Name', 'label', values.label, { required: true, max: 100 }),
     selectField('Family', 'family', vocabOptions(PRODUCT_FAMILIES, values.family), values.family),
-    selectField('Pipeline its deals live in', 'pipelineId', pipelineOptions(db), values.pipelineId),
+    selectField(
+      'Pipeline its deals live in',
+      'pipelineId',
+      pipelineOptions(db, 'product'),
+      values.pipelineId,
+    ),
     selectField('The deal amount is', 'amountMeaning', [...AMOUNT_MEANINGS], values.amountMeaning),
     checkboxField(
       'Lending: show loan terms and offer to book the loan',

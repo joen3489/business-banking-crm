@@ -115,10 +115,13 @@ function dealLink(entry: EntryRow): SafeHtml {
     return html``;
   }
   return html`<a
-    class="button small"
-    href="/deals/new?companyId=${encodeURIComponent(entry.deal_company_id)}"
-    >Create a deal</a
-  >`;
+      class="button small"
+      href="/deals/new?companyId=${encodeURIComponent(entry.deal_company_id)}"
+      >Create a deal</a
+    >
+    <a class="button small" href="${companyPath(entry.deal_company_id, '/relationship')}"
+      >Start relationship</a
+    >`;
 }
 
 function statusForm(list: ProspectListRow, entry: EntryRow): SafeHtml {

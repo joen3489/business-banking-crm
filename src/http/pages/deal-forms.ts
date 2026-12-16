@@ -70,7 +70,7 @@ export function newDealPage(db: DatabaseSync, actor: Actor, params: URLSearchPar
       companyId,
       'Choose a company',
     ),
-    selectField('Pipeline (required)', 'pipelineId', pipelineOptions(db), pipelineId),
+    selectField('Pipeline (required)', 'pipelineId', pipelineOptions(db, 'product'), pipelineId),
     productSelect(db, pipelineId, product, 'Product (required)'),
     productRefreshButton('/deals/new'),
     textField('Name (default: company and product)', 'name', asked('name'), { max: 200 }),
@@ -144,12 +144,26 @@ function showsTerms(db: DatabaseSync, deal: DealDetail): boolean {
   return isLendingProduct(db, deal.product) || held.some((value) => value !== null && value !== '');
 }
 
-export function editForm(db: DatabaseSync, deal: DealDetail): SafeHtml {
-  const open = deal.status === 'open';
-  const fields = [
-    textField('Name', 'name', deal.name, { required: true, max: 200 }),
+/** A relationship deal has no product, and its amount is the estimated relationship size. */
+function productAndAmount(db: DatabaseSync, deal: DealDetail): SafeHtml[] {
+  if (deal.pipeline_kind === 'relationship') {
+    return [
+      html`<input type="hidden" name="product" value="" />`,
+      moneyField('Estimated relationship size', 'amountDollars', deal.relationship_size_cents),
+    ];
+  }
+  return [
     productSelect(db, deal.pipeline_id, deal.product),
     moneyField(amountLabelOf(db, deal.product), 'amountDollars', deal.amount_cents),
+  ];
+}
+
+export function editForm(db: DatabaseSync, deal: DealDetail): SafeHtml {
+  const open = deal.status === 'open';
+  const relationship = deal.pipeline_kind === 'relationship';
+  const fields = [
+    textField('Name', 'name', deal.name, { required: true, max: 200 }),
+    ...productAndAmount(db, deal),
     dateField('Expected close', 'expectedCloseOn', deal.expected_close_on),
     selectField(
       'Primary contact',
@@ -174,7 +188,8 @@ export function editForm(db: DatabaseSync, deal: DealDetail): SafeHtml {
   // A closed deal keeps its amount; reopen it to change the expected amount.
   const kept = deal.amount_cents === null ? '' : (deal.amount_cents / 100).toFixed(2);
   const frozen = html`<input type="hidden" name="amountDollars" value="${kept}" />`;
-  const shown = open ? fields : fields.map((field, index) => (index === 2 ? frozen : field));
+  const shown =
+    open || relationship ? fields : fields.map((field, index) => (index === 2 ? frozen : field));
   return addDetails({
     id: 'edit',
     summary: 'Edit details',

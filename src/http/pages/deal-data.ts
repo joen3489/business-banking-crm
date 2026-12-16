@@ -237,14 +237,16 @@ export type DealDetail = DealTerms & {
   unit_id: string;
   unit_name: string;
   forecast_category: string;
+  pipeline_kind: string;
+  relationship_size_cents: number | null;
 };
 
 /** One deal for its page, or undefined when it is missing or in a team the viewer cannot see. */
 export function loadDealDetail(db: DatabaseSync, sight: Sight, id: string): DealDetail | undefined {
   return db
     .prepare(
-      `SELECT d.*, c.legal_name AS company_name, p.name AS pipeline_name, s.name AS stage_name,
-              u.display_name AS owner_name, k.display_name AS primary_contact_name,
+      `SELECT d.*, c.legal_name AS company_name, p.name AS pipeline_name, p.kind AS pipeline_kind,
+              s.name AS stage_name, u.display_name AS owner_name, k.display_name AS primary_contact_name,
               r.name AS referral_source_name, t.name AS unit_name
        FROM deals d
        JOIN units t ON t.id = d.unit_id
@@ -351,9 +353,13 @@ export function activeStages(db: DatabaseSync, pipelineId: string): StageInfo[] 
     .all(pipelineId) as StageInfo[];
 }
 
-export function pipelineOptions(db: DatabaseSync): Option[] {
+/** Unarchived pipelines; with `kind`, only product or only relationship pipelines. */
+export function pipelineOptions(db: DatabaseSync, kind?: 'product' | 'relationship'): Option[] {
   const rows = db
-    .prepare('SELECT id, name FROM pipelines WHERE archived = 0 ORDER BY position')
-    .all() as { id: string; name: string }[];
+    .prepare(
+      `SELECT id, name FROM pipelines WHERE archived = 0 AND (? IS NULL OR kind = ?)
+       ORDER BY position`,
+    )
+    .all(kind ?? null, kind ?? null) as { id: string; name: string }[];
   return rows.map((row) => [row.id, row.name] as const);
 }

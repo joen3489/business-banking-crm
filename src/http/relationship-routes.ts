@@ -1,13 +1,22 @@
 import { runCommand } from '../commands/index.ts';
+import { AppError } from '../errors.ts';
 import { parseDollars } from '../money.ts';
 import { clearSavedRow } from './mail-unlogged-routes.ts';
-import { page, readForm, redirect } from './forms.ts';
+import { page, readForm, redirect, runForm } from './forms.ts';
+import type { FieldSpec } from './forms.ts';
+import { startRelationshipPage } from './pages/relationship-start.ts';
 import { RELATIONSHIP_ACTION, newRelationshipPage } from './pages/relationship-new.ts';
 import { companyPath, dealPath } from './paths.ts';
 import type { Route, RouteContext } from './router.ts';
 
 const text = (form: URLSearchParams, name: string): string | null =>
   (form.get(name) ?? '').trim() || null;
+
+const START_FIELDS: FieldSpec = {
+  pipelineId: 'text',
+  estimatedSizeCents: 'dollars',
+  expectedCloseOn: 'text',
+};
 
 const PERSON_FIELDS = ['ContactId', 'FirstName', 'LastName', 'Title', 'Email', 'Phone'];
 
@@ -82,4 +91,26 @@ export const relationshipRoutes: Route[] = [
     handler: (context) => page(newRelationshipPage(context.db)),
   },
   { method: 'POST', pattern: RELATIONSHIP_ACTION, access: 'writer', handler: createRelationship },
+  {
+    method: 'GET',
+    pattern: '/companies/:id/relationship',
+    access: 'writer',
+    handler: (context) =>
+      page(startRelationshipPage(context.db, context.actor, context.params.id ?? '')),
+  },
+  {
+    method: 'POST',
+    pattern: '/companies/:id/relationship',
+    access: 'writer',
+    handler: async (context) => {
+      // The form always names the pipeline; a bare post starts nothing.
+      if (!(await readForm(context)).get('pipelineId')) {
+        throw new AppError(400, 'Choose a relationship pipeline');
+      }
+      const started = await runForm(context, 'deal.startRelationship', START_FIELDS, {
+        companyId: context.params.id,
+      });
+      return redirect(`${dealPath(started.id)}?saved=relationship`);
+    },
+  },
 ];

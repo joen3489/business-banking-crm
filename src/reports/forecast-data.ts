@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { visibleSql } from '../auth/scope.ts';
+import { productDealSql } from '../domain/relationships.ts';
 import type { Sight } from '../auth/sight.ts';
 import type { Bucket } from '../domain/forecast.ts';
 import { periodGoal } from '../goals/period-goal.ts';
@@ -33,7 +34,8 @@ export function forecastDeals(db: DatabaseSync, sight: Sight, teamId: string): F
               d.probability_bps, d.expected_close_on, d.closed_on, d.forecast_category, d.product, d.renews_loan_id,
               (SELECT pr.family FROM products pr WHERE pr.key = d.product) AS product_family
        FROM deals d
-       WHERE ${visibleSql(sight, 'deals', 'd')} ${team ? `AND ${team}` : ''}
+       WHERE ${visibleSql(sight, 'deals', 'd')} AND ${productDealSql('d')}
+         ${team ? `AND ${team}` : ''}
          AND ((d.status = 'open' AND d.expected_close_on IS NOT NULL)
            OR (d.status = 'won' AND d.closed_on IS NOT NULL))
        ORDER BY d.id`,

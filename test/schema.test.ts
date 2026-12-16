@@ -28,13 +28,35 @@ test('seeded pipelines each have one first stage, one won and one lost stage', (
   const rows = db
     .prepare(
       `SELECT pipeline_id, sum(kind = 'won') AS won, sum(kind = 'lost') AS lost,
-         sum(concept_key IS NOT NULL) AS concept FROM pipeline_stages GROUP BY pipeline_id`,
+         sum(concept_key IS NOT NULL) AS concept FROM pipeline_stages
+       WHERE pipeline_id IN (SELECT id FROM pipelines WHERE kind = 'product') GROUP BY pipeline_id`,
     )
     .all() as { won: number; lost: number; concept: number }[];
   assert.equal(rows.length, 4);
   for (const row of rows) {
     assert.deepEqual([row.won, row.lost, row.concept], [1, 1, 2]);
   }
+});
+
+test('the seeded Relationships pipeline runs Target to Banking with us or Not now', () => {
+  const db = freshDatabase();
+  const rows = db
+    .prepare(
+      `SELECT s.name, s.kind FROM pipeline_stages s JOIN pipelines p ON p.id = s.pipeline_id
+       WHERE p.key = 'relationships' AND p.kind = 'relationship' ORDER BY s.position`,
+    )
+    .all() as { name: string; kind: string }[];
+  assert.deepEqual(
+    rows.map((row) => `${row.name}:${row.kind}`),
+    [
+      'Target:open',
+      'Contacted:open',
+      'Discovery:open',
+      'Proposing:open',
+      'Banking with us:won',
+      'Not now:lost',
+    ],
+  );
 });
 
 test("a deal cannot sit on another pipeline's stage", () => {

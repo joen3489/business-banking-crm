@@ -1,4 +1,5 @@
 import { visibleSql } from '../auth/scope.ts';
+import { isRelationshipPipeline } from '../domain/relationships.ts';
 import { sightOf } from '../auth/sight.ts';
 import { activePipelines, boardFilters, openBoardDeals } from '../http/pages/board-data.ts';
 import type { BoardDeal } from '../http/pages/board-data.ts';
@@ -78,7 +79,11 @@ export function pipelineSections(context: ReportContext): Section[] {
     (!inTeam || inTeam.has(deal.id)) &&
     matchesRenewal(choice, renewals.has(deal.id) ? deal.id : null);
   for (const pipeline of activePipelines(db)) {
-    if (filters.pipelineId && pipeline.id !== filters.pipelineId) {
+    // Product pipelines by default; a relationship pipeline only when chosen.
+    const shown = filters.pipelineId
+      ? pipeline.id === filters.pipelineId
+      : !isRelationshipPipeline(db, pipeline.id);
+    if (!shown) {
       continue;
     }
     const deals = openBoardDeals(

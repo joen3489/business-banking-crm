@@ -1,7 +1,13 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { customFieldById } from '../domain/custom-fields.ts';
-import { isBuiltInRequirement, missingToReach } from '../domain/stage-rules.ts';
+import { isRelationshipPipeline } from '../domain/relationships.ts';
+import {
+  PRODUCT_ONLY_FIELDS,
+  isBuiltInRequirement,
+  missingToReach,
+  requirementLabel,
+} from '../domain/stage-rules.ts';
 import { PRODUCTS, vocabField } from '../domain/vocab.ts';
 import { AppError } from '../errors.ts';
 import { isHumanActor } from './deal-support.ts';
@@ -74,14 +80,45 @@ function existingRule(db: DatabaseSync, stageId: string, field: string): RuleRow
     .get(stageId, field) as RuleRow | undefined;
 }
 
+/**
+ * A relationship deal has no product, so its stages require no loan term and no rule is limited to
+ * products. Custom fields shown only for some products are refused the same way.
+ */
+function requireFitsRelationship(
+  db: DatabaseSync,
+  stage: StageRow,
+  field: string,
+  products: string[] | undefined,
+): void {
+  if (!isRelationshipPipeline(db, stage.pipeline_id)) {
+    return;
+  }
+  const custom = field.startsWith('custom:') ? customFieldById(db, field.slice(7)) : undefined;
+  const productOnly = PRODUCT_ONLY_FIELDS.includes(field) || Boolean(custom?.products);
+  const label = requirementLabel(db, field) ?? 'This field';
+  if (productOnly) {
+    throw new AppError(
+      400,
+      `${label} belongs to a product deal. A relationship pipeline has no product, so its stages cannot require it.`,
+    );
+  }
+  if (products?.length) {
+    throw new AppError(
+      400,
+      'A relationship pipeline has no product, so a requirement there applies to every deal.',
+    );
+  }
+}
+
 const setStageRule = defineCommand({
   schema: z.strictObject({ stageId: idField, field: fieldKey, products: productsField }),
   roles: MANAGERS,
   currentVersion: (db, input) => existingRule(db, input.stageId, input.field)?.version,
   createsWhenMissing: true,
   handler: ({ db, input, now }) => {
-    requireRuleStage(db, input.stageId);
+    const stage = requireRuleStage(db, input.stageId);
     requireRequirableField(db, input.field);
+    requireFitsRelationship(db, stage, input.field, input.products);
     const products = input.products?.length ? [...new Set(input.products)].join(',') : null;
     const before = existingRule(db, input.stageId, input.field) ?? null;
     if (before) {

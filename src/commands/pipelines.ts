@@ -233,9 +233,21 @@ const BUILT_IN_STAGES = [
   { key: 'won', name: 'Won', kind: 'won', probability: 10000 },
   { key: 'lost', name: 'Lost', kind: 'lost', probability: 0 },
 ] as const;
+/** A relationship pipeline starts where the seeded Relationships pipeline does. */
+const RELATIONSHIP_STAGES = [
+  { key: 'target', name: 'Target', kind: 'open', probability: 1000 },
+  { key: 'banking_with_us', name: 'Banking with us', kind: 'won', probability: 10000 },
+  { key: 'not_now', name: 'Not now', kind: 'lost', probability: 0 },
+] as const;
 
 const createPipeline = defineCommand({
-  schema: z.strictObject({ name: pipelineName }),
+  schema: z.strictObject({
+    name: pipelineName,
+    kind: z
+      .enum(['product', 'relationship'])
+      .nullish()
+      .transform((value) => value ?? 'product'),
+  }),
   roles: MANAGERS,
   handler: ({ db, input, now }) => {
     const key = keyOf(input.name);
@@ -252,8 +264,10 @@ const createPipeline = defineCommand({
       key,
       name: input.name,
       position: (last.position ?? -1) + 1,
+      kind: input.kind,
     });
-    BUILT_IN_STAGES.forEach((stage, position) => {
+    const stages = input.kind === 'relationship' ? RELATIONSHIP_STAGES : BUILT_IN_STAGES;
+    stages.forEach((stage, position) => {
       insertRow(db, 'pipeline_stages', now, {
         pipeline_id: id,
         key: stage.key,

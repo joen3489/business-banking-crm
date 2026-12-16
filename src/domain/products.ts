@@ -48,8 +48,14 @@ export function productOf(db: DatabaseSync, key: string | null): ProductRow | un
   return productRows(db).find((row) => row.key === key);
 }
 
-/** Lending products show loan terms and offer to book a loan; an unknown key counts as lending. */
+/**
+ * Lending products show loan terms and offer to book a loan; an unknown key counts as lending, and
+ * no product (a relationship deal) does not.
+ */
 export function isLendingProduct(db: DatabaseSync, key: string | null): boolean {
+  if (key === '') {
+    return false;
+  }
   return (productOf(db, key)?.is_lending ?? 1) === 1;
 }
 
@@ -76,6 +82,18 @@ export function pipelineProducts(
     return [...options, [kept.key, `${kept.label} (${kept.archived_at ? 'archived' : 'kept'})`]];
   }
   return options;
+}
+
+/** The first active product of a family on a product pipeline, for a "Start a deal" on an empty family. */
+export function firstProductOfFamily(db: DatabaseSync, family: string): string {
+  const row = db
+    .prepare(
+      `SELECT p.key FROM products p JOIN pipelines pl ON pl.id = p.pipeline_id
+       WHERE p.family = ? AND p.archived_at IS NULL AND pl.archived = 0 AND pl.kind = 'product'
+       ORDER BY p.position, p.key LIMIT 1`,
+    )
+    .get(family) as { key: string } | undefined;
+  return row?.key ?? '';
 }
 
 /** The first active product of a pipeline, for a deal opened without one. */

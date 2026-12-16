@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import {
   AMOUNT_TIPS,
   amountMeaningOf,
+  firstProductOfFamily,
   pipelineProducts,
   productOf,
 } from '../../domain/products.ts';
@@ -14,7 +15,7 @@ import { selectField } from './widgets.ts';
 
 /** `?pipeline=`, the posted `pipelineId`, the named product's own pipeline, else the first. */
 function askedPipeline(db: DatabaseSync, params: URLSearchParams, product: string): string {
-  const pipelines = pipelineOptions(db);
+  const pipelines = pipelineOptions(db, 'product');
   // A link that names only the product (a renewal from Key dates) opens on that product's pipeline.
   const home = productOf(db, product)?.pipeline_id ?? '';
   const asked = params.get('pipeline') ?? params.get('pipelineId') ?? home;
@@ -26,7 +27,9 @@ export function chosenPipelineProduct(
   db: DatabaseSync,
   params: URLSearchParams,
 ): { pipelineId: string; product: string } {
-  const wanted = params.get('product') ?? '';
+  // "Start a deal" on an empty family of the share of basket names the family only.
+  const family = params.get('family') ?? '';
+  const wanted = params.get('product') || (family ? firstProductOfFamily(db, family) : '');
   const pipelineId = askedPipeline(db, params, wanted);
   const offered = pipelineProducts(db, pipelineId);
   const product = offered.some(([key]) => key === wanted) ? wanted : (offered[0]?.[0] ?? '');

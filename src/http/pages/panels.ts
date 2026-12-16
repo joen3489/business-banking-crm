@@ -50,6 +50,7 @@ import { vendorOverdueSection } from './vendor-today.ts';
 import { companyRelatedPanel } from './related-panel.ts';
 import { contactBusinessesPanel } from './other-businesses.ts';
 import { companyLoansPanel, contactLoansPanel, dealLoansPanel } from './loan-panels.ts';
+import { companyBasketPanel, dealBasketPanel } from './share-of-basket.ts';
 
 /**
  * A section on a record page, drawn by the module that owns its data. Record pages draw every
@@ -82,12 +83,14 @@ const sequencesSection = { id: 'sequences', label: 'Sequences', fold: 'auto' } a
 const vendorsSection = { id: 'vendors', label: 'Vendors', fold: 'auto' } as const;
 const relatedSection = { id: 'related', label: 'Related companies', fold: 'auto' } as const;
 const businessesSection = { id: 'businesses', label: 'Other businesses', fold: 'auto' } as const;
+const basketSection = { id: 'basket', label: 'Share of basket', nav: true };
 const lookupSection = { id: 'lookup', label: 'Business profile lookup', fold: 'closed' } as const;
 
 // One entry per line, so slices adding panels in parallel merge cleanly. Entries appear in page order.
 export const companyPanels: RecordPanel[] = [
   named(timelineSection, timeline.companyTimelinePanel),
   named(dealsSection, companyDealsPanel),
+  named(basketSection, companyBasketPanel),
   named(loansSection, companyLoansPanel),
   named(tasksSection, companyTasksPanel),
   named(relatedSection, companyRelatedPanel),
@@ -114,6 +117,7 @@ export const contactPanels: RecordPanel[] = [
   named(changesSection, contactChangesPanel),
 ];
 export const dealPanels: RecordPanel[] = [
+  named(basketSection, dealBasketPanel),
   named(tasksSection, dealTasksPanel),
   named(timelineSection, timeline.dealTimelinePanel),
   named({ id: 'people', label: 'People', nav: true }, dealContactsPanel),

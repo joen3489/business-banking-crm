@@ -114,6 +114,8 @@ export const UNSCOPED_COMMANDS: Record<string, string> = {
   'event.archive': adminOnly,
   'event.restore': adminOnly,
   'deal.create': 'new work from shared company and contact ids, stamped to the creator team',
+  'deal.startRelationship':
+    'new work from a shared company id, stamped to the creator team; a refusal never names the hidden deal',
   'referralSource.create': directory,
   'referralSource.update': directory,
   'referralSource.deactivate': directory,

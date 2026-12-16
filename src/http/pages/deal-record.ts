@@ -24,6 +24,7 @@ import { drawSlots, layoutSections } from './record-sections.ts';
 import { dateTag } from './when.ts';
 import type { PanelExtras } from './panels.ts';
 import { relationshipBanner } from './prospect-flag.ts';
+import { relationshipLine } from './relationship-links.ts';
 import {
   longDate,
   money,
@@ -50,6 +51,13 @@ function weightedCents(deal: DealDetail): number | null {
     : Math.round((deal.amount_cents * deal.probability_bps) / 10_000);
 }
 
+/** A relationship deal's amount is its optional estimate; its product deals carry the money. */
+function amountItem(deal: DealDetail): SummaryItem {
+  return deal.pipeline_kind === 'relationship'
+    ? { label: 'Estimated relationship size', value: money(deal.relationship_size_cents) }
+    : { label: 'Amount', value: money(deal.amount_cents), strong: true };
+}
+
 /** The six things a banker scans a deal for. */
 function headlineItems(db: DatabaseSync, deal: DealDetail): SummaryItem[] {
   const overdue =
@@ -62,7 +70,7 @@ function headlineItems(db: DatabaseSync, deal: DealDetail): SummaryItem[] {
     ? html`<a href="${contactPath(deal.primary_contact_id)}">${deal.primary_contact_name}</a>`
     : 'None';
   return [
-    { label: 'Amount', value: money(deal.amount_cents), strong: true },
+    amountItem(deal),
     { label: 'Stage', value: stagePosition(db, deal), strong: true },
     { label: 'Expected close', value: dateTag(deal.expected_close_on) },
     { label: 'Next step', value: html`${step}${stepOn}` },
@@ -191,11 +199,13 @@ export function dealPage(
         record: { label: deal.company_name, href: companyPath(deal.company_id) },
       },
       title: deal.name,
-      subtitle: html`${company} · ${productWithFamily(db, deal.product)}`,
+      subtitle: html`${company} ·
+      ${deal.pipeline_kind === 'relationship' ? 'Relationship' : productWithFamily(db, deal.product)}`,
       badge: statusPill(deal.status),
       symbol: 'briefcase',
     })}
     ${relationshipBanner(db, actor, deal.company_id)} ${dealBar(db, actor, deal, extras.email)}
-    ${nav} ${recordColumns(html`${summaryCard(db, sight, deal)}${body}`, side)}`,
+    ${relationshipLine(db, sight, deal)} ${nav}
+    ${recordColumns(html`${summaryCard(db, sight, deal)}${body}`, side)}`,
   );
 }

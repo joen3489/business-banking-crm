@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { productDealSql } from '../domain/relationships.ts';
 import { visibleSql } from '../auth/scope.ts';
 import { unitVisible } from '../auth/sight.ts';
 import type { Sight } from '../auth/sight.ts';
@@ -58,7 +59,8 @@ function dealMeasure(
   const row = db
     .prepare(
       `SELECT ${value} AS n FROM deals d
-       WHERE ${visibleSql(sight, 'deals', 'd')} AND ${who.sql} ${won ? "AND d.status = 'won'" : ''}
+       WHERE ${visibleSql(sight, 'deals', 'd')} AND ${productDealSql('d')}
+         AND ${who.sql} ${won ? "AND d.status = 'won'" : ''}
          AND ${dateColumn} >= ? AND ${dateColumn} < ? ${product}`,
     )
     .get(...params) as { n: number };

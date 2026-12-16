@@ -88,6 +88,12 @@ Journeys:
 - A company becomes a member when someone records a membership (the "Open a membership" link on the company page). Creating a deal does not change that. The member number links to the member page; **Close membership** opens its date and button when you need them.
 - The strip under a company's name answers "how big is this relationship and what is next": relationship manager, deposits, loans, open pipeline, last contact (only what has happened; a booked meeting shows beside it as **Next meeting**) and the next key date, each with what it counts and how current it is. Firmographics (entity type, industry, revenue, employees) are under **Details** in the side column. The Loans section lists each open loan's maturity and annual review under **Key dates**.
 
+### Relationships and share of basket
+
+When you are chasing a company but do not yet know what it needs, put it on the **Relationships** pipeline: on the company page click **Start relationship** (beside **Pipelines** under the strip), add an estimated size if you have one and click **Start relationship**. Move it through Target, Contacted, Discovery and Proposing like any deal; **Banking with us** is its win.
+
+The **Pipelines** line on the company lists every pipeline it is on; click one to open that deal. **Share of basket**, on the company and at the top of the relationship deal, lists the open product deals by family with their stage, amount and weighted amount, totals them, and shows each family nobody has raised yet as "Not yet discussed": click **Start a deal** there to open a new deal with the company and that family filled in. On the relationship deal, **Add a product deal** starts one for the company; each product deal links back with "Part of the relationship with ...". A company has one open relationship per relationship pipeline; the CRM refuses a second.
+
 ### New relationship in one form
 
 New, then Relationship (or the button on Today) takes the company, the main contact, a second person such as a guarantor and the first deal on one page. You land on the deal. Choose a **Product** whenever the pipeline has more than one; the form will not pick one for you. If a CPA or attorney referred the client, pick them as the second person with the deal role Referrer: they never join the client's company, and if they are a referral source's contact they become the deal's referral source on their own, and the "Thank ... for referring" task is on your list the same day. The new company's relationship manager is you.
@@ -212,7 +218,7 @@ Sequences: see [sequences](../sequences.md). Your own are under **My sequences**
 3. Open the list. For each entry set the Status (New, Researching, Contacted, Responded, Meeting set, Not now, Converted) and click **Save**. Click **Edit** to set the next follow-up date and a note; a follow-up date creates a task for you.
 4. To find who needs a nudge, use the **Not contacted in** filter (7, 14, 30, 60 or 90 days) and click **Filter**. It lists people never contacted and those whose last call, meeting or email was at least that long ago. Sort by **Last contacted (longest ago first)** to work down the list.
 5. Click **Email** on a row to write to that contact.
-6. When a company is Converted, click **Create a deal** on its row.
+6. When a company is Converted, click **Create a deal** on its row, or **Start relationship** to put it on the Relationships pipeline while you find out what it needs.
 7. A company with "No contact yet" can sit on a list. Open **Add contact** on its row, enter the person and save: the contact is made at that company and the entry becomes theirs. Sequences skip entries with no contact. A referral source on a list shows its kind (CPA, Attorney) and opens the source's page.
 8. To bring back an archived list, open **Prospecting**, tick **Archived lists only**, click **Filter**, then **Restore**.
 9. **Today** lists entries to contact today under Due today, one row per list, and a line at the foot with entries contacted this week and converted this month. Click a count to open the list filtered to those entries.

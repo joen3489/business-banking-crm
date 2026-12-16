@@ -8,10 +8,15 @@ import { card, pageHeader, pill } from './layout-widgets.ts';
 import { addDetails, subline } from './record-layout.ts';
 import { requirementsBlock, ruleSummary, stageRuleFields } from './pipeline-stage-rules.ts';
 import { postForm, selectField, table, textField } from './widgets.ts';
+import type { Option } from './widgets.ts';
 
-type PipelineRow = { id: string; name: string; version: number };
+type PipelineRow = { id: string; name: string; version: number; kind: string };
 
 const BACK = '/admin/pipelines';
+const PIPELINE_KINDS: Option[] = [
+  ['product', 'Product pipeline (deals name a product)'],
+  ['relationship', 'Relationship pipeline (one per company, no product)'],
+];
 type StageRow = {
   id: string;
   name: string;
@@ -22,6 +27,7 @@ type StageRow = {
   open_deals: number;
   stuck_after_days: number | null;
   guidance: string | null;
+  pipeline_kind: string;
 };
 
 function stagesOf(db: DatabaseSync, sight: Sight, pipelineId: string): StageRow[] {
@@ -29,6 +35,7 @@ function stagesOf(db: DatabaseSync, sight: Sight, pipelineId: string): StageRow[
     .prepare(
       `SELECT s.id, s.name, s.kind, s.built_in, s.default_probability_bps, s.version,
               s.stuck_after_days, s.guidance,
+              (SELECT p.kind FROM pipelines p WHERE p.id = s.pipeline_id) AS pipeline_kind,
               (SELECT count(*) FROM deals d WHERE d.stage_id = s.id AND d.status = 'open'
                  AND ${visibleSql(sight, 'deals', 'd')}) AS open_deals
        FROM pipeline_stages s WHERE s.pipeline_id = ? AND s.archived = 0 ORDER BY s.position, s.id`,
@@ -168,6 +175,13 @@ function productLine(db: DatabaseSync, pipelineId: string): SafeHtml {
   </p>`;
 }
 
+function relationshipNote(): SafeHtml {
+  return html`<p class="muted">
+    ${pill('Relationship pipeline', 'info')} Each company sits here once, with no product; its
+    product deals stay on the product pipelines and add up on the relationship.
+  </p>`;
+}
+
 function pipelineCard(db: DatabaseSync, sight: Sight, pipeline: PipelineRow): SafeHtml {
   const stages = stagesOf(db, sight, pipeline.id);
   const headers = ['Stage', 'Probability', 'Open deals', ''];
@@ -198,7 +212,8 @@ function pipelineCard(db: DatabaseSync, sight: Sight, pipeline: PipelineRow): Sa
   });
   return card(
     pipeline.name,
-    html`${pipelineActions(pipeline, openDeals)} ${productLine(db, pipeline.id)}
+    html`${pipelineActions(pipeline, openDeals)}
+      ${pipeline.kind === 'relationship' ? relationshipNote() : productLine(db, pipeline.id)}
       <div class="scroll-x">${rows}</div>
       ${add} ${archivedStages(db, pipeline.id)}`,
   );
@@ -207,7 +222,7 @@ function pipelineCard(db: DatabaseSync, sight: Sight, pipeline: PipelineRow): Sa
 /** Every pipeline's stages and stage rules, for managers and admins to add, change, reorder and archive. */
 export function pipelineAdminPage(db: DatabaseSync, sight: Sight): SafeHtml {
   const pipelines = db
-    .prepare(`SELECT id, name, version FROM pipelines WHERE archived = 0 ORDER BY position`)
+    .prepare(`SELECT id, name, version, kind FROM pipelines WHERE archived = 0 ORDER BY position`)
     .all() as PipelineRow[];
   const newPipeline = card(
     'New pipeline',
@@ -217,6 +232,7 @@ export function pipelineAdminPage(db: DatabaseSync, sight: Sight): SafeHtml {
       formAction: BACK,
       body: postForm(BACK, 'Add pipeline', [
         textField('Name', 'name', '', { required: true, max: 60 }),
+        selectField('Kind', 'kind', PIPELINE_KINDS, 'product'),
       ]),
     }),
   );

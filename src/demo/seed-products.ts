@@ -117,3 +117,35 @@ export function seedProductDeals(
     }
   }
 }
+
+/** Company, relationship stage key, estimated size in dollars (0 for none) and banker. */
+const RELATIONSHIPS: readonly [number, string, number, ProductDeal['owner']][] = [
+  // Saltmarsh Seafood Co: on the Relationships pipeline and its four product pipelines.
+  [7, 'proposing', 4_500_000, 'priya'],
+  [9, 'discovery', 1_500_000, 'priya'],
+  [11, 'contacted', 0, 'priya'],
+  [12, 'target', 0, 'priya'],
+  [14, 'discovery', 3_000_000, 'tom'],
+  [17, 'proposing', 5_000_000, 'tom'],
+];
+
+/** Puts a few demo companies on the Relationships pipeline, after their product deals exist. */
+export function seedRelationshipDeals(
+  db: DatabaseSync,
+  people: Map<DemoUserKey, Actor>,
+  seed: Directory,
+): void {
+  const pipeline = stagesOf(db, 'relationships');
+  for (const [company, stage, dollars, owner] of RELATIONSHIPS) {
+    const actor = people.get(owner) as Actor;
+    const started = exec(db, actor, 'deal.startRelationship', {
+      companyId: seed.companies[company],
+      pipelineId: pipeline.id,
+      estimatedSizeCents: dollars ? dollars * 100 : null,
+    });
+    seed.deals.push(started.id);
+    if (stage !== 'target') {
+      exec(db, actor, 'deal.move', { id: started.id, stageId: pipeline.stages.get(stage) }, 1);
+    }
+  }
+}

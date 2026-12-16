@@ -11,6 +11,7 @@ import { stageRuleCommands } from './stage-rules.ts';
 import { choiceCommands } from './choices.ts';
 import { productCommands } from './products.ts';
 import { dealCommands } from './deals.ts';
+import { relationshipDealCommands } from './relationship-deals.ts';
 import { dealContactCommands } from './deal-contacts.ts';
 import { dealPersonCommands } from './deal-person.ts';
 import { afterMeetingCommands } from './after-meeting.ts';
@@ -73,6 +74,7 @@ export const commandRegistry: CommandRegistry = {
   ...choiceCommands,
   ...productCommands,
   ...dealCommands,
+  ...relationshipDealCommands,
   ...dealContactCommands,
   ...dealPersonCommands,
   ...afterMeetingCommands,

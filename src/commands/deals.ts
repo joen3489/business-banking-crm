@@ -4,6 +4,7 @@ import { requireManages } from '../auth/scope.ts';
 import { AppError } from '../errors.ts';
 import { FORECAST_CATEGORIES } from '../domain/forecast.ts';
 import { requireProductInPipeline } from '../domain/products.ts';
+import { isRelationshipPipeline, requireProductForKind } from '../domain/relationships.ts';
 import { PRODUCTS, labelOf, vocabField } from '../domain/vocab.ts';
 import { dealTermFields, termColumns } from './deal-terms.ts';
 import { dealCloseCommands } from './deal-close.ts';
@@ -71,6 +72,7 @@ function requireCreateTargets(db: DatabaseSync, actorId: string, input: CreateTa
   }
   // Imported history keeps the product and pipeline the source system had.
   if (!actorId.startsWith('import:')) {
+    requireProductForKind(db, input.product, input.pipelineId);
     requireProductInPipeline(db, input.product, input.pipelineId);
   }
   return company;
@@ -143,11 +145,30 @@ const create = defineCommand({
   },
 });
 
+/**
+ * The amount columns an update writes. A relationship deal's amount field is its estimated size,
+ * kept apart from `amount_cents` so no total counts it beside its product deals.
+ */
+function amountColumns(
+  db: DatabaseSync,
+  before: DealRow,
+  amountCents: number | null,
+): { changed: boolean; columns: Record<string, number | null> } {
+  if (isRelationshipPipeline(db, before.pipeline_id)) {
+    return { changed: false, columns: { relationship_size_cents: amountCents } };
+  }
+  return { changed: amountCents !== before.amount_cents, columns: { amount_cents: amountCents } };
+}
+
 const update = defineCommand({
   schema: z.strictObject({
     id: idField,
     name: z.string().trim().min(1).max(200),
-    product: productField,
+    // Empty for a relationship deal, which names no product.
+    product: z
+      .union([productField, z.literal('')])
+      .nullish()
+      .transform((value) => value ?? ''),
     expectedCloseOn: optionalDate,
     primaryContactId: optionalId,
     referralSourceId: optionalId,
@@ -167,9 +188,11 @@ const update = defineCommand({
     });
     requireReferralDate(input.referralSourceId, input.referredOn);
     if (input.product !== before.product) {
+      requireProductForKind(db, input.product, before.pipeline_id);
       requireProductInPipeline(db, input.product, before.pipeline_id);
     }
-    const amountChanged = input.amountCents !== before.amount_cents;
+    const amount = amountColumns(db, before, input.amountCents);
+    const amountChanged = amount.changed;
     if (amountChanged) {
       requireOpenDeal(before);
     }
@@ -180,7 +203,7 @@ const update = defineCommand({
       primary_contact_id: input.primaryContactId,
       referral_source_id: input.referralSourceId,
       referred_on: input.referredOn,
-      amount_cents: input.amountCents,
+      ...amount.columns,
       ...termColumns(input),
       forecast_category: input.forecastCategory ?? before.forecast_category,
     });

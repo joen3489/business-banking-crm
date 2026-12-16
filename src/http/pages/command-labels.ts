@@ -54,6 +54,7 @@ const LABEL_GROUPS: [group: string, entries: Entry[]][] = [
     'Deals',
     [
       ['deal.create', 'Added a deal'],
+      ['deal.startRelationship', 'Started a relationship'],
       ['deal.update', 'Changed a deal'],
       ['deal.setOwner', "Changed a deal's owner"],
       ['deal.move', "Moved a deal's stage"],

@@ -1,6 +1,11 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { customFields, productNames } from '../../domain/custom-fields.ts';
-import { REQUIRABLE_FIELDS, requirementLabel, storedRules } from '../../domain/stage-rules.ts';
+import {
+  PRODUCT_ONLY_FIELDS,
+  REQUIRABLE_FIELDS,
+  requirementLabel,
+  storedRules,
+} from '../../domain/stage-rules.ts';
 import { PRODUCTS } from '../../domain/vocab.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
@@ -16,6 +21,7 @@ export type StageRuleView = {
   built_in: number;
   stuck_after_days: number | null;
   guidance: string | null;
+  pipeline_kind?: string;
 };
 
 /** Requirements sit on stages a deal moves into: later open stages and Won. */
@@ -42,14 +48,32 @@ export function stageRuleFields(stage: StageRuleView): SafeHtml[] {
   ];
 }
 
-/** Deal fields the stage does not already require: the built-in ones, then active custom fields. */
-function fieldOptions(db: DatabaseSync, stageId: string): Option[] {
+/**
+ * Deal fields the stage does not already require: the built-in ones, then active custom fields. A
+ * relationship pipeline's stage leaves out what only a product deal holds.
+ */
+function fieldOptions(db: DatabaseSync, stageId: string, relationship: boolean): Option[] {
   const taken = new Set(storedRules(db, [stageId]).map((rule) => rule.field));
-  const custom = customFields(db, 'deal').map(
-    (field) => [`custom:${field.id}`, field.label] as const,
-  );
-  const all = [...REQUIRABLE_FIELDS.map(([key, label]) => [key, label] as const), ...custom];
-  return all.filter(([key]) => !taken.has(key));
+  const custom = customFields(db, 'deal')
+    .filter((field) => !relationship || !field.products)
+    .map((field) => [`custom:${field.id}`, field.label] as const);
+  const builtIn = REQUIRABLE_FIELDS.filter(
+    ([key]) => !relationship || !PRODUCT_ONLY_FIELDS.includes(key),
+  ).map(([key, label]) => [key, label] as const);
+  return [...builtIn, ...custom].filter(([key]) => !taken.has(key));
+}
+
+function productLimit(relationship: boolean): SafeHtml {
+  return relationship
+    ? html``
+    : selectField(
+        'Only for products (none chosen: all)',
+        'products',
+        vocabOptions(PRODUCTS),
+        [],
+        undefined,
+        true,
+      );
 }
 
 /** One line per requirement with its product limit and a Remove button. */
@@ -70,6 +94,7 @@ export function requirementsBlock(db: DatabaseSync, stage: StageRuleView): SafeH
     return '';
   }
   const action = `/admin/pipelines/stages/${encodeURIComponent(stage.id)}/rules`;
+  const relationship = stage.pipeline_kind === 'relationship';
   const items = ruleItems(db, stage.id);
   return addDetails({
     id: `rules-${stage.id}`,
@@ -83,15 +108,8 @@ export function requirementsBlock(db: DatabaseSync, stage: StageRuleView): SafeH
         : ''
     }
     ${postForm(action, 'Require', [
-      selectField('Field', 'field', fieldOptions(db, stage.id), ''),
-      selectField(
-        'Only for products (none chosen: all)',
-        'products',
-        vocabOptions(PRODUCTS),
-        [],
-        undefined,
-        true,
-      ),
+      selectField('Field', 'field', fieldOptions(db, stage.id, relationship), ''),
+      productLimit(relationship),
     ])}`,
   });
 }
