@@ -16,7 +16,7 @@ export type FormState = {
   labels: Map<string, string>;
 };
 
-type RequestScope = { pagePath: string; form?: FormState; phone?: boolean };
+type RequestScope = { pagePath: string; form?: FormState; phone?: boolean; tips?: number };
 
 const scope = new AsyncLocalStorage<RequestScope>();
 
@@ -27,6 +27,16 @@ export function withScope<Result>(
   phone = false,
 ): Result {
   return scope.run({ pagePath, form, phone }, run);
+}
+
+/** The next hover tip's number on this page: 1, 2, 3… per request, so a page renders the same twice. */
+export function nextTipNumber(): number | undefined {
+  const store = scope.getStore();
+  if (store === undefined) {
+    return undefined;
+  }
+  store.tips = (store.tips ?? 0) + 1;
+  return store.tips;
 }
 
 /** Whether the request came from a phone browser, which gets shorter pages of a list. */

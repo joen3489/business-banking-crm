@@ -26,7 +26,7 @@ Journeys:
 
 **Steps.**
 
-1. Click **Today** in the sidebar. The tiles show your open deals and their weighted pipeline, deals won this month, overdue tasks and tasks due today. Only your own deals and tasks count. Weighted pipeline is each deal's amount times its chance to close. On a phone the next meeting comes first, with Prep and Log it. **Log it** opens the After the meeting sheet.
+1. Click **Today** in the sidebar. The tiles show your open deals and their weighted pipeline, deals won this month, overdue tasks and tasks due today. Only your own deals and tasks count. Weighted pipeline is each deal's amount times its chance to close. A small **?** next to a figure or a column heading explains it: point at it, tab to it or tap it. On a phone the next meeting comes first, with Prep and Log it. **Log it** opens the After the meeting sheet.
 2. Work **Overdue** first, then **Due today**. Each task has a **Done** button, a **Snooze** control (choose Tomorrow or Next week, then press Snooze) and links to the deal, company or contact it is about.
 3. Open **Stuck**: deals with no activity for 21 days, no next step, too long in one stage, or a close date that has passed. Each row says why. Then **Closing soon**: deals due to close within 14 days that are not stuck. A deal is in one list only. Click the deal.
 4. Scan **Upcoming this week** and **Key dates** (loan reviews and maturities, membership anniversaries in the next 30 days). **All key dates** opens the full list.

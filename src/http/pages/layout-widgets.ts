@@ -2,6 +2,8 @@ import { csvLinksHidden } from '../export-policy.ts';
 import { currentPagePath } from '../form-state.ts';
 import { SafeHtml, html } from '../html.ts';
 import { progressBar } from './goal-bar.ts';
+import { tileDefinition } from './terms.ts';
+import { tip } from './tip.ts';
 import { NOTICE_PARAMS } from './sorting.ts';
 
 export type Tone = 'neutral' | 'warn' | 'good' | 'bad' | 'info';
@@ -9,7 +11,7 @@ export type StatTile = {
   label: string;
   value: string | number;
   note?: string;
-  /** One plain line under the figure, also its tooltip: what the figure means. */
+  /** What the figure means, shown in a tip on the label when the glossary has no line for it. */
   hint?: string;
   warn?: boolean;
   /** Percent of a target reached: draws a progress bar under the figure. */
@@ -44,7 +46,6 @@ export function pageHeader(
   </div>`;
 }
 
-/** A responsive row of summary figures. */
 /** Whole dollars read faster in a tile: "$650,000.00" becomes "$650,000"; real cents stay. */
 function tileValue(value: string | number): string | number {
   return typeof value === 'string' ? value.replace(/^(-?\$[\d,]+)\.00$/, '$1') : value;
@@ -61,24 +62,56 @@ function tileClass(tile: StatTile): string {
   return tile.bad ? 'tile bad' : 'tile';
 }
 
+/** What the tile's figure means: the glossary's line for its label, else the tile's own hint. */
+function tileDefinitionOf(tile: StatTile): string | undefined {
+  return tileDefinition(tile.label) ?? tile.hint;
+}
+
+/**
+ * A linked tile with a tip cannot be one big link (a button inside a link would follow the link),
+ * so its label is the link and CSS stretches that link over the whole tile.
+ */
+function tipTile(tile: StatTile, definition: string, body: SafeHtml): SafeHtml {
+  const label = tile.href
+    ? html`<a
+        class="tile-link"
+        href="${tile.href}"
+        aria-current="${tile.current ? 'true' : 'false'}"
+        >${tile.label}</a
+      >`
+    : tile.label;
+  const linked = tile.href ? ' linked' : '';
+  return html`<div class="${tileClass(tile)}${linked}">
+    <div class="label">${tip(label, definition, tile.label)}</div>
+    ${body}
+  </div>`;
+}
+
+function oneTile(tile: StatTile): SafeHtml {
+  const noteClass = tile.warn ? 'note warn' : 'note';
+  const note = tile.note ? html`<div class="${noteClass}">${tile.note}</div>` : '';
+  const bar = tile.progress === undefined ? '' : progressBar(tile.progress);
+  const figure = html`<div class="value">${tileValue(tile.value)}</div>
+    ${note}${bar}`;
+  const definition = tileDefinitionOf(tile);
+  if (definition) {
+    return tipTile(tile, definition, figure);
+  }
+  const body = html`<div class="label">${tile.label}</div>
+    ${figure}`;
+  return tile.href
+    ? html`<a
+        class="${tileClass(tile)}"
+        href="${tile.href}"
+        aria-current="${tile.current ? 'true' : 'false'}"
+        >${body}</a
+      >`
+    : html`<div class="${tileClass(tile)}">${body}</div>`;
+}
+
+/** A responsive row of summary figures; a figure the glossary defines carries its tip on the label. */
 export function statTiles(tiles: StatTile[]): SafeHtml {
-  const items = tiles.map((tile) => {
-    const noteClass = tile.warn ? 'note warn' : 'note';
-    const note = tile.note ? html`<div class="${noteClass}">${tile.note}</div>` : '';
-    const bar = tile.progress === undefined ? '' : progressBar(tile.progress);
-    const hint = tile.hint ? html`<div class="hint">${tile.hint}</div>` : '';
-    const body = html`<div class="label">${tile.label}</div>
-      <div class="value">${tileValue(tile.value)}</div>
-      ${note}${bar}${hint}`;
-    const title = tile.hint ? html` title="${tile.hint}"` : '';
-    const attributes = html`class="${tileClass(tile)}"${title}`;
-    return tile.href
-      ? html`<a ${attributes} href="${tile.href}" aria-current="${tile.current ? 'true' : 'false'}"
-          >${body}</a
-        >`
-      : html`<div ${attributes}>${body}</div>`;
-  });
-  return html`<div class="tiles">${items}</div>`;
+  return html`<div class="tiles">${tiles.map(oneTile)}</div>`;
 }
 
 /** A white panel with a header row. */

@@ -222,7 +222,10 @@ test('each chart is accessible SVG and its table repeats the same numbers', () =
     assert.match(figure, /<details class="chart-data">/);
     const money = chart.unit === 'dollars';
     chart.series.forEach((series) => {
-      assert.ok(figure.includes(`>${series.name}</th>`), `column ${series.name}`);
+      const heading = new RegExp(
+        `<th[^>]*>(<span class="tip"><span class="tip-label">)?${series.name}</`,
+      );
+      assert.match(figure, heading, `column ${series.name}`);
       series.values.forEach((value) => {
         assert.ok(cell(figure, money ? formatWholeDollars(value ?? 0) : String(value)));
       });
@@ -255,7 +258,7 @@ test('the summary is for managers and admins and counts only what the viewer see
   db.prepare(`UPDATE deals SET amount_cents = 1234500, ${commit} WHERE name = 'North deal'`).run();
   const path = '/reports/summary';
   const stuck = (text: string) =>
-    Number(/Stuck deals<\/div>\s*<div class="value">(\d+)/.exec(text)?.[1]);
+    Number(/What is Stuck deals\?[\s\S]*?<div class="value">(\d+)/.exec(text)?.[1]);
   const north = (await crawl(db, actors.northManager, [path, `${path}?scope=all`]))!;
   for (const key of [path, `${path}?scope=all`]) {
     const text = bodyOf(north, key);

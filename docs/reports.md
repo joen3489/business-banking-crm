@@ -25,7 +25,7 @@ Date range filters (`from`, `to`, both inclusive) default to the current quarter
 
 - **Mine for a banker.** A banker who opens Pipeline or Forecast with no owner in the address sees their own deals, with a **Mine | Team** switch above the filters (**All** where the viewer sees every team). Team is the owner filter set to Anyone. Managers, admins and analysts open on everything they see. The CSV twin follows the same default. With one banker chosen, Forecast's By period and By banker tables and its changes table count only that banker's deals (By period uses the banker's goal); By team always shows whole teams.
 - **Whole dollars.** Report tables, the Today tables and tiles, Goals, the forecast changes and My pipeline show whole dollars (`$1,251`); tiles use `$900`, `$45K`, `$1.2M`. Both come from `formatWholeDollars` and `formatTileDollars` in `src/money.ts`. CSV downloads and record pages keep cents.
-- **One-line explanations.** `src/http/pages/terms.ts` holds one plain sentence each for Weighted, Coverage, Commit, Best case, Pipeline and Omitted. They appear as notes under the Pipeline and Forecast reports, the pipeline boards, the deal's Forecast field and My pipeline, and as the hint on the Weighted tiles.
+- **One-line explanations.** `src/http/pages/terms.ts` holds the glossary (see [glossary](glossary.md)), including one plain sentence each for Weighted, Coverage, Commit, Best case, Pipeline and Omitted. They appear as notes under the Pipeline and Forecast reports, the pipeline boards, the deal's Forecast field and My pipeline, and as hover tips on the tiles and table headings that show those figures.
 
 ## Teams
 

@@ -33,6 +33,7 @@ export const STYLESHEET_PARTS = [
   'prep.css',
   'pipeline-page.css',
   'record.css',
+  'tip.css',
   'theme.css',
   'theme-pages.css',
 ];

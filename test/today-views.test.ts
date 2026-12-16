@@ -12,9 +12,18 @@ async function today(harness: Harness, browser: Browser, query = ''): Promise<st
   return (await get(harness, browser, `/${query}`)).text();
 }
 
+/** The tiles with their hover tips taken out: each label back to its plain words. */
+function plainTiles(page: string): string {
+  return page
+    .replace(/<button[^>]*class="tip-mark"[^>]*>[^<]*<\/button>/g, '')
+    .replace(/<span role="tooltip"[^>]*>[^<]*<\/span>/g, '')
+    .replace(/<a\s+class="tile-link"[^>]*>([^<]*)<\/a\s*>/g, '$1')
+    .replace(/<\/?span[^>]*>/g, '');
+}
+
 function tileValue(page: string, label: string): string | undefined {
   const pattern = new RegExp(`<div class="label">${label}</div>\\s*<div class="value">([^<]*)<`);
-  return pattern.exec(page)?.[1];
+  return pattern.exec(plainTiles(page))?.[1];
 }
 
 function occurrences(page: string, text: string): number {
@@ -22,7 +31,9 @@ function occurrences(page: string, text: string): number {
 }
 
 const labelsOf = (page: string) =>
-  [...page.matchAll(/<div class="label">([^<]*)<\/div>/g)].map((match) => match[1] ?? '');
+  [...plainTiles(page).matchAll(/<div class="label">([^<]*)<\/div>/g)].map(
+    (match) => match[1] ?? '',
+  );
 
 function actorOf(harness: Harness, key: string): Actor {
   return harness.db
@@ -44,8 +55,8 @@ test('item 1: every tile label appears once for a banker, a manager and an admin
     }
   }
   const priya = await today(harness, await signIn(harness, 'priya'));
-  assert.equal(occurrences(priya, 'Calls this week'), 1);
-  assert.equal(occurrences(priya, 'Meetings this week'), 1);
+  assert.equal(occurrences(plainTiles(priya), 'Calls this week'), 1);
+  assert.equal(occurrences(plainTiles(priya), 'Meetings this week'), 1);
   await close(harness);
 });
 
@@ -183,8 +194,9 @@ test('item 5: Weighted pipeline explains itself', async () => {
   const harness = await start();
   for (const key of ['priya', 'marcus']) {
     const page = await today(harness, await signIn(harness, key));
-    assert.match(page, /title="Amount × chance to close"/);
-    assert.match(page, /<div class="hint">Amount × chance to close<\/div>/);
+    assert.match(page, /aria-label="What is Weighted pipeline\?"/);
+    assert.match(page, /role="tooltip" id="tip-\d+" class="tip-text">Each open deal&#39;s amount/);
+    assert.doesNotMatch(page, /class="hint"|title="Amount/);
   }
   await close(harness);
 });
