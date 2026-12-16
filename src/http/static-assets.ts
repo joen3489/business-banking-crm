@@ -13,7 +13,7 @@ function staticFile(name: string): string {
 }
 
 /** The stylesheet is kept in parts under 400 lines each and served as one file, in this order. */
-const STYLESHEET_PARTS = [
+export const STYLESHEET_PARTS = [
   'tokens.css',
   'base.css',
   'shell.css',
@@ -34,6 +34,7 @@ const STYLESHEET_PARTS = [
   'pipeline-page.css',
   'record.css',
   'theme.css',
+  'theme-pages.css',
 ];
 
 const STYLESHEET = STYLESHEET_PARTS.map(staticFile).join('\n');

@@ -17,7 +17,7 @@ You sign in with your Microsoft work account. There is no separate CRM password.
 
 If you see "Your account has not been given access to the CRM", ask an admin to assign you a CRM role (see [Admin](admin.md)).
 
-In the demo, the sign-in page lists five sample users instead; pick one. Everything in the demo is fictional, and a green strip at the bottom of every page says so.
+In the demo, the sign-in page lists five sample users instead; pick one. Everything in the demo is fictional, and a dark navy strip at the bottom of every page says so.
 
 ![The demo sign-in page listing the five sample users](img/sign-in-picker.png)
 
@@ -25,7 +25,7 @@ In the demo, the sign-in page lists five sample users instead; pick one. Everyth
 
 - **Sidebar.** Today, Tasks, Meetings and Key dates at the top. Then groups: Sales (My pipeline, Deals, Prospecting), Relationships (Companies, Contacts, Loans) and Insights (Reports, Forecast, Goals). Less-used pages are folded under **More**: Pipeline boards, Referral sources, Members, Activities, Vendors, Networking events and Team library. **My email templates** and **My sequences** are in the menu under your name at the top right. Managers and admins also see a Settings group, and Insights is open for them. Click a group name to fold or open it. The number beside Tasks is your overdue tasks.
 - **Search.** The box at the top searches companies, contacts, deals, loans, tasks and networking events. Click it to pick one of your own companies, contacts or open deals. Press Enter: when there is only one result you go straight to it, otherwise the results are grouped by type.
-- **New.** The green button at the top opens a menu: Deal, Company, Contact, Task, Loan, Referral source. Analysts do not get it.
+- **New.** The blue button at the top opens a menu: Deal, Company, Contact, Task, Loan, Referral source. Analysts do not get it.
 - **Your name.** The menu at the top right holds your role, a Light, Dark or System theme choice (saved on your account, so it follows you to any browser), your Outlook connection and Sign out.
 - **Today.** The home page: your open deals, tasks, deals needing attention, upcoming meetings and key dates.
 

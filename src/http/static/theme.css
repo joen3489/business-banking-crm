@@ -233,6 +233,41 @@ th {
   font-weight: 650;
 }
 
+/* On screen a table that fills a card body runs to the card's edges, so its heading band is not
+   inset. Paper keeps its own tighter card padding. */
+@media screen {
+  .card > .card-body > table {
+    width: calc(100% + 2 * var(--space-5));
+    margin-inline: calc(-1 * var(--space-5));
+  }
+
+  .card > h2 + .card-body > table:first-child {
+    margin-top: calc(-1 * var(--space-4));
+  }
+}
+
+/* A phone's card body is narrower padded; the table follows it. */
+@media screen and (max-width: 559px) {
+  .card > .card-body > table {
+    width: calc(100% + 2 * var(--space-4));
+    margin-inline: calc(-1 * var(--space-4));
+  }
+
+  .card > h2 + .card-body > table:first-child {
+    margin-top: calc(-1 * var(--space-3));
+  }
+}
+
+@media screen and (min-width: 900px) {
+  .card > .card-body > table :is(th, td):first-child {
+    padding-left: var(--space-5);
+  }
+
+  .card > .card-body > table :is(th, td):last-child {
+    padding-right: var(--space-5);
+  }
+}
+
 /* Pills are rounded and carry a hairline of their own ink, so they hold on tinted rows. */
 .pill {
   padding: 1px var(--space-2);
@@ -297,100 +332,4 @@ main > figure.chart {
   background: var(--sidebar-deep);
   color: var(--nav-ink);
   letter-spacing: 0.02em;
-}
-
-/* Sign-in and the other pages with no session: a white card on the navy field. */
-.shell.plain {
-  background: var(--grad-hero);
-}
-
-.plain main {
-  padding-top: var(--space-4);
-}
-
-.plain main > .card {
-  border-color: transparent;
-  box-shadow: var(--shadow-pop);
-}
-
-.plain main > .card > .card-body {
-  padding: var(--space-5) var(--space-6);
-}
-
-.sign-brand {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-3);
-  margin: 0;
-  padding: 12vh var(--space-4) var(--space-3);
-  color: var(--nav-active-ink);
-  font-size: var(--fs-xl);
-  font-weight: var(--fw-title);
-  letter-spacing: -0.02em;
-}
-
-.sign-brand .mark {
-  width: 44px;
-  height: 44px;
-  border-radius: var(--radius-card);
-}
-
-.sign-brand .mark svg {
-  width: 30px;
-  height: 30px;
-}
-
-.sign-tagline {
-  margin: 0;
-  padding: 0 var(--space-4) var(--space-3);
-  color: var(--nav-ink);
-  text-align: center;
-}
-
-.demo-users li form {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.demo-users .button {
-  min-width: 11rem;
-  justify-content: flex-start;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  button,
-  .button,
-  a.tile,
-  .nav-group a {
-    transition: none;
-  }
-}
-
-/* Paper: no gradients, shadows or navy; black on white. */
-@media print {
-  .card > h2,
-  .tile,
-  .record-symbol,
-  .goal-bar-fill {
-    background: none;
-    box-shadow: none;
-  }
-
-  .goal-bar-fill {
-    background: #000;
-  }
-
-  .card,
-  .tile,
-  .record-bar,
-  .board-card,
-  main > figure.chart {
-    box-shadow: none;
-  }
-
-  .b-tiles .tile::before {
-    display: none;
-  }
 }

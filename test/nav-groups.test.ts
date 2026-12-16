@@ -119,3 +119,13 @@ test('managers get Insights open and first on the phone; bankers get it folded a
   assert.doesNotMatch(banker, /data-phone-first/);
   assert.match(banker, /<details class="nav-group"\s*>\s*<summary class="nav-label">Insights/);
 });
+
+test('only the most specific link is current: Executive summary, not Reports as well', () => {
+  const currentIn = (nav: string) =>
+    [...nav.matchAll(/<a href="([^"]+)"\s+aria-current="page"/g)].map((match) => match[1]);
+  assert.deepEqual(currentIn(menu('manager', '/reports/summary').nav), ['/reports/summary']);
+  assert.deepEqual(currentIn(menu('manager', '/reports/forecast').nav), ['/reports/forecast']);
+  assert.deepEqual(currentIn(menu('manager', '/reports/pipeline').nav), ['/reports']);
+  assert.deepEqual(currentIn(menu('manager', '/reports').nav), ['/reports']);
+  assert.deepEqual(currentIn(menu('banker', '/deals/abc').nav), ['/deals']);
+});

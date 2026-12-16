@@ -17,7 +17,7 @@ The CRM is built in house and runs on the credit union's own server. It needs no
 | Calendar | Fictional meetings | The banker's calendar, turned on with `CRM_MS_CALENDAR=1` after Calendars.Read is approved |
 | Sending email and sequences | Sends go to a fictional outbox and never leave the machine | Sent from the banker's own mailbox, turned on with `CRM_MS_SEND=1` after Mail.Send is approved |
 | Backups | None (data is throwaway) | Nightly checked backups to a file share, 14 daily and 8 weekly copies, plus a monthly restore drill |
-| Safeguards | Green "Demo: fictional test data" bar on every page; demo mode refuses to start in production or alongside real Microsoft credentials | Production settings refuse local and demo sign-in |
+| Safeguards | Navy "Demo: fictional test data" bar on every page; demo mode refuses to start in production or alongside real Microsoft credentials | Production settings refuse local and demo sign-in |
 
 The two modes run the same code. Demo mode only swaps sign-in and the Microsoft connection for built-in test versions.
 

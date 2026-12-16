@@ -1,0 +1,209 @@
+/* Theme, part two: sign-in, the tablet bar, reduced motion, paper and forced colors. Loaded after
+   theme.css. */
+
+/* Sign-in and the other pages with no session: a white card on the navy field. */
+.shell.plain {
+  background: var(--grad-hero);
+}
+
+.plain main {
+  padding-top: var(--space-4);
+}
+
+.plain main > .card {
+  border-color: transparent;
+  box-shadow: var(--shadow-pop);
+}
+
+.plain main > .card > .card-body {
+  padding: var(--space-5) var(--space-6);
+}
+
+.sign-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 12vh var(--space-4) var(--space-3);
+  color: var(--nav-active-ink);
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-title);
+  letter-spacing: -0.02em;
+}
+
+.sign-brand .mark {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-card);
+}
+
+.sign-brand .mark svg {
+  width: 30px;
+  height: 30px;
+}
+
+.sign-tagline {
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-3);
+  color: var(--nav-ink);
+  text-align: center;
+}
+
+.demo-users li form {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.demo-users .button {
+  min-width: 11rem;
+  justify-content: flex-start;
+}
+
+/* Tablet portrait: the sidebar stacks above the page as one compact navy bar, brand and Menu; the
+   links open below it. From 792px the sidebar sits beside the page and never wraps above it. */
+@media (min-width: 560px) and (max-width: 791px) {
+  .sidebar,
+  body:has(.demo-banner) .sidebar {
+    flex-basis: 100%;
+    padding: var(--space-2) var(--space-4);
+  }
+
+  .sidebar-head {
+    margin-bottom: 0;
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  .sidebar .nav-toggle-label {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--control-h-touch);
+    padding: 0 var(--space-4);
+    border: 1px solid rgb(255 255 255 / 55%);
+    border-radius: var(--radius);
+    color: var(--nav-active-ink);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .sidebar .nav-toggle {
+    display: block;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+  }
+
+  .nav-toggle:focus-visible + .sidebar-head .nav-toggle-label {
+    outline: 2px solid var(--focus-ring-on-navy);
+    outline-offset: 2px;
+  }
+
+  .nav-toggle:not(:checked) ~ nav {
+    display: none;
+  }
+
+  .sidebar nav {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: var(--space-3) var(--space-4);
+    margin-top: var(--space-3);
+    padding-bottom: var(--space-2);
+  }
+
+  .nav-group + .nav-group {
+    margin-top: 0;
+  }
+}
+
+@media (min-width: 792px) {
+  .shell {
+    flex-wrap: nowrap;
+  }
+
+  .sidebar {
+    flex: 0 0 232px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button,
+  .button,
+  a.tile,
+  .nav-group a {
+    transition: none;
+  }
+}
+
+/* Paper: no gradients, shadows or navy; black on white. */
+@media print {
+  .card > h2,
+  .tile,
+  .record-symbol,
+  .goal-bar-fill {
+    background: none;
+    box-shadow: none;
+  }
+
+  .goal-bar-fill {
+    background: #000;
+  }
+
+  .card,
+  .tile,
+  .record-bar,
+  .board-card,
+  main > figure.chart {
+    box-shadow: none;
+  }
+
+  .b-tiles .tile::before {
+    display: none;
+  }
+
+  /* Without its shadow a summary card needs a firmer edge to hold on paper. */
+  .exec-summary :is(.card, .tile) {
+    border-color: #9aa1ad;
+  }
+}
+
+/* Forced colors: shadows and fills are dropped, so states that rely on them get a border or a
+   system highlight instead. */
+@media (forced-colors: active) {
+  .nav-group a[aria-current='page'],
+  .tabbar a[aria-current='page'],
+  .segmented button[aria-pressed='true'] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  a.tile[aria-current='true'] {
+    outline: 3px solid Highlight;
+    outline-offset: -3px;
+  }
+
+  .pill,
+  .badge {
+    border: 1px solid CanvasText;
+  }
+
+  /* The chart keeps its series colors, so its legend keys keep theirs too. */
+  .chart .swatch {
+    forced-color-adjust: none;
+  }
+
+  .primary,
+  .topbar .menu > summary.button {
+    border-width: 2px;
+  }
+
+  input:not([type='checkbox'], [type='radio'], [type='hidden'], [type='file']):focus,
+  select:focus,
+  textarea:focus {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}

@@ -142,27 +142,39 @@ function visibleTo(only: NonNullable<NavLink['only']>, role: string): boolean {
   return only === 'leader' ? role === 'manager' || role === 'admin' : only === role;
 }
 
-/** A link is current on its own path and below it; `/` only matches itself. */
-function isCurrent(path: string, href: string): boolean {
+/** A link covers its own path and below it; `/` only covers itself. */
+function covers(path: string, href: string): boolean {
   return path === href || (href !== '/' && path.startsWith(`${href}/`));
 }
 
-function navLink(item: NavLink, path: string, counts: NavCounts | null): SafeHtml {
+/**
+ * The one link that is current: of the links covering the path, the most specific. So on
+ * /reports/summary, Executive summary is current and Reports is not.
+ */
+export function currentHref(path: string, hrefs: string[]): string | null {
+  const covering = hrefs.filter((href) => covers(path, href));
+  return covering.reduce<string | null>(
+    (best, href) => (best === null || href.length > best.length ? href : best),
+    null,
+  );
+}
+
+function navLink(item: NavLink, current: string | null, counts: NavCounts | null): SafeHtml {
   const count = item.badge && counts ? counts[item.badge] : 0;
   const badge = count ? html`<span class="badge">${count}</span>` : '';
-  const current = isCurrent(path, item.href) ? html` aria-current="page"` : '';
-  return html`<a href="${item.href}" ${current}
+  const currentAttr = item.href === current ? html` aria-current="page"` : '';
+  return html`<a href="${item.href}" ${currentAttr}
     >${icon(item.icon)}<span>${item.label}</span>${badge}</a
   >`;
 }
 
 /** A labelled group folds with <details>; it opens when it holds the current page. */
-function navGroup(group: NavGroup, path: string, counts: NavCounts | null): SafeHtml {
-  const links = group.links.map((item) => navLink(item, path, counts));
+function navGroup(group: NavGroup, current: string | null, counts: NavCounts | null): SafeHtml {
+  const links = group.links.map((item) => navLink(item, current, counts));
   if (!group.label) {
     return html`<div class="nav-group">${links}</div>`;
   }
-  const holdsCurrent = group.links.some((item) => isCurrent(path, item.href));
+  const holdsCurrent = group.links.some((item) => item.href === current);
   const open = !group.folded || holdsCurrent ? html` open` : '';
   const phoneFirst = group.phoneFirstForManagers ? html` data-phone-first` : '';
   return html`<details class="nav-group" ${open}${phoneFirst}>
@@ -191,11 +203,15 @@ const TABS: Tab[] = [
 ];
 
 function tabBar(path: string, counts: NavCounts | null): SafeHtml {
+  const currentTab = currentHref(
+    path,
+    TABS.map((tab) => tab.href),
+  );
   const tabs = TABS.map((tab) => {
     const label = tab.href === '/cards/new' ? cardActionLabel() : tab.label;
     const count = tab.badge && counts ? counts[tab.badge] : 0;
     const badge = count ? html`<span class="badge">${count}</span>` : '';
-    const current = isCurrent(path, tab.href) ? html` aria-current="page"` : '';
+    const current = tab.href === currentTab ? html` aria-current="page"` : '';
     return html`<a href="${tab.href}" ${current}
       >${icon(tab.icon)}<span>${label}</span>${badge}</a
     >`;
@@ -214,6 +230,10 @@ export function sidebar(session: CurrentSession, path: string, counts: NavCounts
     phoneFirstForManagers: group.phoneFirstForManagers && manager,
     links: group.links.filter((item) => !item.only || visibleTo(item.only, role)),
   }));
+  const current = currentHref(
+    path,
+    groups.flatMap((group) => group.links.map((item) => item.href)),
+  );
   // On a phone the nav folds behind Menu; the checkbox toggles it without script.
   return html`<aside class="sidebar">
       <input type="checkbox" id="nav-toggle" class="nav-toggle" />
@@ -222,7 +242,7 @@ export function sidebar(session: CurrentSession, path: string, counts: NavCounts
       </div>
       <nav aria-label="Main">
         <label for="nav-toggle" class="nav-close">Close menu</label>
-        ${groups.map((group) => navGroup(group, path, counts))}
+        ${groups.map((group) => navGroup(group, current, counts))}
       </nav>
     </aside>
     ${tabBar(path, counts)}`;
