@@ -32,10 +32,11 @@ function firstScreen(nav: string) {
   return open.flatMap(linksIn);
 }
 
-test('a banker sees about ten links on the first screen, with the rest under More', () => {
+test('a banker sees about a dozen links on the first screen, with the rest under More', () => {
   const { nav } = menu('banker');
   const labels = firstScreen(nav).map((link) => link.label);
-  assert.ok(labels.length <= 10, labels.join(', '));
+  // Ten before Boards moved to Sales and Members to Relationships (brief B9).
+  assert.ok(labels.length <= 12, labels.join(', '));
   for (const label of [
     'Today',
     'Tasks',
@@ -45,26 +46,31 @@ test('a banker sees about ten links on the first screen, with the rest under Mor
     'Companies',
     'Contacts',
     'Loans',
+    'Boards',
+    'Prospecting lists',
+    'Members',
   ]) {
     assert.ok(labels.includes(label), label);
   }
   for (const folded of [
     'Vendors',
-    'Networking events',
-    'Team library',
+    'Events',
+    'Team Library',
     'My email templates',
     'My sequences',
   ]) {
     assert.ok(!labels.includes(folded), folded);
   }
   const more = nav.slice(nav.indexOf('>More<'));
-  for (const label of ['Vendors', 'Networking events', 'Team library']) {
+  for (const label of ['Vendors', 'Events', 'Team Library']) {
     assert.ok(
       linksIn(more).some((link) => link.label === label),
       label,
     );
   }
-  assert.ok(!linksIn(nav).some((link) => link.label === 'Events'));
+  for (const old of ['Networking events', 'Team library', 'Pipeline boards', 'Prospecting']) {
+    assert.ok(!linksIn(nav).some((link) => link.label === old), old);
+  }
 });
 
 test('My email templates and My sequences live in the account menu', () => {
@@ -100,7 +106,7 @@ test('every link outside Settings has its own icon, and no label repeats for any
 
 test('an admin no longer sees Events or Team library twice', () => {
   const labels = linksIn(menu('admin').nav).map((link) => link.label);
-  assert.equal(labels.filter((label) => label === 'Team library').length, 1);
+  assert.equal(labels.filter((label) => label === 'Team Library').length, 1);
   assert.equal(
     labels.filter((label) => /events/i.test(label) && !/settings/i.test(label)).length,
     1,
@@ -128,4 +134,47 @@ test('only the most specific link is current: Executive summary, not Reports as 
   assert.deepEqual(currentIn(menu('manager', '/reports/pipeline').nav), ['/reports']);
   assert.deepEqual(currentIn(menu('manager', '/reports').nav), ['/reports']);
   assert.deepEqual(currentIn(menu('banker', '/deals/abc').nav), ['/deals']);
+});
+
+test('Settings is split into four labeled parts, each holding only what the role may open', () => {
+  const admin = menu('admin').nav;
+  const settings = admin.slice(admin.indexOf('>Settings<'));
+  const sections = [...settings.matchAll(/<p class="nav-section">([^<]+)<\/p>/g)].map(
+    (match) => match[1],
+  );
+  assert.deepEqual(sections, ['People and access', 'Sales setup', 'Outreach', 'Data']);
+  const after = (section: string) => settings.slice(settings.indexOf(`>${section}<`));
+  assert.match(after('People and access'), /^[^]*?Users[^]*?Audit report[^]*?Sales setup/);
+  assert.match(after('Data'), /Imports[^]*Tableau[^]*Enrichment[^]*Ask IT for/);
+  const manager = menu('manager').nav;
+  const managerSections = [...manager.matchAll(/<p class="nav-section">([^<]+)<\/p>/g)];
+  assert.deepEqual(
+    managerSections.map((match) => match[1]),
+    ['People and access', 'Sales setup', 'Outreach'],
+  );
+  assert.doesNotMatch(menu('banker').nav, /nav-section/);
+});
+
+test('search, New and Today carry an access key, and search says what it finds', () => {
+  const { nav, account } = menu('banker');
+  assert.match(nav, /<a href="\/"[^>]*accesskey="t"/);
+  assert.match(
+    account,
+    /placeholder="Search companies, contacts, deals, loans, member or loan numbers"/,
+  );
+  assert.match(account, /accesskey="s"/);
+  assert.match(account, /<summary class="button" accesskey="n">New<\/summary>/);
+  assert.match(account, /Keyboard: Alt\+S search/);
+});
+
+test('the New menu lists recent records above the New items', () => {
+  const { session } = menu('banker');
+  const recents = {
+    names: [],
+    links: [{ href: '/companies/c1', title: 'Cobalt Ridge Machining', kind: 'Company' }],
+  };
+  const bar = staffBar(session, html``, '', '', recents).value;
+  const menuHtml = bar.slice(bar.indexOf('new-menu'), bar.indexOf('menu account'));
+  assert.match(menuHtml, /Recent<\/p>[^]*Cobalt Ridge Machining[^]*Create<\/p>[^]*Log a call/);
+  assert.doesNotMatch(staffBar(session, html``).value, /menu-label/);
 });

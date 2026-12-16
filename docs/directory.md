@@ -57,7 +57,7 @@ Companies, contacts and memberships are one shared directory: every list, record
 
 - Today: open deals, weighted pipeline, won this month, overdue and due-today tasks, the task queues, deals needing attention (including their last activity) and the manager Team pipeline table count only work the viewer can see.
 - The sidebar overdue-task badge counts only visible tasks.
-- Search lists and counts deals, loans and tasks the viewer can see, and never redirects to or suggests one that is hidden. Companies, people, member numbers, referral sources and networking events are shared. A loan number in a hidden unit finds nothing and never jumps to the loan.
+- Search lists and counts deals, loans, tasks and prospecting lists the viewer can see, and never redirects to or suggests one that is hidden; a task's "For" names its deal or loan only when the viewer can see it. The Recent list on the search page and in the New menu leaves out a deal or loan the viewer opened before it moved behind a wall. Companies, contacts, member numbers, referral sources, vendors and events are shared. A loan number in a hidden unit finds nothing and never jumps to the loan.
 
 ## Relationship manager from Tableau
 

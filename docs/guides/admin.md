@@ -1,6 +1,6 @@
 # Admin guide
 
-Admins do everything managers do (see the [manager guide](manager.md)) and also run the settings that need no developer: users, choice lists, custom fields, imports and the feature switches. The Settings group in the sidebar holds Users, Branches, Pipelines, Choice lists, Custom fields, Email templates and Imports.
+Admins do everything managers do (see the [manager guide](manager.md)) and also run the settings that need no developer: users, choice lists, custom fields, imports and the feature switches. The Settings group in the sidebar is split into four parts: People and access (Users, Teams, Branches, Access, Audit report), Sales setup (Pipelines, Choice lists, Custom fields, Holidays, Event settings), Outreach (Email templates, Sequences, Library settings) and Data (Imports, Tableau, Enrichment, Ask IT for).
 
 Journeys:
 

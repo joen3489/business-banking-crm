@@ -1,6 +1,6 @@
 import { logError } from '../ops/log-error.ts';
 import { logRecordView } from '../domain/record-views.ts';
-import { searchSuggestions } from './recents.ts';
+import { recentsFor } from './recents.ts';
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -288,9 +288,9 @@ async function dispatch(
   const theme = themeFor(db, session, req.headers.cookie);
   const recents = () => {
     try {
-      return session ? searchSuggestions(db, session.actor) : [];
+      return session ? recentsFor(db, session.actor) : { names: [], links: [] };
     } catch {
-      return [];
+      return { names: [], links: [] };
     }
   };
   return fillPage(result, session, path, counts, searchTextOf(path, query), theme, recents);

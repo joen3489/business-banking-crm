@@ -7,6 +7,7 @@ import { cardActionLabel } from './card-wording.ts';
 import { html } from './html.ts';
 import type { SafeHtml } from './html.ts';
 import { icon } from './icons.ts';
+import type { RecentLink, Recents } from './recents.ts';
 
 export { icon } from './icons.ts';
 
@@ -31,6 +32,12 @@ type NavLink = {
   badge?: keyof NavCounts;
   /** Shown to this role only; the page answers everyone else "No access". */
   only?: 'admin' | 'manager' | 'leader';
+  /** A sub-heading inside the group: Settings is split into four. */
+  section?: string;
+  /** A keyboard jump with no script (Alt plus the key). */
+  accessKey?: string;
+  /** Other words search's "Go to" group finds the link by. */
+  also?: string;
 };
 type NavGroup = {
   label: string;
@@ -55,15 +62,49 @@ const adminLink = (href: string, label: string, iconName: string): NavLink => ({
   only: 'admin',
 });
 
+/** Settings links under one sub-heading. */
+const inSection = (section: string, links: NavLink[]): NavLink[] =>
+  links.map((item) => ({ ...item, section }));
+
+const SETTINGS: NavLink[] = [
+  ...inSection('People and access', [
+    link('/admin/users', 'Users', 'people'),
+    adminLink('/admin/teams', 'Teams', 'sliders'),
+    { ...link('/teams', 'Teams', 'sliders'), only: 'manager' },
+    link('/admin/branches', 'Branches', 'building'),
+    adminLink('/admin/access', 'Access', 'key'),
+    adminLink('/admin/audit', 'Audit report', 'list'),
+    { ...link('/admin/audit', 'Audit report', 'list'), only: 'manager' },
+  ]),
+  ...inSection('Sales setup', [
+    link('/admin/pipelines', 'Pipelines', 'funnel'),
+    adminLink('/admin/choices', 'Choice lists', 'sliders'),
+    adminLink('/admin/custom-fields', 'Custom fields', 'sliders'),
+    adminLink('/admin/holidays', 'Holidays', 'calendar'),
+    adminLink('/admin/events', 'Event settings', 'pin'),
+  ]),
+  ...inSection('Outreach', [
+    link('/admin/email-templates', 'Email templates', 'mail'),
+    link('/admin/sequences', 'Sequences', 'inbox'),
+    adminLink('/admin/library', 'Library settings', 'folder'),
+  ]),
+  ...inSection('Data', [
+    adminLink('/admin/imports', 'Imports', 'archive'),
+    adminLink('/admin/tableau', 'Tableau', 'chart'),
+    adminLink('/admin/enrichment', 'Enrichment', 'spark'),
+    adminLink('/admin/ask-it', 'Ask IT for', 'file'),
+  ]),
+];
+
 /**
- * Grouped by what a banker is doing. The first screen holds ten links; what is used less often is
- * folded under More. Every link has an icon of its own.
+ * Grouped by what a banker is doing; each label matches the title of the page it opens. What is
+ * used less often is folded under More. Every link has an icon of its own.
  */
 const GROUPS: NavGroup[] = [
   {
     label: '',
     links: [
-      link('/', 'Today', 'home'),
+      { ...link('/', 'Today', 'home'), accessKey: 't' },
       link('/tasks', 'Tasks', 'tasks', 'overdueTasks'),
       link('/meetings', 'Meetings', 'meeting'),
       link('/key-dates', 'Key dates', 'calendar'),
@@ -74,7 +115,8 @@ const GROUPS: NavGroup[] = [
     links: [
       link('/pipeline', 'My pipeline', 'funnel'),
       link('/deals', 'Deals', 'briefcase'),
-      link('/prospecting', 'Prospecting', 'spark'),
+      { ...link('/boards', 'Boards', 'columns'), also: 'pipeline boards kanban' },
+      { ...link('/prospecting', 'Prospecting lists', 'spark'), also: 'prospects' },
     ],
   },
   {
@@ -83,6 +125,7 @@ const GROUPS: NavGroup[] = [
       link('/companies', 'Companies', 'building'),
       link('/contacts', 'Contacts', 'people'),
       link('/loans', 'Loans', 'bank'),
+      { ...link('/members', 'Members', 'shield'), also: 'memberships' },
     ],
   },
   {
@@ -100,41 +143,14 @@ const GROUPS: NavGroup[] = [
     label: 'More',
     folded: true,
     links: [
-      link('/boards', 'Pipeline boards', 'columns'),
       link('/referral-sources', 'Referral sources', 'handshake'),
-      link('/members', 'Members', 'shield'),
       link('/activities', 'Activities', 'list'),
       link('/vendors', 'Vendors', 'wallet'),
-      link('/events', 'Networking events', 'pin'),
-      link('/library', 'Team library', 'folder'),
+      { ...link('/events', 'Events', 'pin'), also: 'networking' },
+      link('/library', 'Team Library', 'folder'),
     ],
   },
-  {
-    label: 'Settings',
-    managersOnly: true,
-    folded: true,
-    links: [
-      link('/admin/users', 'Users', 'sliders'),
-      link('/admin/branches', 'Branches', 'sliders'),
-      adminLink('/admin/teams', 'Teams', 'sliders'),
-      { ...link('/teams', 'Teams', 'sliders'), only: 'manager' },
-      link('/admin/pipelines', 'Pipelines', 'sliders'),
-      adminLink('/admin/choices', 'Choice lists', 'sliders'),
-      adminLink('/admin/custom-fields', 'Custom fields', 'sliders'),
-      link('/admin/email-templates', 'Email templates', 'sliders'),
-      link('/admin/sequences', 'Sequences', 'sliders'),
-      adminLink('/admin/holidays', 'Holidays', 'calendar'),
-      adminLink('/admin/events', 'Event settings', 'calendar'),
-      adminLink('/admin/library', 'Library settings', 'sliders'),
-      adminLink('/admin/imports', 'Imports', 'archive'),
-      adminLink('/admin/tableau', 'Tableau', 'chart'),
-      adminLink('/admin/enrichment', 'Enrichment', 'chart'),
-      adminLink('/admin/audit', 'Audit report', 'list'),
-      { ...link('/admin/audit', 'Audit report', 'list'), only: 'manager' },
-      adminLink('/admin/access', 'Access', 'sliders'),
-      adminLink('/admin/ask-it', 'Ask IT for', 'list'),
-    ],
-  },
+  { label: 'Settings', managersOnly: true, folded: true, links: SETTINGS },
 ];
 
 /** `leader` is a manager or an admin. */
@@ -163,14 +179,26 @@ function navLink(item: NavLink, current: string | null, counts: NavCounts | null
   const count = item.badge && counts ? counts[item.badge] : 0;
   const badge = count ? html`<span class="badge">${count}</span>` : '';
   const currentAttr = item.href === current ? html` aria-current="page"` : '';
-  return html`<a href="${item.href}" ${currentAttr}
+  const key = item.accessKey ? html` accesskey="${item.accessKey}"` : '';
+  return html`<a href="${item.href}" ${currentAttr}${key}
     >${icon(item.icon)}<span>${item.label}</span>${badge}</a
   >`;
 }
 
+/** The group's links, with a sub-heading wherever the section changes. */
+function sectionedLinks(group: NavGroup, current: string | null, counts: NavCounts | null) {
+  return group.links.map((item, index) => {
+    const heading =
+      item.section && item.section !== group.links[index - 1]?.section
+        ? html`<p class="nav-section">${item.section}</p>`
+        : '';
+    return html`${heading}${navLink(item, current, counts)}`;
+  });
+}
+
 /** A labelled group folds with <details>; it opens when it holds the current page. */
 function navGroup(group: NavGroup, current: string | null, counts: NavCounts | null): SafeHtml {
-  const links = group.links.map((item) => navLink(item, current, counts));
+  const links = sectionedLinks(group, current, counts);
   if (!group.label) {
     return html`<div class="nav-group">${links}</div>`;
   }
@@ -221,15 +249,30 @@ function tabBar(path: string, counts: NavCounts | null): SafeHtml {
   </nav>`;
 }
 
-export function sidebar(session: CurrentSession, path: string, counts: NavCounts | null) {
-  const role = session.actor.role;
-  const manager = isManager(session);
-  const groups = GROUPS.filter((group) => !group.managersOnly || manager).map((group) => ({
+/** The groups and links this role is shown. */
+function groupsFor(role: string): NavGroup[] {
+  const manager = role === 'admin' || role === 'manager';
+  return GROUPS.filter((group) => !group.managersOnly || manager).map((group) => ({
     ...group,
     folded: group.folded || (group.foldedUnlessManager && !manager && role !== 'analyst'),
     phoneFirstForManagers: group.phoneFirstForManagers && manager,
     links: group.links.filter((item) => !item.only || visibleTo(item.only, role)),
   }));
+}
+
+/** Every page in this role's menu, with the group it sits in, for search's "Go to" group. */
+export function navPagesFor(role: string): { href: string; label: string; words: string }[] {
+  return groupsFor(role).flatMap((group) =>
+    group.links.map((item) => ({
+      href: item.href,
+      label: item.label,
+      words: [item.label, item.also, item.section].filter(Boolean).join(' '),
+    })),
+  );
+}
+
+export function sidebar(session: CurrentSession, path: string, counts: NavCounts | null) {
+  const groups = groupsFor(session.actor.role);
   const current = currentHref(
     path,
     groups.flatMap((group) => group.links.map((item) => item.href)),
@@ -267,41 +310,69 @@ const ROLE_LABELS: Record<string, string> = {
   analyst: 'Analyst',
 };
 
+/** How many recent records the New menu lists; the search page lists all ten. */
+const MENU_RECENTS = 5;
+
+export const SEARCH_PLACEHOLDER =
+  'Search companies, contacts, deals, loans, member or loan numbers';
+
+/**
+ * Groups of record links above the New items. Recent is the only one today; a Starred group goes
+ * above it, in the same shape.
+ */
+function newMenu(links: RecentLink[]): SafeHtml {
+  const groups = [{ label: 'Recent', links: links.slice(0, MENU_RECENTS) }].filter(
+    (group) => group.links.length > 0,
+  );
+  const shortcuts = groups.map(
+    (group) =>
+      html`<p class="menu-label">${group.label}</p>
+        ${group.links.map(
+          (item) =>
+            html`<a href="${item.href}">${item.title} <span class="muted">${item.kind}</span></a>`,
+        )}`,
+  );
+  const createLabel = groups.length > 0 ? html`<p class="menu-label">Create</p>` : '';
+  return html`<details class="menu new-menu">
+    <summary class="button" accesskey="n">New</summary>
+    <div class="menu-items">
+      ${shortcuts}${createLabel}
+      ${NEW_ITEMS.map(([href, label]) => html`<a href="${href}">${label}</a>`)}
+    </div>
+  </details>`;
+}
+
+const KEYS_NOTE = html`<p class="menu-note">
+  Keyboard: Alt+S search, Alt+N new, Alt+T Today (Control+Option on a Mac)
+</p>`;
+
 /** Search, a New menu and the account menu. Menus are <details>, so they need no script. */
 export function staffBar(
   session: CurrentSession,
   signOut: SafeHtml | '',
   searchText = '',
   themeChoice: SafeHtml | '' = '',
-  recents: string[] = [],
+  recents: Recents = { names: [], links: [] },
 ) {
   const settings = isManager(session) ? html`<a href="/admin/users">Settings</a>` : '';
   const digestLink =
     session.actor.role === 'analyst' ? '' : html`<a href="/me/digest">Daily digest</a>`;
-  const newMenu =
-    session.actor.role === 'analyst'
-      ? ''
-      : html`<details class="menu">
-          <summary class="button">New</summary>
-          <div class="menu-items">
-            ${NEW_ITEMS.map(([href, label]) => html`<a href="${href}">${label}</a>`)}
-          </div>
-        </details>`;
   return html`<header class="topbar">
     <form class="search" method="get" action="/search" role="search">
       <input
         type="search"
         name="q"
         value="${searchText}"
-        placeholder="Search"
+        placeholder="${SEARCH_PLACEHOLDER}"
         aria-label="Search"
+        accesskey="s"
         list="search-recents"
       />
       <datalist id="search-recents">
-        ${recents.map((name) => html`<option value="${name}"></option>`)}
+        ${recents.names.map((name) => html`<option value="${name}"></option>`)}
       </datalist>
     </form>
-    ${newMenu}
+    ${session.actor.role === 'analyst' ? '' : newMenu(recents.links)}
     <details class="menu account">
       <summary aria-label="${`Account for ${session.actor.name}`}">
         <span class="avatar">${session.actor.name.slice(0, 1).toUpperCase()}</span>
@@ -313,7 +384,7 @@ export function staffBar(
         ${digestLink}
         <a href="/email/templates">My email templates</a>
         <a href="/sequences">My sequences</a>
-        ${themeChoice}${settings}${signOut}
+        ${themeChoice}${settings}${KEYS_NOTE}${signOut}
       </div>
     </details>
   </header>`;

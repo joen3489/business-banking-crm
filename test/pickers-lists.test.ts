@@ -219,12 +219,12 @@ test('search keeps the query, groups by type with counts and shows all of one ty
     const results = (await web.get('/search?q=birch')).text;
     assert.match(results, /name="q"\s+value="birch"/);
     assert.match(results, /Companies \(20\)/);
-    assert.match(results, /People \(1\)/);
+    assert.match(results, /Contacts \(1\)/);
     assert.match(results, /Show all 20/);
     assert.doesNotMatch(results, /Show all 1</);
     const all = (await web.get('/search?q=birch&type=companies')).text;
     assert.equal([...all.matchAll(/Birch \d\d Dental/g)].length, 20);
-    assert.doesNotMatch(all, /People \(/);
+    assert.doesNotMatch(all, /Contacts \(/);
     const empty = (await web.get('/search?q=')).text;
     assert.match(empty, /search box at the top/);
     assert.doesNotMatch(empty, /Companies \(/);

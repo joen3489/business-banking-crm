@@ -83,7 +83,7 @@ test('search finds trade names and email addresses', () => {
     email: 'pat@cornerbakery.example',
   });
   assert.ok(contact.id);
-  assert.ok(titlesFor(db, BANKER, 'cornerbakery').some((title) => title.startsWith('People:')));
+  assert.ok(titlesFor(db, BANKER, 'cornerbakery').some((title) => title.startsWith('Contacts:')));
 });
 
 test('search finds the text of a note, call and logged email subject with a snippet', () => {

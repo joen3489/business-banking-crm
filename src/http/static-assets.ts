@@ -34,6 +34,7 @@ export const STYLESHEET_PARTS = [
   'pipeline-page.css',
   'record.css',
   'tip.css',
+  'search.css',
   'theme.css',
   'theme-pages.css',
 ];

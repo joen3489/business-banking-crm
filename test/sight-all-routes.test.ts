@@ -162,6 +162,11 @@ function firstDifferences(
 
 async function crawlAll(world: World, client: Client, viewer: Actor) {
   const pages: Record<string, Reply> = {};
+  // A first visit to each record page logs the viewer's view, so the New menu's Recent list is settled.
+  const recordPage = /^\/(companies|contacts|deals|loans)\/[0-9a-f-]{36}$/;
+  for (const path of nonInterferencePaths(world).filter((item) => recordPage.test(item))) {
+    await client.get(viewer, path);
+  }
   for (const path of nonInterferencePaths(world)) {
     pages[path] = steady(await client.get(viewer, path));
   }

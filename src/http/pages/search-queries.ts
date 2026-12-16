@@ -15,6 +15,8 @@ import { LIKE, wordMatch, wordsOf } from './search-match.ts';
 import type { Clause } from './search-match.ts';
 import { configuredDateOf } from '../../dates.ts';
 import { dateText } from '../../domain/time-format.ts';
+import { LIFECYCLE_STAGES, LOAN_STATUSES, labelOf } from '../../domain/vocab.ts';
+import { formatCents, formatWholeDollars } from '../../money.ts';
 
 export type SearchHit = { href: string; title: string; detail: string };
 export type Row = Record<string, string | null>;
@@ -22,21 +24,32 @@ export type Query = { sql: string; params: string[]; hit: (row: Row) => SearchHi
 
 const text = (value: string | null | undefined): string => value ?? '';
 
+/** The non-empty parts of a hit's context line, joined with a middle dot. */
+export function contextLine(parts: (string | null | undefined)[]): string {
+  return parts.filter(Boolean).join(' · ');
+}
+
+const placeOf = (row: Row) => [row.city, row.state].filter(Boolean).join(', ');
+
 export function companyQuery(query: string): Query {
   const match = wordMatch("coalesce(legal_name, '') || ' ' || coalesce(dba_name, '')", query);
   const name = likePattern(normalizeName(query) || query.toLowerCase());
   return {
-    sql: `SELECT id, legal_name AS title,
-            coalesce(dba_name || ' · ', '') ||
-              coalesce('Manager: ' || (SELECT display_name FROM users u WHERE u.id = companies.owner_id), '')
-              AS detail FROM companies
+    sql: `SELECT id, legal_name AS title, dba_name, city, state, lifecycle,
+            (SELECT display_name FROM users u WHERE u.id = companies.owner_id) AS owner
+          FROM companies
           WHERE archived_at IS NULL AND (${match.sql} OR name_normalized ${LIKE})
           ORDER BY legal_name COLLATE NOCASE, id`,
     params: [...match.params, name],
     hit: (row) => ({
       href: companyPath(text(row.id)),
       title: text(row.title),
-      detail: text(row.detail),
+      detail: contextLine([
+        row.dba_name,
+        placeOf(row),
+        row.lifecycle ? labelOf(LIFECYCLE_STAGES, row.lifecycle) : '',
+        row.owner ? `Relationship manager: ${row.owner}` : '',
+      ]),
     }),
   };
 }
@@ -62,7 +75,13 @@ export function contactQuery(query: string): Query {
          AND m.kind = 'phone' AND m.value_normalized ${LIKE})`
     : '';
   return {
-    sql: `SELECT t.id, t.display_name AS title, coalesce(t.title, '') AS detail FROM contacts t
+    sql: `SELECT t.id, t.display_name AS title, t.title AS job,
+            (SELECT c.legal_name FROM company_contacts cc JOIN companies c ON c.id = cc.company_id
+             WHERE cc.contact_id = t.id AND cc.ended_on IS NULL AND c.archived_at IS NULL
+             ORDER BY cc.started_on, cc.id LIMIT 1) AS company,
+            (SELECT m.value FROM contact_methods m WHERE m.contact_id = t.id AND m.kind = 'phone'
+             ORDER BY m.is_primary DESC, m.id LIMIT 1) AS phone
+          FROM contacts t
           WHERE t.archived_at IS NULL
             AND (${match.sql} OR t.name_normalized ${LIKE}
               OR EXISTS (SELECT 1 FROM contact_methods m WHERE m.contact_id = t.id
@@ -72,7 +91,10 @@ export function contactQuery(query: string): Query {
     hit: (row) => ({
       href: contactPath(text(row.id)),
       title: text(row.title),
-      detail: text(row.detail),
+      detail: contextLine([
+        row.job && row.company ? `${row.job} at ${row.company}` : (row.job ?? row.company),
+        row.phone,
+      ]),
     }),
   };
 }
@@ -101,41 +123,99 @@ function simple(sql: string, clause: Clause, path: (id: string) => string): Quer
   };
 }
 
-export function dealQuery(sight: Sight, query: string): Query {
-  const match = wordMatch('d.name', query);
-  return simple(
-    `SELECT d.id, d.name AS title, d.status AS detail FROM deals d
-     WHERE ${match.sql} AND ${visibleSql(sight, 'deals', 'd')}
-     ORDER BY d.name COLLATE NOCASE, d.id`,
-    match,
-    dealPath,
-  );
+const STATUS_WORDS: Record<string, string> = { won: 'Won', lost: 'Lost' };
+
+function dealDetail(row: Row): string {
+  const status = text(row.status);
+  const won = status === 'won' ? row.closed_amount_cents : null;
+  const shown = won ?? row.amount_cents ?? row.requested_amount_cents ?? null;
+  return contextLine([
+    row.company,
+    STATUS_WORDS[status] ?? row.stage,
+    shown === null ? '' : formatWholeDollars(Number(shown)),
+    row.owner ? `Owner: ${row.owner}` : '',
+  ]);
 }
 
+/** Deals by name, with company, stage, amount and owner; the viewer's sight applied. */
+export function dealQuery(sight: Sight, query: string): Query {
+  const match = wordMatch('d.name', query);
+  return {
+    sql: `SELECT d.id, d.name AS title, d.status, d.amount_cents, d.requested_amount_cents,
+            d.closed_amount_cents, c.legal_name AS company, s.name AS stage,
+            u.display_name AS owner
+          FROM deals d LEFT JOIN companies c ON c.id = d.company_id
+          LEFT JOIN pipeline_stages s ON s.id = d.stage_id
+          LEFT JOIN users u ON u.id = d.owner_id
+          WHERE ${match.sql} AND ${visibleSql(sight, 'deals', 'd')}
+          ORDER BY d.name COLLATE NOCASE, d.id`,
+    params: match.params,
+    hit: (row) => ({
+      href: dealPath(text(row.id)),
+      title: text(row.title),
+      detail: dealDetail(row),
+    }),
+  };
+}
+
+function loanDetail(row: Row): string {
+  const balance = row.current_balance_cents ?? row.original_amount_cents;
+  const status = text(row.status);
+  return contextLine([
+    row.borrower,
+    balance === null ? '' : `Balance ${formatCents(Number(balance))}`,
+    row.maturity_on ? `Matures ${dateText(row.maturity_on)}` : '',
+    status === 'booked' ? '' : labelOf(LOAN_STATUSES, status),
+  ]);
+}
+
+/** Loans by number, with borrower, balance and maturity; the viewer's sight applied. */
 export function loanQuery(sight: Sight, query: string): Query {
-  const clause = { sql: '', params: [likePattern(query.toLowerCase())] };
-  return simple(
-    `SELECT l.id, l.loan_number AS title, l.status AS detail FROM loans l
-     WHERE lower(l.loan_number) ${LIKE} AND ${visibleSql(sight, 'loans', 'l')}
-     ORDER BY l.loan_number, l.id`,
-    clause,
-    loanPath,
-  );
+  return {
+    sql: `SELECT l.id, l.loan_number AS title, l.status, l.current_balance_cents,
+            l.original_amount_cents, l.maturity_on, c.legal_name AS borrower
+          FROM loans l LEFT JOIN companies c ON c.id = l.borrower_company_id
+          WHERE lower(l.loan_number) ${LIKE} AND ${visibleSql(sight, 'loans', 'l')}
+          ORDER BY l.loan_number, l.id`,
+    params: [likePattern(query.toLowerCase())],
+    hit: (row) => ({
+      href: loanPath(text(row.id)),
+      title: text(row.title),
+      detail: loanDetail(row),
+    }),
+  };
+}
+
+/** What a task is for: a deal or loan the viewer can see, else its company, person or source. */
+function taskLinkSql(sight: Sight): string {
+  return `coalesce(
+    (SELECT d.name FROM deals d WHERE d.id = t.deal_id AND ${visibleSql(sight, 'deals', 'd')}),
+    (SELECT 'Loan ' || l.loan_number FROM loans l
+     WHERE l.id = t.loan_id AND ${visibleSql(sight, 'loans', 'l')}),
+    (SELECT legal_name FROM companies WHERE id = t.company_id),
+    (SELECT display_name FROM contacts WHERE id = t.contact_id),
+    (SELECT name FROM referral_sources WHERE id = t.referral_source_id)) AS linked`;
+}
+
+function taskDue(row: Row): string {
+  if (row.status === 'done') {
+    return 'Done';
+  }
+  return row.due_on ? `Due ${dateText(row.due_on)}` : 'No due date';
 }
 
 /** Tasks by title, the viewer's own sight applied; open ones first, soonest due first. */
 export function taskQuery(sight: Sight, query: string): Query {
   const match = wordMatch('t.title', query);
   return {
-    sql: `SELECT t.id, t.title, t.status, t.due_on FROM tasks t
+    sql: `SELECT t.id, t.title, t.status, t.due_on, ${taskLinkSql(sight)} FROM tasks t
           WHERE ${match.sql} AND ${visibleSql(sight, 'tasks', 't')}
           ORDER BY t.status = 'done', t.due_on IS NULL, t.due_on, t.title COLLATE NOCASE, t.id`,
     params: match.params,
     hit: (row) => ({
       href: taskPath(text(row.id)),
       title: text(row.title),
-      detail:
-        row.status === 'done' ? 'Done' : row.due_on ? `Due ${dateText(row.due_on)}` : 'No due date',
+      detail: contextLine([taskDue(row), row.linked ? `For ${row.linked}` : '']),
     }),
   };
 }

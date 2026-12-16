@@ -19,7 +19,7 @@ Journeys:
 1. Sign in with Microsoft (see [getting started](getting-started.md)). Your name menu at the top right shows "Analyst". There is no **New** button.
 2. Use the search box to find a company, contact, deal or loan.
 3. Open a deal. You see the summary, the timeline of calls, meetings and emails, the people, files, tasks and the Changes card. The buttons to log, move, win or lose are not shown.
-4. Browse **Deals**, **Pipeline boards**, **Companies**, **Contacts**, **Members**, **Loans**, **Key dates** and **Referral sources** with their filters.
+4. Browse **Deals**, **Boards**, **Companies**, **Contacts**, **Members**, **Loans**, **Key dates** and **Referral sources** with their filters.
 
 **Tips.**
 

@@ -6,6 +6,7 @@ import { CSRF_PLACEHOLDER, SESSION_CONTROLS_MARKER, html } from './html.ts';
 import type { SafeHtml } from './html.ts';
 import { sidebar, staffBar } from './nav.ts';
 import type { NavCounts } from './nav.ts';
+import type { Recents } from './recents.ts';
 import type { RouteResult } from './router.ts';
 import { applyTheme, themeForm } from './theme.ts';
 import type { ThemeChoice } from './theme.ts';
@@ -49,7 +50,7 @@ export function sessionControls(
   counts: NavCounts | null = null,
   searchText = '',
   theme: ThemeChoice = 'system',
-  recents: string[] = [],
+  recents: Recents = { names: [], links: [] },
 ): string {
   if (!session) {
     return openShell('plain', '', '');
@@ -69,7 +70,7 @@ export function fillPage(
   counts: () => NavCounts | null,
   searchText: string,
   theme: ThemeChoice,
-  recents: () => string[] = () => [],
+  recents: () => Recents = () => ({ names: [], links: [] }),
 ): RouteResult {
   if (result.body === undefined || !result.type?.startsWith('text/html')) {
     return result;
@@ -80,7 +81,7 @@ export function fillPage(
     session ? counts() : null,
     searchText,
     theme,
-    session ? recents() : [],
+    session ? recents() : { names: [], links: [] },
   );
   const token = session?.csrfToken ?? '';
   const body = applyTheme(result.body, theme)

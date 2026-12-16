@@ -110,7 +110,7 @@ export function branchOptions(db: DatabaseSync): Option[] {
   return rows.map((row) => [row.id, row.name] as const);
 }
 
-function companyFields(db: DatabaseSync, existing?: CompanyRow): SafeHtml[] {
+function companyFields(db: DatabaseSync, existing?: Partial<CompanyRow>): SafeHtml[] {
   const company: Partial<CompanyRow> = existing ?? {};
   const text = (label: string, name: string, value: unknown, max = 200) =>
     textField(label, name, value, { max });
@@ -141,9 +141,11 @@ function companyFields(db: DatabaseSync, existing?: CompanyRow): SafeHtml[] {
   ];
 }
 
-export function newCompanyPage(db: DatabaseSync): SafeHtml {
+/** `?legalName=` fills the name in, as search's "New company" link does. */
+export function newCompanyPage(db: DatabaseSync, url?: URL): SafeHtml {
+  const legalName = url?.searchParams.get('legalName') ?? undefined;
   const fields = [
-    ...companyFields(db),
+    ...companyFields(db, { legal_name: legalName }),
     ...newRecordInputs(db, 'company'),
     ...createAnywayField('/companies'),
   ];

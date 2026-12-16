@@ -106,9 +106,12 @@ function contactFields(contact?: ContactRow, prefill: ContactPrefill = {}): Safe
 
 export function newContactPage(db: DatabaseSync, url: URL, prefill: ContactPrefill = {}): SafeHtml {
   const companyId = url.searchParams.get('companyId') ?? prefill.companyId ?? '';
+  const asked = (name: 'firstName' | 'lastName' | 'email') =>
+    prefill[name] ?? url.searchParams.get(name) ?? undefined;
+  const named = { firstName: asked('firstName'), lastName: asked('lastName') };
   const fields = [
-    ...contactFields(undefined, prefill),
-    textField('Email', 'email', prefill.email ?? '', { type: 'email', max: 200 }),
+    ...contactFields(undefined, named),
+    textField('Email', 'email', asked('email') ?? '', { type: 'email', max: 200 }),
     textField('Phone', 'phone', '', { max: 40 }),
     selectField('Company', 'companyId', companyOptions(db), companyId, 'No company'),
     selectField('Role at company', 'role', vocabOptions(COMPANY_ROLES), 'employee'),

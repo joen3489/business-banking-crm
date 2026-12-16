@@ -2,6 +2,8 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../auth/actor.ts';
 import { visibleSql } from '../auth/scope.ts';
 import { sightOf } from '../auth/sight.ts';
+import type { Sight } from '../auth/sight.ts';
+import { companyPath, contactPath, dealPath, loanPath } from './paths.ts';
 
 export const RECENT_LIMIT = 10;
 const OWN_LIMIT = 40;
@@ -74,4 +76,75 @@ export function searchSuggestions(db: DatabaseSync, actor: Actor): string[] {
      ORDER BY d.name COLLATE NOCASE`,
   ].flatMap((sql) => ownNames(db, sql, actor));
   return [...new Set([...recentRecordNames(db, actor), ...own])];
+}
+
+/** A record the viewer opened lately, as a link. */
+export type RecentLink = { href: string; title: string; kind: string };
+/** The search box's suggestions and the records the viewer opened lately. */
+export type Recents = { names: string[]; links: RecentLink[] };
+
+type Viewed = { kind: string; path: (id: string) => string; sql: string; scoped?: string };
+
+const VIEWED: Record<string, Viewed> = {
+  company: {
+    kind: 'Company',
+    path: companyPath,
+    sql: 'SELECT legal_name AS name FROM companies r WHERE r.id = ? AND r.archived_at IS NULL',
+  },
+  contact: {
+    kind: 'Contact',
+    path: contactPath,
+    sql: 'SELECT display_name AS name FROM contacts r WHERE r.id = ? AND r.archived_at IS NULL',
+  },
+  deal: {
+    kind: 'Deal',
+    path: dealPath,
+    sql: 'SELECT name FROM deals r WHERE r.id = ?',
+    scoped: 'deals',
+  },
+  loan: {
+    kind: 'Loan',
+    path: loanPath,
+    sql: "SELECT 'Loan ' || loan_number AS name FROM loans r WHERE r.id = ?",
+    scoped: 'loans',
+  },
+};
+
+function viewedLink(db: DatabaseSync, sight: Sight, touch: Touch): RecentLink | null {
+  const source = VIEWED[touch.record_type];
+  if (!source) {
+    return null;
+  }
+  const seen = source.scoped ? ` AND ${visibleSql(sight, source.scoped, 'r')}` : '';
+  const row = db.prepare(`${source.sql}${seen}`).get(touch.record_id) as
+    { name: string } | undefined;
+  return row ? { href: source.path(touch.record_id), title: row.name, kind: source.kind } : null;
+}
+
+/**
+ * The records this person opened last (from `record_views`), newest first. A deal or loan that
+ * has since moved behind a wall, and an archived company or contact, is left out.
+ */
+export function recentRecords(db: DatabaseSync, actor: Actor): RecentLink[] {
+  const touches = db
+    .prepare(
+      `SELECT record_type, record_id FROM record_views
+       WHERE user_id = ? AND record_type IN ('company', 'contact', 'deal', 'loan')
+       GROUP BY record_type, record_id ORDER BY max(viewed_at) DESC, max(id) DESC LIMIT ?`,
+    )
+    .all(actor.id, OWN_LIMIT) as Touch[];
+  const sight = sightOf(db, actor);
+  const links: RecentLink[] = [];
+  for (const touch of touches) {
+    const found = viewedLink(db, sight, touch);
+    if (found && links.length < RECENT_LIMIT) {
+      links.push(found);
+    }
+  }
+  return links;
+}
+
+/** What every page's top bar needs: suggestions for the search box and the New menu's recents. */
+export function recentsFor(db: DatabaseSync, actor: Actor): Recents {
+  return { names: searchSuggestions(db, actor), links: recentRecords(db, actor) };
 }

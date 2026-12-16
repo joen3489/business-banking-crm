@@ -62,7 +62,8 @@ test('marking met removes the marker and the filter entry; a banker does the sam
   assert.doesNotMatch(page, /Found by Apollo, not yet met/);
   assert.match(page, /Met by/);
   const list = await (await app.get(marcus, '/contacts?found=apollo')).text();
-  assert.doesNotMatch(list, new RegExp(contact.display_name));
+  // The list itself, not the New menu's Recent links (the contact's page was opened above).
+  assert.doesNotMatch(list.slice(list.indexOf('<main')), new RegExp(contact.display_name));
 });
 
 test('a business purpose through the page lifts the guard and is shown with who wrote it', async () => {

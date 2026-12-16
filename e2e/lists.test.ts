@@ -59,6 +59,23 @@ journey('Saved views, search and Meetings (Priya)', async (env) => {
 
   await page.goto(`${env.origin}/search?q=Larkspur+Dental+Group+Term+loan`);
   await expect(page.getByRole('heading', { name: /Larkspur/, level: 1 })).toBeVisible();
+  const larkspurDeal = page.url();
+
+  // Search with nothing typed lists what was opened last; the New menu does too.
+  await page.goto(`${env.origin}/search`);
+  const recent = page.locator('main a', { hasText: 'Larkspur Dental Group Term loan' });
+  await expect(recent).toBeVisible();
+  await page.locator('summary', { hasText: 'New' }).first().click();
+  const firstRecent = page.locator('.new-menu .menu-items a').first();
+  assert.equal(await firstRecent.getAttribute('href'), new URL(larkspurDeal).pathname);
+
+  // A page's name goes straight there; a miss offers the New forms filled in.
+  await page.locator('form.search input[name="q"]').fill('key dates');
+  await page.locator('form.search input[name="q"]').press('Enter');
+  await expect(page.getByRole('heading', { name: 'Key dates', level: 1 })).toBeVisible();
+  await page.goto(`${env.origin}/search?q=Juniper+Kiln`);
+  await page.getByRole('link', { name: 'New company "Juniper Kiln"' }).click();
+  assert.equal(await page.getByLabel('Legal name').inputValue(), 'Juniper Kiln');
 
   await page.goto(`${env.origin}/meetings`);
   await expect(page.getByRole('heading', { name: 'Meetings', level: 1 })).toBeVisible();

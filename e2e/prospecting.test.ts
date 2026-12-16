@@ -4,7 +4,7 @@ import { expect, journey } from './support.ts';
 journey('Prospecting (Priya)', async (env) => {
   const { page, assertClean } = await env.signInAs('Priya Nair');
 
-  await page.getByRole('link', { name: 'Prospecting', exact: true }).first().click();
+  await page.getByRole('link', { name: 'Prospecting lists', exact: true }).first().click();
   await expect(page.getByRole('heading', { name: 'Prospecting lists', level: 1 })).toBeVisible();
   await page.locator('summary', { hasText: 'New list' }).click();
   const newList = page.locator('form[action="/prospecting"]');

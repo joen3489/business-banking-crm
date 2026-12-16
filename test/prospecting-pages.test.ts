@@ -285,7 +285,8 @@ test('record pages show the Prospecting panel, and the lists filter by last cont
       callOutcome: 'connected',
     });
     const filtered = await (await banker.get('/contacts?days=30')).text();
-    assert.doesNotMatch(filtered, /Ann Alpha/);
+    // The list itself, not the New menu's Recent links (Ann Alpha's page was opened above).
+    assert.doesNotMatch(filtered.slice(filtered.indexOf('<main')), /Ann Alpha/);
     assert.match(filtered, /Bob Beta/);
     const companies = await (await banker.get('/companies?days=30')).text();
     assert.match(companies, /Delta Bakery LLC/);

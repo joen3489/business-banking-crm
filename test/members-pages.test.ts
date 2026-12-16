@@ -184,7 +184,7 @@ test('search matches literally, groups results and jumps on an exact number', as
     assert.match(acmeHits, /Companies/);
     assert.match(acmeHits, /Deals/);
     assert.match(acmeHits, /Acme line of credit/);
-    assert.match(acmeHits, /pat@acme\.test|People/);
+    assert.match(acmeHits, /pat@acme\.test|Contacts/);
     // Each finds the one company, so the search opens it: the other "100 Pure Foods" never matches.
     const wild = await get('/search?q=%25');
     assert.equal(wild.location, `/companies/${other}`);

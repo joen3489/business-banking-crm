@@ -1,5 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
+import type { Actor } from '../../auth/actor.ts';
 import type { Sight } from '../../auth/sight.ts';
+import type { RecentLink } from '../recents.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { card, pageHeader } from './layout-widgets.ts';
@@ -15,6 +17,7 @@ import {
   taskQuery,
 } from './search-queries.ts';
 import type { Query, SearchHit } from './search-queries.ts';
+import { goToHits, prospectListQuery, vendorQuery } from './search-more.ts';
 import { suggestQuery } from './search-suggest.ts';
 
 export const SEARCH_LIMIT = 15;
@@ -27,19 +30,26 @@ export type SearchGroup = { key: string; label: string; hits: SearchHit[]; total
 /** The most hits one type lists when it is opened with "show all". */
 export const SHOW_ALL_LIMIT = 200;
 
+/** Each type's label; the key in `?type=` stays as it was when a label is renamed. */
+const KEYS: Record<string, string> = { Contacts: 'people', Events: 'networking-events' };
+
 function queries(sight: Sight, text: string): [string, Query][] {
   return [
     ['Companies', companyQuery(text)],
-    ['People', contactQuery(text)],
+    ['Contacts', contactQuery(text)],
     ['Member numbers', memberQuery(text)],
     ['Deals', dealQuery(sight, text)],
     ['Loans', loanQuery(sight, text)],
+    ['Prospecting lists', prospectListQuery(sight, text)],
     ['Referral sources', referralQuery(text)],
+    ['Vendors', vendorQuery(text)],
     ['Tasks', taskQuery(sight, text)],
-    ['Networking events', eventQuery(text)],
+    ['Events', eventQuery(text)],
     [NOTES_LABEL, noteQuery(sight, text)],
   ];
 }
+
+const GO_TO = 'Go to';
 
 /** Every type's first hits with its full count; `only` (a group key) lists that type's hits in full. */
 export function searchAll(
@@ -63,7 +73,21 @@ export function searchAll(
 }
 
 export function groupKey(label: string): string {
-  return label.toLowerCase().replaceAll(' ', '-');
+  return KEYS[label] ?? label.toLowerCase().replaceAll(' ', '-');
+}
+
+/** Pages and reports by name first, then the records; `only` narrows to one group. */
+export function searchEverything(
+  db: DatabaseSync,
+  actor: Actor,
+  sight: Sight,
+  text: string,
+  only?: string,
+): SearchGroup[] {
+  const pages = only && only !== groupKey(GO_TO) ? [] : goToHits(actor.role, text);
+  const goTo = { key: groupKey(GO_TO), label: GO_TO, hits: pages, total: pages.length };
+  const records = only === goTo.key ? [] : searchAll(db, sight, text, only);
+  return pages.length > 0 ? [goTo, ...records] : records;
 }
 
 /** An exact member or loan number that is the only hit opens even when a note mentions it. */
@@ -86,7 +110,7 @@ export function directJump(text: string, groups: SearchGroup[]): string | null {
 function groupCard(group: SearchGroup, text: string): SafeHtml {
   const items = group.hits.map(
     (hit) =>
-      html`<li>
+      html`<li class="search-hit">
         <a href="${hit.href}">${hit.title}</a>
         ${hit.detail ? html`<span class="muted">${hit.detail}</span>` : ''}
       </li>`,
@@ -101,7 +125,7 @@ function groupCard(group: SearchGroup, text: string): SafeHtml {
       : '';
   return card(
     `${group.label} (${group.total})`,
-    html`<ul>
+    html`<ul class="search-hits">
         ${items}
       </ul>
       ${more}`,
@@ -114,26 +138,77 @@ export function didYouMean(db: DatabaseSync, sight: Sight, text: string): string
   return suggestion && searchAll(db, sight, suggestion).length > 0 ? suggestion : null;
 }
 
+/** What the search page knows about the viewer: where they were, and whether they may create. */
+export type SearchContext = { recents: RecentLink[]; canCreate: boolean };
+
+const ADVICE = html`<p>
+  Check the spelling, or try a member number, loan number, phone or email. You only see records your
+  team can see.
+</p>`;
+
+/** New company and New contact links that carry the query, so the form opens filled in. */
+function createLinks(text: string): SafeHtml {
+  const words = text.split(/\s+/);
+  const email = text.includes('@') ? { email: text } : null;
+  const person = email ?? { firstName: words[0] ?? '', lastName: words.slice(1).join(' ') };
+  return html`<p class="actions">
+    <a class="button secondary" href="/companies/new?${new URLSearchParams({ legalName: text })}"
+      >New company "${text}"</a
+    >
+    <a class="button secondary" href="/contacts/new?${new URLSearchParams(person)}"
+      >New contact "${text}"</a
+    >
+  </p>`;
+}
+
+/**
+ * Shortcuts for an empty search: the records opened last. A Starred group goes above Recent in
+ * the same shape.
+ */
+function startCards(recents: RecentLink[]): SafeHtml[] {
+  const groups = [{ label: 'Recent', links: recents }].filter((group) => group.links.length > 0);
+  return groups.map((group) =>
+    card(
+      group.label,
+      html`<ul class="search-hits">
+        ${group.links.map(
+          (item) =>
+            html`<li>
+              <a href="${item.href}">${item.title}</a> <span class="muted">${item.kind}</span>
+            </li>`,
+        )}
+      </ul>`,
+    ),
+  );
+}
+
+function noResults(text: string, suggestion: string | null, context: SearchContext): SafeHtml {
+  const guess = suggestion
+    ? html`<p>
+        Did you mean
+        <a href="/search?${new URLSearchParams({ q: suggestion })}">${suggestion}</a>?
+      </p>`
+    : '';
+  return html`<p>No results for "${text}".</p>
+    ${guess}${ADVICE}${context.canCreate ? createLinks(text) : ''}`;
+}
+
 export function searchPage(
   text: string,
   groups: SearchGroup[],
-  suggestion?: string | null,
+  suggestion: string | null = null,
+  context: SearchContext = { recents: [], canCreate: false },
 ): SafeHtml {
   let body: SafeHtml | SafeHtml[] = groups.map((group) => groupCard(group, text));
   if (!text) {
-    body = html`<p>
-      Type in the search box at the top. It finds companies, people, member numbers, deals, loans,
-      referral sources, tasks, networking events, notes and calls.
-    </p>`;
+    body = html`${startCards(context.recents)}
+      <p>
+        Type in the search box at the top, or press Alt+S. It finds pages and reports by name,
+        companies, contacts, member numbers, deals, loans, prospecting lists, referral sources,
+        vendors, tasks, events, notes and calls.
+      </p>`;
   } else if (groups.length === 0) {
-    const guess = suggestion
-      ? html`<p>
-          Did you mean
-          <a href="/search?${new URLSearchParams({ q: suggestion })}">${suggestion}</a>?
-        </p>`
-      : '';
-    body = html`<p>No results for "${text}".</p>
-      ${guess}`;
+    body = noResults(text, suggestion, context);
   }
   return layout('Search', html`${pageHeader('Search')}${body}`);
 }

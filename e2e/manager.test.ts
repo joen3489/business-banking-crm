@@ -21,12 +21,11 @@ journey('Manager (Marcus)', async (env) => {
 
   await page
     .getByRole('navigation', { name: 'Main' })
-    .locator('summary', { hasText: 'More' })
+    .getByRole('link', { name: 'Boards', exact: true })
     .click();
-  await page.getByRole('link', { name: 'Pipeline boards' }).first().click();
   await expect(page.getByRole('heading', { name: 'Boards', level: 1 })).toBeVisible();
   await expect(page.getByRole('link', { name: 'SBA lending' })).toBeVisible();
-  await expect(page.getByText('Foxglove Landscaping Line of credit')).toBeVisible();
+  await expect(page.locator('main').getByText('Foxglove Landscaping Line of credit')).toBeVisible();
   const foxgloveCard = page.locator('.board-card', { hasText: 'Foxglove Landscaping' });
   await foxgloveCard.getByRole('button', { name: 'Next stage ›' }).click();
   await expect(
@@ -78,7 +77,7 @@ journey('Manager (Marcus)', async (env) => {
   await saveForm.getByRole('button', { name: 'Save report' }).click();
   await page.goto(`${env.origin}/reports`);
   await page.getByRole('link', { name: 'Open deals by owner' }).click();
-  await expect(page.getByText('Foxglove Landscaping Line of credit')).toBeVisible();
+  await expect(page.locator('main').getByText('Foxglove Landscaping Line of credit')).toBeVisible();
 
   await page.goto(`${env.origin}/reports/missing-fields`);
   await expect(

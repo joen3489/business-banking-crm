@@ -106,6 +106,9 @@ export function buildTeams(): TeamsFixture {
 
 export type Page = { status: number; text: string };
 
+/** A page whose visit the New menu's Recent list shows: a company, contact, deal or loan. */
+const RECORD_PAGE = /^\/(companies|contacts|deals|loans)\/[0-9a-f-]{36}$/;
+
 /** Fetches GET paths over HTTP as a signed-in actor and returns each response. */
 export async function crawl(
   db: DatabaseSync,
@@ -120,6 +123,16 @@ export async function crawl(
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const pages: Record<string, Page> = {};
   try {
+    // A first visit to each record page logs the viewer's view, so the New menu's Recent list is
+    // already settled and the kept pass compares byte for byte with any later crawl.
+    for (const path of paths.filter((item) => RECORD_PAGE.test(item))) {
+      await (
+        await fetch(base + path, {
+          headers: { cookie: `crm_session=${token}` },
+          redirect: 'manual',
+        })
+      ).text();
+    }
     for (const path of paths) {
       const response = await fetch(base + path, {
         headers: { cookie: `crm_session=${token}` },

@@ -1,0 +1,74 @@
+/* Search, the New menu's shortcuts and the Settings sub-headings. Kept apart from shell.css, which is full. */
+
+/* The long hint shortens with an ellipsis on a narrow top bar. */
+.search input[type='search']::placeholder {
+  overflow: visible;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Settings is one folded group split into four labeled parts. */
+.nav-section {
+  margin: var(--space-3) var(--space-3) var(--space-1);
+  color: var(--group-label);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+
+.nav-links > .nav-section:first-child {
+  margin-top: var(--space-1);
+}
+
+/* Recent records above the New items; a Starred group will use the same label. */
+.menu-items .menu-label {
+  margin: var(--space-2) var(--space-3) 0;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.menu-items .menu-label:first-child {
+  margin-top: 0;
+}
+
+.new-menu .menu-items {
+  max-width: min(340px, calc(100vw - 2 * var(--space-3)));
+}
+
+.new-menu .menu-items a .muted {
+  margin-left: var(--space-1);
+  font-size: var(--fs-xs);
+}
+
+.menu-items .menu-note {
+  max-width: 260px;
+  margin: var(--space-2) var(--space-3);
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+
+/* A hit: the record on the first line, its context beneath it in muted text. */
+.search-hits {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.search-hits li {
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.search-hits li:last-child {
+  border-bottom: 0;
+}
+
+.search-hit > a {
+  font-weight: 600;
+}
+
+.search-hit > .muted {
+  font-size: var(--fs-sm);
+}

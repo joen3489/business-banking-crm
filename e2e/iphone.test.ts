@@ -133,11 +133,7 @@ journey('iPhone 17: tab bar, deal, call, card, board (Priya)', async (env) => {
   await tabs.getByText('More').click();
   await page
     .getByRole('navigation', { name: 'Main' })
-    .locator('summary', { hasText: 'More' })
-    .click();
-  await page
-    .getByRole('navigation', { name: 'Main' })
-    .getByRole('link', { name: 'Pipeline boards' })
+    .getByRole('link', { name: 'Boards', exact: true })
     .click();
   await expect(page.getByRole('heading', { name: 'Boards', level: 1 })).toBeVisible();
   await assertFits(page, 'the board');
