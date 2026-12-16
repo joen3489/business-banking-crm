@@ -4,18 +4,6 @@
   font-size: var(--fs-sm);
 }
 
-/* Loan page: "Companies / <borrower> / Loan DL-1002" on one line. */
-.loan-crumb {
-  margin-bottom: var(--space-3);
-  color: var(--muted);
-  font-size: var(--fs-sm);
-}
-
-.loan-crumb .breadcrumb {
-  display: inline;
-  margin: 0;
-}
-
 /* Small buttons beside a summary figure (Update balance, Create task, Start renewal deal); a form opens below them. */
 .loan-date-actions {
   display: flex;

@@ -107,7 +107,7 @@ test('people, member link, action bar, section links, crumb and changes', async 
   assert.match(
     text,
     new RegExp(
-      `<a href="/companies">Companies</a> /\\s*<nav class="breadcrumb"[^>]*>\\s*<a href="/companies/${companyId}">Shared Co</a> / Loan NORTH-1`,
+      `<nav class="breadcrumb"[^>]*>\\s*<a href="/companies">Companies</a> / <a href="/companies/${companyId}">Shared Co</a> / <span aria-current="page">Loan NORTH-1`,
     ),
   );
   assert.match(text, /In 12 days/);

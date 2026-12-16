@@ -21,10 +21,10 @@ function loanCrumb(loan: HeaderLoan): SafeHtml {
   if (loan.borrower_company_id === null || loan.legal_name === null) {
     return breadcrumb('Loans', '/loans', loan.title);
   }
-  return html`<div class="loan-crumb">
-    <a href="/companies">Companies</a> /
-    ${breadcrumb(loan.legal_name, companyPath(loan.borrower_company_id), loan.title)}
-  </div>`;
+  return breadcrumb('Companies', '/companies', loan.title, {
+    href: companyPath(loan.borrower_company_id),
+    label: loan.legal_name,
+  });
 }
 
 export function loanHeader(loan: HeaderLoan, subtitle: SafeHtml, badge: SafeHtml): SafeHtml {

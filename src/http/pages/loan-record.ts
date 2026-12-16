@@ -22,7 +22,15 @@ import { statusPill, unlinkedPill } from './loan-list.ts';
 import { card } from './layout-widgets.ts';
 import { customDetailsCard } from './custom-details.ts';
 import { loanPanels } from './panels.ts';
-import { addDetails, longDate, money, panel, recordColumns, summaryList } from './record-layout.ts';
+import {
+  addDetails,
+  longDate,
+  money,
+  panel,
+  recordColumns,
+  recordTitle,
+  summaryList,
+} from './record-layout.ts';
 import { companyOptions, dateField, moneyField, postForm, selectField } from './widgets.ts';
 import { tableauMarker } from './loan-tableau.ts';
 import { guarantorsCard } from './loan-guarantors.ts';
@@ -256,7 +264,7 @@ export function loanRecordPage(
   const side = html`${sidePanel(db, actor, loan, options)}${loanPeopleCard(people)}
   ${customDetailsCard(db, actor, 'loan', loan.id)}`;
   return layout(
-    loan.title,
+    recordTitle('Loan', loan.title),
     html`${loanHeader(loan, borrowerLink(loan), statusPill(loan.status))}
     ${loanBar(loan, writable, borrowerEmail(people))} ${nav} ${recordColumns(body, side)}`,
   );
