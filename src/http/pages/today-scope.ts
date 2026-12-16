@@ -12,6 +12,14 @@ export type TodayView = { scope: TodayScope };
 
 export const MINE_VIEW: TodayView = { scope: 'mine' };
 
+/** Who a Today section is for: a person's own work, a manager's team, or an analyst's report desk. */
+export type TodayAudience = TodayScope | 'analyst';
+
+/** Analysts get the report desk whatever the scope; everyone else gets the scope they are on. */
+export function audienceOf(actor: Actor, view: TodayView): TodayAudience {
+  return actor.role === 'analyst' ? 'analyst' : view.scope;
+}
+
 export function isManagerActor(actor: Actor): boolean {
   return (MANAGERS as readonly string[]).includes(actor.role);
 }

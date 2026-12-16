@@ -172,7 +172,7 @@ test('Today lists Overdue, Due today, deals, Upcoming and Key dates with counts'
   run(db, BANKER, 'task.create', { title: 'Soon chore', dueOn: addDays(today, 3) });
   run(db, BANKER, 'task.create', { title: 'Far chore', dueOn: addDays(today, 30) });
   run(db, OTHER_BANKER, 'task.create', { title: 'Secret chore', dueOn: addDays(today, -2) });
-  assert.equal(todaySections.length, 14);
+  assert.equal(todaySections.length, 18);
   const body = (await get(db, BANKER, '/')).body;
   const order = ['Overdue (2)', 'Due today (1)', 'Upcoming this week (1)', 'Key dates:'].map(
     (text) => body.indexOf(text),
@@ -193,11 +193,15 @@ test('Today lists Overdue, Due today, deals, Upcoming and Key dates with counts'
   assert.doesNotMatch(body, /Secret chore|Far chore/);
 });
 
-test('Today shows one-line rows when sections are empty and hides snooze from analysts', async () => {
+test('Today shows one-line rows when sections are empty; an analyst gets the report desk instead', async () => {
   const { db } = seed();
+  const banker = (await get(db, BANKER, '/')).body;
+  assert.match(banker, /Overdue: nothing is overdue/);
+  assert.match(banker, /Due today: nothing is due today/);
+  assert.match(banker, /Upcoming this week: nothing/);
   const body = (await get(db, ANALYST, '/')).body;
-  assert.match(body, /Overdue: nothing is overdue/);
-  assert.match(body, /Due today: nothing is due today/);
-  assert.match(body, /Upcoming this week: nothing/);
+  assert.match(body, /Data quality/);
+  assert.match(body, /Saved reports/);
+  assert.doesNotMatch(body, /nothing is overdue|nothing is due today|Upcoming this week/);
   assert.doesNotMatch(body, /Snooze<\/button>/);
 });

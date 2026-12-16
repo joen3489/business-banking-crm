@@ -36,11 +36,6 @@
     display: none;
   }
 
-  /* The overdue and due-today tiles lead their row; the goal tiles come after the task lists. */
-  .scope-mine .b-tiles .tiles > :nth-child(n + 4) {
-    order: -1;
-  }
-
   /* Record pages: a tighter header and a two-column summary, so the facts and actions show first. */
   .record-symbol {
     display: none;
@@ -139,8 +134,8 @@
     order: -1;
   }
 
-  .b-goals {
-    order: 9;
+  .b-prospects {
+    order: -2;
   }
 
   /* Upcoming and Key dates fold up under one line each. */

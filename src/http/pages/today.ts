@@ -5,40 +5,26 @@ import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { card, pageHeader } from './layout-widgets.ts';
 import { undoNotice } from './task-widgets.ts';
-import { goalsTodaySection } from './goals-today.ts';
-import { keyDatesSection } from './key-dates.ts';
-import { nextMeetingSection } from './today-meeting.ts';
 import { todaySections } from './panels.ts';
-import type { TodaySection } from './panels.ts';
-import { closingSoonSection, stuckDealsSection } from './today-attention.ts';
-import { teamPipelineSection } from './today-deals.ts';
-import { viewFor } from './today-scope.ts';
+import type { TodayEntry } from './panels.ts';
+import { audienceOf, viewFor } from './today-scope.ts';
 import type { TodayView } from './today-scope.ts';
-import { dueTodaySection, overdueSection, statTilesSection } from './today-sections.ts';
 
-/** The class a section's block carries, so the phone style sheet can order it. */
-const BLOCK_NAMES = new Map<TodaySection, string>([
-  [statTilesSection, 'tiles'],
-  [goalsTodaySection, 'goals'],
-  [nextMeetingSection, 'next'],
-  [overdueSection, 'overdue'],
-  [dueTodaySection, 'due'],
-  [stuckDealsSection, 'stuck'],
-  [closingSoonSection, 'closing'],
-]);
-
-/** On the team view the team's pipeline and key dates come straight after the tiles. */
-function inViewOrder(view: TodayView): TodaySection[] {
-  if (view.scope === 'mine') {
-    return todaySections;
+/** The registered sections this person sees; on the team view, the ranked team sections lead. */
+function inViewOrder(actor: Actor, view: TodayView): TodayEntry[] {
+  const audience = audienceOf(actor, view);
+  const shown = todaySections.filter((entry) => entry.for.includes(audience));
+  if (audience !== 'team') {
+    return shown;
   }
-  const early = [statTilesSection, goalsTodaySection, teamPipelineSection, keyDatesSection];
-  return [...early, ...todaySections.filter((section) => !early.includes(section))];
+  const ranked = shown
+    .filter((entry) => entry.teamRank !== undefined)
+    .sort((left, right) => (left.teamRank ?? 0) - (right.teamRank ?? 0));
+  return [...ranked, ...shown.filter((entry) => entry.teamRank === undefined)];
 }
 
-function block(section: TodaySection, content: SafeHtml): SafeHtml {
-  const name = BLOCK_NAMES.get(section) ?? 'more';
-  return html`<div class="today-block b-${name}">${content}</div>`;
+function block(entry: TodayEntry, content: SafeHtml): SafeHtml {
+  return html`<div class="today-block b-${entry.name}">${content}</div>`;
 }
 
 /** The banker's home page: every registered Today section, in order. */
@@ -49,9 +35,9 @@ export function todayPage(
   doneTaskId: string | null = null,
   view: TodayView = viewFor(actor, null),
 ): SafeHtml {
-  const sections = inViewOrder(view).flatMap((section) => {
-    const content = section(db, actor, today, view);
-    return content === '' ? [] : [block(section, content)];
+  const sections = inViewOrder(actor, view).flatMap((entry) => {
+    const content = entry.section(db, actor, today, view);
+    return content === '' ? [] : [block(entry, content)];
   });
   const body =
     sections.length > 0

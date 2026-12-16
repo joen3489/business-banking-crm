@@ -10,6 +10,8 @@ import type { SafeHtml } from '../html.ts';
 import { companyPath, dealPath } from '../paths.ts';
 import { card, pill } from './layout-widgets.ts';
 import { emptyRow } from './record-layout.ts';
+import { openFormLink } from './record-bar.ts';
+import { tip } from './tip.ts';
 import { classifyDeal } from './today-deals.ts';
 import type { AttentionDeal, DealGroup } from './today-deals.ts';
 
@@ -56,10 +58,25 @@ function flaggedIn(deals: AttentionDeal[], group: DealGroup, today: string): Fla
     .map(({ deal, reasons }) => ({ deal, reasons }));
 }
 
-function attentionItem({ deal, reasons }: Flagged, showOwner = false): SafeHtml {
+export const STUCK_RULE =
+  'A deal is stuck when it has no activity in 21 days, has sat in its stage over 30 days, has no next step, or is past its expected close.';
+
+/** "Log a call" and "Set next step": the deal page with that form open. */
+function stuckActions(deal: AttentionDeal, actor: Actor): SafeHtml | '' {
+  if (actor.role === 'analyst') {
+    return '';
+  }
+  const base = dealPath(deal.id);
+  return html`<div class="attention-actions">
+    ${openFormLink(base, 'log-call', 'Log a call')} ${openFormLink(base, 'edit', 'Set next step')}
+  </div>`;
+}
+
+function attentionItem({ deal, reasons }: Flagged, showOwner = false, actor?: Actor): SafeHtml {
   const owner = showOwner ? ` (${deal.owner_name ?? 'Unassigned'})` : '';
+  const flag = actor ? pill('Stuck', 'warn') : pill('Deal', 'warn');
   return html`<li>
-    ${pill('Deal', 'warn')}
+    ${flag}
     <span class="attention-text"
       ><a class="attention-title" href="${dealPath(deal.id)}">${deal.name}</a>
       <div class="sub">
@@ -67,11 +84,20 @@ function attentionItem({ deal, reasons }: Flagged, showOwner = false): SafeHtml 
         ${reasons.join('; ')}
       </div></span
     >
+    ${actor ? stuckActions(deal, actor) : ''}
   </li>`;
 }
 
+/** The Stuck card: the same markup as `card`, with the rule as a tip beside the heading. */
+function stuckCard(count: number, body: SafeHtml): SafeHtml {
+  return html`<section class="card">
+    <h2>${tip(`Stuck (${count})`, STUCK_RULE, 'Stuck')}</h2>
+    <div class="card-body">${body}</div>
+  </section>`;
+}
+
 /** A manager's stuck deals, one block per banker, each linking to that banker's filtered list. */
-function teamStuck(flagged: Flagged[]): SafeHtml {
+function teamStuck(flagged: Flagged[], actor: Actor): SafeHtml {
   const byOwner = new Map<string, Flagged[]>();
   for (const entry of flagged) {
     const key = entry.deal.owner_id ?? 'unassigned';
@@ -94,11 +120,11 @@ function teamStuck(flagged: Flagged[]): SafeHtml {
           >`;
     return html`<h3><a href="${href}">${name} (${entries.length})</a>${prepare}</h3>
       <ul class="attention">
-        ${shown.map((entry) => attentionItem(entry))}
+        ${shown.map((entry) => attentionItem(entry, false, actor))}
       </ul>`;
   });
-  return card(
-    `Stuck (${flagged.length})`,
+  return stuckCard(
+    flagged.length,
     html`${blocks}
       <p class="card-link"><a href="/deals?attention=1">All deals needing attention</a></p>`,
   );
@@ -125,15 +151,15 @@ export function stuckDealsSection(db: DatabaseSync, actor: Actor, today: string)
     return emptyRow('Stuck: none right now.');
   }
   if (manager) {
-    return teamStuck(stuck);
+    return teamStuck(stuck, actor);
   }
   const shown = stuck
     .sort((left, right) => right.reasons.length - left.reasons.length)
     .slice(0, ATTENTION_LIMIT);
-  return card(
-    `Stuck (${stuck.length})`,
+  return stuckCard(
+    stuck.length,
     html`<ul class="attention">
-      ${shown.map((entry) => attentionItem(entry))}
+      ${shown.map((entry) => attentionItem(entry, false, actor))}
     </ul>`,
   );
 }

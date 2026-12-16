@@ -9,7 +9,7 @@ import { configuredToday } from '../src/dates.ts';
 import { addDays } from '../src/domain/key-dates.ts';
 import { createApp } from '../src/http/app.ts';
 import { enrollPreviewPage } from '../src/http/pages/sequence-enroll.ts';
-import { prospectingTodaySection } from '../src/http/pages/prospect-today.ts';
+import { prospectingTodaySection, prospectsDueSection } from '../src/http/pages/prospect-today.ts';
 import { addCompany, addContact } from './deal-helpers.ts';
 import { ANALYST, BANKER, MANAGER, OTHER_BANKER, freshDatabase, run, statusOf } from './helpers.ts';
 
@@ -165,11 +165,15 @@ test('Today counts due, contacted and converted entries and links to the filtere
     direction: 'outbound',
     callOutcome: 'connected',
   });
+  const due = String(prospectsDueSection(db, BANKER, today));
+  assert.match(due, /Prospects to contact today \(1\)/);
+  assert.match(due, />1 to contact today</);
+  assert.match(due, new RegExp(`/prospecting/${list.id}\\?due=today`));
+  assert.equal(prospectsDueSection(db, OTHER_BANKER, today), '');
   const line = String(prospectingTodaySection(db, BANKER, today));
-  assert.match(line, /1 to contact today/);
   assert.match(line, /1 contacted this week/);
   assert.match(line, /1 converted this month/);
-  assert.match(line, new RegExp(`/prospecting/${list.id}\\?due=today`));
+  assert.match(line, new RegExp(`/prospecting/${list.id}\\?show=contacted-week`));
   assert.equal(prospectingTodaySection(db, OTHER_BANKER, today), '');
 });
 

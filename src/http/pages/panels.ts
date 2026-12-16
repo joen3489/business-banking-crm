@@ -7,22 +7,24 @@ import { contactDealsPanel, dealContactsPanel } from './deal-contacts.ts';
 import { companyDealsPanel } from './deal-panels.ts';
 import { companyMembershipPanel, contactMembershipPanel } from './membership-panel.ts';
 import { upcomingMeetingsSection } from './calendar.ts';
-import { nextMeetingSection } from './today-meeting.ts';
+import { connectOutlookSection, nextMeetingSection } from './today-meeting.ts';
 import { named } from './record-sections.ts';
-import type { TodayView } from './today-scope.ts';
+import type { TodayAudience, TodayView } from './today-scope.ts';
 import { keyDatesSection } from './key-dates.ts';
 import {
   companyProspectPanel,
   contactProspectPanel,
   referralSourceProspectPanel,
 } from './prospect-panel.ts';
-import { prospectingTodaySection } from './prospect-today.ts';
+import { prospectingTodaySection, prospectsDueSection } from './prospect-today.ts';
 import { companyReferralPanel, dealReferralPanel } from './referral-panels.ts';
-import { goalsTodaySection } from './goals-today.ts';
+import { analystDeskSection } from './today-analyst.ts';
 import { closingSoonSection, stuckDealsSection } from './today-attention.ts';
 import { teamPipelineSection } from './today-deals.ts';
+import { teamKeyDatesSection } from './today-team.ts';
 import {
   dueTodaySection,
+  figureStripSection,
   overdueSection,
   statTilesSection,
   upcomingSection,
@@ -136,19 +138,39 @@ export type TodaySection = (
   view?: TodayView,
 ) => SafeHtml | '';
 
-export const todaySections: TodaySection[] = [
-  statTilesSection,
-  goalsTodaySection,
-  nextMeetingSection,
-  overdueSection,
-  dueTodaySection,
-  upcomingMeetingsSection,
-  stuckDealsSection,
-  closingSoonSection,
-  upcomingSection,
-  keyDatesSection,
-  sequencesTodaySection,
-  prospectingTodaySection,
-  vendorOverdueSection,
-  teamPipelineSection,
+/**
+ * One registered Today section. `name` is the class of its block (`b-<name>`), which the phone
+ * style sheet orders by. `for` says who sees it: a person's own work (`mine`), a manager's team
+ * (`team`) or an analyst's report desk (`analyst`). On the team view, sections with a `teamRank`
+ * come first, lowest rank first. To add a section, add an entry here.
+ */
+export type TodayEntry = {
+  name: string;
+  section: TodaySection;
+  for: readonly TodayAudience[];
+  teamRank?: number;
+};
+
+const WORK: readonly TodayAudience[] = ['mine', 'team'];
+const EVERYONE: readonly TodayAudience[] = ['mine', 'team', 'analyst'];
+
+export const todaySections: TodayEntry[] = [
+  { name: 'tiles', section: statTilesSection, for: WORK, teamRank: 1 },
+  { name: 'desk', section: analystDeskSection, for: ['analyst'] },
+  { name: 'next', section: nextMeetingSection, for: WORK },
+  { name: 'overdue', section: overdueSection, for: EVERYONE },
+  { name: 'due', section: dueTodaySection, for: EVERYONE },
+  { name: 'prospects', section: prospectsDueSection, for: WORK },
+  { name: 'meetings', section: upcomingMeetingsSection, for: WORK },
+  { name: 'outlook', section: connectOutlookSection, for: WORK },
+  { name: 'stuck', section: stuckDealsSection, for: WORK },
+  { name: 'closing', section: closingSoonSection, for: WORK },
+  { name: 'strip', section: figureStripSection, for: WORK },
+  { name: 'upcoming', section: upcomingSection, for: WORK },
+  { name: 'key-dates', section: keyDatesSection, for: ['mine'] },
+  { name: 'key-dates', section: teamKeyDatesSection, for: ['team'], teamRank: 3 },
+  { name: 'sequences', section: sequencesTodaySection, for: WORK },
+  { name: 'prospecting', section: prospectingTodaySection, for: WORK },
+  { name: 'vendors', section: vendorOverdueSection, for: WORK },
+  { name: 'team-pipeline', section: teamPipelineSection, for: WORK, teamRank: 2 },
 ];

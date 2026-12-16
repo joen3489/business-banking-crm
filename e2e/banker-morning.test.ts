@@ -9,6 +9,11 @@ journey('Banker morning (Priya)', async (env) => {
   await expect(page.getByText('Welcome, Priya Nair')).toBeVisible();
   await expect(page.getByText('Weighted pipeline')).toBeVisible();
   await expect(page.getByText('Thank Okafor and Lindqvist CPAs')).toBeVisible();
+  await expect(page.getByText(/Prospects to contact today \(\d+\)/)).toBeVisible();
+  await expect(page.getByText('This week and this month')).toBeVisible();
+  await page.locator('.b-stuck').getByRole('link', { name: 'Set next step' }).first().click();
+  await expect(page.locator('details#edit[open] input[name="nextStep"]')).toBeVisible();
+  await page.goto(new URL('/', page.url()).toString());
 
   await page.getByRole('link', { name: 'Deals', exact: true }).first().click();
   await page.getByRole('link', { name: 'Foxglove Landscaping Line of credit' }).click();

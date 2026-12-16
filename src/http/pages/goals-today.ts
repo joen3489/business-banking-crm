@@ -7,14 +7,14 @@ import { addDays } from '../../domain/key-dates.ts';
 import { actualOf, measure, visibleGoals } from '../../goals/progress.ts';
 import type { GoalRow, Owner } from '../../goals/progress.ts';
 import { formatTileDollars } from '../../money.ts';
-import type { SafeHtml } from '../html.ts';
 import { percentOf } from './goal-bar.ts';
-import { statTiles } from './layout-widgets.ts';
 import type { StatTile } from './layout-widgets.ts';
 import { MINE_VIEW } from './today-scope.ts';
 import type { TodayView } from './today-scope.ts';
 
 const DAY_MS = 86_400_000;
+
+const BOOKED_HINT = 'Closed amount of deals won in the period, against the goal set on Goals.';
 
 function percent(actual: number, target: number): string {
   return target === 0 ? '' : ` (${Math.round((actual * 100) / target)}%)`;
@@ -28,6 +28,7 @@ function bookedTile(db: DatabaseSync, goal: GoalRow, sight: ReturnType<typeof si
     value: formatTileDollars(actual),
     note: `of ${formatTileDollars(goal.target)} goal${percent(actual, goal.target)}`,
     progress: goal.target === 0 ? undefined : percentOf(actual, goal.target),
+    hint: BOOKED_HINT,
     href: '/goals',
   };
 }
@@ -77,13 +78,16 @@ function activityTiles(
   });
 }
 
-/** The viewer's own targets (a banker's) or their team's (a manager's): booked so far and activity this week. */
-export function goalsTodaySection(
+/**
+ * The viewer's own targets (a banker's) or their team's (a manager's) as tiles: booked so far, the
+ * quarter before the month, then activity this week. Today places them in its tile row and strip.
+ */
+export function goalTiles(
   db: DatabaseSync,
   actor: Actor,
   today: string,
   view: TodayView = MINE_VIEW,
-): SafeHtml | '' {
+): StatTile[] {
   const sight = sightOf(db, actor);
   const manager = actor.role === 'manager' || actor.role === 'admin';
   const owner: Owner = manager
@@ -98,11 +102,11 @@ export function goalsTodaySection(
       goal.product === null &&
       (goal.period === 'month' ? goal.period_start === month : goal.period_start === quarter),
   );
-  const tiles = [
-    ...mine
-      .filter((goal) => goal.metric === 'booked_amount')
-      .map((goal) => bookedTile(db, goal, sight)),
+  const booked = mine
+    .filter((goal) => goal.metric === 'booked_amount')
+    .sort((left, right) => Number(left.period === 'month') - Number(right.period === 'month'));
+  return [
+    ...booked.map((goal) => bookedTile(db, goal, sight)),
     ...(view.scope === 'team' && manager ? [] : activityTiles(db, mine, owner, today, sight)),
   ];
-  return tiles.length === 0 ? '' : statTiles(tiles);
 }

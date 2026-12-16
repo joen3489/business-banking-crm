@@ -26,11 +26,11 @@ Journeys:
 
 **Steps.**
 
-1. Click **Today** in the sidebar. The tiles show your open deals and their weighted pipeline, deals won this month, overdue tasks and tasks due today. Only your own deals and tasks count. Weighted pipeline is each deal's amount times its chance to close. A small **?** next to a figure or a column heading explains it: point at it, tab to it or tap it. On a phone the next meeting comes first, with Prep and Log it. **Log it** opens the After the meeting sheet.
-2. Work **Overdue** first, then **Due today**. Each task has a **Done** button, a **Snooze** control (choose Tomorrow or Next week, then press Snooze) and links to the deal, company or contact it is about.
-3. Open **Stuck**: deals with no activity for 21 days, no next step, too long in one stage, or a close date that has passed. Each row says why. Then **Closing soon**: deals due to close within 14 days that are not stuck. A deal is in one list only. Click the deal.
+1. Click **Today** in the sidebar. One row of five tiles shows overdue tasks, tasks due today, your open deals, their weighted pipeline and booked this quarter against your goal (won this month when you have no booked goal). Each tile says what it counts: a small **?** next to a figure or a column heading explains it (point at it, tab to it or tap it). The other figures (won or booked this month, calls and meetings this week) sit in the **This week and this month** line under Closing soon. Only your own deals and tasks count. Weighted pipeline is each deal's amount times its chance to close. On a phone the next meeting comes first, with Prep and Log it. **Log it** opens the After the meeting sheet.
+2. Work **Overdue** first, then **Due today**, then **Prospects to contact today** (one row per prospect list; click it to open the list filtered to today). A task more than 90 days late reads "Over 90 days overdue". Each task has a **Done** button, a **Snooze** control (choose Tomorrow or Next week, then press Snooze) and links to the deal, company or contact it is about.
+3. Open **Stuck**: deals with no activity for 21 days, no next step, too long in one stage, or a close date that has passed. Each row says why, with **Log a call** and **Set next step**, which open the deal with that form open. Then **Closing soon**: deals due to close within 14 days that are not stuck. A deal is in one list only. Click the deal.
 4. Scan **Upcoming this week** and **Key dates** (loan reviews and maturities, membership anniversaries in the next 30 days). **All key dates** opens the full list.
-5. If your Outlook is connected, **Upcoming meetings** lists your next seven days with a **Prep** link. **Meetings** in the sidebar lists your own meetings this week and next, each with **Prep** and **After the meeting**; only your own calendar is read.
+5. Until your Outlook calendar has been read, Today shows "Connect Outlook to see today's meetings here." Once it is, **Upcoming meetings** lists your next seven days with a **Prep** link. **Meetings** in the sidebar lists your own meetings this week and next, each with **Prep** and **After the meeting**; only your own calendar is read.
 
 ![Today with upcoming meetings and their Prep links](img/today-meetings.png)
 
@@ -214,7 +214,7 @@ Sequences: see [sequences](../sequences.md). Your own are under **My sequences**
 6. When a company is Converted, click **Create a deal** on its row.
 7. A company with "No contact yet" can sit on a list. Open **Add contact** on its row, enter the person and save: the contact is made at that company and the entry becomes theirs. Sequences skip entries with no contact. A referral source on a list shows its kind (CPA, Attorney) and opens the source's page.
 8. To bring back an archived list, open **Prospecting**, tick **Archived lists only**, click **Filter**, then **Restore**.
-9. **Today** shows one line: entries to contact today, contacted this week and converted this month. Click a count to open the list filtered to those entries.
+9. **Today** lists entries to contact today under Due today, one row per list, and a line at the foot with entries contacted this week and converted this month. Click a count to open the list filtered to those entries.
 
 ![A prospect list filtered to people not contacted in 30 days](img/prospect-not-contacted.png)
 
@@ -364,7 +364,7 @@ Every activity from every record is listed at `/activities`, newest first, with 
 
 1. On a deal, click **Edit details** and set **Forecast** to pipeline, best case, commit or omitted. On a pipeline board, open **More** on a card for its **Forecast** list and **Set** button.
 2. Open **Goals** under Insights to see the targets your manager set for you and how far you are.
-3. On **Today**, the goal tiles show booked this month and quarter against your goal, and calls and meetings this week against the weekly pace.
+3. On **Today**, the last tile shows booked this quarter against your goal; booked this month and calls and meetings this week against the weekly pace are in the **This week and this month** line.
 
 **Tips.**
 

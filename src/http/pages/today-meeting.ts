@@ -42,3 +42,13 @@ export function nextMeetingSection(db: DatabaseSync, actor: Actor): SafeHtml | '
     </div>`,
   );
 }
+
+/** One line in place of today's meetings while the person's Outlook calendar has not been read. */
+export function connectOutlookSection(db: DatabaseSync, actor: Actor): SafeHtml | '' {
+  if (calendarSynced(db, actor)) {
+    return '';
+  }
+  return html`<p class="sub today-outlook">
+    <a href="/me/outlook">Connect Outlook</a> to see today's meetings here.
+  </p>`;
+}

@@ -23,7 +23,7 @@ Journeys:
 
 **Tips.**
 
-- Your own Today page is mostly empty because it shows work that you own. Use Deals, Boards and Reports for the team view.
+- Your Today page is a report desk: **Data quality** (open records missing a required field, possible duplicate companies and contacts, the last import and the last Tableau read), your **Saved reports** and the built-in **Reports** you can open. Tasks you own appear below it when they are overdue or due today.
 - You can see an email or meeting that was logged from a banker's Outlook, because it is part of the record's timeline. You cannot see anyone's mailbox connection, settings or skipped mail.
 - Settings pages (Users, Choice lists, Pipelines and so on) are for managers and admins; they are not in your sidebar.
 
