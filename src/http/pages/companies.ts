@@ -12,6 +12,7 @@ import { customDetailsCard, newRecordInputs } from './custom-details.ts';
 import { companyManagerControl } from './tableau-panel.ts';
 import { relationshipStrip } from './company-header.ts';
 import { companyPanels } from './panels.ts';
+import { exposureCard } from './exposure-panel.ts';
 import { actionBar, openFormLink } from './record-bar.ts';
 import { companyCounts } from './record-counts.ts';
 import { drawSlots, layoutSections } from './record-sections.ts';
@@ -262,8 +263,9 @@ function detailsCard(company: CompanyRow): SafeHtml {
 function sideColumn(db: DatabaseSync, actor: Actor, company: CompanyRow): SafeHtml[] {
   const more = customDetailsCard(db, actor, 'company', company.id);
   const details = detailsCard(company);
+  const exposure = exposureCard(db, actor, company.id);
   if (!canWrite(actor)) {
-    return [details, more];
+    return [details, exposure, more];
   }
   const base = companyPath(company.id);
   const edit = addDetails({
@@ -273,7 +275,7 @@ function sideColumn(db: DatabaseSync, actor: Actor, company: CompanyRow): SafeHt
     body: postForm(`${base}/update`, 'Save', companyFields(db, company), company.version),
   });
   const owner = companyManagerControl(db, actor, company);
-  return [details, more, panel(html`${owner}${edit}${archiveForm(base, company)}`)];
+  return [details, exposure, more, panel(html`${owner}${edit}${archiveForm(base, company)}`)];
 }
 
 function companyBar(actor: Actor, id: string, email: SafeHtml | undefined): SafeHtml {

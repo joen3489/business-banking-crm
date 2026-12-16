@@ -4,7 +4,7 @@ What admins change in the app, with no code change. Every change is a command wi
 
 ## Choice lists
 
-Settings, Choice lists (admins only) shows an index of jump links and one folded section per list (the one named by `?open=<list anchor>` starts open, and a save returns with it open): company types, roles at a company, deal roles, product families, lost reasons, referral source kinds, task types, call outcomes, payment frequencies, deal folder subfolders (the subfolders "Create deal folder" makes and the deal checklist, see `docs/files.md`) and tickler kinds (see `docs/loans.md`). Each value shows its label, the stored key (behind a small "Technical name" fold) and buttons to Rename, move Up or Down, and Archive. An Add form at the foot of each card appends a value.
+Settings, Choice lists (admins only) shows an index of jump links and one folded section per list (the one named by `?open=<list anchor>` starts open, and a save returns with it open): company types, roles at a company, deal roles, product families, lost reasons, referral source kinds, task types, call outcomes, payment frequencies, deal folder subfolders (the subfolders "Create deal folder" makes and the deal checklist, see `docs/files.md`) tickler kinds (see `docs/loans.md`) and collateral types (on loans and on deal loan terms; the concentration report groups by them). Each value shows its label, the stored key (behind a small "Technical name" fold) and buttons to Rename, move Up or Down, and Archive. An Add form at the foot of each card appends a value.
 
 Storage is the `choice_values` table (migration 0013): `list`, `value` (the stored key), `label`, `position`, `locked`, `archived_at`, `version`. `UNIQUE (list, value)`. The migration seeds every list from the constants in `src/domain/vocab.ts`; those constants remain the seed and the fallback for a database without rows. Choice custom fields keep their options in this table too, under the list name `custom:<object>:<key>`; the `choice.*` commands accept those names once the field exists.
 
@@ -36,6 +36,7 @@ The code names these values, so they can be renamed and moved but not archived:
 - Call outcomes: Connected (the demo data).
 - Payment frequencies: Monthly (the demo data). No code calculates from frequencies.
 - Tickler kinds: Other.
+- Collateral types: Other.
 
 ### Vendor and broker
 "Broker" and "Borrower" are deal roles. "Vendor" is a company type: of the two company-side lists, the company type is the field a company itself carries, while "roles at a company" describes a person's role at a company. A company's type is a single choice, so a vendor is not also marked LLC; vendor relationships (categories, status, review date) are a separate record described in [vendors](vendors.md), with their own choice list "Vendor categories".
@@ -118,6 +119,10 @@ Settings, Enrichment (admins) shows each provider's state, whether its key is se
 ## Tableau
 
 The connection to Tableau is configured by environment variables, not in Settings: `CRM_TABLEAU=1`, `CRM_TABLEAU_URL` (https, except localhost; only its origin is used, and a username or password in it is refused), `CRM_TABLEAU_SITE` (the site's content URL, empty for the default site on Tableau Server), `CRM_TABLEAU_TOKEN_NAME`, `CRM_TABLEAU_TOKEN_SECRET`, and optionally `CRM_TABLEAU_API_VERSION` (default 3.19, which both Tableau Server 2023.1 and later and Tableau Cloud accept). `CRM_FINGERPRINT_SECRET` (at least 32 characters; required in production, with Entra sign-in, on a public address, or when `CRM_TABLEAU=1` runs against a real server) keys the fingerprints of tax IDs and account numbers. `CRM_TABLEAU_STALE_DAYS` (default 30) is how many days a report row that left a feed stays, stale and hidden, before the daily housekeeping deletes it. Admins choose the feeds in Settings, Tableau. See `docs/tableau.md`.
+
+## Concentration limits
+
+Settings, Concentration limits (`/admin/concentration`; admins only, 403 for others) lists every product family, NAICS sector and collateral type with its current limit and a form to set it in dollars; saving an empty amount removes the limit. Each save ends with "Saved." Stored in `concentration_limits` (migration 0066: dimension `family`, `industry` or `collateral`, the row's key, `limit_cents`, versioned, unique per dimension and key); written by `concentrationLimit.set` (admins; audited as `concentration_limit`; a stored limit needs its version, a new one none). A removed limit keeps its row with no amount, so the audit log holds its history. The [concentration report](reports.md) shows and flags against them.
 
 ## Loan settings
 

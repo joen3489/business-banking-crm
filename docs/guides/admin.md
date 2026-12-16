@@ -291,6 +291,11 @@ Give this to an examiner who asks. "Kept until deleted by IT" means the CRM has 
 
 The audit report, the record views and the retention rules are described in `docs/audit.md`.
 
+## Concentration limits and collateral types
+
+- Settings, **Concentration limits** lists every product family, NAICS sector and collateral type. Type a limit in dollars beside a row and click **Save**; save an empty amount to remove it. The Concentration report then flags a row whose booked balance is over the limit or at 80% of it, or would pass it with the open pipeline. Every change is in the audit log.
+- Settings, **Choice lists**, **Collateral types** holds the types bankers pick on loans and on a deal's loan terms. Rename, reorder, add or archive them like any list; Other cannot be archived.
+
 ## Ticklers and renewals
 
 - Settings, **Choice lists**, **Tickler kinds** holds the kinds a banker picks when adding a tickler (annual financial statements, tax returns, insurance certificate and so on). Rename, reorder, add or archive them like any list; Other cannot be archived.

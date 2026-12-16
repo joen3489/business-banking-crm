@@ -12,6 +12,7 @@ import {
   vocabOptions,
 } from './widgets.ts';
 import type { Option } from './widgets.ts';
+import { collateralTypeField } from './deal-terms.ts';
 
 /** The columns of a loan the edit and booking forms share; absent values show blank. */
 export type LoanFormValues = {
@@ -27,6 +28,9 @@ export type LoanFormValues = {
   maturity_on?: string | null;
   payment_frequency?: string | null;
   collateral?: string | null;
+  collateral_type?: string | null;
+  participation?: string | null;
+  participation_share_bps?: number | null;
   sba_guaranty_bps?: number | null;
   status?: string | null;
   officer_id?: string | null;
@@ -44,6 +48,9 @@ export const TERM_SPEC: FieldSpec = {
   maturityOn: 'text',
   paymentFrequency: 'text',
   collateral: 'text',
+  collateralType: 'text',
+  participation: 'text',
+  participationShareBasisPoints: 'percent',
   sbaGuarantyBasisPoints: 'percent',
   status: 'text',
   officerId: 'text',
@@ -72,6 +79,11 @@ function percentField(label: string, name: string, basisPoints: number | null | 
 const RATE_TYPES: Option[] = [
   ['fixed', 'Fixed'],
   ['variable', 'Variable'],
+];
+
+const PARTICIPATIONS: Option[] = [
+  ['sold', 'Participation sold'],
+  ['bought', 'Participation bought'],
 ];
 
 const OPEN_STATUSES: Option[] = [
@@ -112,6 +124,15 @@ export function termFields(
     ),
     dateField('Next annual review', 'nextReviewOn', values.next_review_on),
     textField('Collateral', 'collateral', values.collateral, { max: 500 }),
+    collateralTypeField(values.collateral_type),
+    selectField(
+      'Participation',
+      'participation',
+      PARTICIPATIONS,
+      values.participation ?? '',
+      'None',
+    ),
+    percentField('Our share (%)', 'participationSharePercent', values.participation_share_bps),
   ];
 }
 

@@ -12,6 +12,8 @@ import { daysBetween } from './deal-data.ts';
 import { depositsOf, industryOf, maturitiesOf, profileLines, revenueOf } from './prep-facts.ts';
 import type { CompanyFigures, IndustryContent, ProfileLine } from './prep-facts.ts';
 import { householdFigures, relatedCompanies, totalOf } from './related-data.ts';
+import { exposureOf } from './exposure-data.ts';
+import type { Exposure } from './exposure-data.ts';
 import { openTasksFor } from './task-data.ts';
 import type { TaskListRow } from './task-data.ts';
 
@@ -66,6 +68,8 @@ export type PrepRelated = {
 
 export type Prep = {
   related: PrepRelated | null;
+  /** Total exposure across the company, its related companies and shared guarantors. */
+  exposure: Exposure;
   company: PrepCompany;
   today: string;
   meeting: PrepMeeting | null;
@@ -272,7 +276,7 @@ function loadRelated(db: DatabaseSync, sight: Sight, companyId: string): PrepRel
   };
 }
 
-type Loaded = Omit<Prep, 'insights' | 'profile' | 'tasks'> & {
+type Loaded = Omit<Prep, 'insights' | 'profile' | 'tasks' | 'exposure'> & {
   openLoans: number;
   maturities: InsightData['maturities'];
   dealRoles: Map<string, string[]>;
@@ -341,5 +345,6 @@ export function loadPrep(
     insights: insightsFor(insightData(db, sight, found)),
     profile: profileLines(db, companyId, company),
     tasks: openTasksFor(db, sight, 'companyId', companyId),
+    exposure: exposureOf(db, sight, companyId),
   };
 }

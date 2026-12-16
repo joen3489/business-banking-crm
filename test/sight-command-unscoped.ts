@@ -46,6 +46,7 @@ export const UNSCOPED_COMMANDS: Record<string, string> = {
   'recordView.prune': `record view housekeeping ${runner}; the server only, never the JSON API`,
   'retention.update': setting,
   'loanSettings.update': setting,
+  'concentrationLimit.set': `${setting}; admin only`,
   'accessReview.mark': 'an admin sign-off written to the audit log; admin only',
   'retention.clearMailBodies': `retention housekeeping ${runner}; the server only, never the JSON API`,
   'export.csv': 'a download record carrying the route, filters and row count only',

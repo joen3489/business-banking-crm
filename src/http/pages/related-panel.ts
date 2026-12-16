@@ -48,7 +48,8 @@ export function totalCell(figures: Figures): SafeHtml {
   return html`${totalOf(figures) === 0 ? '' : formatCents(totalOf(figures))}${subline(figuresLine(figures))}`;
 }
 
-function kindCell(row: RelatedCompany): string {
+/** How a related company stands to this one, in plain words. */
+export function kindCell(row: RelatedCompany): string {
   return row.kind === 'same_owner'
     ? `Same owner: ${row.owners.join(', ')}`
     : (KIND_LABELS[row.kind] ?? row.kind);

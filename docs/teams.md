@@ -186,7 +186,7 @@ Each module page has a Teams section with the details; this is the map.
 | Module | What the viewer's sight limits |
 | --- | --- |
 | [deals](deals.md) | Deal list, CSV, totals, boards, deal page and history, company and contact deal panels. |
-| [loans](loans.md) | Loan list, CSV, tiles, panels, guarantors, key dates (anniversaries stay shared). |
+| [loans](loans.md) | Loan list, CSV, tiles, panels, guarantors, key dates (anniversaries stay shared), total exposure on company pages and prep. |
 | [activities](activities.md), [mail](mail.md) | Timelines, `/activities`, last contact and "not contacted" filters, link chips, upcoming meetings. |
 | [tasks](tasks.md) | Task lists, CSV, record panels, Today queues, reassignment. |
 | [cards](cards.md) | Events are shared; the "met at" activity is work, so the event page and its counts list only meetings in the viewer's sight. |
@@ -214,6 +214,7 @@ Sight hides work; a few shared rules can still tell a person that something exis
 - **Handover.** A manager moves deals, loans, prospect lists, sequences and enrollments only from teams in their own line; a loan follows its deal's team, else the new officer's. Companies whose manager is set in Tableau stay with that manager and are counted as kept.
 - **Another team works this company.** Prospect rows, the Converted confirmation and the new deal page say so when a team the viewer cannot see has open work on the company. They name the team and the people holding the work (or the team's manager) as the next step, never amounts, deal names or stages. This is wanted: walls protect clients from unrelated entities, not from knowing whom to ask, and the note lets bankers check before pitching and avoid friction.
 - **Changes panel.** A record's Changes panel shows only the record being viewed.
+- **Total exposure.** A company page and its prep sheet say "Some related exposure is not visible to you." when a loan or lending deal that would count toward the company's total exposure sits in a team the viewer cannot see. No amount, name, count or team is given.
 - **Renewals.** A maturing loan whose renewal deal sits in a team the viewer cannot see reads "Renewal in progress", and is left off Today's "Maturing with no renewal started". No stage, link, name or amount is shown.
 
 ## Guards

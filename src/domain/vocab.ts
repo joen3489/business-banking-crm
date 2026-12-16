@@ -218,6 +218,19 @@ export const TICKLER_KINDS: Vocabulary = defineList('tickler_kind', [
   ['other', 'Other'],
 ]);
 
+/** What secures a loan or a lending deal; the concentration report groups by it. Other is locked. */
+export const COLLATERAL_TYPES: Vocabulary = defineList('collateral_type', [
+  ['real_estate_owner', 'Real estate, owner-occupied'],
+  ['real_estate_investment', 'Real estate, investment'],
+  ['equipment', 'Equipment'],
+  ['receivables_inventory', 'Receivables and inventory'],
+  ['vehicles', 'Vehicles'],
+  ['cash_securities', 'Cash and securities'],
+  ['blanket_lien', 'Blanket lien on business assets'],
+  ['unsecured', 'Unsecured'],
+  ['other', 'Other'],
+]);
+
 /**
  * Values fixed by a CHECK in the schema. They are not admin lists (no `choice_values` rows); the
  * report builder uses them for choice pickers, and a test keeps each equal to its CHECK.
@@ -285,4 +298,5 @@ export const CHOICE_LISTS: readonly { name: string; title: string; vocabulary: V
   { name: 'prospect_status', title: 'Prospect statuses', vocabulary: PROSPECT_STATUSES },
   { name: 'vendor_category', title: 'Vendor categories', vocabulary: VENDOR_CATEGORIES },
   { name: 'tickler_kind', title: 'Tickler kinds', vocabulary: TICKLER_KINDS },
+  { name: 'collateral_type', title: 'Collateral types', vocabulary: COLLATERAL_TYPES },
 ];

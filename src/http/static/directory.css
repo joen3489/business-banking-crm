@@ -183,3 +183,14 @@ table:has(.prospect-name) th {
 .file-actions {
   white-space: nowrap;
 }
+
+/* Total exposure: the lines behind the fold, one block each, no bullets. */
+.exposure-lines ul {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+}
+
+.exposure-lines li + li {
+  margin-top: var(--space-3);
+}

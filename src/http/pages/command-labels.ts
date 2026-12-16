@@ -92,6 +92,7 @@ const LABEL_GROUPS: [group: string, entries: Entry[]][] = [
       ['loanTickler.receive', 'Marked a tickler received'],
       ['loanTickler.remove', 'Removed a tickler'],
       ['loanSettings.update', 'Changed the loan settings'],
+      ['concentrationLimit.set', 'Set a concentration limit'],
     ],
   ],
   [

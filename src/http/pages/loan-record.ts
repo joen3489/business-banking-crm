@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { requireVisible, visibleSql } from '../../auth/scope.ts';
 import { sightOf } from '../../auth/sight.ts';
-import { PAYMENT_FREQUENCIES, PRODUCTS, labelOf } from '../../domain/vocab.ts';
+import { COLLATERAL_TYPES, PAYMENT_FREQUENCIES, PRODUCTS, labelOf } from '../../domain/vocab.ts';
 import { formatCents, formatRate } from '../../money.ts';
 import { html, layout, registerSavedNotice } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
@@ -166,9 +166,23 @@ function summary(loan: LoanRecord, marker: SafeHtml | '', options: PageOptions):
           },
           { label: 'Closed', value: longDate(loan.closed_on) },
           { label: 'Collateral', value: loan.collateral ?? '' },
+          {
+            label: 'Collateral type',
+            value: labelOf(COLLATERAL_TYPES, loan.collateral_type ?? null),
+          },
+          { label: 'Participation', value: participationText(loan) },
         ])}
       </div>`,
   );
+}
+
+/** "Participation sold, our share 60.00%", or blank for a whole loan. */
+export function participationText(loan: LoanFormValues): string {
+  if (!loan.participation || !loan.participation_share_bps) {
+    return '';
+  }
+  const share = formatRate(loan.participation_share_bps);
+  return `Participation ${loan.participation}, our share ${share}`;
 }
 
 /** Open and maturing: where its renewal stands. Closed: what became of it. */

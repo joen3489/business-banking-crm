@@ -81,6 +81,7 @@ const SETTINGS: NavLink[] = [
     link('/admin/pipelines', 'Pipelines', 'funnel'),
     link('/admin/products', 'Products', 'wallet'),
     link('/admin/loans', 'Loan settings', 'calendar'),
+    adminLink('/admin/concentration', 'Concentration limits', 'sliders'),
     adminLink('/admin/choices', 'Choice lists', 'sliders'),
     adminLink('/admin/custom-fields', 'Custom fields', 'sliders'),
     adminLink('/admin/holidays', 'Holidays', 'calendar'),

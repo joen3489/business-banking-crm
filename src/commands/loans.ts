@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import { PAYMENT_FREQUENCIES, PRODUCTS, vocabField } from '../domain/vocab.ts';
+import { COLLATERAL_TYPES, PAYMENT_FREQUENCIES, PRODUCTS, vocabField } from '../domain/vocab.ts';
 import { SIGHT_CHECKED } from '../auth/scope.ts';
 import { AppError } from '../errors.ts';
 import { customOnCreate, withCustomValues } from './custom-values.ts';
@@ -62,6 +62,14 @@ const termFields = {
     .nullish()
     .transform((value) => value ?? null),
   collateral: optionalText(500),
+  collateralType: vocabField(COLLATERAL_TYPES)
+    .nullish()
+    .transform((value) => value ?? null),
+  participation: z
+    .enum(['sold', 'bought'])
+    .nullish()
+    .transform((value) => value ?? null),
+  participationShareBasisPoints: optionalBasisPoints(10000),
   sbaGuarantyBasisPoints: optionalBasisPoints(10000),
   officerId: optionalId,
   nextReviewOn: optionalDate,
@@ -82,6 +90,9 @@ function termValues(terms: Terms): Record<string, Value> {
     maturity_on: terms.maturityOn,
     payment_frequency: terms.paymentFrequency,
     collateral: terms.collateral,
+    collateral_type: terms.collateralType,
+    participation: terms.participation,
+    participation_share_bps: terms.participation ? terms.participationShareBasisPoints : null,
     sba_guaranty_bps: terms.sbaGuarantyBasisPoints,
     next_review_on: terms.nextReviewOn,
   };
@@ -93,11 +104,20 @@ function requireExisting(db: DatabaseSync, table: string, id: string | null, lab
   }
 }
 
+/** A participation names our share, above 0% and below 100%; a whole loan names none. */
+function checkParticipation(terms: Terms): void {
+  const share = terms.participationShareBasisPoints;
+  if (terms.participation && (share === null || share < 1 || share > 9999)) {
+    throw new AppError(400, 'Give our share of the participation, above 0% and below 100%.');
+  }
+}
+
 function checkTerms(db: DatabaseSync, terms: Terms, ownId: string | null): void {
   if (terms.originatedOn && terms.maturityOn && terms.maturityOn < terms.originatedOn) {
     throw new AppError(400, 'The maturity date cannot be before the origination date.');
   }
   requireExisting(db, 'users', terms.officerId, 'Officer');
+  checkParticipation(terms);
   if (terms.loanNumber !== null) {
     refuseIf(
       db,

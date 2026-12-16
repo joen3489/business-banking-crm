@@ -126,7 +126,15 @@ const HIDDEN_LABELS: Record<string, readonly string[]> = {
   next_step: ['Next step'],
   primary_contact: ['Primary contact'],
   requested_amount: ['Requested'],
-  loan_terms: ['Rate', 'Term', 'Amortization', 'Purpose', 'Collateral', 'Property address'],
+  loan_terms: [
+    'Rate',
+    'Term',
+    'Amortization',
+    'Purpose',
+    'Collateral',
+    'Collateral type',
+    'Property address',
+  ],
 };
 
 /** Leaves out the summary items of the fields the deal's pipeline hides. */

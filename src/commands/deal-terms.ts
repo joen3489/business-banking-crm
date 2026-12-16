@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { COLLATERAL_TYPES, vocabField } from '../domain/vocab.ts';
 import { isoDate } from './shared.ts';
 import type { Value } from './shared.ts';
 
@@ -25,6 +26,7 @@ export const dealTermFields = {
   amortizationMonths: optionalMonths,
   purpose: optionalLongText(200),
   collateral: optionalLongText(500),
+  collateralType: vocabField(COLLATERAL_TYPES).nullish(),
   propertyAddress: optionalLongText(300),
   nextStep: optionalLongText(200),
   nextStepOn: isoDate.nullish(),
@@ -40,6 +42,7 @@ const COLUMNS: Record<keyof typeof dealTermFields, string> = {
   amortizationMonths: 'amortization_months',
   purpose: 'purpose',
   collateral: 'collateral',
+  collateralType: 'collateral_type',
   propertyAddress: 'property_address',
   nextStep: 'next_step',
   nextStepOn: 'next_step_on',

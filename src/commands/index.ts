@@ -22,6 +22,7 @@ import { activityCommands } from './activities.ts';
 import { taskCommands } from './tasks.ts';
 import { loanCommands } from './loans.ts';
 import { loanTicklerCommands } from './loan-ticklers.ts';
+import { concentrationLimitCommands } from './concentration-limits.ts';
 import { mailCommands } from './mail.ts';
 import { conceptCommands } from './concept.ts';
 import { reportCommands } from './reports.ts';
@@ -86,6 +87,7 @@ export const commandRegistry: CommandRegistry = {
   ...taskCommands,
   ...loanCommands,
   ...loanTicklerCommands,
+  ...concentrationLimitCommands,
   ...mailCommands,
   ...conceptCommands,
   ...reportCommands,

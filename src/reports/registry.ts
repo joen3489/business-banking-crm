@@ -1,5 +1,6 @@
 import { activitySections } from './activity.ts';
 import { bookOfBusinessSections } from './book-of-business.ts';
+import { concentrationSections } from './concentration.ts';
 import { conversionSections } from './conversion.ts';
 import { cycleTimeSections } from './cycle-time.ts';
 import { forecastSections } from './forecast.ts';
@@ -90,6 +91,15 @@ export const REPORTS: readonly ReportDefinition[] = [
     controls: [],
     access: 'manager',
     build: tableauDriftSections,
+  },
+  {
+    slug: 'concentration',
+    title: 'Concentration',
+    summary:
+      'Booked balances and open lending pipeline by product family, industry and collateral type, against board limits. Managers and admins only.',
+    controls: ['team'],
+    access: 'manager',
+    build: concentrationSections,
   },
   {
     slug: 'missing-fields',

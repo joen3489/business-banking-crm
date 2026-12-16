@@ -219,6 +219,7 @@ export const RECORD_TYPES: Record<string, string | null> = {
   loan_guarantor: 'loan_guarantors',
   loan_tickler: 'loan_ticklers',
   loan_settings: null,
+  concentration_limit: null,
   activity_link: 'activity_links',
   calendar_event: 'calendar_events',
   prospect_entry: 'prospect_entries',

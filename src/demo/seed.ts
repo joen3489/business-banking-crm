@@ -3,7 +3,7 @@ import { allowDemoHosts } from '../microsoft/trusted-urls.ts';
  * Builds the demo database through the real commands, so the audit log, versions and receipts are
  * genuine. Dates come from `today`, so the demo always looks current.
  */
-import { demoDealTerms } from './seed-terms.ts';
+import { demoDealTerms, demoLoanExtras } from './seed-terms.ts';
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../auth/actor.ts';
@@ -19,6 +19,7 @@ import { seedImportMappings } from './seed-import-mappings.ts';
 import { seedProspecting } from './seed-prospects.ts';
 import { seedSpecialAssets, seedTeams } from './seed-teams.ts';
 import { seedDuplicates } from './seed-duplicates.ts';
+import { seedExposure } from './seed-exposure.ts';
 import { seedDealHistory } from './seed-history.ts';
 import { seedProductDeals, seedRelationshipDeals } from './seed-products.ts';
 import { seedEvents } from './seed-events.ts';
@@ -243,6 +244,7 @@ function seedLoans(seeder: Seeder, seed: DemoSeed): void {
       maturityOn: addDays(today, entry.maturesInDays),
       paymentFrequency: 'monthly',
       nextReviewOn: addDays(today, entry.reviewInDays),
+      ...demoLoanExtras(entry.product, entry.company),
     });
     finish(actor, created.id, entry.thousands);
   }
@@ -294,6 +296,7 @@ function bookWonDeals(
       maturityOn: addDays(originated, 5 * 365),
       paymentFrequency: 'monthly',
       nextReviewOn: addDays(seeder.today, 90),
+      ...demoLoanExtras(entry.product, -1),
     });
     finish(actor, booked.id, entry.thousands);
   });
@@ -364,6 +367,7 @@ export function seedDemo(db: DatabaseSync, today: string = configuredToday()): D
   seedMicrosoftLinks(seeder, seed);
   seedLoans(seeder, seed);
   seedWork(seeder, seed);
+  seedExposure(db, person(seeder, 'priya'), person(seeder, 'dana'), seed);
   seedProspecting(db, person(seeder, 'priya'), today, seed.companies.slice(14, 19));
   seedTemplates(db, person(seeder, 'marcus'), person(seeder, 'priya'));
   seedImportMappings(db, person(seeder, 'dana'), person(seeder, 'priya').id);

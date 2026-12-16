@@ -27,6 +27,7 @@ type DealRow = {
   amortization_months: number | null;
   purpose: string | null;
   collateral: string | null;
+  collateral_type: string | null;
 };
 
 function findDeal(db: DatabaseSync, actor: Actor, id: string | null): DealRow | undefined {
@@ -36,7 +37,8 @@ function findDeal(db: DatabaseSync, actor: Actor, id: string | null): DealRow | 
   return db
     .prepare(
       `SELECT d.id, d.name, d.company_id, c.legal_name, d.product, d.status, d.closed_amount_cents,
-              d.rate_bps, d.term_months, d.amortization_months, d.purpose, d.collateral
+              d.rate_bps, d.term_months, d.amortization_months, d.purpose, d.collateral,
+              d.collateral_type
        FROM deals d JOIN companies c ON c.id = d.company_id
        WHERE d.id = ? AND ${visibleSql(sightOf(db, actor), 'deals', 'd')}`,
     )
@@ -56,7 +58,11 @@ function bookForm(db: DatabaseSync, actor: Actor, deal: DealRow): SafeHtml {
   const form = postForm(`/loans/book/${encodeURIComponent(deal.id)}`, 'Book loan', [
     ...termFields(
       db,
-      { rate_bps: deal.rate_bps, collateral: deal.collateral },
+      {
+        rate_bps: deal.rate_bps,
+        collateral: deal.collateral,
+        collateral_type: deal.collateral_type,
+      },
       actor.id,
       seenUserOptionsFor(db, actor),
     ),

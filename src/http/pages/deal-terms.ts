@@ -3,7 +3,8 @@ import type { SafeHtml } from '../html.ts';
 import { longDate } from './record-layout.ts';
 import type { SummaryItem } from './record-layout.ts';
 import { html } from '../html.ts';
-import { FieldGroup, dateField, textField } from './widgets.ts';
+import { COLLATERAL_TYPES, labelOf } from '../../domain/vocab.ts';
+import { FieldGroup, dateField, selectField, textField, vocabOptions } from './widgets.ts';
 
 /** The loan terms and next step a deal holds, as stored. */
 export type DealTerms = {
@@ -12,6 +13,8 @@ export type DealTerms = {
   amortization_months: number | null;
   purpose: string | null;
   collateral: string | null;
+  /** Absent where a list does not read it. */
+  collateral_type?: string | null;
   property_address: string | null;
   next_step: string | null;
   next_step_on: string | null;
@@ -24,6 +27,7 @@ export const TERMS_SPEC: FieldSpec = {
   amortizationMonths: 'int',
   purpose: 'text',
   collateral: 'text',
+  collateralType: 'text',
   propertyAddress: 'text',
   nextStep: 'text',
   nextStepOn: 'text',
@@ -32,6 +36,12 @@ export const TERMS_SPEC: FieldSpec = {
 /** A rate in basis points as people type it: 6.25. */
 export function percentText(basisPoints: number | null | undefined): string {
   return basisPoints === null || basisPoints === undefined ? '' : (basisPoints / 100).toFixed(2);
+}
+
+/** The collateral type select a deal and a loan share; the concentration report groups by it. */
+export function collateralTypeField(current: string | null | undefined): SafeHtml {
+  const options = vocabOptions(COLLATERAL_TYPES, current);
+  return selectField('Collateral type', 'collateralType', options, current ?? '', 'Not set');
 }
 
 /** The "Loan terms" group of the new and edit deal forms. */
@@ -45,6 +55,7 @@ export function termInputs(terms: Partial<DealTerms> = {}): SafeHtml[] {
     }),
     textField('Purpose', 'purpose', terms.purpose, { max: 200 }),
     textField('Collateral', 'collateral', terms.collateral, { max: 500 }),
+    collateralTypeField(terms.collateral_type),
     textField('Property address', 'propertyAddress', terms.property_address, { max: 300 }),
   ];
 }
@@ -81,6 +92,7 @@ export function termItems(terms: DealTerms): SummaryItem[] {
     { label: 'Amortization', value: months(terms.amortization_months) },
     { label: 'Purpose', value: terms.purpose ?? '' },
     { label: 'Collateral', value: terms.collateral ?? '' },
+    { label: 'Collateral type', value: labelOf(COLLATERAL_TYPES, terms.collateral_type ?? null) },
     { label: 'Property address', value: terms.property_address ?? '' },
   ];
 }

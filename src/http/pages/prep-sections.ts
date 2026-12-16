@@ -6,6 +6,7 @@ import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath, contactPath, dealPath, taskPath } from '../paths.ts';
 import { card, pill } from './layout-widgets.ts';
+import { HIDDEN_EXPOSURE } from './exposure-panel.ts';
 import type { Tone } from './layout-widgets.ts';
 import type { Prep, PrepActivity, PrepDeal } from './prep-data.ts';
 import { emptyRow, longDate, money, summaryList } from './record-layout.ts';
@@ -59,6 +60,22 @@ function relatedItems(prep: Prep): { label: string; value: SafeHtml }[] {
   ];
 }
 
+/** "Total exposure": the sum and its parts, and the wall notice when some is hidden. */
+function exposureItems(prep: Prep): { label: string; value: SafeHtml }[] {
+  const { totalCents, bookedCents, pipelineCents, guarantyCents, hidden } = prep.exposure;
+  if (totalCents === 0 && !hidden) {
+    return [];
+  }
+  const parts = `Booked ${money(bookedCents)}, pipeline ${money(pipelineCents)}, guaranties ${money(guarantyCents)}`;
+  return [
+    {
+      label: 'Total exposure',
+      value: html`${money(totalCents)}
+        <span class="muted">${parts}.${hidden ? ` ${HIDDEN_EXPOSURE}` : ''}</span>`,
+    },
+  ];
+}
+
 /** Last contact, and beside it the next meeting when one is booked. */
 function contactItems(prep: Prep): { label: string; value: SafeHtml | string }[] {
   const { last, next } = prep.contact;
@@ -92,6 +109,7 @@ export function headerSection(prep: Prep): SafeHtml {
       strong: true,
     },
     ...relatedItems(prep),
+    ...exposureItems(prep),
     ...addressItems(company),
     { label: 'Relationship manager', value: company.owner_name ?? 'Unassigned' },
     ...contactItems(prep),

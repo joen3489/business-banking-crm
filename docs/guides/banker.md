@@ -106,6 +106,10 @@ New, then Relationship (or the button on Today) takes the company, the main cont
 
 Owners often run more than one business. On a company page, **Related companies** (under People) lists the companies tied to it and each one's relationship total (deposits plus booked loans you can see), with a household total underneath. Click **Link a company**, pick the company and how it relates (affiliate, subsidiary, parent, common owner or other) and add a note; **Edit** changes or removes a link. A company where the same person is an owner is listed automatically as "Same owner". A contact page lists their **Other businesses**, and Meeting prep shows the related companies and the household total.
 
+### Total exposure before a call
+
+Before you call a borrower, look at **Total exposure** in the company page's side column (and on Meeting prep). It adds up, at the credit union's share, the booked loans, the open lending pipeline and the guaranties of this company, its related companies and every company whose loans share a guarantor with it. **Show the lines** lists each loan, deal and guaranty with how its company is related ("Affiliate", "Shares guarantor: Gideon Marsh"); click one to open it. If it says "Some related exposure is not visible to you", another team holds a loan or deal in the family: ask your manager before you pitch.
+
 ## 4. Put people on a deal in roles
 
 **Goal.** Record who is involved in a deal and in what capacity: borrower, guarantor, broker, CPA.
@@ -276,7 +280,7 @@ Every activity from every record is listed at `/activities`, newest first, with 
 
 **Steps.**
 
-1. After you win a deal, click **Book a loan** in the deal's Loans section. The borrower, product, original amount, rate and collateral are filled in from the deal; enter the loan number and the rest and save.
+1. After you win a deal, click **Book a loan** in the deal's Loans section. The borrower, product, original amount, rate and collateral are filled in from the deal; enter the loan number and the rest and save. Pick the **Collateral type**; if the credit union sold or bought part of the loan, choose **Participation sold** or **Participation bought** and enter **Our share (%)**. Totals and reports then count only our share.
 2. Open **Loans** to see every loan with balance, rate, maturity, officer and status. Filter by status, product, officer or maturing within 30 to 365 days. Filter **Borrower: Not linked** finds loans imported before their company existed; open one and use **Link borrower company**. Click a loan for its page: update the balance, add guarantors, or close it as paid off or charged off and say what became of it (renewed, paid off, moved to another lender, other). **Add a loan** needs the borrower company.
 3. Open **Key dates** for upcoming loan maturities, annual reviews and membership anniversaries. Choose the Window (30 to 180 days), the Kind and Responsible (Mine). Overdue dates come first. Each row has **Create task** (a task about that date, linked to its loan or member, due on the date or today if it has passed) and, for a maturity, **Start renewal deal** (the new-deal form filled in with the borrower, product, balance and the maturity as the expected close).
 4. Today shows your next 30 days of key dates.

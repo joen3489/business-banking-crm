@@ -24,6 +24,7 @@ import { activityRoutes } from './activity-routes.ts';
 import { afterMeetingRoutes } from './after-meeting-routes.ts';
 import { taskRoutes } from './task-routes.ts';
 import { loanRoutes } from './loan-routes.ts';
+import { concentrationRoutes } from './concentration-routes.ts';
 import { keyDateRoutes } from './key-date-routes.ts';
 import { mailRoutes } from './mail-routes.ts';
 import { mailUnloggedRoutes } from './mail-unlogged-routes.ts';
@@ -144,6 +145,7 @@ export const routes: Route[] = [
   ...afterMeetingRoutes,
   ...taskRoutes,
   ...loanRoutes,
+  ...concentrationRoutes,
   ...keyDateRoutes,
   ...mailRoutes,
   ...mailUnloggedRoutes,
