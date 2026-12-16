@@ -54,7 +54,7 @@ export type LinkContext = Pick<StoreContext, 'db' | 'actor' | 'now' | 'userId'> 
   related: AuditEntry[];
 };
 
-type PageState = StoreContext & {
+export type PageState = StoreContext & {
   ownDomains: Set<string>;
   exclusions: Exclusions;
   related: AuditEntry[];
@@ -160,7 +160,7 @@ function noContact(state: PageState, message: StoredMessageInput): Decision {
   return { skip: 'no_contact' };
 }
 
-function decide(state: PageState, message: StoredMessageInput): Decision {
+export function decide(state: PageState, message: StoredMessageInput): Decision {
   if (message.isDraft) {
     return { skip: 'draft' };
   }
@@ -360,15 +360,20 @@ function storeMatched(
   return existing === undefined;
 }
 
+/** What deciding a page needs: the banker's own domains and exclusions. */
+export function pageStateOf(context: StoreContext): PageState {
+  const ownDomains = new Set([...context.staffDomains, emailDomain(context.mailbox)]);
+  const exclusions = loadExclusions(context.db, context.userId);
+  return { ...context, ownDomains, exclusions, related: [] };
+}
+
 /** Decides and stores each message of a page; skips are counted and nothing else kept. */
 export function storePage(
   context: StoreContext,
   messages: StoredMessageInput[],
   malformed = 0,
 ): PageResult {
-  const ownDomains = new Set([...context.staffDomains, emailDomain(context.mailbox)]);
-  const exclusions = loadExclusions(context.db, context.userId);
-  const state: PageState = { ...context, ownDomains, exclusions, related: [] };
+  const state = pageStateOf(context);
   const result: PageResult = { stored: 0, skipped: {}, related: state.related };
   for (let index = 0; index < malformed; index += 1) {
     countSkip(context, 'malformed');

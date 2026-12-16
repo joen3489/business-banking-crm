@@ -18,6 +18,7 @@ import {
   outlookAvailable,
 } from '../mail/consent.ts';
 import { syncConnection } from '../mail/sync-runner.ts';
+import type { SyncDeps } from '../mail/sync-runner.ts';
 import { page, redirect, runForm } from './forms.ts';
 import { syncNotice } from './pages/mail-sync.ts';
 import { UNLOGGED_NOTICES } from './pages/mail-unlogged.ts';
@@ -67,16 +68,24 @@ function disconnectRoute(context: RouteContext) {
   return redirect('/me/outlook');
 }
 
+/** What reading Outlook needs in this mode; null when Outlook is not set up. */
+export function syncDepsOf(context: RouteContext): SyncDeps | null {
+  const { entra, fetch, mailKey } = context.auth;
+  if (!fetch || !mailKey || (!entra && context.auth.mode !== 'demo')) {
+    return null;
+  }
+  return entra
+    ? { entra, fetch, mailKey, staffDomains: context.auth.staffDomains ?? [] }
+    : demoSyncDeps(context.auth);
+}
+
 /** Runs a sync for the signed-in user's own connection only, then returns to the page. */
 async function syncRoute(context: RouteContext) {
   const connection = connectionFor(context.db, context.actor.id);
-  const { entra, fetch, mailKey } = context.auth;
-  if (!connection || !fetch || !mailKey || (!entra && context.auth.mode !== 'demo')) {
+  const deps = syncDepsOf(context);
+  if (!connection || !deps) {
     throw new AppError(404, 'Outlook connection not found');
   }
-  const deps = entra
-    ? { entra, fetch, mailKey, staffDomains: context.auth.staffDomains ?? [] }
-    : demoSyncDeps(context.auth);
   const outcome = await syncConnection(context.db, connection.id, deps);
   return redirect(`/me/outlook?sync=${outcome}`);
 }

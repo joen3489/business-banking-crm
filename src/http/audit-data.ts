@@ -64,6 +64,7 @@ const PRIVATE_TYPES = [
   'mail_message',
   'mail_unlogged',
   'mail_sync_page',
+  'mail_unlogged_fill',
   'mail_housekeeping',
   'user_preference',
   'saved_view',

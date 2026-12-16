@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import { runCommand } from '../commands/index.ts';
-import { connectDemoOutlook } from '../demo/runtime.ts';
 import { AppError } from '../errors.ts';
 import {
   dealNameFrom,
@@ -9,6 +8,8 @@ import {
   splitName,
   unloggedList,
 } from '../mail/unlogged.ts';
+import { fillUnloggedList } from '../mail/unlogged-fill.ts';
+import { syncDepsOf } from './mail-routes.ts';
 import { page, readForm, redirect, runForm } from './forms.ts';
 import { UNLOGGED_NOTICES, UNLOGGED_PATH, unloggedPage } from './pages/mail-unlogged.ts';
 import { newContactPage } from './pages/contacts.ts';
@@ -48,32 +49,22 @@ function relationshipRoute(context: RouteContext) {
 }
 
 /**
- * In the demo, turning the list on reads the fictional inbox again (a disconnect and connect, as a
- * banker could do by hand), so the list shows its senders at once instead of after new mail arrives.
+ * Saves the setting. Turning the list on reads the banker's own inbox at once, over the window a
+ * first sync reads, so recent senders show now rather than as new mail arrives.
  */
-async function rereadDemoInbox(context: RouteContext): Promise<void> {
+async function settingRoute(context: RouteContext) {
+  await runForm(context, 'mailUnlogged.setting', { enabled: 'flag' });
   const connection = context.db
     .prepare(
       "SELECT id FROM mail_connections WHERE user_id = ? AND status = 'active' AND keep_unlogged = 1",
     )
     .get(context.actor.id) as { id: string } | undefined;
-  if (!connection) {
-    return;
+  const deps = syncDepsOf(context);
+  if (!connection || !deps) {
+    return redirect('/me/outlook?notice=setting');
   }
-  runCommand(context.db, context.actor, {
-    command: 'mail.disconnect',
-    idempotencyKey: randomUUID(),
-    input: { id: connection.id },
-  });
-  await connectDemoOutlook(context.db, context.auth, context.actor);
-}
-
-async function settingRoute(context: RouteContext) {
-  await runForm(context, 'mailUnlogged.setting', { enabled: 'flag' });
-  if (context.auth.mode === 'demo') {
-    await rereadDemoInbox(context);
-  }
-  return redirect('/me/outlook?notice=setting');
+  const filled = await fillUnloggedList(context.db, connection.id, deps);
+  return redirect(`/me/outlook?notice=${filled ? 'setting' : 'setting-later'}`);
 }
 
 async function dismissRoute(context: RouteContext) {

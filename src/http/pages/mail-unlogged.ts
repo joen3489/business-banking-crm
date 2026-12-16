@@ -11,6 +11,8 @@ export const UNLOGGED_PATH = '/me/outlook/not-logged';
 export const UNLOGGED_NOTICES: Record<string, string> = {
   removed: 'Removed from the list.',
   setting: 'Saved.',
+  'setting-later':
+    'Saved. Outlook could not be read just now, so the list fills as the next sync brings in mail.',
 };
 
 const SETTING_LABEL = 'Keep a private list of mail from people who are not contacts';

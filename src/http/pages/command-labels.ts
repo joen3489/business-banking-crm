@@ -263,6 +263,7 @@ const LABEL_GROUPS: [group: string, entries: Entry[]][] = [
       ['mail.prune', 'Cleared old mail housekeeping rows'],
       ['mail.storeMessages', 'Logged mail'],
       ['mail.recordSync', 'Recorded an Outlook sync'],
+      ['mail.fillUnlogged', 'Filled the private list of mail from non-contacts'],
       ['mailExclusion.add', 'Excluded an address from mail logging'],
       ['mailExclusion.remove', 'Stopped excluding an address from mail logging'],
       ['mailUnlogged.setting', 'Changed the private list of mail from non-contacts'],

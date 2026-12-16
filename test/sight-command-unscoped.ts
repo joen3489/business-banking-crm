@@ -118,6 +118,8 @@ export const UNSCOPED_COMMANDS: Record<string, string> = {
   'mail.prune': 'mail runner, own mailbox',
   'mail.storeMessages': 'mail runner, system sight',
   'mail.recordSync': 'mail runner, own mailbox',
+  'mail.fillUnlogged':
+    'mail runner only, into the connection own private list; people are refused in test/mail-unlogged-fill.test.ts',
   'mailExclusion.add': 'own mailbox setting',
   'mailExclusion.remove': 'own mailbox setting',
   'mailUnlogged.setting': 'own mailbox setting',

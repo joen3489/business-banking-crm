@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ADMIN, ANALYST, BANKER, MANAGER, OTHER_BANKER, count } from './helpers.ts';
-import { FakeGraph, connectMailbox } from './fake-graph.ts';
+import { FakeGraph, connectMailbox, deltaPage } from './fake-graph.ts';
 import {
   addCompany,
   get,
@@ -84,6 +84,7 @@ test('the Outlook page offers the setting, off by default, and saves it with a n
     const off = await (await get(env, session, '/me/outlook')).text();
     assert.match(off, /Keep a private list of mail from people who are not contacts/);
     assert.ok(!off.includes('Open your Not logged list'));
+    env.graph.on('mailFolders/inbox', () => deltaPage([], { delta: 'https://graph.test/fresh' }));
     const saved = await post(env, session, '/me/outlook/not-logged/setting', { enabled: 'on' });
     assert.equal(saved.status, 303);
     assert.equal(saved.headers.get('location'), '/me/outlook?notice=setting');

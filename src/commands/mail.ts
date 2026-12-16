@@ -9,6 +9,7 @@ import { mailExclusionCommands } from './mail-exclusions.ts';
 import { mailStaffCommands } from './mail-staff.ts';
 import { mailSyncCommands } from './mail-sync.ts';
 import { clearUnlogged, mailUnloggedCommands } from './mail-unlogged.ts';
+import { mailUnloggedFill } from './mail-unlogged-fill.ts';
 import type { Row } from './shared.ts';
 
 /** The actor token refresh and sync run as; its admin role lets it pause any connection. */
@@ -151,6 +152,7 @@ export const mailCommands = {
   ...mailSyncCommands,
   ...mailExclusionCommands,
   ...mailUnloggedCommands,
+  'mail.fillUnlogged': mailUnloggedFill,
   ...mailStaffCommands,
   ...calendarCommands,
 };

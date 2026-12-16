@@ -253,6 +253,7 @@ export const RECORD_TYPES: Record<string, string | null> = {
   mail_message: null,
   mail_unlogged: null,
   mail_sync_page: null,
+  mail_unlogged_fill: null,
   membership: null,
   pipeline: null,
   product: null,
