@@ -155,29 +155,72 @@ const ROW = 28;
 const LABEL_WIDTH = 124;
 const BAR_ROOM = WIDTH - LABEL_WIDTH - 64;
 
-function clip(text: string): string {
-  return text.length > 20 ? `${text.slice(0, 19)}…` : text;
+const LINE_CHARACTERS = 20;
+
+/**
+ * A bar label in at most two lines of about 20 characters, split between words; a longer label ends
+ * in "…". The full name is in the label's tip and the bar's.
+ */
+export function labelLines(text: string): string[] {
+  if (text.length <= LINE_CHARACTERS) {
+    return [text];
+  }
+  const words = text.split(' ');
+  let first = '';
+  while (words.length > 0 && `${first} ${words[0]}`.trim().length <= LINE_CHARACTERS) {
+    first = `${first} ${words.shift() ?? ''}`.trim();
+  }
+  const rest = words.join(' ');
+  const second = rest.length > LINE_CHARACTERS ? `${rest.slice(0, LINE_CHARACTERS - 1)}…` : rest;
+  return first ? [first, second] : [`${text.slice(0, LINE_CHARACTERS - 1)}…`];
 }
 
-/** One horizontal bar per category, labelled with its value at the end. */
+function barLabel(name: string, y: number): SafeHtml {
+  const lines = labelLines(name);
+  const top = lines.length === 1 ? y + 17 : y + 11;
+  const spans = lines.map(
+    (line, index) => html`<tspan x="${LABEL_WIDTH - 6}" y="${top + index * 12}">${line}</tspan>`,
+  );
+  return html`<text class="axis" text-anchor="end"><title>${name}</title>${spans}</text>`;
+}
+
+/** The rows of a bar chart: a heading row where the group changes, then one row per bar. */
+function barLayout(chart: Chart): { heading: string | null; index: number }[] {
+  return chart.categories.flatMap((_name, index) => {
+    const group = chart.groups?.[index] ?? null;
+    const starts = group !== null && group !== (chart.groups?.[index - 1] ?? null);
+    return starts
+      ? [
+          { heading: group, index },
+          { heading: null, index },
+        ]
+      : [{ heading: null, index }];
+  });
+}
+
+/** One horizontal bar per category, labelled with its value at the end, under its group's heading. */
 function barRows(chart: Chart): { height: number; body: SafeHtml } {
   const values = chart.series[0]?.values ?? [];
   const top = Math.max(1, ...values.map((value) => value ?? 0));
-  const rows = chart.categories.map((name, index) => {
-    const value = values[index] ?? 0;
+  const layout = barLayout(chart);
+  const rows = layout.map((slot, position) => {
+    const y = TOP + ROW * position;
+    if (slot.heading !== null) {
+      return html`<text class="axis group" x="6" y="${y + 19}">${slot.heading}</text>`;
+    }
+    const name = chart.categories[slot.index] ?? '';
+    const value = values[slot.index] ?? 0;
     const width = Math.max(value > 0 ? 2 : 0, (value / top) * BAR_ROOM);
-    const y = TOP + ROW * index;
-    return html`<text class="axis" x="${LABEL_WIDTH - 6}" y="${y + 17}" text-anchor="end"
-        >${clip(name)}</text
-      >
+    const full = chart.groups ? `${chart.groups[slot.index]}: ${name}` : name;
+    return html`${barLabel(name, y)}
       <rect class="s1" x="${LABEL_WIDTH}" y="${y + 4}" width="${width}" height="18"
-        ><title>${name}: ${tableText(chart.unit, value)}</title></rect
+        ><title>${full}: ${tableText(chart.unit, value)}</title></rect
       >
       <text class="value" x="${LABEL_WIDTH + width + 6}" y="${y + 17}"
         >${axisText(chart.unit, value)}</text
       >`;
   });
-  return { height: TOP * 2 + ROW * chart.categories.length, body: html`${rows}` };
+  return { height: TOP * 2 + ROW * layout.length, body: html`${rows}` };
 }
 
 function legend(chart: Chart): SafeHtml | '' {
@@ -200,7 +243,8 @@ function dataTable(chart: Chart): SafeHtml {
     ...chart.series.map((series) => series.name),
     ...(chart.goal ? ['Goal'] : []),
   ];
-  const rows = chart.categories.map((name, index) => {
+  const rows = chart.categories.map((category, index) => {
+    const name = chart.groups ? `${chart.groups[index]}: ${category}` : category;
     const cells = chart.series.map((series) => tableText(chart.unit, series.values[index] ?? 0));
     const goal = chart.goal ? [tableText(chart.unit, chart.goal[index] ?? null)] : [];
     return html`<tr>
@@ -220,7 +264,7 @@ export function chartFigure(chart: Chart): SafeHtml {
   const drawn = bars ? barRows(chart) : { height: HEIGHT, body: columnChart(chart) };
   return html`<figure class="chart">
     <figcaption>${chart.title}</figcaption>
-    ${legend(chart)}
+    ${chart.note ? html`<p class="sub chart-note">${chart.note}</p>` : ''} ${legend(chart)}
     <svg
       class="chart-svg"
       viewBox="0 0 ${WIDTH} ${drawn.height}"

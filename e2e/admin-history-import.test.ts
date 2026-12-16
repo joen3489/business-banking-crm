@@ -45,7 +45,7 @@ journey('Admin brings history across and the timeline shows it', async (env) => 
 
   await upload('activities', write('bad.csv', `${HEAD}${GOOD}\n${BAD}\n`));
   await expect(page.getByText('never stores it')).toBeVisible();
-  await expect(page.getByText('This file cannot be committed yet')).toBeVisible();
+  await expect(page.getByText('Leave out the refused rows')).toBeVisible();
   await expect(page.getByText('021000021')).toHaveCount(0);
   await shot('1-refused-desktop');
 

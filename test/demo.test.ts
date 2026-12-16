@@ -4,6 +4,9 @@ import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
 import type { DatabaseSync } from 'node:sqlite';
 import { resolveAuthMode } from '../src/auth/actor.ts';
+import type { Actor } from '../src/auth/actor.ts';
+import { visibleSql } from '../src/auth/scope.ts';
+import { sightOf } from '../src/auth/sight.ts';
 import { setDemoBanner } from '../src/http/html.ts';
 import { createApp } from '../src/http/app.ts';
 import { seedDemo } from '../src/demo/seed.ts';
@@ -193,7 +196,7 @@ test('the seed runs on a fresh database and fills every commercial stage', () =>
   assert.equal(count(db, 'contacts'), 60);
   assert.equal(count(db, 'prospect_lists'), 6);
   assert.equal(count(db, 'prospect_entries'), 21);
-  assert.equal(count(db, 'deals'), 35);
+  assert.equal(count(db, 'deals'), 50);
   assert.equal(count(db, 'loans'), 18);
   assert.ok(count(db, 'saved_reports') >= 2);
   const stages = db
@@ -252,4 +255,96 @@ test('the teams walkthrough: open teams see each other, Special Assets is walled
     harness.server.close();
     setDemoBanner(false);
   }
+});
+
+function postForm(
+  harness: Harness,
+  browser: Browser,
+  path: string,
+  fields: Record<string, string>,
+) {
+  return fetch(`${harness.base}${path}`, {
+    method: 'POST',
+    redirect: 'manual',
+    headers: {
+      cookie: browser.cookie,
+      'sec-fetch-site': 'same-origin',
+      'content-type': 'application/x-www-form-urlencoded',
+    },
+    body: new URLSearchParams({ _csrf: browser.csrf, ...fields }).toString(),
+  });
+}
+
+test('the demo Not logged list fills as soon as the banker turns it on, and stays private', async () => {
+  const harness = await start();
+  try {
+    seedDemo(harness.db, '2026-12-10');
+    const priya = await signInAs(harness, userEmail('priya'));
+    await post(harness, priya, '/me/outlook/connect');
+    const off = harness.db.prepare('SELECT id, keep_unlogged FROM mail_connections').get() as {
+      id: string;
+      keep_unlogged: number;
+    };
+    assert.equal(off.keep_unlogged, 0, 'the list stays off until the banker turns it on');
+    assert.equal(count(harness.db, 'mail_unlogged'), 0);
+    const saved = await postForm(harness, priya, '/me/outlook/not-logged/setting', {
+      enabled: 'on',
+      idempotencyKey: crypto.randomUUID(),
+    });
+    assert.equal(saved.status, 303);
+    const list = await (await get(harness, priya, '/me/outlook/not-logged')).text();
+    assert.match(list, /sales@bulkpaper-supply\.test/);
+    assert.match(list, /j\.alvarez@ridgeline-dental-lab\.test/);
+    assert.doesNotMatch(list, /Wire details for closing/);
+    const tom = await signInAs(harness, userEmail('tom'));
+    const other = await get(harness, tom, `/me/outlook/not-logged?connection=${off.id}`);
+    assert.doesNotMatch(await other.text(), /bulkpaper-supply/);
+  } finally {
+    harness.server.close();
+    setDemoBanner(false);
+  }
+});
+
+test('the demo seeds open and won deals on the non-lending pipelines, inside the team walls', () => {
+  const db = openDatabase(':memory:');
+  migrate(db);
+  seedDemo(db, '2026-12-10');
+  const byPipeline = db
+    .prepare(
+      `SELECT p.key, d.status, count(*) AS n, count(DISTINCT d.stage_id) AS stages,
+         count(DISTINCT d.owner_id) AS owners
+       FROM deals d JOIN pipelines p ON p.id = d.pipeline_id
+       WHERE p.key IN ('deposits', 'cards') GROUP BY p.key, d.status ORDER BY p.key, d.status`,
+    )
+    .all() as { key: string; status: string; n: number; stages: number; owners: number }[];
+  assert.deepEqual(
+    byPipeline.map((row) => [row.key, row.status, row.n, row.stages, row.owners]),
+    [
+      ['cards', 'open', 4, 4, 2],
+      ['cards', 'won', 1, 1, 1],
+      ['deposits', 'open', 8, 4, 2],
+      ['deposits', 'won', 2, 1, 2],
+    ],
+  );
+  const families = db
+    .prepare(
+      `SELECT DISTINCT pr.family FROM deals d JOIN companies c ON c.id = d.company_id
+       JOIN products pr ON pr.key = d.product
+       WHERE c.legal_name = 'Saltmarsh Seafood Co' AND d.status = 'open' ORDER BY pr.family`,
+    )
+    .all() as { family: string }[];
+  assert.deepEqual(
+    families.map((row) => row.family),
+    ['cards', 'conventional_lending', 'deposits', 'treasury'],
+  );
+  const renee = db
+    .prepare("SELECT id, display_name AS name, role FROM users WHERE email LIKE 'renee%'")
+    .get() as unknown as Actor;
+  const walled = db
+    .prepare(
+      `SELECT count(*) AS n FROM deals d JOIN pipelines p ON p.id = d.pipeline_id
+       WHERE p.key IN ('deposits', 'cards') AND ${visibleSql(sightOf(db, renee), 'deals', 'd')}`,
+    )
+    .get() as { n: number };
+  assert.equal(walled.n, 0, 'Special Assets does not see Business Banking product deals');
 });

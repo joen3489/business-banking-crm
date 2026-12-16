@@ -87,6 +87,13 @@ export function feedFilters(feed: FeedRow): ViewFilter[] {
   return JSON.parse(feed.filters) as ViewFilter[];
 }
 
+/** Said in place of a figure when a feed has never finished a sync, so nothing reads as $0. */
+export const NEVER_SYNCED = 'Never synced';
+
+/** SQL: true when the feed aliased `feed` has a finished sync (ok or partial). */
+export const SYNCED_SQL = (feed: string) =>
+  `EXISTS (SELECT 1 FROM tableau_runs sr WHERE sr.feed_id = ${feed}.id AND sr.status IN ('ok', 'partial'))`;
+
 export function latestRun(db: DatabaseSync, feedId: string): RunRow | undefined {
   return db
     .prepare('SELECT * FROM tableau_runs WHERE feed_id = ? ORDER BY started_at DESC, id LIMIT 1')

@@ -9,6 +9,11 @@ import { AppError } from '../../errors.ts';
 import { formatCents } from '../../money.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
+import { configuredDateOf } from '../../dates.ts';
+import { groupMembersOf } from './duplicates-data.ts';
+import { sourceText } from './duplicates.ts';
+import type { Candidate } from './duplicates-data.ts';
+import { dateTag } from './when.ts';
 import { formParts, table } from './widgets.ts';
 import { card, pageHeader } from './layout-widgets.ts';
 
@@ -137,35 +142,85 @@ function matchesFor(db: DatabaseSync, kind: MergeKind, loser: Row, query: string
   return db.prepare(sql).all(loser.id, text, `%${query.replace(/[%_]/g, '')}%`) as Match[];
 }
 
-/** Step 1: choose the record to keep. Same-name records come first; a search finds the rest. */
-export function mergePickerPage(
-  db: DatabaseSync,
-  kind: MergeKind,
-  id: string,
-  query: string,
-): SafeHtml {
-  const loser = loadRow(db, kind, id);
-  const matches = matchesFor(db, kind, loser, query);
-  const items = matches.map(
+/** One record of the duplicate group as a choice, with what tells the twins apart. */
+function groupChoice(member: Candidate, checked: boolean): SafeHtml {
+  const deals = `${member.openDeals} open deal${member.openDeals === 1 ? '' : 's'}`;
+  return html`<tr>
+    <td>
+      <label class="choice"
+        ><input
+          type="radio"
+          name="into"
+          value="${member.id}"
+          required
+          ${checked ? html`checked` : ''}
+        />
+        ${member.name}</label
+      >
+    </td>
+    <td>${member.owner ?? 'Unowned'}</td>
+    <td>${deals}</td>
+    <td>${dateTag(configuredDateOf(member.createdAt))}</td>
+    <td>${sourceText(member.source)}</td>
+  </tr>`;
+}
+
+/** The other records of the duplicate group, first; the only twin is chosen already. */
+function groupCard(kind: MergeKind, id: string, members: Candidate[]): SafeHtml {
+  const rows = members.map((member) => groupChoice(member, members.length === 1));
+  const headers = ['Record', 'Owner', 'Open deals', 'Created', 'Source'];
+  const title = kind.type === 'company' ? 'Same name' : 'Shares an email';
+  return card(
+    title,
+    html`<form method="get" action="${kind.path(id, '/merge')}">
+      ${table(headers, rows, '')}
+      <div class="actions"><button type="submit" class="primary">Continue</button></div>
+    </form>`,
+  );
+}
+
+/** The search form, and its results once there is something to list (`null`: none asked for). */
+function searchCard(kind: MergeKind, id: string, matches: Match[] | null, query: string) {
+  const items = (matches ?? []).map(
     (match) =>
       html`<li>
         <a href="${kind.path(id, '/merge')}?into=${encodeURIComponent(match.id)}">${match.name}</a>
         ${match.city ? `(${match.city})` : ''}
       </li>`,
   );
+  const none = matches ? html`<p>No other ${kind.plural} match.</p>` : html``;
   const list = items.length
     ? html`<ul>
         ${items}
       </ul>`
-    : html`<p>No other ${kind.plural} match.</p>`;
+    : none;
   const search = html`<form method="get" action="${kind.path(id, '/merge')}">
     <label>Search by name <input type="search" name="q" value="${query}" maxlength="100" /></label>
     <button type="submit">Search</button>
   </form>`;
+  return card('Find another record to keep', html`${search}${list}`);
+}
+
+/**
+ * Step 1: choose the record to keep. The other records of its duplicate group come first, with
+ * owner, open deals, created date and source; a search finds any other record.
+ */
+export function mergePickerPage(
+  db: DatabaseSync,
+  actor: Actor,
+  kind: MergeKind,
+  id: string,
+  query: string,
+): SafeHtml {
+  const loser = loadRow(db, kind, id);
+  const group = groupMembersOf(db, actor, kind.type, id);
+  const searched = query !== '' || group.length === 0;
+  const matches = searched ? matchesFor(db, kind, loser, query) : [];
   const title = `Merge ${nameOf(kind, loser)} into…`;
   return layout(
     title,
     html`${pageHeader(title, 'Choose the record to keep. The next step shows what will change.')}
-    ${card('Find the record to keep', html`${search}${list}`)}`,
+    ${group.length ? groupCard(kind, id, group) : ''}
+    ${searchCard(kind, id, searched ? matches : null, query)}`,
   );
 }

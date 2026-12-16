@@ -1,4 +1,3 @@
-import { syncDemoFeeds } from './demo/hosted-sync.ts';
 import { assertDemoDatabase, buildDemoDatabase } from './demo/build.ts';
 import { demoRebuildOn, useDemoAccessCode } from './demo/hosted.ts';
 import { isLocalOrigin, loadEntraConfig, resolveAuthMode } from './auth/actor.ts';
@@ -41,7 +40,7 @@ if (mode === 'local') {
 }
 const databasePath = process.env.CRM_DB_PATH ?? 'data/crm.db';
 if (mode === 'demo' && demoRebuildOn(process.env)) {
-  const built = buildDemoDatabase(databasePath);
+  const built = await buildDemoDatabase(databasePath);
   console.log(`Demo data rebuilt: ${built.companies} companies, ${built.deals} deals.`);
 }
 useDemoAccessCode(mode === 'demo' ? process.env.CRM_DEMO_ACCESS_CODE : undefined);
@@ -115,12 +114,6 @@ const stopDigests =
 const tableau = demo ? demoRuntime(db).tableau : realTableau;
 void tableauStartupLine(tableau ?? null).then(log);
 const stopTableau = tableau ? startTableauSchedule(db, tableau) : () => Promise.resolve();
-if (demo && tableau && demoRebuildOn(process.env)) {
-  // A hosted demo starts with its Tableau feeds synced once, so the figures show without an admin step.
-  void syncDemoFeeds(db, tableau).catch((error: unknown) =>
-    console.error('Demo Tableau sync failed', error instanceof Error ? error.name : 'unknown'),
-  );
-}
 server.listen(port, host, () => {
   console.log(`CRM listening on http://${host}:${port} (auth: ${mode})`);
 });

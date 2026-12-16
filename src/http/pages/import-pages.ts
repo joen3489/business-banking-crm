@@ -11,6 +11,7 @@ import { breadcrumb } from './record-layout.ts';
 import { table } from './widgets.ts';
 import {
   commitPanel,
+  leftOutCard,
   noticeBlock,
   notUndoneCard,
   undoPanel,
@@ -264,7 +265,7 @@ export function importDetailPage(
     html`${breadcrumb('Imports', '/admin/imports', batch.label)}
     ${pageHeader(batch.label, summary.file, undefined, pill(words(batch.status), TONES[batch.status] ?? 'neutral'))}
     ${noticeBlock(options.notice ?? null)} ${errorBlock(options.error)}
-    ${commitPanel(db, batch.id, summary)}
+    ${commitPanel(db, batch.id, summary)} ${leftOutCard(summary)}
     ${undoPanel(batch.id, undoState(db, batch.id, batch.status))} ${columnWarningBlock(summary)}
     ${card('Counts', table(['Measure', 'Rows'], counts, ''))}
     ${changesCard('Changed since the last import', summary.changed ?? [], 'No changed rows.')}

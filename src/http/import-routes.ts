@@ -1,6 +1,6 @@
 import { AppError } from '../errors.ts';
 import { sweepUploads } from '../import/uploads.ts';
-import { page, redirect, runForm } from './forms.ts';
+import { page, readForm, redirect, runForm } from './forms.ts';
 import { commitStored, failedRowsDownload, uploadAndCheck } from './import-upload-routes.ts';
 import { importDetailPage, importsPage } from './pages/import-pages.ts';
 import type { Route } from './router.ts';
@@ -33,9 +33,9 @@ export const importRoutes: Route[] = [
     pattern: '/admin/imports/:id/commit',
     access: 'admin',
     handler: async (context) => {
-      await context.readBody();
+      const form = await readForm(context);
       try {
-        return commitStored(context);
+        return commitStored(context, form);
       } catch (error) {
         if (error instanceof AppError && error.status === 409) {
           const detail = importDetailPage(context.db, context.params.id ?? '', {

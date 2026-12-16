@@ -81,17 +81,21 @@ test('a short access code is refused, and a blank one means no code', () => {
   assert.equal(demoAccessCodeMatches(null), true);
 });
 
-test('CRM_DEMO_REBUILD=1 asks for a fresh demo database, which replaces the file at the path', () => {
+test('CRM_DEMO_REBUILD=1 asks for a fresh demo database, which replaces the file at the path', async () => {
   assert.equal(demoRebuildOn({ CRM_DEMO_REBUILD: '1' }), true);
   assert.equal(demoRebuildOn({}), false);
   const folder = mkdtempSync(join(tmpdir(), 'crm-hosted-'));
   try {
     const path = join(folder, 'workspace.db');
-    const first = buildDemoDatabase(path);
+    const first = await buildDemoDatabase(path);
     const db = openDatabase(path);
+    const runs = db.prepare("SELECT count(*) AS n FROM tableau_runs WHERE status = 'ok'").get();
+    assert.equal(runs?.n, 2, 'the build syncs both fictional Tableau feeds');
+    const facts = db.prepare('SELECT count(*) AS n FROM client_facts').get() as { n: number };
+    assert.ok(facts.n > 0, 'the Book of business has Tableau figures on a fresh demo');
     db.exec("UPDATE companies SET legal_name = 'Changed by a visitor'");
     db.close();
-    buildDemoDatabase(path);
+    await buildDemoDatabase(path);
     assert.ok(existsSync(path));
     const again = openDatabase(path);
     const changed = again

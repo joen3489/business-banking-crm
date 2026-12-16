@@ -20,6 +20,7 @@ import { seedProspecting } from './seed-prospects.ts';
 import { seedSpecialAssets, seedTeams } from './seed-teams.ts';
 import { seedDuplicates } from './seed-duplicates.ts';
 import { seedDealHistory } from './seed-history.ts';
+import { seedProductDeals } from './seed-products.ts';
 import { seedEvents } from './seed-events.ts';
 import { seedSequences } from './seed-sequences.ts';
 import { seedTableau } from './seed-tableau.ts';
@@ -358,6 +359,7 @@ export function seedDemo(db: DatabaseSync, today: string = configuredToday()): D
   seedMemberships(seeder, seed);
   seedRelations(seeder, seed);
   seedDeals(seeder, seed);
+  seedProductDeals(db, seeder.people, today, seed);
   seedMicrosoftLinks(seeder, seed);
   seedLoans(seeder, seed);
   seedWork(seeder, seed);

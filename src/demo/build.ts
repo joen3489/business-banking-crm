@@ -4,6 +4,8 @@ import { dirname } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { openDatabase } from '../db/connection.ts';
 import { migrate } from '../db/migrate.ts';
+import { syncDemoFeeds } from './hosted-sync.ts';
+import { demoRuntime } from './runtime.ts';
 import { seedDemo } from './seed.ts';
 
 export type DemoBuild = { companies: number; deals: number };
@@ -50,8 +52,11 @@ function assertRebuildAllowed(path: string): void {
   }
 }
 
-/** Deletes any demo database at `path`, then migrates and seeds a new one. */
-export function buildDemoDatabase(path: string): DemoBuild {
+/**
+ * Deletes any demo database at `path`, then migrates and seeds a new one and syncs its fictional
+ * Tableau feeds once, so Tableau figures show from the first page view.
+ */
+export async function buildDemoDatabase(path: string): Promise<DemoBuild> {
   assertRebuildAllowed(path);
   mkdirSync(dirname(path), { recursive: true });
   for (const suffix of ['', '-wal', '-shm']) {
@@ -60,6 +65,10 @@ export function buildDemoDatabase(path: string): DemoBuild {
   const db = openDatabase(path);
   migrate(db);
   const seed = seedDemo(db);
+  const tableau = demoRuntime(db).tableau;
+  if (tableau) {
+    await syncDemoFeeds(db, tableau);
+  }
   db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
   db.close();
   return { companies: seed.companies.length, deals: seed.deals.length };

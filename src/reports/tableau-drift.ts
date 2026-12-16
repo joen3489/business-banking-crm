@@ -4,6 +4,7 @@ import { sightOf } from '../auth/sight.ts';
 import type { Sight } from '../auth/sight.ts';
 import { companyPath, dealPath, loanPath } from '../http/paths.ts';
 import { loanDifferences, membersInTableauOnly } from '../tableau/loan-diff.ts';
+import { NEVER_SYNCED, SYNCED_SQL } from '../tableau/feeds.ts';
 import { tableauLockSql } from '../tableau/lock.ts';
 import type { Cell, ReportContext, Section } from './table.ts';
 
@@ -71,8 +72,12 @@ type MissingRow = {
 
 /** Clients with open deals that no live row of a manager feed lists. */
 function notInFeed(db: DatabaseSync, sight: Sight): Section {
-  const feeds = db.prepare("SELECT 1 FROM tableau_feeds WHERE active = 1 AND role = 'rm_source'");
-  const rows = feeds.get()
+  const feeds = db.prepare(
+    `SELECT max(${SYNCED_SQL('f')}) AS synced FROM tableau_feeds f
+     WHERE f.active = 1 AND f.role = 'rm_source'`,
+  );
+  const synced = (feeds.get() as { synced: number | null }).synced;
+  const rows = synced
     ? (db
         .prepare(
           `SELECT c.id, c.legal_name, u.display_name AS owner, count(*) AS n,
@@ -95,7 +100,10 @@ function notInFeed(db: DatabaseSync, sight: Sight): Section {
       { cents: row.cents },
     ]),
     numeric: [3, 4],
-    empty: 'Every client with open deals is in the manager feed.',
+    empty:
+      synced === 0
+        ? `${NEVER_SYNCED}: the manager feed has not run yet, so no client is checked.`
+        : 'Every client with open deals is in the manager feed.',
   };
 }
 

@@ -14,7 +14,8 @@ import { table } from './widgets.ts';
 const PATHS = { company: companyPath, contact: contactPath };
 const LINKS_HEADER = { company: 'People', contact: 'Companies' };
 
-function sourceText(source: string | null): string {
+/** The import file a record came from, by name, or "Typed in". */
+export function sourceText(source: string | null): string {
   return source ? (source.split(/[\\/]/).pop() ?? source) : 'Typed in';
 }
 

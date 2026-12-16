@@ -11,6 +11,7 @@ export type Candidate = {
   owner: string | null;
   city: string | null;
   deals: number;
+  openDeals: number;
   /** People at a company, or companies a person is with. */
   links: number;
   loans: number;
@@ -47,6 +48,8 @@ const BASE = `u.display_name AS owner, x.created_at AS createdAt,
 function companySql(sight: Sight): string {
   return `SELECT x.id, x.legal_name AS name, x.city, ${BASE},
     (SELECT count(*) FROM deals d WHERE d.company_id = x.id AND ${visibleSql(sight, 'deals', 'd')}) AS deals,
+    (SELECT count(*) FROM deals d WHERE d.company_id = x.id AND d.status = 'open'
+      AND ${visibleSql(sight, 'deals', 'd')}) AS openDeals,
     (SELECT count(*) FROM company_contacts cc WHERE cc.company_id = x.id AND cc.ended_on IS NULL) AS links,
     (SELECT count(*) FROM loans l WHERE l.borrower_company_id = x.id AND ${visibleSql(sight, 'loans', 'l')}) AS loans,
     (SELECT m.member_number FROM memberships m WHERE m.company_id = x.id AND m.closed_on IS NULL) AS membership
@@ -59,6 +62,7 @@ function contactSql(sight: Sight): string {
     AND ${visibleSql(sight, 'deals', 'd')}`;
   return `SELECT x.id, x.display_name AS name, x.city, ${BASE},
     (${deals}) AS deals,
+    (${deals} AND d.status = 'open') AS openDeals,
     (SELECT count(*) FROM company_contacts cc WHERE cc.contact_id = x.id AND cc.ended_on IS NULL) AS links,
     (SELECT count(*) FROM loan_guarantors g JOIN loans l ON l.id = g.loan_id
       WHERE g.contact_id = x.id AND ${visibleSql(sight, 'loans', 'l')}) AS loans,
@@ -92,4 +96,17 @@ export function canMergeSome(db: DatabaseSync, actor: Actor, kind: Kind): boolea
   return duplicateGroups(db, actor, kind).some(
     (group) => group.members.filter((member) => member.mergeable).length > 1,
   );
+}
+
+/** The other members of the duplicate group a record is in, as the duplicates page lists them. */
+export function groupMembersOf(
+  db: DatabaseSync,
+  actor: Actor,
+  kind: Kind,
+  id: string,
+): Candidate[] {
+  const group = duplicateGroups(db, actor, kind).find((found) =>
+    found.members.some((member) => member.id === id),
+  );
+  return (group?.members ?? []).filter((member) => member.id !== id);
 }

@@ -1,4 +1,4 @@
-/** The private Not logged list: turn it on, reconnect, add a sender as a contact, dismiss. At 1440 and 393px. */
+/** The private Not logged list: turn it on, see the demo senders, add one as a contact. At 1440 and 393px. */
 import { strict as assert } from 'node:assert';
 import { mkdirSync } from 'node:fs';
 import type { Page } from 'playwright';
@@ -34,13 +34,11 @@ journey('Not logged list (Priya)', async (env) => {
   await expect(page.getByText('Saved.')).toBeVisible();
   await shot(page, 'outlook-setting-1440');
 
-  // Reconnecting reads the last 30 days again, now with the list on.
-  await page.locator('summary', { hasText: 'Disconnect' }).click();
-  await page.getByRole('button', { name: 'Yes, disconnect' }).click();
-  await page.getByRole('button', { name: 'Connect Outlook' }).click();
+  // In the demo, turning the list on reads the inbox again, so its fictional senders show at once.
   await page.getByRole('link', { name: /Open your Not logged list/ }).click();
   await expect(page.getByText('Spring paper catalog')).toBeVisible();
   await expect(page.getByText('sales@bulkpaper-supply.test')).toBeVisible();
+  await expect(page.getByText('j.alvarez@ridgeline-dental-lab.test')).toBeVisible();
   await expect(page.getByText('Wire details for closing')).toHaveCount(0);
   await shot(page, 'not-logged-1440');
 
@@ -52,7 +50,8 @@ journey('Not logged list (Priya)', async (env) => {
   await assertFits(phone.page, 'Not logged');
   await shot(phone.page, 'not-logged-393');
   phone.assertClean();
-  await page.getByRole('link', { name: 'Add as contact' }).first().click();
+  const paper = page.locator('tr', { hasText: 'sales@bulkpaper-supply.test' });
+  await paper.getByRole('link', { name: 'Add as contact' }).click();
   assert.equal(await page.getByLabel('Email').inputValue(), 'sales@bulkpaper-supply.test');
   await shot(page, 'add-as-contact-1440');
   await page.getByLabel('First name').fill('Sales');

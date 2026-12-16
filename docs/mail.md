@@ -83,7 +83,7 @@ Rows are visible only to the banker whose connection holds them, and to admins b
 
 - `GET /me/outlook/not-logged`: the signed-in banker's own list, newest first: sender, subject and received time, with at most 200 rows. An admin may open `?connection=<connection id>` to read (no buttons). Everyone else, including managers and analysts, and any other banker's id, gets 404.
 - `GET /me/outlook/not-logged/:id/contact` opens New contact with first name, last name and email from the sender, and the company when exactly one non-archived company's website domain is the sender's domain. `GET .../:id/relationship` opens New relationship with the second person from the sender and the subject, without "Re:" and "Fwd:", as the deal name (the first pipeline is preselected for it; the Referral source box is in the Deal section). Both are the owner's own rows only (404 otherwise) and carry the row id in a hidden field: once the contact or relationship is saved, the row is removed.
-- `POST /me/outlook/not-logged/:id/dismiss` removes a row; `POST /me/outlook/not-logged/setting` saves the setting.
+- `POST /me/outlook/not-logged/:id/dismiss` removes a row; `POST /me/outlook/not-logged/setting` saves the setting. In demo mode, saving it on also reads the demo inbox again (`mail.disconnect`, then the demo connect and one sync), so the list fills at once (see [demo](demo.md)).
 
 ## Page and routes
 

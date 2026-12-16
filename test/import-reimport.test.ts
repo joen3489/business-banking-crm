@@ -70,7 +70,7 @@ test('a re-import applies a changed Contact owner and Create Date', () => {
     created_at: string;
   };
   assert.equal(contact.owner_id, 'user-tom.reyes');
-  assert.equal(contact.created_at, '2022-05-06T00:00:00.000Z');
+  assert.equal(contact.created_at, '2022-05-06T12:00:00.000Z');
 });
 
 test('undoing a loans file archives its loans and memberships, hides them, and frees the numbers', () => {

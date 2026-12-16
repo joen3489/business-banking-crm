@@ -3,6 +3,7 @@ import { whenTag } from './when.ts';
 import { AppError } from '../../errors.ts';
 import {
   KEY_KIND_LABELS,
+  NEVER_SYNCED,
   feedColumns,
   findFeed,
   latestRun,
@@ -66,7 +67,7 @@ function unmatchedCard(db: DatabaseSync, feed: FeedRow, columns: ColumnRow[]): S
       <td>${link}</td>
     </tr>`;
   });
-  const empty = 'Every row in the last sync matched a client.';
+  const empty = run ? 'Every row in the last sync matched a client.' : NEVER_SYNCED;
   return card('Rows no client matched', table(['Key', 'Kept columns', 'Link'], body, empty));
 }
 

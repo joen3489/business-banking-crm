@@ -1,4 +1,5 @@
 /** Admin: a Tableau sync, a choice, a required filterable custom field, federal holidays, users and branches. */
+import { strict as assert } from 'node:assert';
 import { expect, journey } from './support.ts';
 
 journey('Admin (Dana)', async (env) => {
@@ -84,7 +85,10 @@ journey('Admin (Dana)', async (env) => {
   await expect(page.getByRole('heading', { name: 'Possible duplicates', level: 1 })).toBeVisible();
   const copy = page.locator('tr', { hasText: 'Harborview Marine Supply LLC' });
   await copy.getByRole('link', { name: 'Merge into…' }).click();
-  await page.getByRole('link', { name: 'Harborview Marine Supply, LLC' }).click();
+  // The picker offers the twin from the same duplicate group, already chosen.
+  const twin = page.getByRole('radio', { name: 'Harborview Marine Supply, LLC' });
+  assert.equal(await twin.isChecked(), true, 'the twin is chosen');
+  await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByText('Choose what to keep')).toBeVisible();
   await expect(page.getByText('Moves to the kept record')).toBeVisible();
   await page.getByRole('button', { name: 'Merge', exact: true }).click();

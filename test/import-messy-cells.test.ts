@@ -44,8 +44,8 @@ test('dates accept US month/day, two or four digit years, and never crash on a b
   assert.equal(date('12/31/2026', ignore), '2026-12-31');
   assert.equal(date('3/5/99', ignore), '1999-03-05');
   assert.equal(date('2026-09-30', ignore), '2026-09-30');
-  assert.equal(createdAt('2023-01-04 10:12', ignore), '2023-01-04T10:12:00.000Z');
-  assert.equal(createdAt('2023-06-01', ignore), '2023-06-01T00:00:00.000Z');
+  assert.equal(createdAt('2023-01-04 10:12', ignore), '2023-01-04T15:12:00.000Z');
+  assert.equal(createdAt('2023-06-01', ignore), '2023-06-01T12:00:00.000Z');
   for (const bad of ['2/30/2026', '13/1/2026', 'soon', '2026-02-30']) {
     assert.throws(() => date(bad, ignore), /is not a date/, bad);
   }
@@ -87,7 +87,7 @@ test('committed companies hold normalised states, ranges, 1.2M and owner fallbac
   const file = tempCsv(
     [
       'Record ID,Company name,State,Annual revenue,Number of employees,Company owner email',
-      '1,Brindle Creek Bakery,Ohio,1.2M,25-50,Jordan Blake',
+      '1,Brindle Creek Bakery,Ohio,1.2M,25-50,jordan.blake@cu-demo.test',
       '2,Kestrel Vet,OH,"$850,000.00",14,PRIYA.NAIR@CU-DEMO.TEST',
       '3,Tidewater,Michigan,250k,TBD,-',
     ].join('\n'),
@@ -109,7 +109,7 @@ test('committed companies hold normalised states, ranges, 1.2M and owner fallbac
   );
   assert.equal(rows[1]?.owner_id, 'user-priya.nair');
   assert.equal(rows[0]?.owner_id, 'test-admin');
-  assert.match(result.summary.warnings.map((note) => note.message).join('\n'), /Jordan Blake/);
+  assert.match(result.summary.warnings.map((note) => note.message).join('\n'), /jordan\.blake/);
 });
 
 test('every error of a row is reported at once, with its row, key and name', () => {

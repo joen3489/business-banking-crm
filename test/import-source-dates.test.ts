@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { configuredToday } from '../src/dates.ts';
+import { configuredDateOf, configuredToday } from '../src/dates.ts';
 import { addDays } from '../src/domain/key-dates.ts';
 import { ADMIN, MANAGER, freshDatabase } from './helpers.ts';
 import { databaseWithBankers, importFile, tempCsv } from './import-fixtures.ts';
@@ -20,8 +20,8 @@ test('a company, contact and deal keep the source Create Date as created_at', ()
         )
         .get(`company:${key}`) as { at: string }
     ).at;
-  assert.equal(created('9001'), '2023-01-04T10:12:00.000Z');
-  assert.equal(created('9002'), '2023-06-01T00:00:00.000Z');
+  assert.equal(created('9001'), '2023-01-04T15:12:00.000Z');
+  assert.equal(created('9002'), '2023-06-01T12:00:00.000Z');
   const now = Date.now();
   assert.ok(now - Date.parse(created('9003')) < 60_000, 'a row without the date keeps import time');
   const batchAudit = db
@@ -41,7 +41,7 @@ test('a company, contact and deal keep the source Create Date as created_at', ()
   );
   importFile(db, contacts, 'contacts', true);
   const contact = db.prepare('SELECT created_at FROM contacts').get() as { created_at: string };
-  assert.equal(contact.created_at, '2022-05-06T00:00:00.000Z');
+  assert.equal(contact.created_at, '2022-05-06T12:00:00.000Z');
   const deals = tempCsv(
     [
       'Record ID,Deal name,Pipeline,Deal stage,Associated Company IDs,Create Date',
@@ -50,7 +50,7 @@ test('a company, contact and deal keep the source Create Date as created_at', ()
   );
   importFile(db, deals, 'deals', true);
   const deal = db.prepare('SELECT created_at FROM deals').get() as { created_at: string };
-  assert.equal(deal.created_at, '2021-03-04T08:30:00.000Z');
+  assert.equal(deal.created_at, '2021-03-04T13:30:00.000Z');
 });
 
 test('the conversion report counts imported deals by source created date and closing days', async () => {
@@ -118,4 +118,22 @@ test('a Create Date that is not a date is a row error naming the column', () => 
   const result = importFile(db, file, 'companies');
   assert.match(result.summary.errors[0]?.message ?? '', /Create Date: "last year" is not a date/);
   assert.equal(ADMIN.id, 'test-admin');
+});
+
+test('a date-only Create Date stays on its calendar day in a negative-offset time zone', () => {
+  const previous = process.env.CRM_TIME_ZONE;
+  process.env.CRM_TIME_ZONE = 'Pacific/Honolulu';
+  try {
+    const db = databaseWithBankers();
+    const file = tempCsv('Record ID,Company name,Create Date\n9101,Kestrel Test Co,2025-03-14\n');
+    importFile(db, file, 'companies', true);
+    const row = db.prepare('SELECT created_at FROM companies').get() as { created_at: string };
+    assert.equal(configuredDateOf(row.created_at), '2025-03-14');
+  } finally {
+    if (previous === undefined) {
+      delete process.env.CRM_TIME_ZONE;
+    } else {
+      process.env.CRM_TIME_ZONE = previous;
+    }
+  }
 });

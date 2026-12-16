@@ -100,3 +100,32 @@ test('the duplicates page counts only the deals the viewer can see and withholds
     client.close();
   }
 });
+
+test('the picker offers the other records of the duplicate group first, and preselects the twin', async () => {
+  const { db, survivor, loser } = pairOnPages();
+  run(db, ADMIN, 'company.create', { legalName: 'Another Marine Company', city: 'Cleveland' });
+  const client = await startClient(db);
+  try {
+    const picker = await client.get(ADMIN, `/companies/${loser}/merge`);
+    assert.equal(picker.status, 200);
+    assert.match(picker.text, /Same name/);
+    assert.match(picker.text, new RegExp(`value="${survivor}"\\s+required\\s+checked`));
+    assert.match(picker.text, /0 open deals/);
+    assert.match(picker.text, /Typed in/);
+    assert.doesNotMatch(picker.text, /Find another record to keep[^]*Another Marine Company/);
+    const third = run(db, ADMIN, 'company.create', {
+      legalName: 'Harborview Marine Supply LLC',
+      city: 'Lorain',
+      confirmDuplicate: true,
+    });
+    const three = await client.get(ADMIN, `/companies/${loser}/merge`);
+    assert.match(three.text, new RegExp(`value="${third.id}"`));
+    assert.doesNotMatch(
+      three.text,
+      /required\s+checked/,
+      'with two others, neither is chosen for the admin',
+    );
+  } finally {
+    client.close();
+  }
+});

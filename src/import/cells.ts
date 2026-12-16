@@ -1,4 +1,5 @@
 import { isEmail, normalizeEmail } from '../domain/normalize.ts';
+import { localInputToUtc } from '../domain/time-zone.ts';
 import { STATES } from '../enrichment/fields.ts';
 import { parseDollars, parsePercent } from '../money.ts';
 
@@ -95,12 +96,31 @@ export const date: Parser = (value) => {
   return result;
 };
 
-/** A source `Create Date` as a UTC timestamp; a date alone is midnight. */
-export const createdAt: Parser = (value, warn) => {
+const CLOCK = /^\d{4}-\d{2}-\d{2}[T ](\d{2}:\d{2})(?::\d{2})?(Z|[+-]\d{2}:\d{2})?$/;
+
+/**
+ * When something happened in the source: an activity's date or a record's `Create Date`. A date alone
+ * is noon UTC, so it stays on that calendar day in every US time zone; a time without a zone is the
+ * credit union's clock (what the banker saw in HubSpot); a Z or an offset is kept.
+ */
+export const sourceMoment: Parser = (value, warn) => {
   const day = date(value, warn) as string;
-  const clock = /^\d{4}-\d{2}-\d{2}[T ](\d{2}:\d{2})(:\d{2})?/.exec(value);
-  return `${day}T${clock?.[1] ?? '00:00'}${clock?.[2] ?? ':00'}.000Z`;
+  const clock = CLOCK.exec(value.trim());
+  if (!clock) {
+    return `${day}T12:00:00.000Z`;
+  }
+  if (!clock[2]) {
+    return localInputToUtc(`${day}T${clock[1]}`);
+  }
+  const instant = new Date(value.trim().replace(' ', 'T'));
+  if (Number.isNaN(instant.getTime())) {
+    throw new CellError(`"${value}" is not a date and time`);
+  }
+  return instant.toISOString();
 };
+
+/** A source `Create Date`, read like an activity date. */
+export const createdAt: Parser = sourceMoment;
 
 /** "Ohio" becomes "OH"; text that is no US state stays as typed. */
 export const state: Parser = (value) => {

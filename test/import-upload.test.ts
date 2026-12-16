@@ -92,6 +92,9 @@ test('an upload is a dry run, then a commit creates the records and deletes the 
       .prepare("SELECT actor_id FROM audit_log WHERE command = 'import.row' LIMIT 1")
       .get() as { actor_id: string };
     assert.equal(actor.actor_id, `import:${ADMIN.id}`);
+    const name = harness.db.prepare('SELECT display_name FROM users WHERE id = ?').get(ADMIN.id);
+    const csv = await (await admin.get('/admin/audit.csv')).text();
+    assert.match(csv, new RegExp(`Import by ${String(name?.display_name)}`));
     const again = await admin.post(`/admin/imports/${batchId}/commit`);
     assert.equal(again.status, 409);
   } finally {
@@ -137,7 +140,7 @@ test('rows with problems show their key and name, and the failed rows download',
     const batchId = await dryRun(harness, 'Record ID,Company name\n1,Acme\n2,\n');
     const page = await (await admin.get(`/admin/imports/${batchId}`)).text();
     assert.match(page, /Missing Company name/);
-    assert.match(page, /cannot be committed yet/);
+    assert.match(page, /Leave out the refused rows/);
     assert.doesNotMatch(page, /Commit this import/);
     const csv = await admin.get(`/admin/imports/${batchId}/failed-rows`);
     assert.equal(csv.status, 200);
@@ -324,6 +327,36 @@ test('download of a failed-rows file needs a real batch id', async () => {
   try {
     const reply = await client(harness, ADMIN).get('/admin/imports/..%2F..%2Fx/failed-rows');
     assert.equal(reply.status, 404);
+  } finally {
+    harness.server.closeAllConnections();
+    harness.server.close();
+  }
+});
+
+test('an admin may commit and leave out the refused rows; the batch page lists them', async () => {
+  const harness = await start();
+  try {
+    const admin = client(harness, ADMIN);
+    const text =
+      'Record ID,Company name,Annual revenue\n1,Acme Widgets LLC,\n2,Bad Row Inc,(15000)\n3,Cedar Mill Inc,250k\n';
+    const batchId = await dryRun(harness, text);
+    const page = await (await admin.get(`/admin/imports/${batchId}`)).text();
+    assert.match(page, /Leave out the refused rows/);
+    assert.match(page, /commit and leave out the 1 refused row/);
+    const plain = await admin.post(`/admin/imports/${batchId}/commit`);
+    assert.equal(plain.status, 303);
+    assert.equal(companyCount(harness.db), 0, 'without the choice a refused row still blocks');
+    const second = await dryRun(harness, text);
+    const commit = await admin.post(`/admin/imports/${second}/commit`, { leaveOut: '1' });
+    assert.equal(commit.status, 303);
+    assert.match(commit.headers.get('location') ?? '', /notice=leftout/);
+    assert.equal(companyCount(harness.db), 2);
+    const done = await (await admin.get(commit.headers.get('location') ?? '')).text();
+    assert.match(done, /Left out/);
+    assert.match(done, /left out of this import: 3\./);
+    const status = harness.db.prepare('SELECT status FROM import_batches WHERE id = ?');
+    const committed = (commit.headers.get('location') ?? '').split('?')[0]?.split('/').pop();
+    assert.equal((status.get(committed ?? '') as { status: string }).status, 'committed');
   } finally {
     harness.server.closeAllConnections();
     harness.server.close();

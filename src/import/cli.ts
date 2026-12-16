@@ -7,7 +7,7 @@ import { runProspectImport } from './prospects.ts';
 import { runImport } from './run.ts';
 import type { ImportResult } from './run.ts';
 
-const USAGE = `Usage: npm run import -- --system hubspot|core --kind companies|contacts|memberships|deals|loans|activities|tasks --file <path> [--commit] [--overwrite-crm-edits] --actor <user id, entra oid or admin email>
+const USAGE = `Usage: npm run import -- --system hubspot|core --kind companies|contacts|memberships|deals|loans|activities|tasks --file <path> [--commit] [--leave-out-refused] [--overwrite-crm-edits] --actor <user id, entra oid or admin email>
        npm run import -- prospects <list name> <path> --as <owner email> --actor <admin> [--commit]
 Without --commit this is a dry run: it records a batch and a report under data/imports and changes nothing else.`;
 
@@ -66,6 +66,7 @@ function main(): number {
       actor: { type: 'string' },
       commit: { type: 'boolean', default: false },
       'overwrite-crm-edits': { type: 'boolean', default: false },
+      'leave-out-refused': { type: 'boolean', default: false },
     },
   });
   if (positionals[0] === 'prospects') {
@@ -85,6 +86,7 @@ function main(): number {
     commit: values.commit,
     actor: values.actor,
     overwriteCrmEdits: values['overwrite-crm-edits'],
+    leaveOutRefused: values['leave-out-refused'],
   });
   printResult(result);
   return result.summary.errors.length ? 1 : 0;

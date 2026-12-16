@@ -32,6 +32,8 @@ export type ImportOptions = {
   reportDir?: string;
   /** Let a changed source value replace a field a person edited in the CRM since the last import. */
   overwriteCrmEdits?: boolean;
+  /** Commit the rows that passed and leave out the refused ones, which stay in the failed rows file. */
+  leaveOutRefused?: boolean;
 };
 
 export type { ImportSummary } from './summary.ts';
@@ -327,6 +329,19 @@ function runRows(job: RowJob, rows: ReadRow[]): void {
   }
 }
 
+/**
+ * Whether a run is kept: a commit with no refused rows, or one where the admin chose to leave the
+ * refused rows out, which are then noted in the summary.
+ */
+function shouldKeep(options: ImportOptions, summary: ImportSummary): boolean {
+  const refused = [...new Set(summary.errors.map((note) => note.row))];
+  const keep = options.commit && (refused.length === 0 || options.leaveOutRefused === true);
+  if (keep && refused.length > 0) {
+    summary.leftOutRows = refused;
+  }
+  return keep;
+}
+
 /** Reads one CSV file. A dry run rolls everything back but the batch row; `commit` keeps it all or nothing. */
 export function runImport(db: DatabaseSync, options: ImportOptions): ImportResult {
   const mapping = MAPPINGS[options.kind];
@@ -367,8 +382,7 @@ export function runImport(db: DatabaseSync, options: ImportOptions): ImportResul
   if (failedPath) {
     summary.failedRowsFile = failedPath;
   }
-  const keep = options.commit && summary.errors.length === 0;
-  if (keep) {
+  if (shouldKeep(options, summary)) {
     finishBatch(db, batchId, 'committed', summary);
     db.exec('COMMIT');
   } else {

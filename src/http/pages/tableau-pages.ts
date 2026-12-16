@@ -1,7 +1,13 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { TableauError, tableauOrigin } from '../../tableau/client.ts';
 import type { TableauView } from '../../tableau/client.ts';
-import { KEY_KIND_LABELS, feedColumns, latestRun, listFeeds } from '../../tableau/feeds.ts';
+import {
+  KEY_KIND_LABELS,
+  NEVER_SYNCED,
+  feedColumns,
+  latestRun,
+  listFeeds,
+} from '../../tableau/feeds.ts';
 import type { FeedRow } from '../../tableau/feeds.ts';
 import { clientFor } from '../../tableau/runner.ts';
 import type { TableauRuntime } from '../../tableau/runner.ts';
@@ -21,7 +27,7 @@ const OFF =
 function runSummary(db: DatabaseSync, feed: FeedRow): SafeHtml {
   const run = latestRun(db, feed.id);
   if (!run) {
-    return html`Not run yet`;
+    return html`${NEVER_SYNCED}`;
   }
   return html`${runPill(run.status)} ${whenTag(run.started_at)} · ${run.matched} matched,
   ${run.unmatched} unmatched`;

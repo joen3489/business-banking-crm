@@ -153,7 +153,12 @@ function fileIntact(row: UploadRow): boolean {
 const STALE = 'The file or the mappings changed since the dry run. Upload the file again.';
 
 /** Commits the stored file, only if it and the mappings are what the dry run read. Deletes the file. */
-export function commitUpload(db: DatabaseSync, adminId: string, batchId: string): ImportResult {
+export function commitUpload(
+  db: DatabaseSync,
+  adminId: string,
+  batchId: string,
+  leaveOutRefused = false,
+): ImportResult {
   const row = openUpload(db, batchId);
   if (!row) {
     throw new AppError(409, 'This dry run is no longer open. Upload the file again.');
@@ -168,8 +173,9 @@ export function commitUpload(db: DatabaseSync, adminId: string, batchId: string)
     commit: true,
     actor: adminId,
     reportDir: importDir(),
+    leaveOutRefused,
   });
-  if (result.summary.errors.length === 0) {
+  if (result.summary.errors.length === 0 || result.summary.leftOutRows) {
     db.prepare('UPDATE import_uploads SET committed_batch_id = ? WHERE batch_id = ?').run(
       result.batchId,
       batchId,

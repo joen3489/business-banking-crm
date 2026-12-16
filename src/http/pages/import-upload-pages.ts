@@ -22,6 +22,8 @@ export const IMPORT_NOTICES: Record<string, string> = {
   dryrun: 'Dry run finished. Nothing has been saved yet. Check the results, then commit.',
   committed: 'Import committed. The records are in the CRM.',
   undone: 'Import undone. The records it created are archived.',
+  leftout:
+    'Import committed without the refused rows. They are listed under Left out and in the failed rows file.',
 };
 
 export function noticeBlock(key: string | null): SafeHtml {
@@ -55,13 +57,14 @@ export function commitPanel(db: DatabaseSync, batchId: string, summary: ImportSu
   if (!openUpload(db, batchId)) {
     return html``;
   }
-  if (summary.errors.length > 0 || (summary.unmapped ?? []).length > 0) {
+  if ((summary.unmapped ?? []).length > 0) {
     return card(
       'Commit',
-      html`<p>
-        This file cannot be committed yet. Fix the rows or mappings above, then upload it again.
-      </p>`,
+      html`<p>This file cannot be committed yet. Map the values above, then upload it again.</p>`,
     );
+  }
+  if (summary.errors.length > 0) {
+    return leaveOutPanel(batchId, summary);
   }
   const counts = `${summary.created} new records and ${summary.updated ?? 0} updates, ${summary.skippedAlreadyImported} rows skipped because they are already imported`;
   const confirm = postForm(
@@ -80,6 +83,54 @@ export function commitPanel(db: DatabaseSync, batchId: string, summary: ImportSu
         ${confirm}
       </div>
     </details>`,
+  );
+}
+
+/**
+ * A file with refused rows: fix it and upload again, or commit the rest and leave the refused rows
+ * out. The confirm step names how many rows stay out.
+ */
+function leaveOutPanel(batchId: string, summary: ImportSummary): SafeHtml {
+  const refused = new Set(summary.errors.map((note) => note.row)).size;
+  const rows = `${refused} refused row${refused === 1 ? '' : 's'}`;
+  const confirm = postForm(
+    `/admin/imports/${encodeURIComponent(batchId)}/commit`,
+    `Yes, commit and leave out the ${rows}`,
+    [html`<input type="hidden" name="leaveOut" value="1" />`],
+    undefined,
+    { variant: 'primary' },
+  );
+  return card(
+    'Commit',
+    html`<p>
+        Fix the rows above and upload the file again, or commit the other rows now. The ${rows} stay
+        out and are kept in the failed rows file, to fix and load later.
+      </p>
+      <details class="confirm">
+        <summary class="button">Leave out the refused rows</summary>
+        <div class="confirm-body">
+          <p>
+            This will save ${summary.created} new records and ${summary.updated ?? 0} updates. You
+            can undo it for ${UNDO_DAYS} days.
+          </p>
+          ${confirm}
+        </div>
+      </details>`,
+  );
+}
+
+/** The refused rows a commit left out, by row number, so the admin can load them later. */
+export function leftOutCard(summary: ImportSummary): SafeHtml {
+  const rows = summary.leftOutRows ?? [];
+  if (rows.length === 0) {
+    return html``;
+  }
+  return card(
+    'Left out',
+    html`<p>
+      Refused rows left out of this import: ${rows.join(', ')}. The Errors list says why; the failed
+      rows file holds them.
+    </p>`,
   );
 }
 

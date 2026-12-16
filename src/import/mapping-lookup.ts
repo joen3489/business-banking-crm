@@ -102,7 +102,20 @@ export function stageTarget(
   return found ?? null;
 }
 
-/** The active user an owner value stands for: a mapping, then an email address. */
+/** The only active user whose full name is the value (case and outer spaces ignored), or null. */
+function onlyUserNamed(db: DatabaseSync, value: string): string | null {
+  const found = db
+    .prepare(
+      "SELECT id FROM users WHERE lower(trim(display_name)) = ? AND status = 'active' LIMIT 2",
+    )
+    .all(value.trim().toLowerCase()) as { id: string }[];
+  return found.length === 1 ? (found[0]?.id ?? null) : null;
+}
+
+/**
+ * The active user an owner value stands for: a mapping, then an email address, then an exact full
+ * name that only one active user has.
+ */
 export function ownerTarget(db: DatabaseSync, value: string): string | null {
   const mapped = mappedTarget(db, 'owner', value);
   const id =
@@ -111,7 +124,8 @@ export function ownerTarget(db: DatabaseSync, value: string): string | null {
       db
         .prepare("SELECT id FROM users WHERE email = ? AND status = 'active'")
         .get(sourceKey(value)) as { id: string } | undefined
-    )?.id;
+    )?.id ??
+    onlyUserNamed(db, value);
   const active = id
     ? db.prepare("SELECT id FROM users WHERE id = ? AND status = 'active'").get(id)
     : undefined;

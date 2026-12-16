@@ -94,9 +94,11 @@ function runDry(
 }
 
 /** Commits what the dry run read. A changed file or mapping is refused; the batch page says so. */
-export function commitStored(context: RouteContext): RouteResult {
-  const result = commitUpload(context.db, context.actor.id, context.params.id ?? '');
-  const notice = result.summary.errors.length === 0 ? '?notice=committed' : '';
+export function commitStored(context: RouteContext, form: URLSearchParams): RouteResult {
+  const leaveOut = form.get('leaveOut') === '1';
+  const result = commitUpload(context.db, context.actor.id, context.params.id ?? '', leaveOut);
+  const left = result.summary.leftOutRows ? '?notice=leftout' : '';
+  const notice = result.summary.errors.length === 0 ? '?notice=committed' : left;
   return redirect(`/admin/imports/${encodeURIComponent(result.batchId)}${notice}`);
 }
 

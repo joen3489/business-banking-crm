@@ -62,13 +62,13 @@ test('a missing company in a list is named; the others still link', () => {
   ]);
 });
 
-test('contacts take Contact owner or Contact owner email; unknown owners fall back to the admin', () => {
+test('contacts take Contact owner or Contact owner email; an unknown email falls back to the admin', () => {
   const db = databaseWithBankers();
   const file = tempCsv(
     [
       'Record ID,First name,Contact owner',
       '1,Ann,priya.nair@cu-demo.test',
-      '2,Ben,Jordan Blake',
+      '2,Ben,jordan.blake@cu-demo.test',
       '3,Cy,',
     ].join('\n'),
   );
@@ -84,7 +84,7 @@ test('contacts take Contact owner or Contact owner email; unknown owners fall ba
   );
   assert.deepEqual(
     result.summary.warnings.map((note) => [note.row, note.message]),
-    [[3, 'No user matches the owner "Jordan Blake"; assigned to the importing admin']],
+    [[3, 'No user matches the owner "jordan.blake@cu-demo.test"; assigned to the importing admin']],
   );
   const second = tempCsv('Record ID,First name,Contact owner email\n4,Di,TOM.REYES@cu-demo.test\n');
   importFile(db, second, 'contacts', true);
@@ -145,4 +145,31 @@ test('a duplicate contact email links to the contact, not the companies page', (
   const result = importFile(db, 'consultant-contacts2.csv', 'contacts');
   const page = String(importDetailPage(db, result.batchId));
   assert.ok(page.includes(`<a href="/contacts/${person.id}">Renata Okafor</a>`));
+});
+
+test('an owner given by name matches only one active user with that exact full name', () => {
+  const db = databaseWithBankers();
+  db.prepare("UPDATE users SET display_name = 'Priya Nair' WHERE id = 'user-priya.nair'").run();
+  const refused = (value: string) =>
+    `Owner "${value}" is not the full name of exactly one active user. Map it on the Imports page or use the email.`;
+  const file = tempCsv(
+    [
+      'Record ID,First name,Contact owner',
+      '1,Ann,  PRIYA NAIR ',
+      '2,Ben,Jordan Blake',
+      '3,Cy,Priya',
+    ].join('\n'),
+  );
+  const result = importFile(db, file, 'contacts', true);
+  assert.deepEqual(
+    result.summary.errors.map((note) => [note.row, note.message]),
+    [
+      [3, refused('Jordan Blake')],
+      [4, refused('Priya')],
+    ],
+  );
+  db.prepare("UPDATE users SET display_name = 'Priya Nair' WHERE id = 'user-tom.reyes'").run();
+  const twice = tempCsv('Record ID,First name,Contact owner\n1,Ann,Priya Nair\n');
+  const again = importFile(db, twice, 'contacts');
+  assert.equal(again.summary.errors[0]?.message, refused('Priya Nair'));
 });

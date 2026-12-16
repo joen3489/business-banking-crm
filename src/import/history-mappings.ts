@@ -1,5 +1,4 @@
-import { localInputToUtc } from '../domain/time-zone.ts';
-import { CellError, date, list, text } from './cells.ts';
+import { CellError, date, list, sourceMoment, text } from './cells.ts';
 import type { Parser } from './cells.ts';
 import type { Mapping } from './mappings.ts';
 
@@ -26,28 +25,6 @@ export const activityType: Parser = (value) => {
     throw new CellError(`"${value}" is not an activity type; use note, call, meeting or email`);
   }
   return found;
-};
-
-const CLOCK = /^\d{4}-\d{2}-\d{2}[T ](\d{2}:\d{2})(?::\d{2})?(Z|[+-]\d{2}:\d{2})?$/;
-
-/**
- * When an activity happened. A date alone is noon, so it shows on the right day in any time zone; a time
- * without a zone is the credit union's clock (what the banker saw in HubSpot); a Z or an offset is kept.
- */
-export const activityMoment: Parser = (value, warn) => {
-  const day = date(value, warn) as string;
-  const clock = CLOCK.exec(value.trim());
-  if (!clock) {
-    return `${day}T12:00:00.000Z`;
-  }
-  if (!clock[2]) {
-    return localInputToUtc(`${day}T${clock[1]}`);
-  }
-  const instant = new Date(value.trim().replace(' ', 'T'));
-  if (Number.isNaN(instant.getTime())) {
-    throw new CellError(`"${value}" is not a date and time`);
-  }
-  return instant.toISOString();
 };
 
 const TASK_STATUSES: Record<string, string> = {
@@ -84,7 +61,7 @@ export const HISTORY_MAPPINGS: Record<'activities' | 'tasks', Mapping> = {
     keyHeader: 'Record ID',
     columns: [
       { header: 'Activity type', field: 'kind', parse: activityType, required },
-      { header: 'Activity date', field: 'occurredAt', parse: activityMoment, required },
+      { header: 'Activity date', field: 'occurredAt', parse: sourceMoment, required },
       { header: 'Activity owner email', field: 'ownerEmail', parse: text },
       { header: 'Subject', field: 'subject', parse: text },
       { header: 'Body', field: 'body', parse: text },

@@ -310,3 +310,31 @@ test('a date alone is noon, a time on the CRM clock is converted, and a Z time i
   assert.equal(at('Summer clock'), '2025-07-02T13:30:00.000Z');
   assert.equal(at('Explicit zone'), '2025-07-02T09:30:00.000Z');
 });
+
+test('an undo refused for later imports names them by file and date, and works once they are undone', () => {
+  const db = freshDatabase();
+  const companies = importFile(db, 'hubspot-companies.csv', 'companies', true);
+  importFile(db, 'hubspot-contacts.csv', 'contacts', true);
+  const history = importFile(
+    db,
+    activityFile('1,NOTE,2025-01-02,,Note,Text,101,,'),
+    'activities',
+    true,
+  );
+  const refusal = (() => {
+    try {
+      run(db, ADMIN, 'import.undo', { batchId: companies.batchId });
+      return '';
+    } catch (error) {
+      return (error as Error).message;
+    }
+  })();
+  assert.match(
+    refusal,
+    /^This import cannot be undone yet: later imports use its records\. Undo file\.csv \([A-Z][a-z]{2} \d{1,2}, \d{4}\) first\.$/,
+  );
+  assert.doesNotMatch(refusal, /someone else/);
+  run(db, ADMIN, 'import.undo', { batchId: history.batchId });
+  run(db, ADMIN, 'import.undo', { batchId: companies.batchId });
+  assert.equal(count(db, 'companies WHERE archived_at IS NULL'), 0);
+});

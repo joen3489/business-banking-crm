@@ -129,7 +129,7 @@ test('M5: the daily sweep deletes uploads after a day, and reports and failed ro
   }
 });
 
-test('L2: demo mode refuses a database with real staff, and the rebuild will not delete it', () => {
+test('L2: demo mode refuses a database with real staff, and the rebuild will not delete it', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'crm-demo-guard-'));
   try {
     const path = join(folder, 'crm.db');
@@ -143,11 +143,11 @@ test('L2: demo mode refuses a database with real staff, and the rebuild will not
       .run();
     assert.throws(() => assertDemoDatabase(real, path), /not demo users/);
     real.close();
-    assert.throws(() => buildDemoDatabase(path), /not demo users/);
+    await assert.rejects(() => buildDemoDatabase(path), /not demo users/);
     assert.ok(existsSync(path));
     const demoPath = join(folder, 'demo.db');
-    buildDemoDatabase(demoPath);
-    buildDemoDatabase(demoPath);
+    await buildDemoDatabase(demoPath);
+    await buildDemoDatabase(demoPath);
     const demo = openDatabase(demoPath);
     assert.doesNotThrow(() => assertDemoDatabase(demo, demoPath));
     demo.close();

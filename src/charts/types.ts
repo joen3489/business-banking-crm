@@ -14,6 +14,10 @@ export type Chart = {
   categoryHeading: string;
   categories: string[];
   series: ChartSeries[];
+  /** Bars only: the group each category sits under (a pipeline), drawn as a heading above its bars. */
+  groups?: string[];
+  /** One line under the chart's title, such as what was left out. */
+  note?: string;
   /** A goal for each category (stacked only); null where none is set. */
   goal?: Array<number | null>;
 };

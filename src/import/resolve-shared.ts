@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { CellError } from './cells.ts';
 import { ownerTarget, vocabularyTarget } from './mapping-lookup.ts';
 
 export type Duplicate = { field: 'name' | 'email'; value: string; existingIds: string[] };
@@ -27,12 +28,25 @@ export function importedRecord(db: DatabaseSync, key: string, recordType: string
   return row?.record_id ?? null;
 }
 
-/** The user an owner value stands for. An unknown owner goes to the importing admin, with a warning. */
+/** A value that reads as a person's name: not an email address and not a numeric owner id. */
+function isPersonName(value: string): boolean {
+  return !value.includes('@') && !/^\s*\d+\s*$/.test(value);
+}
+
+/**
+ * The user an owner value stands for. A name that matches no single active user refuses the row; an
+ * unknown email or owner id goes to the importing admin, with a warning.
+ */
 export function userId(context: ResolveContext, value: unknown, warnings: string[]): string | null {
   if (typeof value !== 'string') {
     return null;
   }
   const found = ownerTarget(context.db, value);
+  if (!found && isPersonName(value)) {
+    throw new CellError(
+      `Owner "${value}" is not the full name of exactly one active user. Map it on the Imports page or use the email.`,
+    );
+  }
   if (!found) {
     warnings.push(`No user matches the owner "${value}"; assigned to the importing admin`);
   }

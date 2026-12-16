@@ -131,7 +131,13 @@ function kindRoutes(kind: MergeKind, base: string): Route[] {
         return page(
           into
             ? mergePreviewPage(context.db, context.actor, kind, { survivor: into, loser: id })
-            : mergePickerPage(context.db, kind, id, context.url.searchParams.get('q') ?? ''),
+            : mergePickerPage(
+                context.db,
+                context.actor,
+                kind,
+                id,
+                context.url.searchParams.get('q') ?? '',
+              ),
         );
       },
     },

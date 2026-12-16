@@ -3,7 +3,7 @@ import { buildDemoDatabase } from './build.ts';
 
 const DATABASE_PATH = 'data/demo.db';
 
-const built = buildDemoDatabase(DATABASE_PATH);
+const built = await buildDemoDatabase(DATABASE_PATH);
 console.log(`Demo data built: ${built.companies} companies, ${built.deals} deals.`);
 
 process.env.CRM_AUTH_MODE = 'demo';

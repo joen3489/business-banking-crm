@@ -2,7 +2,7 @@
 9001,"Harborview Marine Supply, LLC",harborviewmarine.example,(216) 555-0142,Cleveland,OH,44113,Wholesale,"$4,250,000",38,priya.nair@cu-demo.test,34-1234567,Met at chamber,2023-01-04 10:12
 9002,Harborview Marine Supply LLC,www.harborviewmarine.example,216.555.0142,Cleveland,Ohio,44113,Wholesale,4250000,38,priya.nair@cu-demo.test,,dupe of 9001,2023-06-01
 9003,Brindle Creek Bakery,brindlecreek.example,,Dayton,OH,45402,Food,1.2M,12,tom.reyes@cu-demo.test,,exists in CRM already,
-9004,  Peña & Söhne Müller GmbH  ,,+49 30 1234,Akron,OH,44308-1201,Manufacturing,N/A,25-50,Jordan Blake,,"owner is a name, left the CU",
+9004,  Peña & Söhne Müller GmbH  ,,+49 30 1234,Akron,OH,44308-1201,Manufacturing,N/A,25-50,jordan.blake@cu-demo.test,,"owner is a name, left the CU",
 9005,,nonamecompany.example,,Toledo,OH,43604,,,,,,no name,
 9006,Kestrel Veterinary Partners,kestrelvet.example,555-0199,Columbus,OH,43215,Health care,"$850,000.00",14,PRIYA.NAIR@CU-DEMO.TEST,,"multi
 line note",

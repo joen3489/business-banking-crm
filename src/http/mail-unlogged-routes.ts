@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { runCommand } from '../commands/index.ts';
+import { connectDemoOutlook } from '../demo/runtime.ts';
 import { AppError } from '../errors.ts';
 import {
   dealNameFrom,
@@ -46,8 +47,32 @@ function relationshipRoute(context: RouteContext) {
   );
 }
 
+/**
+ * In the demo, turning the list on reads the fictional inbox again (a disconnect and connect, as a
+ * banker could do by hand), so the list shows its senders at once instead of after new mail arrives.
+ */
+async function rereadDemoInbox(context: RouteContext): Promise<void> {
+  const connection = context.db
+    .prepare(
+      "SELECT id FROM mail_connections WHERE user_id = ? AND status = 'active' AND keep_unlogged = 1",
+    )
+    .get(context.actor.id) as { id: string } | undefined;
+  if (!connection) {
+    return;
+  }
+  runCommand(context.db, context.actor, {
+    command: 'mail.disconnect',
+    idempotencyKey: randomUUID(),
+    input: { id: connection.id },
+  });
+  await connectDemoOutlook(context.db, context.auth, context.actor);
+}
+
 async function settingRoute(context: RouteContext) {
   await runForm(context, 'mailUnlogged.setting', { enabled: 'flag' });
+  if (context.auth.mode === 'demo') {
+    await rereadDemoInbox(context);
+  }
   return redirect('/me/outlook?notice=setting');
 }
 

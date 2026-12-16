@@ -6,6 +6,7 @@ import { addDays } from '../domain/key-dates.ts';
 import { shortDate } from '../insights/format.ts';
 import { companyPath } from '../http/paths.ts';
 import { loanWallSql } from '../tableau/facts-sql.ts';
+import { NEVER_SYNCED, SYNCED_SQL } from '../tableau/feeds.ts';
 import type { Cell, ReportContext, Section } from './table.ts';
 
 const UNASSIGNED = 'unassigned';
@@ -22,7 +23,13 @@ type Client = {
   member_number: string | null;
 };
 
-type MoneyColumn = { feed_id: string; column_key: string; label: string; feed_name: string };
+type MoneyColumn = {
+  feed_id: string;
+  column_key: string;
+  label: string;
+  feed_name: string;
+  synced: number;
+};
 
 type Book = {
   client: Client;
@@ -39,7 +46,8 @@ const columnId = (feedId: string, columnKey: string) => `${feedId}:${columnKey}`
 function moneyColumns(db: DatabaseSync): MoneyColumn[] {
   return db
     .prepare(
-      `SELECT c.feed_id, c.column_key, c.label, d.name AS feed_name FROM tableau_columns c
+      `SELECT c.feed_id, c.column_key, c.label, d.name AS feed_name, ${SYNCED_SQL('d')} AS synced
+       FROM tableau_columns c
        JOIN tableau_feeds d ON d.id = c.feed_id WHERE c.kind = 'money' AND c.show_reports = 1
        ORDER BY d.name COLLATE NOCASE, c.position`,
     )
@@ -52,8 +60,12 @@ function legend(db: DatabaseSync, columns: MoneyColumn[]): string {
     'SELECT max(last_seen_at) AS at FROM tableau_rows WHERE feed_id = ? AND stale_at IS NULL',
   );
   const feeds = [...new Map(columns.map((column) => [column.feed_id, column.feed_name]))];
+  const synced = new Set(columns.filter((column) => column.synced).map((column) => column.feed_id));
   const named = feeds.map(([feedId, name]) => {
     const at = (seen.get(feedId) as { at: string | null }).at;
+    if (!synced.has(feedId)) {
+      return `${name} (never synced)`;
+    }
     return at ? `${name} (as of ${shortDate(at)})` : `${name} (no rows yet)`;
   });
   const tableau = named.length ? `Tableau columns come from ${named.join('; ')}. ` : '';
@@ -131,10 +143,15 @@ function addActivity(db: DatabaseSync, sight: Sight, today: string, books: Map<s
   }
 }
 
+/** A column's figure, or "Never synced" for a feed that has never finished a sync. */
+function moneyCell(column: MoneyColumn, cents: number): Cell {
+  return column.synced ? { cents } : NEVER_SYNCED;
+}
+
 function moneyCells(book: Book, columns: MoneyColumn[]): Cell[] {
-  return columns.map((column) => ({
-    cents: book.money.get(columnId(column.feed_id, column.column_key)) ?? 0,
-  }));
+  return columns.map((column) =>
+    moneyCell(column, book.money.get(columnId(column.feed_id, column.column_key)) ?? 0),
+  );
 }
 
 function sum(books: Book[], pick: (book: Book) => number): number {
@@ -156,9 +173,12 @@ function managerRows(books: Book[], columns: MoneyColumn[]): Cell[][] {
       href: `/reports/book-of-business?rm=${encodeURIComponent(key)}`,
     },
     group.length,
-    ...columns.map((column) => ({
-      cents: sum(group, (book) => book.money.get(columnId(column.feed_id, column.column_key)) ?? 0),
-    })),
+    ...columns.map((column) =>
+      moneyCell(
+        column,
+        sum(group, (book) => book.money.get(columnId(column.feed_id, column.column_key)) ?? 0),
+      ),
+    ),
     sum(group, (book) => book.deals),
     { cents: sum(group, (book) => book.cents) },
     { cents: sum(group, (book) => book.weighted) },
@@ -258,7 +278,7 @@ export function tableauTotals(db: DatabaseSync, sight: Sight): { rows: Cell[][];
   const rows = columns.map((column): Cell[] => [
     column.feed_name,
     column.label,
-    { cents: byColumn.get(columnId(column.feed_id, column.column_key)) ?? 0 },
+    moneyCell(column, byColumn.get(columnId(column.feed_id, column.column_key)) ?? 0),
   ]);
   return { rows, note: legend(db, columns) };
 }

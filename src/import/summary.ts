@@ -49,6 +49,8 @@ export type ImportSummary = {
   errors: RowNote[];
   warnings: RowNote[];
   droppedColumns: string[];
+  /** Refused rows an admin chose to leave out of a commit; the rest of the file was kept. */
+  leftOutRows?: number[];
   /** A CSV of the rows that failed, next to the batch report. */
   failedRowsFile?: string;
 };

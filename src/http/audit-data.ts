@@ -5,6 +5,7 @@ import { sightOf } from '../auth/sight.ts';
 import type { Sight } from '../auth/sight.ts';
 import { seenUserIds } from './pages/user-pickers.ts';
 import { localInputToUtc } from '../domain/time-zone.ts';
+import { ACTOR_JOIN_SQL, ACTOR_NAME_SQL } from './audit-actor-sql.ts';
 import type { AuditRow } from './pages/record-changes.ts';
 import { likePattern } from './pages/filters.ts';
 
@@ -212,7 +213,7 @@ function build(db: DatabaseSync, actor: Actor, filters: AuditFilters): Clauses {
   return found;
 }
 
-const COLUMNS = `l.id, l.at, l.actor_id, l.actor_role, u.display_name AS actor_name, l.command,
+const COLUMNS = `l.id, l.at, l.actor_id, l.actor_role, ${ACTOR_NAME_SQL} AS actor_name, l.command,
   l.record_type, l.record_id, l.before_json, l.after_json`;
 
 /** Record views shaped like audit rows, so every filter and the sight rules apply to them unchanged. */
@@ -251,7 +252,7 @@ export function queryAudit(
 ): { rows: AuditEntry[]; total: number } {
   const { where, params } = build(db, actor, filters);
   const source = filters.view === 'views' ? VIEW_ROWS : 'audit_log';
-  const from = `FROM ${source} l LEFT JOIN users u ON u.id = l.actor_id WHERE ${where.join(' AND ')}`;
+  const from = `FROM ${source} l ${ACTOR_JOIN_SQL} WHERE ${where.join(' AND ')}`;
   const total = (db.prepare(`SELECT count(*) AS n ${from}`).get(...params) as { n: number }).n;
   const limit = page ? `LIMIT ${page.size} OFFSET ${(page.number - 1) * page.size}` : '';
   const rows = db

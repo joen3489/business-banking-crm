@@ -60,7 +60,7 @@ function waitForListening(child: ChildProcess): Promise<void> {
 /** Builds a fresh demo database in a temp folder and starts the real server on a free port. */
 export async function startDemoServer(): Promise<RunningServer> {
   const folder = mkdtempSync(join(tmpdir(), 'crm-e2e-'));
-  buildDemoDatabase(join(folder, 'demo.db'));
+  await buildDemoDatabase(join(folder, 'demo.db'));
   const port = await freePort();
   const child = spawn(process.execPath, ['src/server.ts'], {
     env: {

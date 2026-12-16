@@ -1,3 +1,4 @@
+import { ACTOR_JOIN_SQL, ACTOR_NAME_SQL } from '../audit-actor-sql.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { canSee } from '../../auth/scope.ts';
 import { sightOf } from '../../auth/sight.ts';
@@ -209,8 +210,9 @@ export function changesCard(
   const limit = showAll ? ALL_LIMIT : RECENT_LIMIT;
   const rows = db
     .prepare(
-      `SELECT l.at, l.actor_id, u.display_name AS actor_name, l.command, l.before_json, l.after_json
-       FROM audit_log l LEFT JOIN users u ON u.id = l.actor_id
+      `SELECT l.at, l.actor_id, ${ACTOR_NAME_SQL} AS actor_name, l.command, l.before_json,
+         l.after_json
+       FROM audit_log l ${ACTOR_JOIN_SQL}
        WHERE l.record_type = ? AND l.record_id = ? ORDER BY l.id DESC LIMIT ${limit + 1}`,
     )
     .all(record.type, record.id) as AuditRow[];

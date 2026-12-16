@@ -1,7 +1,8 @@
 /**
  * The two demo bankers' fictional mailboxes. Each message names a seeded contact, so the sync
- * logs it on that contact's timeline. Two messages per banker are meant to be skipped: one with a
- * routing and account number, and one from a sender who is no contact.
+ * logs it on that contact's timeline. Some messages are meant to be skipped: one with a routing and
+ * account number, and a few from senders who are no contact, which fill the Not logged list once a
+ * banker turns it on.
  */
 import { DEMO_USERS, demoContactEmail } from './seed-data.ts';
 
@@ -74,6 +75,20 @@ const PRIYA: readonly DemoMessage[] = [
     'Spring paper catalog',
     'Our new catalog is attached.',
   ),
+  inbound(
+    4,
+    10,
+    'j.alvarez@ridgeline-dental-lab.test',
+    'Referral from Larkspur Dental',
+    'Dr. Hughes said you finance lab equipment. Could we set up a call next week?',
+  ),
+  inbound(
+    7,
+    16,
+    'events@lakeshore-chamber.test',
+    'Chamber breakfast sign-up',
+    'Seats for the January breakfast are open until Friday.',
+  ),
   outbound(
     14,
     17,
@@ -115,6 +130,13 @@ const TOM: readonly DemoMessage[] = [
     'newsletter@marine-trade-weekly.test',
     'This week in marine trade',
     'News digest.',
+  ),
+  inbound(
+    5,
+    13,
+    'owner@sandpiper-cafe.test',
+    'Second location',
+    'We are opening a second cafe in the spring and want to talk about a loan.',
   ),
   outbound(18, 15, [20, 0], 'Thank you', 'It was a pleasure closing this with you.'),
 ];
