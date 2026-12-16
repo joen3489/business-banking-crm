@@ -30,17 +30,17 @@ function newDeal(db: DatabaseSync, pipeline: string, product: string) {
 
 const DETAILS = { family: 'other', amountMeaning: 'annual_fees', isLending: false };
 
-test('admins add, edit, reorder, archive and restore products; each change is audited', () => {
+test('managers and admins add, edit, reorder, archive and restore products; each change is audited', () => {
   const db = freshDatabase();
   const deposits = pipelineId(db, 'deposits');
   const input = { label: 'Escrow services', pipelineId: deposits, ...DETAILS };
-  for (const actor of [MANAGER, BANKER, ANALYST]) {
+  for (const actor of [BANKER, ANALYST]) {
     assert.equal(
       statusOf(() => run(db, actor, 'product.create', input)),
       403,
     );
   }
-  const created = run(db, ADMIN, 'product.create', input);
+  const created = run(db, MANAGER, 'product.create', input);
   assert.equal(
     statusOf(() => run(db, ADMIN, 'product.create', { ...input, label: 'escrow services' })),
     409,
@@ -198,14 +198,16 @@ test('the deals list, its CSV and the reports filter and group by product family
   }
 });
 
-test('Settings, Products lists each family; a manager reads it without the forms', async () => {
+test('Settings, Products lists each family; a manager gets the forms but not the families link', async () => {
   const harness = await start();
   try {
     const managed = await reader(harness, MANAGER)('/admin/products');
     assert.equal(managed.status, 200);
-    assert.match(managed.text, /An admin makes changes/);
-    assert.doesNotMatch(managed.text, /Add product|\/archive"/);
+    assert.match(managed.text, /Add product/);
+    assert.match(managed.text, /\/archive"/);
+    assert.doesNotMatch(managed.text, /Edit the families/);
     const page = (await reader(harness, ADMIN)('/admin/products')).text;
+    assert.match(page, /Edit the families/);
     for (const family of ['SBA lending', 'Treasury and cash management', 'Merchant services']) {
       assert.match(page, new RegExp(`<h2>${family}`));
     }

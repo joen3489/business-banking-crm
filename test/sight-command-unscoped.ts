@@ -90,6 +90,8 @@ export const UNSCOPED_COMMANDS: Record<string, string> = {
   'pipeline.moveStage': setting,
   'pipeline.archiveStage': setting,
   'pipeline.unarchiveStage': setting,
+  'pipeline.setStageRule': setting,
+  'pipeline.removeStageRule': setting,
   'choice.add': setting,
   'product.create': setting,
   'product.update': setting,

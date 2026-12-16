@@ -256,6 +256,7 @@ test('the summary is for managers and admins and counts only what the viewer see
   const commit = "forecast_category = 'commit', expected_close_on = '2026-12-20'";
   db.prepare(`UPDATE deals SET amount_cents = 7777700, ${commit} WHERE name = 'East deal'`).run();
   db.prepare(`UPDATE deals SET amount_cents = 1234500, ${commit} WHERE name = 'North deal'`).run();
+  db.prepare("UPDATE deals SET created_at = '2020-01-01T00:00:00.000Z'").run();
   const path = '/reports/summary';
   const stuck = (text: string) =>
     Number(/What is Stuck deals\?[\s\S]*?<div class="value">(\d+)/.exec(text)?.[1]);

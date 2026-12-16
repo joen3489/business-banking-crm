@@ -8,12 +8,19 @@ import {
   appliesToProduct,
   customFields,
 } from '../domain/custom-fields.ts';
-import type { CustomObject } from '../domain/custom-fields.ts';
+import type { CustomField, CustomObject } from '../domain/custom-fields.ts';
+import { anyStageRules, missingInStage } from '../domain/stage-rules.ts';
 import { companyPath, contactPath, dealPath, loanPath, referralSourcePath } from '../http/paths.ts';
 import type { Cell, ReportContext, Section } from './table.ts';
 
 /** An open record; `product` is a deal's, so fields scoped to other products are not asked of it. */
-type OpenRecord = { id: string; name: string; owner: string | null; product: string | null };
+type OpenRecord = {
+  id: string;
+  name: string;
+  owner: string | null;
+  product: string | null;
+  stage_id: string | null;
+};
 
 type Source = {
   from: string;
@@ -74,7 +81,8 @@ function openRecords(db: DatabaseSync, actor: Actor, object: CustomObject): Open
   return db
     .prepare(
       `SELECT t.id, ${source.name} AS name, u.display_name AS owner,
-              ${object === 'deal' ? 't.product' : 'NULL'} AS product
+              ${object === 'deal' ? 't.product' : 'NULL'} AS product,
+              ${object === 'deal' ? 't.stage_id' : 'NULL'} AS stage_id
        FROM ${source.from} LEFT JOIN users u ON u.id = ${source.ownerColumn}
        WHERE ${source.open} ${scope}
        ORDER BY name COLLATE NOCASE, t.id`,
@@ -100,21 +108,36 @@ function heldFields(
   return held;
 }
 
+/** The labels a record lacks: required custom fields, and for a deal its stage's requirements. */
+function missingLabels(
+  db: DatabaseSync,
+  record: OpenRecord,
+  required: CustomField[],
+  held: Set<string> | undefined,
+): string[] {
+  const fields = required
+    .filter(
+      (field) =>
+        !held?.has(field.id) &&
+        (record.product === null || appliesToProduct(field, record.product)),
+    )
+    .map((field) => field.label);
+  const staged = record.stage_id ? missingInStage(db, record.id, record.stage_id) : [];
+  return [...new Set([...fields, ...staged])];
+}
+
 function sectionFor(db: DatabaseSync, actor: Actor, object: CustomObject): Section {
   const required = customFields(db, object).filter((field) => field.required === 1);
   const held = heldFields(db, actor, object);
   const rows: Cell[][] = [];
-  for (const record of required.length ? openRecords(db, actor, object) : []) {
-    const missing = required.filter(
-      (field) =>
-        !held.get(record.id)?.has(field.id) &&
-        (record.product === null || appliesToProduct(field, record.product)),
-    );
+  const staged = object === 'deal' && anyStageRules(db);
+  for (const record of required.length || staged ? openRecords(db, actor, object) : []) {
+    const missing = missingLabels(db, record, required, held.get(record.id));
     if (missing.length > 0) {
       rows.push([
         { text: record.name, href: SOURCES[object].path(record.id) },
         record.owner ?? 'Unassigned',
-        missing.map((field) => field.label).join(', '),
+        missing.join(', '),
       ]);
     }
   }
@@ -124,9 +147,10 @@ function sectionFor(db: DatabaseSync, actor: Actor, object: CustomObject): Secti
     headers: ['Record', 'Owner', 'Missing'],
     rows,
     numeric: [],
-    empty: required.length
-      ? 'No open record is missing a required field.'
-      : 'This record type has no required custom fields.',
+    empty:
+      required.length || staged
+        ? 'No open record is missing a required field.'
+        : 'This record type has no required custom fields.',
   };
 }
 

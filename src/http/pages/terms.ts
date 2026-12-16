@@ -20,7 +20,7 @@ export const GLOSSARY = {
   daysInStage: { word: 'Days in stage', text: 'Days since the deal entered its current stage.' },
   stuck: {
     word: 'Stuck',
-    text: 'An open deal with no activity for 21 days or more, more than 30 days in one stage, no next step, or an expected close date that has passed.',
+    text: 'An open deal with no activity for 21 days or more, more than 30 days in one stage, no next step, or an expected close date that has passed. A stage can set its own number of days under Settings, Pipelines; a deal younger than that is never stuck.',
   },
   closingSoon: {
     word: 'Closing soon',

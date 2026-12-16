@@ -4,10 +4,10 @@
 
 `pipelines` and `pipeline_stages` are data. Each stage has a name, an order, a default probability (basis points) and a kind: `open`, `won` or `lost`. The first stage and every won or lost stage are built in: they can be renamed but not archived, and won and lost stay last.
 
-Commands (admins only; a manager reads `/admin/pipelines` with a line saying an admin makes changes):
+Commands (managers and admins):
 
 - `pipeline.addStage`: after a chosen open stage, or, with none chosen, after the last open stage whose probability is not higher than the new one's, so it always lands before the won and lost stages. The stage is open, and its key is made once from its name. The default probability is 50% unless given.
-- `pipeline.updateStage` (versioned): name and default probability. A won or lost stage's probability is fixed.
+- `pipeline.updateStage` (versioned): name, default probability, `stuckAfterDays` (1 to 365, null for the defaults) and `guidance` (500 characters). A won or lost stage's probability is fixed; a field left out keeps its value.
 - `pipeline.moveStage` (versioned): one place up or down among open stages; the first stage stays first.
 - `pipeline.archiveStage` (versioned): refused for built-in stages and, with 409 and a count, for a stage any open deal sits on.
 - Every stage change (add, update, move, unarchive) is refused with 400 when the open stages' probabilities would go down as stages advance; the sentence names both stages, for example "Committee (70%) would come after Closing (90%)".
@@ -15,6 +15,18 @@ Commands (admins only; a manager reads `/admin/pipelines` with a line saying an 
 - `pipeline.create` (name): a new pipeline starts with built-in Lead, Won and Lost stages. `pipeline.rename` (versioned). `pipeline.archive` (versioned): refused with 409 and a count while open deals are in it, and for the pipelines concept intake files into.
 
 `/admin/pipelines` lists each pipeline's stages and the number of open deals per stage; admins get the forms, managers read it. An admin's Archive on a stage or a pipeline confirms with what it affects ("No open deals use this stage. It leaves the board…"); while open deals use it, the line reads "3 open deals use this pipeline. Move them first." and there is no button. A folded "Archived stages" list under each pipeline has an Unarchive button per stage.
+
+## Stage rules
+
+Storage: `stage_requirements` (migration 0062: `stage_id`, `field`, `products`, `version`; unique on stage and field) and two columns on `pipeline_stages`, `stuck_after_days` (1 to 365) and `guidance` (500 characters). `src/domain/stage-rules.ts` holds the fields a stage may require (amount, expected close, primary contact, referral source, next step, rate, term, amortization, purpose, collateral, property address, company NAICS code, company type, or a deal custom field as `custom:<field id>`) and the pure `missingForStage(deal, rules)`; a rule limited to products applies only to deals of those products, and a rule on an archived custom field no longer applies.
+
+- `pipeline.setStageRule` (managers and admins; versioned when the rule exists): stage, field and optional products. Refused for the first stage and the lost stage, an archived stage, and any field outside the list. `pipeline.removeStageRule` (versioned) deletes one. Both are audited ("Set a stage requirement").
+- `deal.move` forward and `deal.win` call `requireStageRules` (`src/commands/stage-rules.ts`): every stage the deal enters or passes, the target included, is checked, and a 400 names the missing labels ("Before Underwriting, fill in: Expected close, Appraised value."). Moving back, `deal.lose` and `deal.reopen` are never checked, nor actors `import:` and `system:`. On the board the refusal shows as the page's notice.
+- Reports, Missing required fields lists an open deal short of its current stage's requirements beside its missing required custom fields.
+- Settings, Pipelines: each stage row lists "Requires ... · Stuck after N days"; **Required to enter** adds and removes requirements; **Edit** takes the days and the guidance.
+- The deal page's summary shows, under the stage, a Stuck line with its reasons, the stage's guidance and "Needed for <next stage>: ..." with what the next stage requires.
+
+Stuck (`classifyDeal` in `src/http/pages/today-deals.ts`, shared by Today, boards, My pipeline, the deal list's attention filter, the digest and the deal page): a stage's `stuck_after_days` replaces both default thresholds (21 days without activity, 30 days in the stage). Quiet days run from the later of the last activity and the stage move. A deal younger than the stage's threshold (21 days by default) is never stuck, even past its close date; it shows in Closing soon instead. Each threshold reason names the stage's allowance, "No activity in 21 days (Underwriting allows 14)", and the Stuck flag's tip reads "Stuck: " followed by the reasons.
 
 ## Deals
 
@@ -25,8 +37,8 @@ Commands (admins, managers and bankers unless noted):
 - `deal.create` (also takes the loan terms and next step below): starts at the pipeline's first stage with that stage's probability. The name defaults to "<company> <product>", the owner to the actor (send a null owner for Unassigned), `amount_cents` to the requested amount, origin `manual`. Writes a `created` event. The deal takes its owner's team, so the owner must be on a team the creator sees (404 otherwise, from the gateway's outcome check).
 - `deal.update` (versioned): name, product, expected close, primary contact, referral source and date, amount, loan terms and next step. `deal.create` and `deal.update` with a referral source set the company's first referral source when it has none (`adoptFirstReferral` in `src/commands/referrals.ts`, also used by `deal.setReferral` and concept intake); the company change is audited with the deal. An amount change writes an `amount` event and is refused on a closed deal.
 - `deal.setOwner` (versioned): managers assign anyone or clear the owner; a banker can only take an unowned deal. A manager acts as a banker on a deal outside their own line of teams (403). Giving the deal to someone moves it to their team, and its tasks, notes and folder follow; clearing the owner keeps the team. The deal then disappears for a giver who cannot see the new team. Writes an `owner` event.
-- `deal.move` (versioned): to any unarchived open stage of the deal's own pipeline; resets the stage entry time and probability. Writes a `stage` event.
-- `deal.win` (versioned): moves to the pipeline's won stage with a closed amount (default the deal amount) and closed date (default today).
+- `deal.move` (versioned): to any unarchived open stage of the deal's own pipeline; resets the stage entry time and probability. Writes a `stage` event. A forward move is refused by the stage rules (below).
+- `deal.win` (versioned; checked against the stage rules like a forward move): moves to the pipeline's won stage with a closed amount (default the deal amount) and closed date (default today).
 - `deal.lose` (versioned): moves to the lost stage with a reason from the lost-reason choice list (see configuration) and optional detail.
 - `deal.reopen` (managers within their own line, versioned): back to a chosen open stage, clearing the closed fields. Writes a `reopened` event.
 

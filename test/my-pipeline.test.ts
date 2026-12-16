@@ -62,6 +62,7 @@ test('open deals group by stage in pipeline order with count, amount and weighte
 test('a deal with no next step is flagged stuck, with the reason', () => {
   const db = freshDatabase();
   makeDeal(db, 'Quiet', 100_000);
+  db.prepare("UPDATE deals SET created_at = '2020-01-01T00:00:00.000Z'").run();
   const [deal] = myPipelineDeals(db, sightOf(db, BANKER), BANKER.id);
   assert.ok(deal);
   assert.ok(stuckReasonsOf(deal, TODAY).includes('No next step'));

@@ -70,7 +70,7 @@ Journeys:
 2. To add one, open **Add a product** at the foot: name, family, pipeline, what the amount is (loan amount, expected balance, annual volume or annual fees) and **Lending** (lending products show loan terms on the deal and offer **Add the booked loan** after a win). Click **Add product**.
 3. **Edit** changes any of these. **Up** and **Down** reorder within the family. **Archive** hides a product from new deals; deals that have it keep showing it. **Restore** brings it back.
 4. Term loan, SBA 7(a) and Operating deposits are marked **Used by concept intake**: rename them freely, but they cannot be archived or moved to another pipeline.
-5. **Archive** on a product first says how many open deals use it; they keep it, new deals cannot choose it. Managers read this page but only admins change it.
+5. **Archive** on a product first says how many open deals use it; they keep it, new deals cannot choose it. Managers change products too; only admins get **Edit the families**, since families are a choice list.
 6. The families themselves are a choice list (**Choice lists**, Product families). **Settings**, **Pipelines** lists each pipeline's products.
 
 ## 3. Custom fields

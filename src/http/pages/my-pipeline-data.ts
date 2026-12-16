@@ -4,7 +4,7 @@ import { visibleSql } from '../../auth/scope.ts';
 import { lastTouchSql } from '../../domain/last-contact.ts';
 import type { Sight } from '../../auth/sight.ts';
 import { daysBetween } from './deal-data.ts';
-import { classifyDeal } from './today-deals.ts';
+import { STAGE_RULE_COLUMNS, classifyDeal } from './today-deals.ts';
 
 /** One open deal as My pipeline shows it. */
 export type PipelineDeal = {
@@ -51,6 +51,7 @@ export function myPipelineDeals(
               s.name AS stage_name, d.amount_cents, d.probability_bps, d.expected_close_on,
               d.next_step, d.stage_entered_at, d.created_at, d.product,
               ${PRODUCT_FAMILY_SQL} AS product_family,
+              ${STAGE_RULE_COLUMNS},
               ${lastTouchSql('d.id', sight)} AS last_activity
        FROM deals d JOIN companies c ON c.id = d.company_id
        JOIN pipelines p ON p.id = d.pipeline_id

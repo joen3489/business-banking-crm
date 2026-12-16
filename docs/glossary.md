@@ -51,7 +51,7 @@ Where tips appear without page code:
 - **Sequence**: A short series of emails sent from your own mailbox, one step at a time, to contacts you enroll. A reply can stop it.
 - **Special Assets (walled team)**: A walled team's deals, loans, tasks and notes stay hidden from other teams. You may see that another team works a company, never the details.
 - **Stage chance**: The deal's chance to close, set for each stage under Settings, Pipelines. Moving the deal changes it.
-- **Stuck**: An open deal with no activity for 21 days or more, more than 30 days in one stage, no next step, or an expected close date that has passed.
+- **Stuck**: An open deal with no activity for 21 days or more, more than 30 days in one stage, no next step, or an expected close date that has passed. A stage can set its own number of days under Settings, Pipelines; a deal younger than that is never stuck.
 - **Tier**: The relationship tier from the Tableau book of business, as of the last sync.
 - **Weighted**: Each open deal's amount times its stage's chance to close, added up. A rough guide to what will close.
 - **Won this month**: Deals marked won with a close date this month. Dollars are the closed amount, else the deal's amount.

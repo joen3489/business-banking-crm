@@ -13,7 +13,7 @@ import { card, pill } from './layout-widgets.ts';
 import { emptyRow } from './record-layout.ts';
 import { openFormLink } from './record-bar.ts';
 import { tip } from './tip.ts';
-import { classifyDeal } from './today-deals.ts';
+import { STAGE_RULE_COLUMNS, classifyDeal } from './today-deals.ts';
 import type { AttentionDeal, DealGroup } from './today-deals.ts';
 
 const ATTENTION_LIMIT = 10;
@@ -33,6 +33,7 @@ function openDealsOf(
       `SELECT d.id, d.name, d.company_id, c.legal_name AS company_name, d.expected_close_on,
               d.next_step, d.stage_entered_at, d.created_at, d.owner_id,
               u.display_name AS owner_name,
+              ${STAGE_RULE_COLUMNS},
               ${lastTouchSql('d.id', sight)} AS last_activity
        FROM deals d JOIN companies c ON c.id = d.company_id
        LEFT JOIN users u ON u.id = d.owner_id
@@ -57,7 +58,7 @@ function flaggedIn(deals: AttentionDeal[], group: DealGroup, today: string): Fla
 }
 
 export const STUCK_RULE =
-  'A deal is stuck when it has no activity in 21 days, has sat in its stage over 30 days, has no next step, or is past its expected close.';
+  'A deal is stuck when it has no activity in 21 days, has sat in its stage over 30 days, has no next step, or is past its expected close. A stage can set its own number of days, and a deal younger than that is never stuck.';
 
 /** "Log a call" and "Set next step": the deal page with that form open. */
 function stuckActions(deal: AttentionDeal, actor: Actor): SafeHtml | '' {

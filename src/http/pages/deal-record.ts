@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { sightOf } from '../../auth/sight.ts';
+import type { Sight } from '../../auth/sight.ts';
 import { configuredToday } from '../../dates.ts';
 import { LOST_REASONS, labelOf } from '../../domain/vocab.ts';
 import { productWithFamily } from './deal-product.ts';
@@ -17,6 +18,7 @@ import { statusPill } from './deals.ts';
 import { card, pill } from './layout-widgets.ts';
 import { customDetailsCard, missingRequiredLabels } from './custom-details.ts';
 import { dealPanels } from './panels.ts';
+import { stageLines } from './deal-stage-lines.ts';
 import { dealCounts } from './record-counts.ts';
 import { drawSlots, layoutSections } from './record-sections.ts';
 import { dateTag } from './when.ts';
@@ -109,13 +111,14 @@ function neededLine(db: DatabaseSync, dealId: string): SafeHtml | '' {
     : '';
 }
 
-function summaryCard(db: DatabaseSync, deal: DealDetail): SafeHtml {
+function summaryCard(db: DatabaseSync, sight: Sight, deal: DealDetail): SafeHtml {
   const all = html`<details class="all-details">
     <summary>All details</summary>
     ${relatedLinks(deal)} ${summaryList(otherItems(db, deal))}
   </details>`;
   const top = summaryList([...headlineItems(db, deal), ...closedItems(deal)]);
-  return card('Summary', html`${top}${neededLine(db, deal.id)}${all}`);
+  const stage = stageLines(db, sight, deal, configuredToday());
+  return card('Summary', html`${top}${stage}${neededLine(db, deal.id)}${all}`);
 }
 
 /** After "Next stage ›" the page says where the deal went; only the deal's real stage is ever named. */
@@ -164,7 +167,8 @@ export function dealPage(
   id: string,
   extras: PanelExtras = {},
 ): SafeHtml {
-  const deal = loadDealDetail(db, sightOf(db, actor), id);
+  const sight = sightOf(db, actor);
+  const deal = loadDealDetail(db, sight, id);
   if (!deal) {
     throw new AppError(404, 'Deal not found');
   }
@@ -192,6 +196,6 @@ export function dealPage(
       symbol: 'briefcase',
     })}
     ${relationshipBanner(db, actor, deal.company_id)} ${dealBar(db, actor, deal, extras.email)}
-    ${nav} ${recordColumns(html`${summaryCard(db, deal)}${body}`, side)}`,
+    ${nav} ${recordColumns(html`${summaryCard(db, sight, deal)}${body}`, side)}`,
   );
 }

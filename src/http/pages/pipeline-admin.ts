@@ -5,7 +5,8 @@ import { pipelineProducts } from '../../domain/products.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { card, pageHeader, pill } from './layout-widgets.ts';
-import { addDetails } from './record-layout.ts';
+import { addDetails, subline } from './record-layout.ts';
+import { requirementsBlock, ruleSummary, stageRuleFields } from './pipeline-stage-rules.ts';
 import { postForm, selectField, table, textField } from './widgets.ts';
 
 type PipelineRow = { id: string; name: string; version: number };
@@ -19,12 +20,15 @@ type StageRow = {
   default_probability_bps: number;
   version: number;
   open_deals: number;
+  stuck_after_days: number | null;
+  guidance: string | null;
 };
 
 function stagesOf(db: DatabaseSync, sight: Sight, pipelineId: string): StageRow[] {
   return db
     .prepare(
       `SELECT s.id, s.name, s.kind, s.built_in, s.default_probability_bps, s.version,
+              s.stuck_after_days, s.guidance,
               (SELECT count(*) FROM deals d WHERE d.stage_id = s.id AND d.status = 'open'
                  AND ${visibleSql(sight, 'deals', 'd')}) AS open_deals
        FROM pipeline_stages s WHERE s.pipeline_id = ? AND s.archived = 0 ORDER BY s.position, s.id`,
@@ -55,10 +59,6 @@ function archivedStages(db: DatabaseSync, pipelineId: string): SafeHtml {
 }
 
 const percentText = (bps: number): string => String(bps / 100);
-
-/** What a manager reads where an admin sees the forms. */
-export const ADMIN_CHANGES =
-  'An admin makes changes to pipelines, stages, probabilities and products.';
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
@@ -95,6 +95,7 @@ function stageActions(stage: StageRow): SafeHtml {
       ),
     );
   }
+  fields.push(...stageRuleFields(stage));
   const edit = addDetails({
     id: `edit-${stage.id}`,
     summary: 'Edit',
@@ -119,7 +120,8 @@ function stageActions(stage: StageRow): SafeHtml {
   return html`<div class="actions">${edit} ${reorder} ${archive}</div>`;
 }
 
-function stageRowHtml(stage: StageRow, canEdit: boolean): SafeHtml {
+function stageRowHtml(db: DatabaseSync, stage: StageRow): SafeHtml {
+  const rules = ruleSummary(db, stage);
   const kindPill =
     stage.kind === 'open'
       ? ''
@@ -127,10 +129,11 @@ function stageRowHtml(stage: StageRow, canEdit: boolean): SafeHtml {
   return html`<tr>
     <td>
       <strong>${stage.name}</strong> ${kindPill} ${stage.built_in ? pill('Built in', 'info') : ''}
+      ${rules ? subline(rules) : ''}
     </td>
     <td>${percentText(stage.default_probability_bps)}%</td>
     <td>${stage.open_deals}</td>
-    ${canEdit ? html`<td>${stageActions(stage)}</td>` : ''}
+    <td>${stageActions(stage)} ${requirementsBlock(db, stage)}</td>
   </tr>`;
 }
 
@@ -156,7 +159,7 @@ function pipelineActions(pipeline: PipelineRow, openDeals: number): SafeHtml {
   return html`<div class="actions">${rename} ${archive}</div>`;
 }
 
-/** The products whose deals live in this pipeline; admins change them on Settings, Products. */
+/** The products whose deals live in this pipeline; they are changed on Settings, Products. */
 function productLine(db: DatabaseSync, pipelineId: string): SafeHtml {
   const names = pipelineProducts(db, pipelineId).map(([, label]) => label);
   const listed = names.length ? names.join(', ') : 'None yet';
@@ -165,27 +168,15 @@ function productLine(db: DatabaseSync, pipelineId: string): SafeHtml {
   </p>`;
 }
 
-function pipelineCard(
-  db: DatabaseSync,
-  sight: Sight,
-  pipeline: PipelineRow,
-  canEdit: boolean,
-): SafeHtml {
+function pipelineCard(db: DatabaseSync, sight: Sight, pipeline: PipelineRow): SafeHtml {
   const stages = stagesOf(db, sight, pipeline.id);
-  const headers = ['Stage', 'Probability', 'Open deals', ...(canEdit ? [''] : [])];
+  const headers = ['Stage', 'Probability', 'Open deals', ''];
   const rows = table(
     headers,
-    stages.map((stage) => stageRowHtml(stage, canEdit)),
+    stages.map((stage) => stageRowHtml(db, stage)),
     'No stages.',
     [2, 3],
   );
-  if (!canEdit) {
-    return card(
-      pipeline.name,
-      html`${productLine(db, pipeline.id)}
-        <div class="scroll-x">${rows}</div>`,
-    );
-  }
   const openDeals = stages.reduce((sum, stage) => sum + stage.open_deals, 0);
   const openStages = stages.filter((stage) => stage.kind === 'open');
   const action = `/admin/pipelines/${encodeURIComponent(pipeline.id)}/stages`;
@@ -213,8 +204,8 @@ function pipelineCard(
   );
 }
 
-/** Every pipeline's stages, for admins to add, rename, reorder and archive; managers read them. */
-export function pipelineAdminPage(db: DatabaseSync, sight: Sight, canEdit: boolean): SafeHtml {
+/** Every pipeline's stages and stage rules, for managers and admins to add, change, reorder and archive. */
+export function pipelineAdminPage(db: DatabaseSync, sight: Sight): SafeHtml {
   const pipelines = db
     .prepare(`SELECT id, name, version FROM pipelines WHERE archived = 0 ORDER BY position`)
     .all() as PipelineRow[];
@@ -233,11 +224,8 @@ export function pipelineAdminPage(db: DatabaseSync, sight: Sight, canEdit: boole
     'Pipelines',
     html`${pageHeader(
       'Pipelines',
-      canEdit
-        ? 'The first stage and the won and lost stages are built in: they can be renamed but not removed or moved. The chance to close must rise as stages advance.'
-        : ADMIN_CHANGES,
+      'The first stage and the won and lost stages are built in: they can be renamed but not removed or moved. The chance to close must rise as stages advance. A stage can require fields before a deal enters it, and set its own days before a deal there is stuck.',
     )}
-    ${pipelines.map((pipeline) => pipelineCard(db, sight, pipeline, canEdit))}
-    ${canEdit ? newPipeline : ''}`,
+    ${pipelines.map((pipeline) => pipelineCard(db, sight, pipeline))} ${newPipeline}`,
   );
 }

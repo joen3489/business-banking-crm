@@ -11,6 +11,7 @@ import { reassignDeal, requireConfirmedHandOff } from './deal-owner.ts';
 import { firstStageOf, openStageOf, recordDealEvent, requireOpenDeal } from './deal-support.ts';
 import type { DealRow } from './deal-support.ts';
 import { adoptFirstReferral } from './referrals.ts';
+import { requireStageRules } from './stage-rules.ts';
 import { customOnCreate, withCustomValues } from './custom-values.ts';
 import { defineCommand } from './gateway.ts';
 import type { CommandRegistry } from './gateway.ts';
@@ -233,6 +234,7 @@ const move = defineCommand({
     if (stage.id === before.stage_id) {
       throw new AppError(409, 'The deal is already on that stage');
     }
+    requireStageRules(db, actor.id, before, stage);
     updateRow(db, 'deals', input.id, now, {
       stage_id: stage.id,
       stage_entered_at: now,

@@ -7,6 +7,7 @@ import { companyRelationCommands } from './company-relations.ts';
 import { mergeCommands } from './merge.ts';
 import { membershipCommands } from './memberships.ts';
 import { pipelineCommands } from './pipelines.ts';
+import { stageRuleCommands } from './stage-rules.ts';
 import { choiceCommands } from './choices.ts';
 import { productCommands } from './products.ts';
 import { dealCommands } from './deals.ts';
@@ -67,6 +68,7 @@ export const commandRegistry: CommandRegistry = {
   ...mergeCommands,
   ...membershipCommands,
   ...pipelineCommands,
+  ...stageRuleCommands,
   ...choiceCommands,
   ...productCommands,
   ...dealCommands,

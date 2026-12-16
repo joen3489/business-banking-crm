@@ -145,6 +145,8 @@ test('sight: the analyst desk, Stuck and team key dates leave out a walled team'
   });
   const desk = String(analystDeskSection(db, actors.northAnalyst, configuredToday()));
   assert.match(desk, />2 open records missing a required field</);
+  // Past the grace period, every fixture deal (no next step) is stuck for whoever sees it.
+  db.prepare("UPDATE deals SET created_at = '2020-01-01T00:00:00.000Z'").run();
   const stuck = String(stuckDealsSection(db, actors.northManager, configuredToday()));
   assert.match(stuck, /North deal/);
   assert.doesNotMatch(stuck, /East deal|east-banker/);

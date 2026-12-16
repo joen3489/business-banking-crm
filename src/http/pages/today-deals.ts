@@ -14,8 +14,14 @@ import { moneyCell, table } from './widgets.ts';
 import { configuredDateOf } from '../../dates.ts';
 
 const CLOSE_SOON_DAYS = 14;
-const QUIET_DAYS = 21;
-const STALE_STAGE_DAYS = 30;
+/** Without a stage's own threshold: days without activity, and days in one stage, before stuck. */
+export const DEFAULT_QUIET_DAYS = 21;
+export const DEFAULT_STAGE_DAYS = 30;
+
+/** The columns every stuck check reads from the deal's stage; `d` is the deal. */
+export const STAGE_RULE_COLUMNS = `(SELECT st.stuck_after_days FROM pipeline_stages st
+    WHERE st.id = d.stage_id) AS stuck_after_days,
+  (SELECT st.name FROM pipeline_stages st WHERE st.id = d.stage_id) AS stuck_stage_name`;
 
 export type DealTotals = { count: number; amount: number; weighted: number };
 
@@ -69,6 +75,9 @@ export type AttentionDeal = {
   last_activity: string | null;
   owner_id?: string | null;
   owner_name?: string | null;
+  /** From the deal's stage (`STAGE_RULE_COLUMNS`): its own stuck threshold and its name. */
+  stuck_after_days?: number | null;
+  stuck_stage_name?: string | null;
 };
 
 function plural(count: number, unit: string): string {
@@ -86,16 +95,44 @@ function closeText(days: number): string {
     : `Expected close in ${plural(days, 'day')}`;
 }
 
-/** What makes a deal stuck besides a passed close date: quiet, long in one stage, no next step. */
+type Limits = { quiet: number; stage: number };
+
+/** The stage's own threshold for both clocks, else 21 days without activity and 30 in the stage. */
+function limitsOf(deal: AttentionDeal): Limits {
+  const own = deal.stuck_after_days ?? null;
+  return { quiet: own ?? DEFAULT_QUIET_DAYS, stage: own ?? DEFAULT_STAGE_DAYS };
+}
+
+/** A deal younger than its stage's threshold is never stuck: it is still being worked up. */
+function inGrace(deal: AttentionDeal, today: string): boolean {
+  return daysUntil(configuredDateOf(deal.created_at), today) < limitsOf(deal).quiet;
+}
+
+/** " (Underwriting allows 14)": the threshold the deal went past, named by its stage. */
+function allowance(deal: AttentionDeal, days: number): string {
+  return deal.stuck_stage_name ? ` (${deal.stuck_stage_name} allows ${days})` : '';
+}
+
+/**
+ * What makes a deal stuck besides a passed close date: quiet, long in one stage, no next step.
+ * Quiet days count from the last activity or the stage move, whichever is later: moving a deal is
+ * work on it. A deal still in its grace period has none.
+ */
 function stuckReasons(deal: AttentionDeal, today: string): string[] {
+  if (inGrace(deal, today)) {
+    return [];
+  }
+  const limits = limitsOf(deal);
   const reasons: string[] = [];
-  const quiet = daysUntil(configuredDateOf(deal.last_activity ?? deal.created_at), today);
-  if (quiet >= QUIET_DAYS) {
-    reasons.push(deal.last_activity ? `No activity in ${plural(quiet, 'day')}` : 'No activity yet');
+  const touched = [deal.last_activity, deal.stage_entered_at].filter(Boolean) as string[];
+  const quiet = daysUntil(configuredDateOf(touched.sort().at(-1) ?? deal.created_at), today);
+  if (quiet >= limits.quiet) {
+    const what = deal.last_activity ? `No activity in ${plural(quiet, 'day')}` : 'No activity yet';
+    reasons.push(`${what}${allowance(deal, limits.quiet)}`);
   }
   const inStage = daysUntil(configuredDateOf(deal.stage_entered_at), today);
-  if (inStage > STALE_STAGE_DAYS) {
-    reasons.push(`In stage ${plural(inStage, 'day')}`);
+  if (inStage > limits.stage) {
+    reasons.push(`In stage ${plural(inStage, 'day')}${allowance(deal, limits.stage)}`);
   }
   if (!deal.next_step?.trim()) {
     reasons.push('No next step');
@@ -113,20 +150,26 @@ export type DealGroup = 'stuck' | 'closing' | null;
 
 /**
  * Which group a deal belongs to, with the reasons to show. Stuck: no activity, too long in a
- * stage, no next step, or the close date has passed. Closing soon: due within 14 days and not
- * stuck. A deal is never in both.
+ * stage, no next step, or the close date has passed, once past its grace period. Closing soon:
+ * due within 14 days (or overdue in its grace period) and not stuck. A deal is never in both.
  */
 export function classifyDeal(
   deal: AttentionDeal,
   today: string,
 ): { group: DealGroup; reasons: string[] } {
   const days = closeDays(deal, today);
-  if (stuckReasons(deal, today).length > 0 || (days !== null && days < 0)) {
+  const overdue = days !== null && days < 0 && !inGrace(deal, today);
+  if (stuckReasons(deal, today).length > 0 || overdue) {
     return { group: 'stuck', reasons: attentionReasons(deal, today) };
   }
   return days === null
     ? { group: null, reasons: [] }
     : { group: 'closing', reasons: [closeText(days)] };
+}
+
+/** The hover tip of a Stuck flag: "Stuck: No activity in 21 days (Underwriting allows 14)". */
+export function stuckTip(reasons: readonly string[]): string {
+  return `Stuck: ${reasons.join('; ')}`;
 }
 
 type OwnerTotals = DealTotals & { owner_id: string | null; owner_name: string | null };

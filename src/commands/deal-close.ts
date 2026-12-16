@@ -6,6 +6,7 @@ import { LOST_REASONS, vocabField } from '../domain/vocab.ts';
 import { closingStageOf, openStageOf, recordDealEvent, requireOpenDeal } from './deal-support.ts';
 import type { DealRow } from './deal-support.ts';
 import { openReferralThanks } from './referrals.ts';
+import { requireStageRules } from './stage-rules.ts';
 import { defineCommand } from './gateway.ts';
 import type { CommandRegistry } from './gateway.ts';
 import {
@@ -37,6 +38,7 @@ const win = defineCommand({
       throw new AppError(400, 'Enter the closed amount to win this deal');
     }
     const stage = closingStageOf(db, before.pipeline_id, 'won');
+    requireStageRules(db, actor.id, before, stage);
     updateRow(db, 'deals', input.id, now, {
       stage_id: stage.id,
       stage_entered_at: now,

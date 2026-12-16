@@ -71,7 +71,7 @@ test('the board shows a column per open stage with counts, totals and filters', 
     const lost = makeDeal(db, 'Loser');
     run(db, BANKER, 'deal.lose', { id: lost.id, lostReason: 'chose_another_lender' }, 1);
     db.prepare(
-      "UPDATE deals SET stage_entered_at = '2020-01-01T00:00:00.000Z' WHERE name = 'Alpha'",
+      "UPDATE deals SET stage_entered_at = '2020-01-01T00:00:00.000Z', created_at = '2020-01-01T00:00:00.000Z' WHERE name = 'Alpha'",
     ).run();
     db.prepare("UPDATE deals SET expected_close_on = '2020-01-01' WHERE name = 'Bravo'").run();
     const web = client(harness, BANKER);

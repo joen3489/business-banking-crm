@@ -4,6 +4,7 @@ import { visibleSql } from '../../auth/scope.ts';
 import { lastTouchSql } from '../../domain/last-contact.ts';
 import type { Sight } from '../../auth/sight.ts';
 import { ownerFilter } from './filters.ts';
+import { STAGE_RULE_COLUMNS } from './today-deals.ts';
 import { addMonths } from '../../dates.ts';
 
 export type BoardFilters = { owner: string; product: string; family?: string; close: string };
@@ -93,6 +94,7 @@ export function openBoardDeals(
               d.amount_cents, d.probability_bps, u.display_name AS owner_name, d.product,
               ${PRODUCT_FAMILY_SQL} AS product_family,
               d.stage_entered_at, d.expected_close_on, d.next_step, d.next_step_on, d.forecast_category, d.created_at,
+              ${STAGE_RULE_COLUMNS},
               ${lastTouchSql('d.id', sight)} AS last_activity
        FROM deals d JOIN companies c ON c.id = d.company_id
        LEFT JOIN users u ON u.id = d.owner_id

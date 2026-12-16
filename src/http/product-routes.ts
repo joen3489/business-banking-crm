@@ -37,31 +37,31 @@ export const productRoutes: Route[] = [
   {
     method: 'POST',
     pattern: PRODUCTS_PATH,
-    access: 'admin',
+    access: 'manager',
     handler: productAction('product.create', DETAILS, false),
   },
   {
     method: 'POST',
     pattern: `${PRODUCTS_PATH}/:id/update`,
-    access: 'admin',
+    access: 'manager',
     handler: productAction('product.update', DETAILS),
   },
   {
     method: 'POST',
     pattern: `${PRODUCTS_PATH}/:id/move`,
-    access: 'admin',
+    access: 'manager',
     handler: productAction('product.move', { direction: 'text' }),
   },
   {
     method: 'POST',
     pattern: `${PRODUCTS_PATH}/:id/archive`,
-    access: 'admin',
+    access: 'manager',
     handler: productAction('product.archive', {}),
   },
   {
     method: 'POST',
     pattern: `${PRODUCTS_PATH}/:id/restore`,
-    access: 'admin',
+    access: 'manager',
     handler: productAction('product.restore', {}),
   },
 ];

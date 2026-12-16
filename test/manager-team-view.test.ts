@@ -19,9 +19,10 @@ function build(): TeamsFixture {
   const fixture = buildTeams();
   fixture.db
     .prepare(
-      `UPDATE deals SET expected_close_on = ?, amount_cents = 10000000, stage_entered_at = ?`,
+      `UPDATE deals SET expected_close_on = ?, amount_cents = 10000000, stage_entered_at = ?,
+         created_at = ?`,
     )
-    .run(PAST, `${PAST}T00:00:00.000Z`);
+    .run(PAST, `${PAST}T00:00:00.000Z`, `${PAST}T00:00:00.000Z`);
   return fixture;
 }
 

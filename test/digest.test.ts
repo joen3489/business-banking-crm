@@ -84,6 +84,8 @@ test('the preview holds only what the banker can see: a walled team deal never a
   const fixture = buildTeams();
   const { db, actors, companyId, deals } = fixture;
   const banker = actors.northBanker;
+  // Every deal is past its grace period, so both would be listed as stuck if seen.
+  db.prepare("UPDATE deals SET created_at = '2020-01-01T00:00:00.000Z'").run();
   // East's deal and task end up owned by a North banker without moving into North's sight.
   db.prepare('UPDATE deals SET owner_id = ? WHERE id = ?').run(banker.id, deals.east);
   db.prepare(

@@ -1,6 +1,6 @@
 # Manager guide
 
-Managers do everything bankers do (see the [banker guide](banker.md)) and also see the work of their whole line of teams. Managers can reassign owners, reopen deals, read pipelines and products (an admin changes them), manage shared email templates, and read every banker's activity report.
+Managers do everything bankers do (see the [banker guide](banker.md)) and also see the work of their whole line of teams. Managers can reassign owners, reopen deals, change pipelines, stages, stage rules and products, manage shared email templates, and read every banker's activity report.
 
 Journeys:
 
@@ -88,7 +88,7 @@ Journeys:
 
 ## 4. Manage pipelines and stages
 
-**Goal.** Make the pipelines match how the credit union works. Since stage probabilities move every weighted figure, only an admin changes pipelines, stages and products; a manager sees both pages read-only with a line saying so. The steps below are the admin's.
+**Goal.** Make the pipelines match how the credit union works. Managers and admins change pipelines, stages, stage rules and products (**Settings**, **Products**); every change is in the audit report.
 
 **Steps.**
 
@@ -97,6 +97,8 @@ Journeys:
 3. To add a stage, use **Add a stage**: enter the Name and the default probability, then click **Add stage**. Left on its default, **Place after** puts it before the first stage with a higher probability. Probabilities must rise as stages advance: a save that breaks this is refused with a sentence naming the two stages.
 4. To start a pipeline, scroll to **New pipeline**, name it and click **Add a pipeline**. It starts with Lead, Won and Lost stages.
 5. **Rename pipeline** renames it. **Archive pipeline** removes it from boards and pickers; its deals and history stay.
+6. **Stage rules.** On a stage, open **Required to enter**, choose a field (amount, expected close, rate, the company's NAICS code, a deal custom field and so on), optionally limit it to some products, and click **Require**. A banker moving a deal forward into or past that stage, or winning it when Won requires it, is told what to fill in ("Before Underwriting, fill in: Expected close, Appraised value."); the deal page shows "Needed for Underwriting" beforehand. **Remove** drops a requirement.
+7. In a stage's **Edit**, **Stuck after (days)** sets how long a deal there may go without activity, or stay in the stage, before Today, boards and My pipeline flag it Stuck (blank keeps 21 days without activity and 30 in the stage). **Guidance for bankers** shows on the deal page under the stage.
 
 ![Pipelines settings with stages and open deal counts](img/pipeline-admin.png)
 
@@ -105,6 +107,8 @@ Journeys:
 - The first stage and the Won and Lost stages are built in: you can rename them but not archive or move them.
 - **Archive** first says what it affects. A stage or pipeline with open deals shows "3 open deals use this pipeline. Move them first." and no button.
 - The three pipelines that the Business Banking Concept files into (Commercial lending, SBA lending, Deposits and treasury) cannot be archived.
+- Moving a deal back, losing it and reopening it are never blocked by stage rules, nor are imports and concept intake; a deal that lands short of its stage's requirements is listed in **Reports**, **Missing required fields**.
+- A new deal gets a grace period: it is never Stuck while it is younger than its stage's number of days, and moving it to a stage counts as work on it.
 
 ## 5. Shared email templates
 

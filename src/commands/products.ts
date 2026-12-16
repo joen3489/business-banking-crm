@@ -7,7 +7,7 @@ import { slugOf } from './choices.ts';
 import { defineCommand } from './gateway.ts';
 import type { CommandRegistry } from './gateway.ts';
 import {
-  ADMIN_ONLY,
+  MANAGERS,
   idField,
   insertRow,
   reload,
@@ -60,7 +60,7 @@ function finish(db: DatabaseSync, id: string, before: ProductRecord | null) {
 
 const createProduct = defineCommand({
   schema: z.strictObject(details),
-  roles: ADMIN_ONLY,
+  roles: MANAGERS,
   handler: ({ db, input, now }) => {
     requireOpenPipeline(db, input.pipelineId);
     const key = slugOf(input.label);
@@ -89,7 +89,7 @@ const createProduct = defineCommand({
 
 const updateProduct = defineCommand({
   schema: z.strictObject({ id: idField, ...details }),
-  roles: ADMIN_ONLY,
+  roles: MANAGERS,
   currentVersion: versionOf('products'),
   handler: ({ db, input, now }) => {
     const before = requireProduct(db, input.id);
@@ -113,7 +113,7 @@ const updateProduct = defineCommand({
 /** Up or down among the active products of the same family, the way Settings, Products groups them. */
 const moveProduct = defineCommand({
   schema: z.strictObject({ id: idField, direction: z.enum(['up', 'down']) }),
-  roles: ADMIN_ONLY,
+  roles: MANAGERS,
   currentVersion: versionOf('products'),
   handler: ({ db, input, now }) => {
     const before = requireProduct(db, input.id);
@@ -135,7 +135,7 @@ const moveProduct = defineCommand({
 
 const archiveProduct = defineCommand({
   schema: z.strictObject({ id: idField }),
-  roles: ADMIN_ONLY,
+  roles: MANAGERS,
   currentVersion: versionOf('products'),
   handler: ({ db, input, now }) => {
     const before = requireProduct(db, input.id);
@@ -155,7 +155,7 @@ const archiveProduct = defineCommand({
 
 const restoreProduct = defineCommand({
   schema: z.strictObject({ id: idField }),
-  roles: ADMIN_ONLY,
+  roles: MANAGERS,
   currentVersion: versionOf('products'),
   handler: ({ db, input, now }) => {
     const before = requireProduct(db, input.id);

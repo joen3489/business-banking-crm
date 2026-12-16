@@ -1,12 +1,12 @@
 import { sightOf } from '../auth/sight.ts';
-import { page, redirect, runForm } from './forms.ts';
+import { page, readForm, redirect, runForm } from './forms.ts';
 import type { FieldSpec } from './forms.ts';
 import { pipelineAdminPage } from './pages/pipeline-admin.ts';
 import type { Route, RouteContext } from './router.ts';
 
 const BACK = '/admin/pipelines';
 
-/** Structure (stages, probabilities, pipelines) is the admin's: a manager reads the page only. */
+/** Structure (stages, probabilities, pipelines) is changed by managers and admins. */
 function stageAction(command: string, spec: FieldSpec) {
   return async (context: RouteContext) => {
     await runForm(context, command, spec, { id: context.params.id });
@@ -18,7 +18,7 @@ export const pipelineRoutes: Route[] = [
   {
     method: 'POST',
     pattern: BACK,
-    access: 'admin',
+    access: 'manager',
     handler: async (context) => {
       await runForm(context, 'pipeline.create', { name: 'text' });
       return redirect(BACK);
@@ -27,32 +27,25 @@ export const pipelineRoutes: Route[] = [
   {
     method: 'POST',
     pattern: '/admin/pipelines/:id/rename',
-    access: 'admin',
+    access: 'manager',
     handler: stageAction('pipeline.rename', { name: 'text' }),
   },
   {
     method: 'POST',
     pattern: '/admin/pipelines/:id/archive',
-    access: 'admin',
+    access: 'manager',
     handler: stageAction('pipeline.archive', {}),
   },
   {
     method: 'GET',
     pattern: BACK,
     access: 'manager',
-    handler: (context) =>
-      page(
-        pipelineAdminPage(
-          context.db,
-          sightOf(context.db, context.actor),
-          context.actor.role === 'admin',
-        ),
-      ),
+    handler: (context) => page(pipelineAdminPage(context.db, sightOf(context.db, context.actor))),
   },
   {
     method: 'POST',
     pattern: '/admin/pipelines/:id/stages',
-    access: 'admin',
+    access: 'manager',
     handler: async (context) => {
       const spec: FieldSpec = {
         name: 'text',
@@ -66,28 +59,54 @@ export const pipelineRoutes: Route[] = [
   {
     method: 'POST',
     pattern: '/admin/pipelines/stages/:id/update',
-    access: 'admin',
+    access: 'manager',
     handler: stageAction('pipeline.updateStage', {
       name: 'text',
       defaultProbabilityBasisPoints: 'percent',
+      stuckAfterDays: 'int',
+      guidance: 'text',
     }),
   },
   {
     method: 'POST',
+    pattern: '/admin/pipelines/stages/:id/rules',
+    access: 'manager',
+    handler: async (context) => {
+      const products = (await readForm(context)).getAll('products');
+      await runForm(
+        context,
+        'pipeline.setStageRule',
+        { field: 'text' },
+        {
+          stageId: context.params.id,
+          products,
+        },
+      );
+      return redirect(BACK);
+    },
+  },
+  {
+    method: 'POST',
+    pattern: '/admin/pipelines/rules/:id/remove',
+    access: 'manager',
+    handler: stageAction('pipeline.removeStageRule', {}),
+  },
+  {
+    method: 'POST',
     pattern: '/admin/pipelines/stages/:id/move',
-    access: 'admin',
+    access: 'manager',
     handler: stageAction('pipeline.moveStage', { direction: 'text' }),
   },
   {
     method: 'POST',
     pattern: '/admin/pipelines/stages/:id/archive',
-    access: 'admin',
+    access: 'manager',
     handler: stageAction('pipeline.archiveStage', {}),
   },
   {
     method: 'POST',
     pattern: '/admin/pipelines/stages/:id/unarchive',
-    access: 'admin',
+    access: 'manager',
     handler: stageAction('pipeline.unarchiveStage', {}),
   },
 ];

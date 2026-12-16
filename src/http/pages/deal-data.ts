@@ -6,7 +6,7 @@ import type { Sight } from '../../auth/sight.ts';
 import { ownerFilter } from './filters.ts';
 import { formatCents } from '../../money.ts';
 import { closeWindow } from './board-data.ts';
-import { attentionReasons } from './today-deals.ts';
+import { STAGE_RULE_COLUMNS, attentionReasons } from './today-deals.ts';
 
 /** Deals a contact is on: as the primary contact or as one of the deal's people. Takes the contact id twice. */
 export const CONTACT_DEALS_SQL = `SELECT id FROM deals WHERE primary_contact_id = ?
@@ -186,6 +186,7 @@ export function listDeals(
               d.next_step_on,
                             d.probability_bps,
               d.stage_entered_at, d.created_at,
+              ${STAGE_RULE_COLUMNS},
               ${lastTouchSql('d.id', sight)} AS last_activity,
               (SELECT t.title FROM tasks t WHERE t.deal_id = d.id AND t.status = 'open'
                   AND ${visibleSql(sight, 'tasks', 't')}

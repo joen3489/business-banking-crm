@@ -176,7 +176,8 @@ test('Stuck and Closing soon give each reason, never list a deal twice and skip 
       id,
       'stage_entered_at = ?, created_at = ?, next_step = ?',
       '2026-12-05T00:00:00.000Z',
-      '2026-12-05T00:00:00.000Z',
+      // Past the 21-day grace period a new deal gets.
+      '2026-11-01T00:00:00.000Z',
       'Call back',
     );
     return id;
@@ -186,7 +187,8 @@ test('Stuck and Closing soon give each reason, never list a deal twice and skip 
   stamp(fresh('Soon close'), 'expected_close_on = ?', '2026-12-23');
   stamp(fresh('Far close'), 'expected_close_on = ?', '2026-12-24');
   const quiet = fresh('Quiet deal');
-  stamp(quiet, 'created_at = ?', '2026-11-01T00:00:00.000Z');
+  // A stage move counts as work on the deal, so quiet days run from the later of the two.
+  stamp(quiet, 'stage_entered_at = ?', '2026-11-10T00:00:00.000Z');
   stamp(fresh('Stuck deal'), 'stage_entered_at = ?', '2026-10-01T00:00:00.000Z');
   stamp(fresh('Their past close', OTHER_BANKER.id), 'expected_close_on = ?', '2026-12-01');
   const active = fresh('Active deal');
@@ -201,7 +203,9 @@ test('Stuck and Closing soon give each reason, never list a deal twice and skip 
   stamp(fresh('Late and soon'), 'expected_close_on = ?, next_step = NULL', '2026-12-07');
   const stuck = stuckDealsSection(db, BANKER, TODAY).toString();
   const closing = closingSoonSection(db, BANKER, TODAY).toString();
-  assert.match(stuck, /Stuck \(6\)/);
+  // The seeded Acme deal was just created: still in its grace period, so not stuck.
+  assert.match(stuck, /Stuck \(5\)/);
+  assert.doesNotMatch(stuck, /Acme equipment/);
   assert.match(stuck, /Past close[\s\S]*?Expected close 8 days ago/);
   assert.match(stuck, /Quiet deal[\s\S]*?No activity yet/);
   assert.match(stuck, /Stuck deal[\s\S]*?In stage 70 days/);

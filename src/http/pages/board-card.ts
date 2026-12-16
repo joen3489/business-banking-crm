@@ -7,7 +7,7 @@ import type { StageInfo } from './deal-data.ts';
 import type { BoardDeal } from './board-data.ts';
 import { forecastOptions } from './deal-forms.ts';
 import { pill } from './layout-widgets.ts';
-import { classifyDeal } from './today-deals.ts';
+import { classifyDeal, stuckTip } from './today-deals.ts';
 import { longDate } from './record-layout.ts';
 import { postForm, selectField } from './widgets.ts';
 import type { Option } from './widgets.ts';
@@ -122,7 +122,7 @@ function stuckFlag(deal: BoardDeal, today: string): SafeHtml | '' {
   if (group !== 'stuck') {
     return '';
   }
-  return html`<span class="pill warn" title="${reasons.join('. ')}">Stuck</span>`;
+  return html`<span class="pill warn" title="${stuckTip(reasons)}">Stuck</span>`;
 }
 
 /** The compact card: name, amount, owner, close date, stuck flag, next step and the controls. */

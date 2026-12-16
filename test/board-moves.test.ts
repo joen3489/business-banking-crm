@@ -127,6 +127,8 @@ test('column totals count the viewer own sight only, and the move line hides a w
 test('a card shows Back and Next stage buttons, a folded More, a stuck flag and the compact toggle', async () => {
   const { db, actors, deals } = buildTeams();
   db.prepare("UPDATE deals SET next_step = 'Call back' WHERE id = ?").run(deals.north);
+  // Past the grace period, so the deal with no next step elsewhere on the board is stuck.
+  db.prepare("UPDATE deals SET created_at = '2020-01-01T00:00:00.000Z'").run();
   const web = await startClient(db);
   try {
     const page = await web.get(actors.northBanker, `${BOARD}`);

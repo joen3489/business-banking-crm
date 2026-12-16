@@ -5,7 +5,7 @@ import { defineCommand } from './gateway.ts';
 import type { CommandRegistry } from './gateway.ts';
 import type { StageRow } from './deal-support.ts';
 import {
-  ADMIN_ONLY,
+  MANAGERS,
   idField,
   insertRow,
   reload,
@@ -74,7 +74,7 @@ const addStage = defineCommand({
       .transform((value) => value || null),
     defaultProbabilityBasisPoints: probability.nullish(),
   }),
-  roles: ADMIN_ONLY,
+  roles: MANAGERS,
   handler: ({ db, input, now }) => {
     const pipeline = requireRow<Row & { archived: number }>(
       db,
@@ -116,13 +116,27 @@ const addStage = defineCommand({
   },
 });
 
+/** The stage rule columns an update names; one left out keeps its value, and an empty one clears it. */
+function stageRuleColumns(input: {
+  stuckAfterDays?: number | null;
+  guidance?: string | null;
+}): Record<string, number | string | null> {
+  return {
+    ...(input.stuckAfterDays === undefined ? {} : { stuck_after_days: input.stuckAfterDays }),
+    ...(input.guidance === undefined ? {} : { guidance: input.guidance || null }),
+  };
+}
+
 const updateStage = defineCommand({
   schema: z.strictObject({
     id: idField,
     name: stageName,
     defaultProbabilityBasisPoints: probability.nullish(),
+    /** Days without activity, or in the stage, before a deal here is stuck; null for the defaults. */
+    stuckAfterDays: z.number().int().min(1).max(365).nullish(),
+    guidance: z.string().trim().max(500).nullish(),
   }),
-  roles: ADMIN_ONLY,
+  roles: MANAGERS,
   currentVersion: versionOf('pipeline_stages'),
   handler: ({ db, input, now }) => {
     const before = requireRow<StageRow>(db, 'pipeline_stages', input.id, 'Stage');
@@ -133,6 +147,7 @@ const updateStage = defineCommand({
     updateRow(db, 'pipeline_stages', input.id, now, {
       name: input.name,
       default_probability_bps: wanted,
+      ...stageRuleColumns(input),
     });
     requireRisingProbabilities(db, before.pipeline_id);
     return reload(db, 'pipeline_stages', 'pipeline_stage', input.id, before);
@@ -141,7 +156,7 @@ const updateStage = defineCommand({
 
 const moveStage = defineCommand({
   schema: z.strictObject({ id: idField, direction: z.enum(['up', 'down']) }),
-  roles: ADMIN_ONLY,
+  roles: MANAGERS,
   currentVersion: versionOf('pipeline_stages'),
   handler: ({ db, input, now }) => {
     const before = requireRow<StageRow>(db, 'pipeline_stages', input.id, 'Stage');
@@ -163,7 +178,7 @@ const moveStage = defineCommand({
 
 const archiveStage = defineCommand({
   schema: z.strictObject({ id: idField }),
-  roles: ADMIN_ONLY,
+  roles: MANAGERS,
   currentVersion: versionOf('pipeline_stages'),
   handler: ({ db, input, now }) => {
     const before = requireRow<StageRow>(db, 'pipeline_stages', input.id, 'Stage');
@@ -183,7 +198,7 @@ const archiveStage = defineCommand({
 
 const unarchiveStage = defineCommand({
   schema: z.strictObject({ id: idField }),
-  roles: ADMIN_ONLY,
+  roles: MANAGERS,
   currentVersion: versionOf('pipeline_stages'),
   handler: ({ db, input, now }) => {
     const before = requireRow<StageRow & { pipeline_id: string }>(
@@ -221,7 +236,7 @@ const BUILT_IN_STAGES = [
 
 const createPipeline = defineCommand({
   schema: z.strictObject({ name: pipelineName }),
-  roles: ADMIN_ONLY,
+  roles: MANAGERS,
   handler: ({ db, input, now }) => {
     const key = keyOf(input.name);
     if (!key) {
@@ -255,7 +270,7 @@ const createPipeline = defineCommand({
 
 const renamePipeline = defineCommand({
   schema: z.strictObject({ id: idField, name: pipelineName }),
-  roles: ADMIN_ONLY,
+  roles: MANAGERS,
   currentVersion: versionOf('pipelines'),
   handler: ({ db, input, now }) => {
     const before = requireRow<Row>(db, 'pipelines', input.id, 'Pipeline');
@@ -266,7 +281,7 @@ const renamePipeline = defineCommand({
 
 const archivePipeline = defineCommand({
   schema: z.strictObject({ id: idField }),
-  roles: ADMIN_ONLY,
+  roles: MANAGERS,
   currentVersion: versionOf('pipelines'),
   handler: ({ db, input, now }) => {
     const before = requireRow<Row & { key: string; archived: number }>(

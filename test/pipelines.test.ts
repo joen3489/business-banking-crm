@@ -12,11 +12,17 @@ function keysOf(db: ReturnType<typeof freshDatabase>, pipeline: string): string[
   return rows.map((row) => row.key);
 }
 
-test('stage commands are for admins only; a manager is refused like a banker', () => {
+test('stage commands are for managers and admins; a banker or analyst is refused', () => {
   const db = freshDatabase();
   const pipeline = pipelineId(db);
   const stage = stageId(db, pipeline, 'application');
-  for (const actor of [MANAGER, BANKER, ANALYST]) {
+  const added = run(db, MANAGER, 'pipeline.addStage', {
+    pipelineId: pipeline,
+    name: 'Committee',
+    defaultProbabilityBasisPoints: 6000,
+  });
+  run(db, MANAGER, 'pipeline.updateStage', { id: added.id, name: 'Credit committee' }, 1);
+  for (const actor of [BANKER, ANALYST]) {
     assert.equal(
       statusOf(() => run(db, actor, 'pipeline.addStage', { pipelineId: pipeline, name: 'X' })),
       403,

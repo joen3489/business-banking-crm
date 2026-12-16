@@ -6,7 +6,7 @@ import { PRODUCT_FAMILIES, labelOf } from '../../domain/vocab.ts';
 import { visibleSql } from '../../auth/scope.ts';
 import type { Sight } from '../../auth/sight.ts';
 import { html, layout } from '../html.ts';
-import { ADMIN_CHANGES, archiveConfirm } from './pipeline-admin.ts';
+import { archiveConfirm } from './pipeline-admin.ts';
 import type { SafeHtml } from '../html.ts';
 import { pipelineOptions } from './deal-data.ts';
 import { card, pageHeader, pill } from './layout-widgets.ts';
@@ -85,9 +85,9 @@ function rowActions(db: DatabaseSync, sight: Sight, row: ProductRow): SafeHtml {
   </div>`;
 }
 
-type View = { db: DatabaseSync; sight: Sight; canEdit: boolean };
+type View = { db: DatabaseSync; sight: Sight };
 
-function rowHtml({ db, sight, canEdit }: View, row: ProductRow): SafeHtml {
+function rowHtml({ db, sight }: View, row: ProductRow): SafeHtml {
   const marks = [
     row.locked ? pill('Used by concept intake', 'info') : '',
     row.archived_at ? pill('Archived', 'neutral') : '',
@@ -97,7 +97,7 @@ function rowHtml({ db, sight, canEdit }: View, row: ProductRow): SafeHtml {
     <td>${row.pipeline_name}</td>
     <td>${labelOf(AMOUNT_MEANINGS, row.amount_meaning)}</td>
     <td>${row.is_lending ? 'Yes' : 'No'}</td>
-    ${canEdit ? html`<td>${rowActions(db, sight, row)}</td>` : ''}
+    <td>${rowActions(db, sight, row)}</td>
   </tr>`;
 }
 
@@ -106,7 +106,7 @@ function familyCard(view: View, title: string, rows: ProductRow[]): SafeHtml {
     ...rows.filter((row) => !row.archived_at),
     ...rows.filter((row) => row.archived_at),
   ];
-  const headers = ['Product', 'Pipeline', 'Amount means', 'Lending', ...(view.canEdit ? [''] : [])];
+  const headers = ['Product', 'Pipeline', 'Amount means', 'Lending', ''];
   return card(
     title,
     html`<div class="scroll-x">
@@ -119,9 +119,12 @@ function familyCard(view: View, title: string, rows: ProductRow[]): SafeHtml {
   );
 }
 
-/** The product catalog grouped by family, for admins to add, edit, reorder, archive and restore; managers read it. */
-export function productsPage(db: DatabaseSync, sight: Sight, canEdit: boolean): SafeHtml {
-  const view = { db, sight, canEdit };
+/**
+ * The product catalog grouped by family, for managers and admins to add, edit, reorder, archive
+ * and restore. Only an admin gets the link to edit the families (a choice list).
+ */
+export function productsPage(db: DatabaseSync, sight: Sight, isAdmin: boolean): SafeHtml {
+  const view = { db, sight };
   const rows = productRows(db);
   const families = choiceRows(db, 'product_family');
   const known = new Set(families.map((family) => family.value));
@@ -161,19 +164,20 @@ export function productsPage(db: DatabaseSync, sight: Sight, canEdit: boolean): 
   return layout(
     'Products',
     html`${pageHeader(
-      'Products',
-      `Every deal names one of these products. A product belongs to a family, used to group reports, and to the pipeline its deals live in. Archiving hides a product from new deals; deals that already have it keep it. Families are a choice list.${canEdit ? '' : ` ${ADMIN_CHANGES}`}`,
-    )}
-    ${
-      canEdit
-        ? html`<p>
-            <a href="/admin/choices?open=list-product_family#list-product_family"
-              >Edit the families</a
-            >
-            · <a href="/admin/pipelines">Pipelines</a>
-          </p>`
-        : ''
-    }
-    ${groups} ${canEdit ? card('New product', add) : ''}`,
+        'Products',
+        `Every deal names one of these products. A product belongs to a family, used to group reports, and to the pipeline its deals live in. Archiving hides a product from new deals; deals that already have it keep it. Families are a choice list.`,
+      )}
+      <p>
+        ${
+          isAdmin
+            ? html`<a href="/admin/choices?open=list-product_family#list-product_family"
+                  >Edit the families</a
+                >
+                ·`
+            : ''
+        }
+        <a href="/admin/pipelines">Pipelines</a>
+      </p>
+      ${groups} ${card('New product', add)}`,
   );
 }

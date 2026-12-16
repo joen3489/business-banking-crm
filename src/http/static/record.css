@@ -216,7 +216,8 @@ details.fold-empty .empty-message {
 }
 
 /* The six-field summary and its folded rest. */
-.needed {
+.needed,
+.stage-guidance {
   margin: var(--space-3) 0 0;
 }
 

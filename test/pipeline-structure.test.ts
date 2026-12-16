@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AppError } from '../src/errors.ts';
 import { pipelineId, stageId } from './deal-helpers.ts';
-import { ADMIN, MANAGER, freshDatabase, run, statusOf } from './helpers.ts';
+import { ADMIN, BANKER, MANAGER, freshDatabase, run, statusOf } from './helpers.ts';
 import { addDealFor, buildTeams, crawl } from './sight-harness.ts';
 
 function keysOf(db: ReturnType<typeof freshDatabase>, pipeline: string): string[] {
@@ -72,24 +72,25 @@ test('probabilities that fall as stages advance are refused with a sentence nami
   );
 });
 
-test('only an admin changes pipelines and products; a manager reads both pages', async () => {
+test('managers change pipelines and products as admins do; a banker is refused', async () => {
   const { db } = buildTeams();
   const pipeline = pipelineId(db);
   const stage = stageId(db, pipeline, 'application');
+  run(db, MANAGER, 'pipeline.updateStage', { id: stage, name: 'Application' }, 1);
+  run(db, MANAGER, 'pipeline.create', { name: 'Leasing' });
   assert.equal(
-    statusOf(() => run(db, MANAGER, 'pipeline.updateStage', { id: stage, name: 'X' }, 1)),
-    403,
-  );
-  assert.equal(
-    statusOf(() => run(db, MANAGER, 'pipeline.create', { name: 'Leasing' })),
+    statusOf(() => run(db, BANKER, 'pipeline.create', { name: 'Fleet' })),
     403,
   );
   const pages = await crawl(db, MANAGER, ['/admin/pipelines', '/admin/products']);
   for (const path of ['/admin/pipelines', '/admin/products']) {
     assert.equal(pages[path]?.status, 200, path);
-    assert.match(pages[path]!.text, /An admin makes changes/, path);
-    assert.doesNotMatch(pages[path]!.text, />Archive<\/summary>|Add a stage|Add product/);
+    assert.doesNotMatch(pages[path]!.text, /An admin makes changes/, path);
   }
+  assert.match(pages['/admin/pipelines']!.text, /Add a stage/);
+  assert.match(pages['/admin/pipelines']!.text, /Required to enter/);
+  assert.match(pages['/admin/products']!.text, /Add a product/);
+  assert.doesNotMatch(pages['/admin/products']!.text, /Edit the families/);
 });
 
 test('before an admin archives, the confirmation counts the open deals it affects', async () => {

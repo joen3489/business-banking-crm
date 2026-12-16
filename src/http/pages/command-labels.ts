@@ -216,6 +216,8 @@ const LABEL_GROUPS: [group: string, entries: Entry[]][] = [
       ['pipeline.moveStage', 'Reordered a pipeline stage'],
       ['pipeline.archiveStage', 'Archived a pipeline stage'],
       ['pipeline.unarchiveStage', 'Restored a pipeline stage'],
+      ['pipeline.setStageRule', 'Set a stage requirement'],
+      ['pipeline.removeStageRule', 'Removed a stage requirement'],
       ['choice.add', 'Added a choice'],
       ['choice.relabel', 'Renamed a choice'],
       ['choice.move', 'Reordered a choice'],
