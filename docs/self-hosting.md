@@ -30,8 +30,8 @@ You need:
 ## 2. Install, path A: Docker
 
 ```sh
-git clone <the repository's address> business-banking-concept
-cd business-banking-concept/crm
+git clone <the repository's address> business-banking-crm
+cd business-banking-crm
 cp deploy/crm.env.example deploy/crm.env
 openssl rand -base64 32
 ```
@@ -45,7 +45,7 @@ docker compose -f deploy/docker-compose.yml up -d --build
 docker compose -f deploy/docker-compose.yml ps
 ```
 
-The build runs the full test suite and fails if anything is wrong. `ps` should show `healthy` within a minute. The database lives in the Docker volume `crm-data`; backups go to the `backups` folder next to `crm/` (edit the second `volumes:` line of the compose file to point at your file share's mount point instead). The container listens only on `127.0.0.1:4410`, so the reverse proxy must run on the same machine; to proxy from another machine, change the `ports:` line to the VM's internal address, never to a public one.
+The build runs the full test suite and fails if anything is wrong. `ps` should show `healthy` within a minute. The database lives in the Docker volume `crm-data`; backups go to the `backups` folder next to the checkout (edit the second `volumes:` line of the compose file to point at your file share's mount point instead). The container listens only on `127.0.0.1:4410`, so the reverse proxy must run on the same machine; to proxy from another machine, change the `ports:` line to the VM's internal address, never to a public one.
 
 ## 3. Install, path B: Node as a service
 

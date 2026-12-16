@@ -4,7 +4,7 @@ A walk-through of the CRM in demo mode. Every click below was checked against th
 
 ## Before you start
 
-1. From `crm/`, run `npm run demo`. It rebuilds the demo database and starts the server on http://localhost:3000. Wait for "CRM listening".
+1. From the repository folder, run `npm run demo`. It rebuilds the demo database and starts the server on http://localhost:3000. Wait for "CRM listening".
 2. Open http://localhost:3000 in a browser window at 1280 pixels wide or more, and zoom to 100 percent.
 3. Have this script open on a second screen. Sign-in uses the sample-user picker: Priya Nair (banker), Marcus Oyelaran (manager), Dana Whitlock (admin), Tom Reyes (banker), Lena Hofstad (analyst).
 4. The demo keeps changes only until you restart it. To **reset the demo**, press Ctrl+C in the terminal and run `npm run demo` again. Do this before every showing.
@@ -130,6 +130,6 @@ Ask for: a decision on the pilot group, the Entra role groups and the security r
 - **A page looks wrong or empty.** Reload. If a mail or meeting section is empty, open **Outlook connection** and click **Sync now**.
 - **You cannot find the sample user.** Click your name, **Sign out**, and choose again.
 - **You changed something and want a clean start.** Press Ctrl+C and run `npm run demo` again. It rebuilds in a few seconds and wipes all changes.
-- **The server is not running.** Run `npm run demo` from `crm/`.
+- **The server is not running.** Run `npm run demo` from the repository folder.
 - **The projector or network fails.** The screenshots in this folder show each step; walk the story from those and offer a live demo afterwards.
 - **A step does not do what this script says.** Move on and say "we will follow up". Do not improvise credit or compliance claims.

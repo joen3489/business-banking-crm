@@ -2,7 +2,7 @@
 
 The design for the credit union's internal business banking CRM. It replaces HubSpot as the system bankers work in and as the place the Business Banking Concept hands its conversations to. It is built for B2B sales inside a credit union: members, deals, loans and referral sources are built-in records, not custom objects.
 
-The CRM lives in `crm/` of the Business Banking Concept repository, beside the concept app it receives conversations from, as a separate Node project with its own checks and Railway service. Its foundation (migrations, command gateway, audit log, sessions, page shell and widgets) was copied from the Finest Address workspace in brief B0, without that domain or its history.
+The CRM has its own repository (business-banking-crm), separate from the Business Banking Concept app it receives conversations from, with its own checks and Railway service. Its history up to the move was carried over from the `crm/` folder of the concept repository. Its foundation (migrations, command gateway, audit log, sessions, page shell and widgets) was copied from the Finest Address workspace in brief B0, without that domain or its history.
 
 ## Goals
 
@@ -14,7 +14,7 @@ The CRM lives in `crm/` of the Business Banking Concept repository, beside the c
 
 ## Owner decisions (December 9, 2026)
 
-- A fresh codebase in `crm/` of the Business Banking Concept repository (a new repository could not be created from the build session). Only the Finest Address foundation was copied; migrations restart at `0001` because the pilot starts on a new database.
+- A fresh codebase, first built in `crm/` of the Business Banking Concept repository and since moved, with its history, to its own repository. Only the Finest Address foundation was copied; migrations restart at `0001` because the pilot starts on a new database.
 - Customers are credit union members. A member is a business or a person with a member number. A prospect becomes a member when staff record the membership; nothing else changes the record's identity.
 - Staff sign in with Microsoft Entra ID (OpenID Connect, authorization code with PKCE), single tenant. Clerk and Google sign-in are removed. Multi-factor authentication is enforced by the credit union's Entra Conditional Access policy for the app.
 - Outlook auto-logging uses Microsoft Graph with delegated permissions. Each banker connects their own mailbox once. There is no tenant-wide mailbox access.

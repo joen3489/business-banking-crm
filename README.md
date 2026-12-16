@@ -1,6 +1,6 @@
 # Business banking CRM
 
-The credit union's internal CRM for business banking: companies, contacts and their roles, memberships, deals in lending and deposit pipelines, booked loans, referral sources, activity logged from Outlook, and reports. It receives conversations from the Business Banking Concept. It lives in `crm/` of the Business Banking Concept repository and is its own Node project: run commands from `crm/`. The design and slice plan are in [docs/spine.md](docs/spine.md); the build rules are in [CLAUDE.md](CLAUDE.md).
+The credit union's internal CRM for business banking: companies, contacts and their roles, memberships, deals in lending and deposit pipelines, booked loans, referral sources, activity logged from Outlook, and reports. It receives conversations from the Business Banking Concept. It has its own repository (business-banking-crm), separate from the Business Banking Concept site; run commands from the repository root. The design and slice plan are in [docs/spine.md](docs/spine.md); the build rules are in [CLAUDE.md](CLAUDE.md).
 
 ## Run
 

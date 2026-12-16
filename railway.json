@@ -3,7 +3,7 @@
   "build": {
     "builder": "DOCKERFILE",
     "dockerfilePath": "deploy/Dockerfile",
-    "watchPatterns": ["/crm/**"]
+    "watchPatterns": ["/**"]
   },
   "deploy": {
     "numReplicas": 1,

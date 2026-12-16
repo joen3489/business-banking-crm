@@ -1,5 +1,5 @@
 # The CRM service (src/).
-# Build context is crm/ (the Railway service root directory): railway.json sets dockerfilePath to deploy/Dockerfile.
+# Build context is the repository root: railway.json sets dockerfilePath to deploy/Dockerfile.
 
 # Stage 1: fetch Litestream and verify its published SHA-256.
 FROM node:24-bookworm-slim AS litestream

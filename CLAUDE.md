@@ -1,6 +1,6 @@
 # Credit union business CRM
 
-The internal CRM for the credit union's business banking team. It lives in `crm/` of the Business Banking Concept repository and is its own Node project: run every command from `crm/`. It began as a copy of the Finest Address workspace foundation (brief B0).
+The internal CRM for the credit union's business banking team. It has its own repository, separate from the Business Banking Concept site; run every command from the repository root. It began as a copy of the Finest Address workspace foundation (brief B0).
 
 Read `docs/spine.md` before any work. It is the design and slice plan.
 
