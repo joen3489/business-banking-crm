@@ -2,12 +2,18 @@ import type { DatabaseSync } from 'node:sqlite';
 import { visibleSql } from '../auth/scope.ts';
 import { sightOf } from '../auth/sight.ts';
 import type { Actor } from '../auth/actor.ts';
-import { CUSTOM_OBJECTS, OBJECT_TITLES, customFields } from '../domain/custom-fields.ts';
+import {
+  CUSTOM_OBJECTS,
+  OBJECT_TITLES,
+  appliesToProduct,
+  customFields,
+} from '../domain/custom-fields.ts';
 import type { CustomObject } from '../domain/custom-fields.ts';
 import { companyPath, contactPath, dealPath, loanPath, referralSourcePath } from '../http/paths.ts';
 import type { Cell, ReportContext, Section } from './table.ts';
 
-type OpenRecord = { id: string; name: string; owner: string | null };
+/** An open record; `product` is a deal's, so fields scoped to other products are not asked of it. */
+type OpenRecord = { id: string; name: string; owner: string | null; product: string | null };
 
 type Source = {
   from: string;
@@ -67,7 +73,8 @@ function openRecords(db: DatabaseSync, actor: Actor, object: CustomObject): Open
   const scope = `${seen}${own ? ` AND ${source.ownerColumn} = ?` : ''}`;
   return db
     .prepare(
-      `SELECT t.id, ${source.name} AS name, u.display_name AS owner
+      `SELECT t.id, ${source.name} AS name, u.display_name AS owner,
+              ${object === 'deal' ? 't.product' : 'NULL'} AS product
        FROM ${source.from} LEFT JOIN users u ON u.id = ${source.ownerColumn}
        WHERE ${source.open} ${scope}
        ORDER BY name COLLATE NOCASE, t.id`,
@@ -98,7 +105,11 @@ function sectionFor(db: DatabaseSync, actor: Actor, object: CustomObject): Secti
   const held = heldFields(db, actor, object);
   const rows: Cell[][] = [];
   for (const record of required.length ? openRecords(db, actor, object) : []) {
-    const missing = required.filter((field) => !held.get(record.id)?.has(field.id));
+    const missing = required.filter(
+      (field) =>
+        !held.get(record.id)?.has(field.id) &&
+        (record.product === null || appliesToProduct(field, record.product)),
+    );
     if (missing.length > 0) {
       rows.push([
         { text: record.name, href: SOURCES[object].path(record.id) },

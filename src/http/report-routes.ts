@@ -2,7 +2,7 @@ import { definitionFromQuery, objectChangeQuery } from '../reports/builder-defin
 import { resolveObject } from '../reports/builder-custom.ts';
 import { resolveUserFilters } from '../reports/builder-users.ts';
 import { runBuilder } from '../reports/builder-sql.ts';
-import { sightOf } from '../auth/sight.ts';
+import { homeUnitOf, sightOf } from '../auth/sight.ts';
 import { AppError } from '../errors.ts';
 import { configuredToday } from '../dates.ts';
 import { lastMonths, reportFilters } from '../reports/filters.ts';
@@ -19,11 +19,17 @@ import { csvResult } from './pages/widgets.ts';
 import { roleMayAccess } from './router.ts';
 import type { Route, RouteContext } from './router.ts';
 
-/** A banker opening the pipeline or forecast with no owner chosen sees their own deals first. */
+/**
+ * A banker opening the pipeline or forecast with no owner chosen sees their own deals first; anyone
+ * else opening the forecast with no team chosen sees their own team, whose goal Today shows.
+ */
 function withDefaultOwner(report: ReportDefinition, context: RouteContext): URLSearchParams {
   const params = new URLSearchParams(context.url.searchParams);
   if (report.defaultMine && context.actor.role === 'banker' && !params.has('owner')) {
     params.set('owner', 'mine');
+  }
+  if (report.defaultTeam && !params.has('team') && !params.get('owner')) {
+    params.set('team', homeUnitOf(context.db, context.actor.id));
   }
   return params;
 }

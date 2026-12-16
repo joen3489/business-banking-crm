@@ -10,7 +10,8 @@ import { forecastBuckets, periodEndOf, periodStartOf } from '../domain/forecast.
 import type { Bucket } from '../domain/forecast.ts';
 import { stuckDealCount } from '../http/pages/today-attention.ts';
 import { tableauTotals } from './book-of-business.ts';
-import { bookedGoalsByOwner, bucketGoal, forecastDeals, totalsFor } from './forecast-data.ts';
+import { goalOwnerName, partialGoalNote, periodGoal } from '../goals/period-goal.ts';
+import { bookedGoalsByOwner, forecastDeals, totalsFor } from './forecast-data.ts';
 import type { Totals } from './forecast-data.ts';
 import { periodRowsFor } from './forecast.ts';
 import { teamClause } from './team.ts';
@@ -37,6 +38,9 @@ export type Summary = {
   showingAll: boolean;
   quarter: Bucket;
   goal: number | null;
+  /** The team the goal belongs to, and "(targets set for 2 of 3 months)" when partly set. */
+  goalOwner: string;
+  goalNote: string;
   totals: Totals;
   forecast: Chart;
   topDeals: OpenDeal[];
@@ -112,13 +116,16 @@ export function buildSummary(
   const deals = forecastDeals(db, sight, teamId);
   const goals = bookedGoalsByOwner(db, sight);
   const ownerKey = `unit:${teamId || ROOT_UNIT_ID}`;
+  const goal = periodGoal(goals.get(ownerKey) ?? [], quarter);
   return {
     teamId,
     scopeName: scopeNameOf(db, teamId, showingAll),
     canSeeAll,
     showingAll,
     quarter,
-    goal: bucketGoal(goals.get(ownerKey) ?? [], quarter),
+    goal: goal.cents,
+    goalOwner: goalOwnerName(db, ownerKey),
+    goalNote: partialGoalNote(goal),
     totals: totalsFor(deals, quarter),
     forecast: forecastChart(periodRowsFor(deals, goals, buckets, ownerKey)),
     topDeals: topOpenDeals(db, sight, teamId),

@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { COMPANY_ROLES, DEAL_ROLES, ENTITY_TYPES, PRODUCTS, vocabField } from '../domain/vocab.ts';
-import { defaultProductOf } from '../domain/products.ts';
+import { defaultProductOf, pipelineProducts } from '../domain/products.ts';
 import { AppError } from '../errors.ts';
 import { nullable } from './directory-shared.ts';
 import { emailInput, phoneInput } from './directory-links.ts';
@@ -46,7 +46,7 @@ const personFields = z.strictObject({
 const dealFields = z.strictObject({
   pipelineId: idField,
   name: optionalText(200),
-  // Left out: the pipeline's first product.
+  // Left out: allowed only when the pipeline offers one product.
   product: vocabField(PRODUCTS).nullish(),
   requestedAmountCents: optionalCount,
   expectedCloseOn: optionalDate,
@@ -135,12 +135,29 @@ function worksElsewhere(db: DatabaseSync, companyId: string, contactId: string):
   return found !== undefined;
 }
 
+/** The active referral source an outside referrer (a CPA, say) is the contact of, if any. */
+function sourceOfContact(db: DatabaseSync, contactId: string | null): string | null {
+  const row = db
+    .prepare(
+      'SELECT id FROM referral_sources WHERE contact_id = ? AND active = 1 ORDER BY id LIMIT 1',
+    )
+    .get(contactId ?? '') as { id: string } | undefined;
+  return row?.id ?? null;
+}
+
+/** A referrer works for another firm: they never join the client company's People. */
+function isReferrer(db: DatabaseSync, who: Person): boolean {
+  return who.dealRole === 'referrer' || sourceOfContact(db, who.contactId) !== null;
+}
+
 function contactIdOf(steps: Steps, companyId: string, who: Person): string {
   const role = who.companyRole ?? DEFAULT_COMPANY_ROLE;
+  const outside = isReferrer(steps.context.db, who);
   if (!who.contactId) {
     const { contactId, companyRole, dealRole, ...fields } = who;
     void [contactId, companyRole, dealRole];
-    return nested(steps, 'contact.create', { ...fields, companyId, role }).id;
+    const link = outside ? {} : { companyId, role };
+    return nested(steps, 'contact.create', { ...fields, ...link }).id;
   }
   const found = requireRow<{ archived_at: string | null }>(
     steps.context.db,
@@ -154,6 +171,7 @@ function contactIdOf(steps: Steps, companyId: string, who: Person): string {
   // A contact from another firm (a CPA, an attorney) joins the deal only, never this company.
   const db = steps.context.db;
   if (
+    !outside &&
     !isCurrentlyLinked(db, companyId, who.contactId) &&
     !worksElsewhere(db, companyId, who.contactId)
   ) {
@@ -175,16 +193,43 @@ function requireTwoPeople(input: Input): void {
   }
 }
 
-/** Opens the deal and gives the people their roles on it; the first person is its primary contact. */
+const PRODUCT_NEEDED = 'is needed: this pipeline has more than one product.';
+
+/** The chosen product; with none chosen, the pipeline's only product, never a guess among several. */
+function productOfDeal(db: DatabaseSync, fields: NonNullable<Input['deal']>): string {
+  if (fields.product) {
+    return fields.product;
+  }
+  if (pipelineProducts(db, fields.pipelineId).length > 1) {
+    throw new AppError(400, `Product ${PRODUCT_NEEDED}`, undefined, [
+      { path: 'dealProduct', text: PRODUCT_NEEDED },
+    ]);
+  }
+  return defaultProductOf(db, fields.pipelineId);
+}
+
+/** The source the banker chose, else the referral source of an outside referrer among the people. */
+function referralOf(db: DatabaseSync, input: Input): string | null {
+  const second = input.second?.contactId ?? null;
+  return input.referralSourceId ?? sourceOfContact(db, second);
+}
+
+/**
+ * Opens the deal and gives the people their roles on it; the first person is its primary contact.
+ * A second person who is a referral source's contact links as the deal's referral source only.
+ */
 function openDeal(steps: Steps, input: Input, people: { companyId: string; ids: string[] }) {
+  const { db } = steps.context;
   const fields = input.deal!;
-  const product = fields.product ?? defaultProductOf(steps.context.db, fields.pipelineId);
+  const product = productOfDeal(db, fields);
   const deal = nested(steps, 'deal.create', { ...fields, product, companyId: people.companyId });
-  if (input.referralSourceId) {
-    const { referralSourceId, referredOn } = input;
+  const referralSourceId = referralOf(db, input);
+  if (referralSourceId) {
+    const { referredOn } = input;
     nested(steps, 'deal.setReferral', { id: deal.id, referralSourceId, referredOn }, deal.version);
   }
-  const [primaryId, secondId] = people.ids;
+  const [primaryId, rawSecond] = people.ids;
+  const secondId = sourceOfContact(db, rawSecond ?? null) ? undefined : rawSecond;
   const primaryRole = input.primary.dealRole ?? DEFAULT_PRIMARY_DEAL_ROLE;
   addToDeal(steps, {
     dealId: deal.id,

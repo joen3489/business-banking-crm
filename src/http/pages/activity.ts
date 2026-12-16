@@ -1,3 +1,4 @@
+import { activityTitle } from '../../domain/activity-title.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { SIGHT_CHECKED, requireVisible, visibleSql } from '../../auth/scope.ts';
@@ -239,7 +240,7 @@ export function activityPage(db: DatabaseSync, actor: Actor, id: string): SafeHt
   const { calendar, wrapUp } = calendarFacts(db, actor, row, canWrite);
   const sight = sightOf(db, actor);
   const links = linkedRecords(db, sight, [row.id]);
-  const title = row.subject ?? words(row.kind);
+  const title = activityTitle(row);
   const followUp = followUpLink(activityPath(row.id), title, links);
   const manage = canWrite
     ? card(

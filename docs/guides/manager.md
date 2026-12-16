@@ -1,6 +1,6 @@
 # Manager guide
 
-Managers do everything bankers do (see the [banker guide](banker.md)) and also see the work of their whole line of teams. Managers can reassign owners, reopen deals, manage pipelines and shared email templates, and read every banker's activity report.
+Managers do everything bankers do (see the [banker guide](banker.md)) and also see the work of their whole line of teams. Managers can reassign owners, reopen deals, read pipelines and products (an admin changes them), manage shared email templates, and read every banker's activity report.
 
 Journeys:
 
@@ -88,13 +88,13 @@ Journeys:
 
 ## 4. Manage pipelines and stages
 
-**Goal.** Make the pipelines match how the credit union works.
+**Goal.** Make the pipelines match how the credit union works. Since stage probabilities move every weighted figure, only an admin changes pipelines, stages and products; a manager sees both pages read-only with a line saying so. The steps below are the admin's.
 
 **Steps.**
 
 1. Open **Settings**, then **Pipelines**.
 2. Each pipeline lists its stages with probability and the number of open deals. Click **Edit** on a stage to rename it or change its probability. **Up** and **Down** reorder open stages. **Archive** hides a stage.
-3. To add a stage, use **Add a stage**: enter the Name, choose **Place after** and the default probability, then click **Add stage**.
+3. To add a stage, use **Add a stage**: enter the Name and the default probability, then click **Add stage**. Left on its default, **Place after** puts it before the first stage with a higher probability. Probabilities must rise as stages advance: a save that breaks this is refused with a sentence naming the two stages.
 4. To start a pipeline, scroll to **New pipeline**, name it and click **Add a pipeline**. It starts with Lead, Won and Lost stages.
 5. **Rename pipeline** renames it. **Archive pipeline** removes it from boards and pickers; its deals and history stay.
 
@@ -103,7 +103,7 @@ Journeys:
 **Tips.**
 
 - The first stage and the Won and Lost stages are built in: you can rename them but not archive or move them.
-- A stage with open deals cannot be archived, nor a pipeline with open deals. The message gives the count: move the deals first.
+- **Archive** first says what it affects. A stage or pipeline with open deals shows "3 open deals use this pipeline. Move them first." and no button.
 - The three pipelines that the Business Banking Concept files into (Commercial lending, SBA lending, Deposits and treasury) cannot be archived.
 
 ## 5. Shared email templates

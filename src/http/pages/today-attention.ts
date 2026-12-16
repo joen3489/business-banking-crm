@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { visibleSql } from '../../auth/scope.ts';
+import { lastTouchSql } from '../../domain/last-contact.ts';
 import { sightOf } from '../../auth/sight.ts';
 import type { Sight } from '../../auth/sight.ts';
 import { teamClause } from '../../reports/team.ts';
@@ -32,10 +33,7 @@ function openDealsOf(
       `SELECT d.id, d.name, d.company_id, c.legal_name AS company_name, d.expected_close_on,
               d.next_step, d.stage_entered_at, d.created_at, d.owner_id,
               u.display_name AS owner_name,
-              (SELECT max(a.occurred_at) FROM activities a
-                 JOIN activity_links l ON l.activity_id = a.id
-                WHERE l.deal_id = d.id AND a.hidden_at IS NULL
-                  AND ${visibleSql(sight, 'activities', 'a')}) AS last_activity
+              ${lastTouchSql('d.id', sight)} AS last_activity
        FROM deals d JOIN companies c ON c.id = d.company_id
        LEFT JOIN users u ON u.id = d.owner_id
        WHERE d.status = 'open' ${ownerClause} AND ${visibleSql(sight, 'deals', 'd')}

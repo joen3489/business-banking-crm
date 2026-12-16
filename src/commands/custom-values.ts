@@ -274,7 +274,14 @@ function requireFilled(
     (field) => field.required && !filled.has(field.id),
   );
   if (missing.length > 0) {
-    throw new AppError(400, `${missing.map((field) => field.label).join(', ')}: required`);
+    // Each issue names the form input (`cf_<id>`), so the page marks the field beside it as well.
+    const issues = missing.map((field) => ({ path: `cf_${field.id}`, text: 'is required.' }));
+    throw new AppError(
+      400,
+      `${missing.map((field) => field.label).join(', ')}: required`,
+      undefined,
+      issues,
+    );
   }
 }
 

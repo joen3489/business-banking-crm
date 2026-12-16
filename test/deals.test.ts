@@ -3,7 +3,16 @@ import { test } from 'node:test';
 import type { DatabaseSync } from 'node:sqlite';
 import { configuredToday } from '../src/dates.ts';
 import { addCompany, addContact, dealRow, eventsOf, pipelineId, stageId } from './deal-helpers.ts';
-import { ANALYST, BANKER, MANAGER, OTHER_BANKER, freshDatabase, run, statusOf } from './helpers.ts';
+import {
+  ADMIN,
+  ANALYST,
+  BANKER,
+  MANAGER,
+  OTHER_BANKER,
+  freshDatabase,
+  run,
+  statusOf,
+} from './helpers.ts';
 
 function newDeal(db: DatabaseSync, extra: Record<string, unknown> = {}) {
   const pipeline = pipelineId(db);
@@ -194,7 +203,7 @@ test('deal.move refuses won, lost, another pipeline, archived stages and closed 
   assert.equal(statusOf(move(stageId(db, pipelineId(db, 'sba'), 'application'))), 400);
   assert.equal(statusOf(move('nope')), 404);
   const unused = stageId(db, deal.pipeline, 'approved');
-  run(db, MANAGER, 'pipeline.archiveStage', { id: unused }, 1);
+  run(db, ADMIN, 'pipeline.archiveStage', { id: unused }, 1);
   assert.equal(statusOf(move(unused)), 400);
   run(db, BANKER, 'deal.win', { id: deal.id }, 1);
   assert.equal(

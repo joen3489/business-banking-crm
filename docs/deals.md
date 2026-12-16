@@ -4,16 +4,17 @@
 
 `pipelines` and `pipeline_stages` are data. Each stage has a name, an order, a default probability (basis points) and a kind: `open`, `won` or `lost`. The first stage and every won or lost stage are built in: they can be renamed but not archived, and won and lost stay last.
 
-Commands (managers and admins):
+Commands (admins only; a manager reads `/admin/pipelines` with a line saying an admin makes changes):
 
-- `pipeline.addStage`: after a chosen open stage, or after the last open stage. The stage is open, and its key is made once from its name. The default probability is 50% unless given.
+- `pipeline.addStage`: after a chosen open stage, or, with none chosen, after the last open stage whose probability is not higher than the new one's, so it always lands before the won and lost stages. The stage is open, and its key is made once from its name. The default probability is 50% unless given.
 - `pipeline.updateStage` (versioned): name and default probability. A won or lost stage's probability is fixed.
 - `pipeline.moveStage` (versioned): one place up or down among open stages; the first stage stays first.
 - `pipeline.archiveStage` (versioned): refused for built-in stages and, with 409 and a count, for a stage any open deal sits on.
-- `pipeline.unarchiveStage` (versioned, managers): brings an archived stage back in its old position; refused with 409 when the stage is not archived or its pipeline is.
-- `pipeline.create` (name; managers): a new pipeline starts with built-in Lead, Won and Lost stages. `pipeline.rename` (versioned). `pipeline.archive` (versioned): refused with 409 and a count while open deals are in it, and for the pipelines concept intake files into.
+- Every stage change (add, update, move, unarchive) is refused with 400 when the open stages' probabilities would go down as stages advance; the sentence names both stages, for example "Committee (70%) would come after Closing (90%)".
+- `pipeline.unarchiveStage` (versioned): brings an archived stage back in its old position; refused with 409 when the stage is not archived or its pipeline is.
+- `pipeline.create` (name): a new pipeline starts with built-in Lead, Won and Lost stages. `pipeline.rename` (versioned). `pipeline.archive` (versioned): refused with 409 and a count while open deals are in it, and for the pipelines concept intake files into.
 
-`/admin/pipelines` (managers) lists each pipeline's stages with these forms and the number of open deals per stage. A folded "Archived stages" list under each pipeline has an Unarchive button per stage.
+`/admin/pipelines` lists each pipeline's stages and the number of open deals per stage; admins get the forms, managers read it. An admin's Archive on a stage or a pipeline confirms with what it affects ("No open deals use this stage. It leaves the board…"); while open deals use it, the line reads "3 open deals use this pipeline. Move them first." and there is no button. A folded "Archived stages" list under each pipeline has an Unarchive button per stage.
 
 ## Deals
 
@@ -59,7 +60,7 @@ On a phone each stage is one column, swiped with scroll snap. Every control on t
 
 `/pipeline` is the page a banker prints for a pipeline review. Every role can open it; it is in the sidebar under Sales, above Deals. A banker (or analyst) sees their own open deals, whatever `owner` the address carries. A manager or admin opens on their own deals and has a picker: **Team** (`?owner=team`, every open deal they see, with an Owner column) or one person they see (`?owner=<user id>`). A person outside the viewer's teams answers 404, the same as an id that does not exist. The manager's Today links **Prepare for 1:1** per banker to `/pipeline?owner=<id>`, in the Stuck groups and the Team pipeline table.
 
-- **Open deals by stage**, in pipeline then stage order, soonest expected close first. Each row: deal, company, amount, expected close, next step, last touch (the date of the latest visible, unhidden activity linked to the deal, else "None yet"), days in stage, and a **Stuck** flag with its reasons, using the Today page's stuck rule (`classifyDeal` in `src/http/pages/today-deals.ts`). With more than one pipeline in use a stage reads "Pipeline: Stage".
+- **Open deals by stage**, in pipeline then stage order, soonest expected close first. Each row: deal, company, amount, expected close, next step, last touch (the date of the latest visible, unhidden activity linked to the deal that has happened, so a booked meeting does not count, else "None yet"; `lastTouchSql` in `src/domain/last-contact.ts`, shared with boards, the deals list, Today's stuck rule and the report builder's Last activity), days in stage, and a **Stuck** flag with its reasons, using the Today page's stuck rule (`classifyDeal` in `src/http/pages/today-deals.ts`). With more than one pipeline in use a stage reads "Pipeline: Stage".
 - **Totals.** A line under each stage and a Grand total card give count, amount and weighted amount (each deal's amount times its stage probability, rounded per deal as the board does); tiles at the top show the same in short dollars.
 - **Changed since last week.** Compares the viewer's deals with the newest weekly forecast snapshot before this week (see [goals](goals.md)) and lists New, Moved stage, Amount changed, Won, Lost and Close date slipped. A deal absent from the snapshot is New if open; a closed one counts only if it closed since that week. With no snapshot the card says so.
 - **Print.** `src/http/static/pipeline-page.css` sets letter paper, hides the navigation, filters and tiles, and shrinks the tables so a normal pipeline prints on one or two pages.

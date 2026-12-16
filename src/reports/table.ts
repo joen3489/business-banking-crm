@@ -53,6 +53,8 @@ export type ReportDefinition = {
   defaultMonths?: number;
   /** A banker opening it with no owner chosen sees their own deals; a Team link widens it. */
   defaultMine?: boolean;
+  /** Opened with no team and no owner chosen, it shows the viewer's own team, as Today does. */
+  defaultTeam?: boolean;
   /** Who may open it: every signed-in role when absent. */
   access?: 'manager';
   build: (context: ReportContext) => Section[];

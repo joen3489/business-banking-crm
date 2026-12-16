@@ -62,6 +62,7 @@ export const REPORTS: readonly ReportDefinition[] = [
       'Closed won, commit, best case and pipeline against goal by month and quarter, and changes since an earlier week.',
     controls: ['period', 'owner', 'team', 'product', 'family', 'compare'],
     defaultMine: true,
+    defaultTeam: true,
     build: forecastSections,
   },
   {

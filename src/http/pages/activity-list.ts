@@ -1,3 +1,4 @@
+import { activityTitle } from '../../domain/activity-title.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { visibleSql } from '../../auth/scope.ts';
@@ -85,6 +86,7 @@ type ListedActivity = {
   kind: string;
   occurred_at: string;
   subject: string | null;
+  body: string | null;
   author: string | null;
 };
 
@@ -106,7 +108,7 @@ function listedRows(db: DatabaseSync, sight: Sight, ids: string[]): ListedActivi
   const marks = ids.map(() => '?').join(', ');
   const rows = db
     .prepare(
-      `SELECT a.id, a.kind, a.occurred_at, a.subject, u.display_name AS author FROM activities a
+      `SELECT a.id, a.kind, a.occurred_at, a.subject, a.body, u.display_name AS author FROM activities a
        LEFT JOIN users u ON u.id = a.created_by
        WHERE a.id IN (${marks}) AND ${visibleSql(sight, 'activities', 'a')}`,
     )
@@ -120,9 +122,7 @@ function rowHtml(row: ListedActivity, links: LinkedRecord[]): SafeHtml {
     <td>${whenText(row.occurred_at)}</td>
     <td>${pill(words(row.kind))}</td>
     <td>
-      <a class="record-identity" href="${activityPath(row.id)}"
-        >${row.subject ?? words(row.kind)}</a
-      >
+      <a class="record-identity" href="${activityPath(row.id)}">${activityTitle(row)}</a>
     </td>
     <td>${records}</td>
     <td>${row.author ?? ''}</td>

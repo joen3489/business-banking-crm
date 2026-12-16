@@ -56,6 +56,29 @@ function archivedStages(db: DatabaseSync, pipelineId: string): SafeHtml {
 
 const percentText = (bps: number): string => String(bps / 100);
 
+/** What a manager reads where an admin sees the forms. */
+export const ADMIN_CHANGES =
+  'An admin makes changes to pipelines, stages, probabilities and products.';
+
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
+
+/**
+ * Archive, with a confirmation that says what it affects. With open deals still in the way, the
+ * line says to move them first and there is no button.
+ */
+export function archiveConfirm(
+  action: string,
+  version: number,
+  what: { openDeals: number; where: string; afterwards: string; blocking: boolean },
+): SafeHtml {
+  const deals = what.openDeals === 0 ? 'No open deals' : plural(what.openDeals, 'open deal');
+  const used = `${deals} ${what.openDeals === 1 ? 'uses' : 'use'} ${what.where}.`;
+  if (what.blocking && what.openDeals > 0) {
+    return html`<span class="muted">${used} Move them first.</span>`;
+  }
+  return postForm(action, 'Archive', [], version, { confirmText: `${used} ${what.afterwards}` });
+}
+
 function stageActions(stage: StageRow): SafeHtml {
   const base = `/admin/pipelines/stages/${encodeURIComponent(stage.id)}`;
   const fields = [textField('Name', 'name', stage.name, { required: true, max: 60 })];
@@ -85,11 +108,18 @@ function stageActions(stage: StageRow): SafeHtml {
       ? html`${postForm(`${base}/move`, 'Up', [direction('up')], stage.version, { small: true })}
         ${postForm(`${base}/move`, 'Down', [direction('down')], stage.version, { small: true })}`
       : '';
-  const archive = stage.built_in ? '' : postForm(`${base}/archive`, 'Archive', [], stage.version);
+  const archive = stage.built_in
+    ? ''
+    : archiveConfirm(`${base}/archive`, stage.version, {
+        openDeals: stage.open_deals,
+        where: 'this stage',
+        afterwards: 'It leaves the board; closed deals keep it in their history.',
+        blocking: true,
+      });
   return html`<div class="actions">${edit} ${reorder} ${archive}</div>`;
 }
 
-function stageRowHtml(stage: StageRow): SafeHtml {
+function stageRowHtml(stage: StageRow, canEdit: boolean): SafeHtml {
   const kindPill =
     stage.kind === 'open'
       ? ''
@@ -100,11 +130,11 @@ function stageRowHtml(stage: StageRow): SafeHtml {
     </td>
     <td>${percentText(stage.default_probability_bps)}%</td>
     <td>${stage.open_deals}</td>
-    <td>${stageActions(stage)}</td>
+    ${canEdit ? html`<td>${stageActions(stage)}</td>` : ''}
   </tr>`;
 }
 
-function pipelineActions(pipeline: PipelineRow): SafeHtml {
+function pipelineActions(pipeline: PipelineRow, openDeals: number): SafeHtml {
   const base = `/admin/pipelines/${encodeURIComponent(pipeline.id)}`;
   const rename = addDetails({
     id: `rename-${pipeline.id}`,
@@ -117,7 +147,12 @@ function pipelineActions(pipeline: PipelineRow): SafeHtml {
       pipeline.version,
     ),
   });
-  const archive = postForm(`${base}/archive`, 'Archive pipeline', [], pipeline.version);
+  const archive = archiveConfirm(`${base}/archive`, pipeline.version, {
+    openDeals,
+    where: 'this pipeline',
+    afterwards: 'It is no longer offered for new deals.',
+    blocking: true,
+  });
   return html`<div class="actions">${rename} ${archive}</div>`;
 }
 
@@ -130,8 +165,28 @@ function productLine(db: DatabaseSync, pipelineId: string): SafeHtml {
   </p>`;
 }
 
-function pipelineCard(db: DatabaseSync, sight: Sight, pipeline: PipelineRow): SafeHtml {
+function pipelineCard(
+  db: DatabaseSync,
+  sight: Sight,
+  pipeline: PipelineRow,
+  canEdit: boolean,
+): SafeHtml {
   const stages = stagesOf(db, sight, pipeline.id);
+  const headers = ['Stage', 'Probability', 'Open deals', ...(canEdit ? [''] : [])];
+  const rows = table(
+    headers,
+    stages.map((stage) => stageRowHtml(stage, canEdit)),
+    'No stages.',
+    [2, 3],
+  );
+  if (!canEdit) {
+    return card(
+      pipeline.name,
+      html`${productLine(db, pipeline.id)}
+        <div class="scroll-x">${rows}</div>`,
+    );
+  }
+  const openDeals = stages.reduce((sum, stage) => sum + stage.open_deals, 0);
   const openStages = stages.filter((stage) => stage.kind === 'open');
   const action = `/admin/pipelines/${encodeURIComponent(pipeline.id)}/stages`;
   const add = addDetails({
@@ -145,22 +200,21 @@ function pipelineCard(db: DatabaseSync, sight: Sight, pipeline: PipelineRow): Sa
         'afterStageId',
         openStages.map((stage) => [stage.id, stage.name] as const),
         '',
-        'At the end of the open stages',
+        'By its probability, before the first higher stage',
       ),
       textField('Default probability (%)', 'defaultProbabilityPercent', '50', { max: 7 }),
     ]),
   });
-  const headers = ['Stage', 'Probability', 'Open deals', ''];
   return card(
     pipeline.name,
-    html`${pipelineActions(pipeline)} ${productLine(db, pipeline.id)}
-      <div class="scroll-x">${table(headers, stages.map(stageRowHtml), 'No stages.', [2, 3])}</div>
+    html`${pipelineActions(pipeline, openDeals)} ${productLine(db, pipeline.id)}
+      <div class="scroll-x">${rows}</div>
       ${add} ${archivedStages(db, pipeline.id)}`,
   );
 }
 
-/** Every pipeline's stages, for managers to add, rename, reorder and archive. */
-export function pipelineAdminPage(db: DatabaseSync, sight: Sight): SafeHtml {
+/** Every pipeline's stages, for admins to add, rename, reorder and archive; managers read them. */
+export function pipelineAdminPage(db: DatabaseSync, sight: Sight, canEdit: boolean): SafeHtml {
   const pipelines = db
     .prepare(`SELECT id, name, version FROM pipelines WHERE archived = 0 ORDER BY position`)
     .all() as PipelineRow[];
@@ -179,8 +233,11 @@ export function pipelineAdminPage(db: DatabaseSync, sight: Sight): SafeHtml {
     'Pipelines',
     html`${pageHeader(
       'Pipelines',
-      'The first stage and the won and lost stages are built in: they can be renamed but not removed or moved.',
+      canEdit
+        ? 'The first stage and the won and lost stages are built in: they can be renamed but not removed or moved. The chance to close must rise as stages advance.'
+        : ADMIN_CHANGES,
     )}
-    ${pipelines.map((pipeline) => pipelineCard(db, sight, pipeline))} ${newPipeline}`,
+    ${pipelines.map((pipeline) => pipelineCard(db, sight, pipeline, canEdit))}
+    ${canEdit ? newPipeline : ''}`,
   );
 }

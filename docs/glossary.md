@@ -30,7 +30,7 @@ Where tips appear without page code:
 - **Goal**: The team's booked goal for the quarter, set by a manager under Goals.
 - **Guarantor**: A person or company that promises to repay the loan if the borrower does not. A limited guarantee has a cap.
 - **Key date**: A date that needs action: a loan maturity, a loan annual review or a membership anniversary.
-- **Last touch**: When the most recent call, meeting, note or email was logged on this deal.
+- **Last touch**: When the most recent call, meeting, note or email on this deal happened; a meeting still to come does not count.
 - **Loan original amount**: The original amount of loans booked on deals this source referred. Pending loans do not count.
 - **Lost this month**: Deals marked lost with a close date this month. The reason records the member's outcome, never a credit decision.
 - **Maturity**: The date the loan comes due. Key dates lists it so the renewal starts in time.

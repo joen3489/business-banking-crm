@@ -3,7 +3,7 @@ import type { Chart } from './types.ts';
 
 /** "This quarter (Q4 2026)" as "Q4 2026". */
 function shortLabel(label: string): string {
-  return label.replace(/^This \w+ \((.*)\)$/, '$1');
+  return label.replace(/ \(targets set for .*\)$/, '').replace(/^This \w+ \((.*)\)$/, '$1');
 }
 
 /**

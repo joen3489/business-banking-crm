@@ -150,9 +150,9 @@ test('pipeline.create adds built-in stages; pipeline.archive is refused with ope
     statusOf(() => run(db, BANKER, 'pipeline.create', { name: 'Leasing' })),
     403,
   );
-  const created = run(db, MANAGER, 'pipeline.create', { name: 'Leasing' });
+  const created = run(db, ADMIN, 'pipeline.create', { name: 'Leasing' });
   assert.equal(
-    statusOf(() => run(db, MANAGER, 'pipeline.create', { name: 'leasing' })),
+    statusOf(() => run(db, ADMIN, 'pipeline.create', { name: 'leasing' })),
     409,
   );
   const stages = db
@@ -162,7 +162,7 @@ test('pipeline.create adds built-in stages; pipeline.archive is refused with ope
     stages.map((stage) => stage.kind),
     ['open', 'won', 'lost'],
   );
-  const renamed = run(db, MANAGER, 'pipeline.rename', { id: created.id, name: 'Equipment' }, 1);
+  const renamed = run(db, ADMIN, 'pipeline.rename', { id: created.id, name: 'Equipment' }, 1);
   const leasing = { label: 'Leasing', family: 'other', amountMeaning: 'loan_amount' };
   run(db, ADMIN, 'product.create', { ...leasing, pipelineId: created.id, isLending: true });
   const deal = run(db, BANKER, 'deal.create', {
@@ -171,17 +171,17 @@ test('pipeline.create adds built-in stages; pipeline.archive is refused with ope
     product: 'leasing',
   });
   assert.equal(
-    statusOf(() => run(db, MANAGER, 'pipeline.archive', { id: created.id }, renamed.version)),
+    statusOf(() => run(db, ADMIN, 'pipeline.archive', { id: created.id }, renamed.version)),
     409,
   );
   assert.equal(
-    statusOf(() => run(db, MANAGER, 'pipeline.archive', { id: pipelineId(db) }, 1)),
+    statusOf(() => run(db, ADMIN, 'pipeline.archive', { id: pipelineId(db) }, 1)),
     409,
   );
   db.prepare(
     "UPDATE deals SET status = 'lost', lost_reason = 'other', closed_on = '2026-12-10' WHERE id = ?",
   ).run(deal.id);
-  run(db, MANAGER, 'pipeline.archive', { id: created.id }, renamed.version);
+  run(db, ADMIN, 'pipeline.archive', { id: created.id }, renamed.version);
   assert.equal(
     (
       db.prepare('SELECT archived FROM pipelines WHERE id = ?').get(created.id) as {

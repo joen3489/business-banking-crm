@@ -1,4 +1,5 @@
 import { visibleSql } from '../auth/scope.ts';
+import { happenedSql } from '../domain/last-contact.ts';
 import type { Sight } from '../auth/sight.ts';
 import {
   ACTIVITY_DIRECTIONS,
@@ -93,7 +94,8 @@ function team(): BuilderField {
 
 const LAST_ACTIVITY = `(SELECT max(substr(la.occurred_at, 1, 10)) FROM activities la
   JOIN activity_links ll ON ll.activity_id = la.id
-  WHERE ll.deal_id = d.id AND la.hidden_at IS NULL AND {visible:activities:la})`;
+  WHERE ll.deal_id = d.id AND la.hidden_at IS NULL AND ${happenedSql('la')}
+    AND {visible:activities:la})`;
 
 /** The deal's earliest open task, as one column of it. */
 function nextTask(column: string): string {

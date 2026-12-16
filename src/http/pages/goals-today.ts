@@ -1,10 +1,18 @@
 import type { Actor } from '../../auth/actor.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { homeUnitOf, sightOf } from '../../auth/sight.ts';
-import { METRIC_LABELS, mondayOf, periodEndOf, periodStartOf } from '../../domain/forecast.ts';
-import type { GoalMetric } from '../../domain/forecast.ts';
+import {
+  METRIC_LABELS,
+  forecastBuckets,
+  mondayOf,
+  periodEndOf,
+  periodStartOf,
+} from '../../domain/forecast.ts';
+import type { Bucket, GoalMetric } from '../../domain/forecast.ts';
 import { addDays } from '../../domain/key-dates.ts';
-import { actualOf, measure, visibleGoals } from '../../goals/progress.ts';
+import { goalOwnerName, partialGoalNote, periodGoal } from '../../goals/period-goal.ts';
+import { measure, visibleGoals } from '../../goals/progress.ts';
+import { bookedGoalsByOwner } from '../../reports/forecast-data.ts';
 import type { GoalRow, Owner } from '../../goals/progress.ts';
 import { formatTileDollars } from '../../money.ts';
 import { percentOf } from './goal-bar.ts';
@@ -20,17 +28,34 @@ function percent(actual: number, target: number): string {
   return target === 0 ? '' : ` (${Math.round((actual * 100) / target)}%)`;
 }
 
-function bookedTile(db: DatabaseSync, goal: GoalRow, sight: ReturnType<typeof sightOf>): StatTile {
-  const actual = actualOf(db, sight, goal);
-  const label = goal.period === 'month' ? 'Booked this month' : 'Booked this quarter';
-  return {
-    label,
-    value: formatTileDollars(actual),
-    note: `of ${formatTileDollars(goal.target)} goal${percent(actual, goal.target)}`,
-    progress: goal.target === 0 ? undefined : percentOf(actual, goal.target),
-    hint: BOOKED_HINT,
-    href: '/goals',
-  };
+/** Booked so far in the month or quarter against its goal, by the rule the summary and forecast use. */
+function bookedTile(
+  db: DatabaseSync,
+  sight: ReturnType<typeof sightOf>,
+  owner: Owner,
+  bucket: Bucket,
+): StatTile[] {
+  const goal = periodGoal(
+    bookedGoalsByOwner(db, sight).get(`${owner.type}:${owner.id}`) ?? [],
+    bucket,
+  );
+  if (goal.cents === null) {
+    return [];
+  }
+  const window = { from: bucket.start, to: bucket.end };
+  const actual = measure(db, sight, owner, { metric: 'booked_amount', product: null }, window);
+  const whose = goalOwnerName(db, `${owner.type}:${owner.id}`);
+  const partial = partialGoalNote(goal);
+  return [
+    {
+      label: bucket.kind === 'month' ? 'Booked this month' : 'Booked this quarter',
+      value: formatTileDollars(actual),
+      note: `of ${formatTileDollars(goal.cents)} goal for ${whose}${percent(actual, goal.cents)}${partial ? ` ${partial}` : ''}`,
+      progress: goal.cents === 0 ? undefined : percentOf(actual, goal.cents),
+      hint: BOOKED_HINT,
+      href: '/goals',
+    },
+  ];
 }
 
 /** A calls or meetings target spread evenly over its period, as a count per week. */
@@ -102,11 +127,10 @@ export function goalTiles(
       goal.product === null &&
       (goal.period === 'month' ? goal.period_start === month : goal.period_start === quarter),
   );
-  const booked = mine
-    .filter((goal) => goal.metric === 'booked_amount')
-    .sort((left, right) => Number(left.period === 'month') - Number(right.period === 'month'));
+  const buckets = forecastBuckets(today);
+  const booked = ['q0', 'm0'].map((key) => buckets.find((bucket) => bucket.key === key) as Bucket);
   return [
-    ...booked.map((goal) => bookedTile(db, goal, sight)),
+    ...booked.flatMap((bucket) => bookedTile(db, sight, owner, bucket)),
     ...(view.scope === 'team' && manager ? [] : activityTiles(db, mine, owner, today, sight)),
   ];
 }

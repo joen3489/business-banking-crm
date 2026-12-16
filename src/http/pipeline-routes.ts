@@ -6,6 +6,7 @@ import type { Route, RouteContext } from './router.ts';
 
 const BACK = '/admin/pipelines';
 
+/** Structure (stages, probabilities, pipelines) is the admin's: a manager reads the page only. */
 function stageAction(command: string, spec: FieldSpec) {
   return async (context: RouteContext) => {
     await runForm(context, command, spec, { id: context.params.id });
@@ -17,7 +18,7 @@ export const pipelineRoutes: Route[] = [
   {
     method: 'POST',
     pattern: BACK,
-    access: 'manager',
+    access: 'admin',
     handler: async (context) => {
       await runForm(context, 'pipeline.create', { name: 'text' });
       return redirect(BACK);
@@ -26,25 +27,32 @@ export const pipelineRoutes: Route[] = [
   {
     method: 'POST',
     pattern: '/admin/pipelines/:id/rename',
-    access: 'manager',
+    access: 'admin',
     handler: stageAction('pipeline.rename', { name: 'text' }),
   },
   {
     method: 'POST',
     pattern: '/admin/pipelines/:id/archive',
-    access: 'manager',
+    access: 'admin',
     handler: stageAction('pipeline.archive', {}),
   },
   {
     method: 'GET',
     pattern: BACK,
     access: 'manager',
-    handler: (context) => page(pipelineAdminPage(context.db, sightOf(context.db, context.actor))),
+    handler: (context) =>
+      page(
+        pipelineAdminPage(
+          context.db,
+          sightOf(context.db, context.actor),
+          context.actor.role === 'admin',
+        ),
+      ),
   },
   {
     method: 'POST',
     pattern: '/admin/pipelines/:id/stages',
-    access: 'manager',
+    access: 'admin',
     handler: async (context) => {
       const spec: FieldSpec = {
         name: 'text',
@@ -58,7 +66,7 @@ export const pipelineRoutes: Route[] = [
   {
     method: 'POST',
     pattern: '/admin/pipelines/stages/:id/update',
-    access: 'manager',
+    access: 'admin',
     handler: stageAction('pipeline.updateStage', {
       name: 'text',
       defaultProbabilityBasisPoints: 'percent',
@@ -67,19 +75,19 @@ export const pipelineRoutes: Route[] = [
   {
     method: 'POST',
     pattern: '/admin/pipelines/stages/:id/move',
-    access: 'manager',
+    access: 'admin',
     handler: stageAction('pipeline.moveStage', { direction: 'text' }),
   },
   {
     method: 'POST',
     pattern: '/admin/pipelines/stages/:id/archive',
-    access: 'manager',
+    access: 'admin',
     handler: stageAction('pipeline.archiveStage', {}),
   },
   {
     method: 'POST',
     pattern: '/admin/pipelines/stages/:id/unarchive',
-    access: 'manager',
+    access: 'admin',
     handler: stageAction('pipeline.unarchiveStage', {}),
   },
 ];

@@ -211,6 +211,8 @@ export type FormOptions = {
   small?: boolean;
   /** Ask "Are you sure?" first. Default for Archive, Remove, End role and Disconnect. */
   confirm?: boolean;
+  /** What the confirmation says in place of "Are you sure?", such as what an archive affects. */
+  confirmText?: string;
   /** Post as `multipart/form-data`, for a form with a file field. */
   multipart?: boolean;
   /** Lay the fields out in two columns even when the form holds headings or notes between them. */
@@ -291,13 +293,15 @@ export function postForm(
       ${extra}
     </div>
   </form>`;
-  if (!confirm) {
-    return form;
-  }
+  return confirm ? confirmed(form, button, classes, options.confirmText) : form;
+}
+
+/** The form behind a "Are you sure?" step, or a sentence saying what the action affects. */
+function confirmed(form: SafeHtml, button: string, classes: string, text?: string): SafeHtml {
   return html`<details class="confirm">
     <summary class="button ${classes}">${button}</summary>
     <div class="confirm-body">
-      <p>Are you sure?</p>
+      <p>${text ?? 'Are you sure?'}</p>
       ${form}
     </div>
   </details>`;

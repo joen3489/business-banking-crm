@@ -1,3 +1,4 @@
+import { sightOf } from '../auth/sight.ts';
 import { page, redirect, runForm } from './forms.ts';
 import type { FieldSpec } from './forms.ts';
 import { PRODUCTS_PATH, productsPage } from './pages/products-admin.ts';
@@ -23,8 +24,15 @@ export const productRoutes: Route[] = [
   {
     method: 'GET',
     pattern: PRODUCTS_PATH,
-    access: 'admin',
-    handler: (context) => page(productsPage(context.db)),
+    access: 'manager',
+    handler: (context) =>
+      page(
+        productsPage(
+          context.db,
+          sightOf(context.db, context.actor),
+          context.actor.role === 'admin',
+        ),
+      ),
   },
   {
     method: 'POST',

@@ -93,7 +93,13 @@ function dealFields(db: DatabaseSync, prefill: RelationshipPrefill): SafeHtml[] 
     textField('Deal name (default: company and product)', 'dealName', prefill.dealName ?? '', {
       max: 200,
     }),
-    selectField('Product', 'dealProduct', productChoices(db), '', "The pipeline's first product"),
+    selectField(
+      'Product (needed when the pipeline has more than one)',
+      'dealProduct',
+      productChoices(db),
+      '',
+      'Choose a product',
+    ),
     moneyField('Requested amount', 'dealRequestedAmountDollars', null),
     dateField('Expected close', 'dealExpectedCloseOn'),
     selectField('Referral source', 'referralSourceId', referralSourceOptions(db), '', 'None'),
@@ -130,7 +136,7 @@ export function newRelationshipPage(db: DatabaseSync, prefill: RelationshipPrefi
     ),
     fieldset(
       'Second person (optional)',
-      'For example a guarantor, or the CPA who referred you. Someone who already works at another company joins the deal only.',
+      "For example a guarantor, or the CPA who referred you. A referrer, or someone who already works at another company, never joins this company; a referral source's contact becomes the deal's referral source.",
       personFields(
         db,
         'second',

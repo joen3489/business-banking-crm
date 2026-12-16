@@ -51,7 +51,7 @@ Today shows one line for a banker with active lists of their own: entries to con
 
 ## Last contacted
 
-The latest visible call, meeting or email activity linked to the contact (or to the company, for company entries); notes do not count. A referral source counts what is linked to it and to the contact or company it stands for. It is computed in SQL (`src/domain/last-contact.ts`). "Not contacted in N days" matches records never contacted and records whose last contact was N or more days before today in the configured time zone, so a contact exactly N days ago is included. The Contacts, Companies and Referral sources lists offer the same filter with the same SQL.
+The latest visible call, meeting or email activity that has happened (its time at or before now), linked to the contact (or to the company, for company entries); notes do not count. A referral source counts what is linked to it and to the contact or company it stands for. It is computed in SQL (`src/domain/last-contact.ts`). "Not contacted in N days" matches records never contacted and records whose last contact was N or more days before today in the configured time zone, so a contact exactly N days ago is included. The Contacts, Companies and Referral sources lists offer the same filter with the same SQL.
 
 ## Demo
 

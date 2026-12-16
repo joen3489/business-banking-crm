@@ -290,17 +290,17 @@ test('pipeline.unarchiveStage restores a stage; others are refused', async () =>
   const pipeline = pipelineId(db);
   const stage = stageId(db, pipeline, 'discovery');
   assert.equal(
-    statusOf(() => run(db, MANAGER, 'pipeline.unarchiveStage', { id: stage }, 1)),
+    statusOf(() => run(db, ADMIN, 'pipeline.unarchiveStage', { id: stage }, 1)),
     409,
   );
-  const archived = run(db, MANAGER, 'pipeline.archiveStage', { id: stage }, 1);
+  const archived = run(db, ADMIN, 'pipeline.archiveStage', { id: stage }, 1);
   for (const actor of [BANKER, ANALYST]) {
     assert.equal(
       statusOf(() => run(db, actor, 'pipeline.unarchiveStage', { id: stage }, archived.version)),
       403,
     );
   }
-  await withClient(db, MANAGER, async (get, post) => {
+  await withClient(db, ADMIN, async (get, post) => {
     assert.match((await get('/admin/pipelines')).text, /Archived stages \(1\)/);
     const back = await post(`/admin/pipelines/stages/${stage}/unarchive`, {
       expectedVersion: String(archived.version),

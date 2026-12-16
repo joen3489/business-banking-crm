@@ -88,7 +88,7 @@ test('forecast math in exact cents, and a walled team never reaches another team
     [3_000_000, 1_000_000, 0, 2_000_000, 500_000],
   );
   const quarter = sectionsFor(world, ADMIN)[0]?.rows[4] ?? [];
-  assert.equal(quarter[0], 'This quarter (Q4 2026)');
+  assert.equal(quarter[0], 'This quarter (Q4 2026) (targets set for 1 of 3 months)');
   assert.equal(cents(quarter[1]), 3_000_000);
 });
 

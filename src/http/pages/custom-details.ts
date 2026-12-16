@@ -99,7 +99,7 @@ function typedInput(field: CustomField, name: string, label: string, held?: Stor
 function inputFor(db: DatabaseSync, field: CustomField, held: StoredValue | undefined) {
   const name = valueFieldName(field);
   const only = field.products ? ` (${productNames(field.products)} only)` : '';
-  const label = `${field.label}${field.required ? ' (required)' : ''}${only}`;
+  const label = `${field.label}${only}${field.required ? ' (required)' : ''}`;
   if (!PICKED_KINDS.includes(field.kind)) {
     return typedInput(field, name, label, held);
   }
@@ -107,9 +107,16 @@ function inputFor(db: DatabaseSync, field: CustomField, held: StoredValue | unde
   return selectField(label, name, pickerFor(db, field, value), value, 'Not set');
 }
 
-/** The inputs of a new-record form: every active field of the type, empty, with the record page's widgets. */
-export function newRecordInputs(db: DatabaseSync, object: CustomObject): SafeHtml[] {
-  return customFields(db, object).map((field) => inputFor(db, field, undefined));
+/**
+ * The inputs of a new-record form: every active field of the type, empty, with the record page's
+ * widgets. A new deal passes its product, so fields meant for other products are left out.
+ */
+export function newRecordInputs(
+  db: DatabaseSync,
+  object: CustomObject,
+  product?: string,
+): SafeHtml[] {
+  return customFields(db, object, false, product).map((field) => inputFor(db, field, undefined));
 }
 
 function versionInput(field: CustomField, held: StoredValue | undefined): SafeHtml {

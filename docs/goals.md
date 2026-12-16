@@ -21,7 +21,7 @@ Open deals carry `forecast_category`: `pipeline` (the default), `best_case`, `co
 
 `/reports/forecast` (controls: Period, Team, Compare with week of). Month buckets (this month and the next three), quarter buckets (this quarter and the next three) and this calendar year. An open deal falls in the bucket holding its expected close; a won deal in the bucket holding its close date. Columns: closed won, commit, best case, pipeline (category `pipeline`, unweighted), weighted pipeline (amount times probability, rounded per deal), goal, gap to goal (goal minus closed won) and coverage (commit, best case and pipeline over what is left of the goal, as "2.5x"; empty with no goal or none left). Omitted deals count nowhere.
 
-Tables: **By period** for everything the viewer sees (or the chosen team); **By banker** and **By team** for the chosen period (default this quarter). A goal for a bucket is the booked-amount goal (all products) of its kind: a month bucket uses month goals; a quarter or the year uses quarter goals, else the months inside. The whole-credit-union row uses the top team's goal. A fourth table appears when a week is chosen, listing the changes since that week's snapshot among deals in the period: new, won, lost, moved in or out (by expected close or by being omitted), amount and category. CSV with `?section=forecast-periods|forecast-bankers|forecast-teams|forecast-changes`.
+Tables: **By period** for the chosen team, titled "By period, goal for <team or banker>". Opened with no team and no owner chosen it shows the viewer's own team, as Today does (a banker opens on Mine, their own goal); "All teams" uses the top team's goal. **By banker** and **By team** for the chosen period (default this quarter). A goal for a bucket is the booked-amount goal (all products) of its kind: a month bucket uses month goals; a quarter or the year uses quarter goals, else the months inside (`periodGoal` in `src/goals/period-goal.ts`, the one rule Today, the Executive summary and the Forecast share). When only some months are covered the period reads "(targets set for 2 of 3 months)". A fourth table appears when a week is chosen, listing the changes since that week's snapshot among deals in the period: new, won, lost, moved in or out (by expected close or by being omitted), amount and category. CSV with `?section=forecast-periods|forecast-bankers|forecast-teams|forecast-changes`.
 
 ## Snapshots
 
@@ -29,7 +29,7 @@ Tables: **By period** for everything the viewer sees (or the chosen team); **By 
 
 ## Today
 
-A tile row for the viewer: a banker's own booked-amount goals for this month and quarter, and calls and meetings this week against the weekly pace (the period target spread over its weeks); a manager or admin sees the same for their home team. Nothing shows without a matching goal.
+A tile row for the viewer: a banker's own booked-amount goals for this month and quarter, and calls and meetings this week against the weekly pace (the period target spread over its weeks); a manager or admin sees the same for their home team. The booked tiles use the same period rule as the Forecast (a quarter falls back to its months), name whose goal it is ("of $3.6M goal for North") and carry the partly-set note. Nothing shows without a matching goal.
 
 ## Demo
 

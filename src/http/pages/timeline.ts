@@ -1,3 +1,4 @@
+import { activityTitle } from '../../domain/activity-title.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { SIGHT_CHECKED, canSee, visibleSql } from '../../auth/scope.ts';
@@ -191,9 +192,7 @@ function itemHtml(row: TimelineRow, links: LinkedRecord[], context: ItemContext)
     <span class="timeline-icon">${icon(KIND_ICONS[row.kind] ?? 'file')}</span>
     <div class="timeline-main">
       <div class="timeline-head">
-        <a class="record-identity" href="${activityPath(row.id)}"
-          >${row.subject ?? words(row.kind)}</a
-        >
+        <a class="record-identity" href="${activityPath(row.id)}">${activityTitle(row)}</a>
         ${pill(words(row.kind))} ${flags}
         ${
           via

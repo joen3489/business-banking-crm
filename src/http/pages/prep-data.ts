@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { requireVisible, visibleSql } from '../../auth/scope.ts';
 import type { Sight } from '../../auth/sight.ts';
 import { configuredDateOf } from '../../dates.ts';
+import { happenedSql, lastContactSql, nextMeetingSql } from '../../domain/last-contact.ts';
 import { COMPANY_ROLES, DEAL_ROLES, labelOf } from '../../domain/vocab.ts';
 import { AppError } from '../../errors.ts';
 import { sourceLine } from '../../insights/format.ts';
@@ -47,6 +48,7 @@ export type PrepActivity = {
   kind: string;
   occurred_at: string;
   subject: string | null;
+  body: string | null;
 };
 export type PrepPerson = {
   id: string;
@@ -74,6 +76,8 @@ export type Prep = {
   tasks: TaskListRow[];
   people: PrepPerson[];
   industry: IndustryContent | null;
+  /** The last call, meeting or email that has happened, and the next meeting still to come. */
+  contact: { last: string | null; next: string | null };
 };
 
 /** A contact's primary email or phone (the kind is the query's next `?`). */
@@ -189,8 +193,8 @@ function loadDeals(db: DatabaseSync, sight: Sight, companyId: string, today: str
 function loadActivities(db: DatabaseSync, sight: Sight, companyId: string): PrepActivity[] {
   return db
     .prepare(
-      `SELECT a.id, a.kind, a.occurred_at, a.subject FROM activities a
-       WHERE a.hidden_at IS NULL AND a.occurred_at <= ? AND ${visibleSql(sight, 'activities', 'a')}
+      `SELECT a.id, a.kind, a.occurred_at, a.subject, a.body FROM activities a
+       WHERE a.hidden_at IS NULL AND ${happenedSql('a')} AND ${visibleSql(sight, 'activities', 'a')}
          AND EXISTS (
            SELECT 1 FROM activity_links l
            WHERE l.activity_id = a.id AND ${visibleSql(sight, 'activity_links', 'l')}
@@ -201,7 +205,7 @@ function loadActivities(db: DatabaseSync, sight: Sight, companyId: string): Prep
                  WHERE cc.company_id = ? AND cc.ended_on IS NULL)))
        ORDER BY a.occurred_at DESC, a.id LIMIT 5`,
     )
-    .all(new Date().toISOString(), companyId, companyId, companyId) as PrepActivity[];
+    .all(companyId, companyId, companyId) as PrepActivity[];
 }
 
 function loadPeople(
@@ -245,6 +249,16 @@ function loadPeople(
       ],
     })),
   };
+}
+
+function loadContact(db: DatabaseSync, sight: Sight, companyId: string): Prep['contact'] {
+  return db
+    .prepare(
+      `SELECT ${lastContactSql('company', 'c.id', sight)} AS last,
+              ${nextMeetingSql('company', 'c.id', sight)} AS next
+       FROM companies c WHERE c.id = ?`,
+    )
+    .get(companyId) as Prep['contact'];
 }
 
 function loadRelated(db: DatabaseSync, sight: Sight, companyId: string): PrepRelated | null {
@@ -318,6 +332,7 @@ export function loadPrep(
     dealRoles,
     industry: industryOf(db, naics),
     related: loadRelated(db, sight, companyId),
+    contact: loadContact(db, sight, companyId),
     maturities: loans.loans,
     openLoans: loans.openLoans,
   };

@@ -198,10 +198,13 @@ test('the deals list, its CSV and the reports filter and group by product family
   }
 });
 
-test('Settings, Products is for admins and lists each family with its products', async () => {
+test('Settings, Products lists each family; a manager reads it without the forms', async () => {
   const harness = await start();
   try {
-    assert.equal((await reader(harness, MANAGER)('/admin/products')).status, 403);
+    const managed = await reader(harness, MANAGER)('/admin/products');
+    assert.equal(managed.status, 200);
+    assert.match(managed.text, /An admin makes changes/);
+    assert.doesNotMatch(managed.text, /Add product|\/archive"/);
     const page = (await reader(harness, ADMIN)('/admin/products')).text;
     for (const family of ['SBA lending', 'Treasury and cash management', 'Merchant services']) {
       assert.match(page, new RegExp(`<h2>${family}`));

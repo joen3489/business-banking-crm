@@ -33,7 +33,7 @@ export function chosenPipelineProduct(
   return { pipelineId, product };
 }
 
-/** Redraws the form through a GET, so the product list follows the pipeline; no script needed. */
+/** Redraws the form through a GET, so the products and the product's own fields follow; no script needed. */
 export function productRefreshButton(action: string): SafeHtml {
   return html`<button
     type="submit"
@@ -42,7 +42,7 @@ export function productRefreshButton(action: string): SafeHtml {
     formaction="${action}"
     formnovalidate
   >
-    Show this pipeline's products
+    Show products and fields for this choice
   </button>`;
 }
 

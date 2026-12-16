@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { visibleSql } from '../auth/scope.ts';
 import type { Sight } from '../auth/sight.ts';
 import type { Bucket } from '../domain/forecast.ts';
+import { periodGoal } from '../goals/period-goal.ts';
 import { visibleGoals } from '../goals/progress.ts';
 import type { GoalRow } from '../goals/progress.ts';
 import { teamClause } from './team.ts';
@@ -81,26 +82,9 @@ export function totalsFor(deals: ForecastDeal[], bucket: Bucket): Totals {
   return totals;
 }
 
-function inside(goal: GoalRow, bucket: Bucket): boolean {
-  return goal.period_start >= bucket.start && goal.period_start < bucket.end;
-}
-
-function sumTargets(goals: GoalRow[]): number | null {
-  return goals.length === 0 ? null : goals.reduce((sum, goal) => sum + goal.target, 0);
-}
-
-/**
- * The booked-amount target (all products) for an owner over a bucket. A month or quarter bucket
- * uses a goal of its own kind, a quarter falling back to its months; the year uses its quarters,
- * else its months. Null when nothing is set.
- */
+/** The booked-amount target (all products) for an owner over a bucket; null when nothing is set. */
 export function bucketGoal(goals: GoalRow[], bucket: Bucket): number | null {
-  const own = goals.filter((goal) => inside(goal, bucket));
-  const ofKind = (period: string) => own.filter((goal) => goal.period === period);
-  if (bucket.kind === 'month') {
-    return sumTargets(ofKind('month'));
-  }
-  return sumTargets(ofKind('quarter')) ?? sumTargets(ofKind('month'));
+  return periodGoal(goals, bucket).cents;
 }
 
 /** Booked-amount goals with no product, by owner key `user:<id>` or `unit:<id>`. */

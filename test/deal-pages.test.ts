@@ -7,7 +7,7 @@ import { createSession, findSession } from '../src/auth/sessions.ts';
 import { createApp } from '../src/http/app.ts';
 import { companyPanels } from '../src/http/pages/panels.ts';
 import { addCompany, dealRow, pipelineId, stageId } from './deal-helpers.ts';
-import { ANALYST, BANKER, MANAGER, freshDatabase, run } from './helpers.ts';
+import { ADMIN, ANALYST, BANKER, MANAGER, freshDatabase, run } from './helpers.ts';
 import type { Actor } from '../src/auth/actor.ts';
 
 type Harness = { db: DatabaseSync; server: Server; base: string };
@@ -197,18 +197,18 @@ test('the company deals panel lists open deals first; New deal is left to the ac
   assert.doesNotMatch(readOnly, /New deal/);
 });
 
-test('the pipelines admin page is for managers and its forms run the stage commands', async () => {
+test("managers read the pipelines page; an admin's forms run the stage commands", async () => {
   const harness = await start();
   try {
     const pipeline = pipelineId(harness.db);
     assert.equal((await client(harness, BANKER).get('/admin/pipelines')).status, 403);
-    const manager = client(harness, MANAGER);
-    const listing = await manager.get('/admin/pipelines');
+    const listing = await client(harness, MANAGER).get('/admin/pipelines');
     assert.equal(listing.status, 200);
     assert.match(await listing.text(), /Underwriting/);
+    const manager = client(harness, ADMIN);
     const added = await manager.post(`/admin/pipelines/${pipeline}/stages`, {
       name: 'Committee',
-      defaultProbabilityPercent: '55',
+      defaultProbabilityPercent: '60',
     });
     assert.equal(added.status, 303);
     const row = harness.db
@@ -216,7 +216,7 @@ test('the pipelines admin page is for managers and its forms run the stage comma
         "SELECT id, default_probability_bps AS bps FROM pipeline_stages WHERE key = 'committee'",
       )
       .get() as { id: string; bps: number };
-    assert.equal(row.bps, 5500);
+    assert.equal(row.bps, 6000);
     const deal = makeDeal(harness.db, 'Foxtrot');
     run(harness.db, BANKER, 'deal.move', { id: deal.id, stageId: row.id }, 1);
     const blocked = await manager.post(`/admin/pipelines/stages/${row.id}/archive`, {

@@ -28,7 +28,7 @@ export const GLOSSARY = {
   },
   lastTouch: {
     word: 'Last touch',
-    text: 'When the most recent call, meeting, note or email was logged on this deal.',
+    text: 'When the most recent call, meeting, note or email on this deal happened; a meeting still to come does not count.',
   },
   openDeals: {
     word: 'Open deals',

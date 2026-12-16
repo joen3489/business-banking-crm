@@ -1,3 +1,4 @@
+import { activityTitle } from '../../domain/activity-title.ts';
 import { configuredDateOf } from '../../dates.ts';
 import { currentEnrichment } from '../../enrichment/config.ts';
 import { sourceLine } from '../../insights/format.ts';
@@ -58,6 +59,15 @@ function relatedItems(prep: Prep): { label: string; value: SafeHtml }[] {
   ];
 }
 
+/** Last contact, and beside it the next meeting when one is booked. */
+function contactItems(prep: Prep): { label: string; value: SafeHtml | string }[] {
+  const { last, next } = prep.contact;
+  return [
+    { label: 'Last contact', value: last ? dayTag(last) : 'Never' },
+    ...(next ? [{ label: 'Next meeting', value: dayTag(next) }] : []),
+  ];
+}
+
 /** The header: the meeting when there is one, the official relationship manager and member since. */
 export function headerSection(prep: Prep): SafeHtml {
   const { company, meeting } = prep;
@@ -84,6 +94,7 @@ export function headerSection(prep: Prep): SafeHtml {
     ...relatedItems(prep),
     ...addressItems(company),
     { label: 'Relationship manager', value: company.owner_name ?? 'Unassigned' },
+    ...contactItems(prep),
     {
       label: 'Member since',
       value: company.member_since ? longDate(company.member_since) : 'Not a member',
@@ -152,9 +163,7 @@ export function dealsSection(prep: Prep): SafeHtml {
 function activityLine(activity: PrepActivity): SafeHtml {
   return html`<li>
     <span class="muted">${dayTag(activity.occurred_at)}, ${activity.kind}:</span>
-    <a href="/activities/${encodeURIComponent(activity.id)}"
-      >${activity.subject ?? activity.kind}</a
-    >
+    <a href="/activities/${encodeURIComponent(activity.id)}">${activityTitle(activity)}</a>
   </li>`;
 }
 

@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { visibleSql } from '../../auth/scope.ts';
+import { lastTouchSql } from '../../domain/last-contact.ts';
 import { configuredDateOf } from '../../dates.ts';
 import type { Sight } from '../../auth/sight.ts';
 import { ownerFilter } from './filters.ts';
@@ -185,10 +186,7 @@ export function listDeals(
               d.next_step_on,
                             d.probability_bps,
               d.stage_entered_at, d.created_at,
-              (SELECT max(a.occurred_at) FROM activities a
-                 JOIN activity_links l ON l.activity_id = a.id
-                WHERE l.deal_id = d.id AND a.hidden_at IS NULL
-                  AND ${visibleSql(sight, 'activities', 'a')}) AS last_activity,
+              ${lastTouchSql('d.id', sight)} AS last_activity,
               (SELECT t.title FROM tasks t WHERE t.deal_id = d.id AND t.status = 'open'
                   AND ${visibleSql(sight, 'tasks', 't')}
                 ORDER BY t.due_on IS NULL, t.due_on, t.id LIMIT 1) AS next_task_title,

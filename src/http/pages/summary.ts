@@ -36,9 +36,9 @@ function quarterTiles(summary: Summary): StatTile[] {
   };
   return [
     {
-      label: 'Goal',
+      label: `Goal for ${summary.goalOwner}`,
       value: goal === null ? 'None' : formatTileDollars(goal),
-      note: summary.quarter.label,
+      note: [summary.quarter.label, summary.goalNote].filter(Boolean).join(' '),
     },
     closed,
     { label: 'Commit', value: formatTileDollars(totals.commit) },

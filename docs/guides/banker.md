@@ -86,11 +86,11 @@ Journeys:
 - The CRM never merges two records because they share an email or a name.
 - A deal can also be started from **New**, then **Deal**, and choosing the company there.
 - A company becomes a member when someone records a membership (the "Open a membership" link on the company page). Creating a deal does not change that. The member number links to the member page; **Close membership** opens its date and button when you need them.
-- The strip under a company's name answers "how big is this relationship and what is next": relationship manager, deposits, loans, open pipeline, last contact and the next key date, each with what it counts and how current it is. Firmographics (entity type, industry, revenue, employees) are under **Details** in the side column. The Loans section lists each open loan's maturity and annual review under **Key dates**.
+- The strip under a company's name answers "how big is this relationship and what is next": relationship manager, deposits, loans, open pipeline, last contact (only what has happened; a booked meeting shows beside it as **Next meeting**) and the next key date, each with what it counts and how current it is. Firmographics (entity type, industry, revenue, employees) are under **Details** in the side column. The Loans section lists each open loan's maturity and annual review under **Key dates**.
 
 ### New relationship in one form
 
-New, then Relationship (or the button on Today) takes the company, the main contact, a second person such as a guarantor and the first deal on one page. You land on the deal. If a CPA or attorney referred the client, pick them as the second person with the deal role Referrer and choose them under **Referral source**: they join the deal, not the client's company, and the "Thank ... for referring" task is on your list the same day. The new company's relationship manager is you.
+New, then Relationship (or the button on Today) takes the company, the main contact, a second person such as a guarantor and the first deal on one page. You land on the deal. Choose a **Product** whenever the pipeline has more than one; the form will not pick one for you. If a CPA or attorney referred the client, pick them as the second person with the deal role Referrer: they never join the client's company, and if they are a referral source's contact they become the deal's referral source on their own, and the "Thank ... for referring" task is on your list the same day. The new company's relationship manager is you.
 
 ### Calls from a deal
 

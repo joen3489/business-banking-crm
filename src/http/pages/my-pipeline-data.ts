@@ -1,6 +1,7 @@
 import { PRODUCT_FAMILY_SQL } from './deal-data.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { visibleSql } from '../../auth/scope.ts';
+import { lastTouchSql } from '../../domain/last-contact.ts';
 import type { Sight } from '../../auth/sight.ts';
 import { daysBetween } from './deal-data.ts';
 import { classifyDeal } from './today-deals.ts';
@@ -50,10 +51,7 @@ export function myPipelineDeals(
               s.name AS stage_name, d.amount_cents, d.probability_bps, d.expected_close_on,
               d.next_step, d.stage_entered_at, d.created_at, d.product,
               ${PRODUCT_FAMILY_SQL} AS product_family,
-              (SELECT max(a.occurred_at) FROM activities a
-                 JOIN activity_links l ON l.activity_id = a.id
-                WHERE l.deal_id = d.id AND a.hidden_at IS NULL
-                  AND ${visibleSql(sight, 'activities', 'a')}) AS last_activity
+              ${lastTouchSql('d.id', sight)} AS last_activity
        FROM deals d JOIN companies c ON c.id = d.company_id
        JOIN pipelines p ON p.id = d.pipeline_id
        JOIN pipeline_stages s ON s.id = d.stage_id

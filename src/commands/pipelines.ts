@@ -5,7 +5,7 @@ import { defineCommand } from './gateway.ts';
 import type { CommandRegistry } from './gateway.ts';
 import type { StageRow } from './deal-support.ts';
 import {
-  MANAGERS,
+  ADMIN_ONLY,
   idField,
   insertRow,
   reload,
@@ -34,6 +34,36 @@ function stagesOfPipeline(db: DatabaseSync, pipelineId: string): StageRow[] {
     .all(pipelineId) as StageRow[];
 }
 
+const percent = (bps: number) => `${bps / 100}%`;
+
+/**
+ * Chances to close must not fall as a deal advances: each active open stage's probability is at
+ * least the one before it. Checked after every change to stages, so the change is refused whole.
+ */
+function requireRisingProbabilities(db: DatabaseSync, pipelineId: string): void {
+  const open = stagesOfPipeline(db, pipelineId).filter(
+    (stage) => stage.kind === 'open' && !stage.archived,
+  );
+  for (let index = 1; index < open.length; index++) {
+    const [before, after] = [open[index - 1]!, open[index]!];
+    if (after.default_probability_bps < before.default_probability_bps) {
+      throw new AppError(
+        400,
+        `${after.name} (${percent(after.default_probability_bps)}) would come after ${before.name} (${percent(before.default_probability_bps)}). The chance to close cannot go down as stages advance: change a probability or the order.`,
+      );
+    }
+  }
+}
+
+/** The open stage a new one goes after: the one named, else the last whose probability is not higher. */
+function anchorOf(stages: StageRow[], afterStageId: string | null, probabilityBps: number) {
+  if (afterStageId) {
+    return stages.find((stage) => stage.id === afterStageId);
+  }
+  const open = stages.filter((stage) => stage.kind === 'open' && !stage.archived);
+  return open.filter((stage) => stage.default_probability_bps <= probabilityBps).at(-1) ?? open[0];
+}
+
 const addStage = defineCommand({
   schema: z.strictObject({
     pipelineId: idField,
@@ -44,7 +74,7 @@ const addStage = defineCommand({
       .transform((value) => value || null),
     defaultProbabilityBasisPoints: probability.nullish(),
   }),
-  roles: MANAGERS,
+  roles: ADMIN_ONLY,
   handler: ({ db, input, now }) => {
     const pipeline = requireRow<Row & { archived: number }>(
       db,
@@ -63,10 +93,8 @@ const addStage = defineCommand({
     if (stages.some((stage) => stage.key === key)) {
       throw new AppError(409, 'That pipeline already has a stage with this name');
     }
-    const openStages = stages.filter((stage) => stage.kind === 'open');
-    const after = input.afterStageId
-      ? stages.find((stage) => stage.id === input.afterStageId)
-      : openStages.at(-1);
+    const wanted = input.defaultProbabilityBasisPoints ?? DEFAULT_STAGE_PROBABILITY_BPS;
+    const after = anchorOf(stages, input.afterStageId, wanted);
     if (!after || after.kind !== 'open') {
       throw new AppError(400, 'A new stage goes after an open stage of this pipeline');
     }
@@ -80,9 +108,10 @@ const addStage = defineCommand({
       name: input.name,
       position,
       kind: 'open',
-      default_probability_bps: input.defaultProbabilityBasisPoints ?? DEFAULT_STAGE_PROBABILITY_BPS,
+      default_probability_bps: wanted,
       built_in: 0,
     });
+    requireRisingProbabilities(db, input.pipelineId);
     return reload(db, 'pipeline_stages', 'pipeline_stage', id, null);
   },
 });
@@ -93,7 +122,7 @@ const updateStage = defineCommand({
     name: stageName,
     defaultProbabilityBasisPoints: probability.nullish(),
   }),
-  roles: MANAGERS,
+  roles: ADMIN_ONLY,
   currentVersion: versionOf('pipeline_stages'),
   handler: ({ db, input, now }) => {
     const before = requireRow<StageRow>(db, 'pipeline_stages', input.id, 'Stage');
@@ -105,13 +134,14 @@ const updateStage = defineCommand({
       name: input.name,
       default_probability_bps: wanted,
     });
+    requireRisingProbabilities(db, before.pipeline_id);
     return reload(db, 'pipeline_stages', 'pipeline_stage', input.id, before);
   },
 });
 
 const moveStage = defineCommand({
   schema: z.strictObject({ id: idField, direction: z.enum(['up', 'down']) }),
-  roles: MANAGERS,
+  roles: ADMIN_ONLY,
   currentVersion: versionOf('pipeline_stages'),
   handler: ({ db, input, now }) => {
     const before = requireRow<StageRow>(db, 'pipeline_stages', input.id, 'Stage');
@@ -126,13 +156,14 @@ const moveStage = defineCommand({
     }
     updateRow(db, 'pipeline_stages', other.id, now, { position: before.position });
     updateRow(db, 'pipeline_stages', input.id, now, { position: other.position });
+    requireRisingProbabilities(db, before.pipeline_id);
     return reload(db, 'pipeline_stages', 'pipeline_stage', input.id, before);
   },
 });
 
 const archiveStage = defineCommand({
   schema: z.strictObject({ id: idField }),
-  roles: MANAGERS,
+  roles: ADMIN_ONLY,
   currentVersion: versionOf('pipeline_stages'),
   handler: ({ db, input, now }) => {
     const before = requireRow<StageRow>(db, 'pipeline_stages', input.id, 'Stage');
@@ -152,7 +183,7 @@ const archiveStage = defineCommand({
 
 const unarchiveStage = defineCommand({
   schema: z.strictObject({ id: idField }),
-  roles: MANAGERS,
+  roles: ADMIN_ONLY,
   currentVersion: versionOf('pipeline_stages'),
   handler: ({ db, input, now }) => {
     const before = requireRow<StageRow & { pipeline_id: string }>(
@@ -174,6 +205,7 @@ const unarchiveStage = defineCommand({
       throw new AppError(409, 'This stage belongs to an archived pipeline');
     }
     updateRow(db, 'pipeline_stages', input.id, now, { archived: 0 });
+    requireRisingProbabilities(db, before.pipeline_id);
     return reload(db, 'pipeline_stages', 'pipeline_stage', input.id, before);
   },
 });
@@ -189,7 +221,7 @@ const BUILT_IN_STAGES = [
 
 const createPipeline = defineCommand({
   schema: z.strictObject({ name: pipelineName }),
-  roles: MANAGERS,
+  roles: ADMIN_ONLY,
   handler: ({ db, input, now }) => {
     const key = keyOf(input.name);
     if (!key) {
@@ -223,7 +255,7 @@ const createPipeline = defineCommand({
 
 const renamePipeline = defineCommand({
   schema: z.strictObject({ id: idField, name: pipelineName }),
-  roles: MANAGERS,
+  roles: ADMIN_ONLY,
   currentVersion: versionOf('pipelines'),
   handler: ({ db, input, now }) => {
     const before = requireRow<Row>(db, 'pipelines', input.id, 'Pipeline');
@@ -234,7 +266,7 @@ const renamePipeline = defineCommand({
 
 const archivePipeline = defineCommand({
   schema: z.strictObject({ id: idField }),
-  roles: MANAGERS,
+  roles: ADMIN_ONLY,
   currentVersion: versionOf('pipelines'),
   handler: ({ db, input, now }) => {
     const before = requireRow<Row & { key: string; archived: number }>(

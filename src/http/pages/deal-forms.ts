@@ -97,7 +97,7 @@ export function newDealPage(db: DatabaseSync, actor: Actor, params: URLSearchPar
     dateField('Referred on', 'referredOn', asked('referredOn')),
     ...nextStepInputs(),
     lending ? loanTermsFold(termInputs()) : html``,
-    ...newRecordInputs(db, 'deal'),
+    ...newRecordInputs(db, 'deal', product),
   ];
   const form = postForm('/deals', 'Create deal', fields, undefined, {
     grid: true,

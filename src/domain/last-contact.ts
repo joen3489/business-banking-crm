@@ -12,14 +12,39 @@ export type RecordKind = 'contact' | 'company' | 'source';
 /** A call, a meeting or an email counts as contact; a note does not. */
 const CONTACT_KINDS = "('email', 'call', 'meeting')";
 
+/** The one clock in SQL: now, in the stored timestamp format. */
+const NOW_SQL = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
+
+/** An activity counts as contact or a touch only once its time has come; a booked meeting does not. */
+export function happenedSql(alias: string): string {
+  return `${alias}.occurred_at <= ${NOW_SQL}`;
+}
+
 /**
  * SQL for the time of the latest call, meeting or email linked to the record whose id is
- * `idColumn` (for example `t.id`) that is not hidden and that `sight` can see. Another team's call
- * never sets the date. It is null when there is none.
+ * `idColumn` (for example `t.id`) that has happened, is not hidden and that `sight` can see.
+ * Another team's call never sets the date. It is null when there is none.
  */
 export function lastContactSql(kind: RecordKind, idColumn: string, sight: Sight): string {
   return `(SELECT max(a.occurred_at) FROM activity_links l JOIN activities a ON a.id = l.activity_id
     WHERE ${linkTest(kind, idColumn)} AND a.hidden_at IS NULL AND a.kind IN ${CONTACT_KINDS}
+      AND ${happenedSql('a')} AND ${visibleSql(sight, 'activities', 'a')})`;
+}
+
+/** SQL for the start of the soonest meeting still to come, not cancelled, that `sight` can see. */
+export function nextMeetingSql(kind: RecordKind, idColumn: string, sight: Sight): string {
+  return `(SELECT min(a.occurred_at) FROM activity_links l JOIN activities a ON a.id = l.activity_id
+    WHERE ${linkTest(kind, idColumn)} AND a.hidden_at IS NULL AND a.kind = 'meeting'
+      AND NOT ${happenedSql('a')} AND ${visibleSql(sight, 'activities', 'a')}
+      AND NOT (EXISTS (SELECT 1 FROM calendar_events e WHERE e.activity_id = a.id)
+        AND NOT EXISTS (SELECT 1 FROM calendar_events e WHERE e.activity_id = a.id AND e.cancelled = 0)))`;
+}
+
+/** SQL for a deal's last touch: its latest activity that has happened and `sight` can see. */
+export function lastTouchSql(dealColumn: string, sight: Sight): string {
+  return `(SELECT max(a.occurred_at) FROM activities a
+     JOIN activity_links l ON l.activity_id = a.id
+    WHERE l.deal_id = ${dealColumn} AND a.hidden_at IS NULL AND ${happenedSql('a')}
       AND ${visibleSql(sight, 'activities', 'a')})`;
 }
 

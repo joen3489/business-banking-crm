@@ -4,7 +4,7 @@ import { visibleSql } from '../../auth/scope.ts';
 import { sightOf } from '../../auth/sight.ts';
 import type { Sight } from '../../auth/sight.ts';
 import { configuredDateOf, configuredToday } from '../../dates.ts';
-import { daysSinceContact, lastContactSql } from '../../domain/last-contact.ts';
+import { daysSinceContact, lastContactSql, nextMeetingSql } from '../../domain/last-contact.ts';
 import { dateText } from '../../domain/time-format.ts';
 import { formatWholeDollars } from '../../money.ts';
 import { tip } from './tip.ts';
@@ -98,16 +98,24 @@ function daysAgo(days: number): string {
 function lastContactItem({ db, sight, company, today }: Context): StripItem {
   const row = db
     .prepare(
-      `SELECT ${lastContactSql('company', 'c.id', sight)} AS last FROM companies c WHERE c.id = ?`,
+      `SELECT ${lastContactSql('company', 'c.id', sight)} AS last,
+              ${nextMeetingSql('company', 'c.id', sight)} AS next
+       FROM companies c WHERE c.id = ?`,
     )
-    .get(company.id) as { last: string | null };
+    .get(company.id) as { last: string | null; next: string | null };
   const days = daysSinceContact(row.last, today);
+  const last = row.last ? dateText(configuredDateOf(row.last)) : 'No call, meeting or email logged';
   return {
     label: 'Last contact',
     value: days === null ? 'Never' : daysAgo(days),
-    asOf: row.last ? dateText(configuredDateOf(row.last)) : 'No call, meeting or email logged',
-    tip: 'Latest call, meeting or email you can see. Notes do not count.',
+    asOf: row.next ? `${last}. ${nextMeetingText(row.next)}` : last,
+    tip: 'Latest call, meeting or email that has happened. Notes and booked meetings do not count.',
   };
+}
+
+/** "Next meeting: Dec 21, 2026", beside a last contact wherever both are shown. */
+export function nextMeetingText(stamp: string): string {
+  return `Next meeting: ${dateText(configuredDateOf(stamp))}`;
 }
 
 function keyDateItem({ db, sight, company, today }: Context): StripItem {

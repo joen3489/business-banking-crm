@@ -6,7 +6,7 @@
 
 Sections, in this order:
 
-1. **Meeting prep**: the meeting (subject, time, who is on it from our side, which contacts) when one is given, the company, its official relationship manager and member since.
+1. **Meeting prep**: the meeting (subject, time, who is on it from our side, which contacts) when one is given, the company, its official relationship manager, last contact (the latest call, meeting or email that has happened), the next meeting still to come when one is booked, and member since. Recent activity names each item by its subject, else the first words of its notes.
 2. **Talking points**: the flags below, at most five.
 3. **Business profile**: a short form of the company's Business profile panel. The CRM's own value comes first; where the CRM has none, a provider's value, each with its source and date ("Apollo, Dec 11, 2026").
 4. **Book of business (Tableau)**: the company page's own panel, drawn by the same function, with the same loan wall.

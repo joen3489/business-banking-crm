@@ -1,6 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { AppError } from '../../errors.ts';
 import { currentPagePath } from '../form-state.ts';
+import { errorNote } from '../field-errors.ts';
+import type { FieldError } from '../field-errors.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { likePattern } from './filters.ts';
@@ -203,9 +205,9 @@ export function drawPicker(
   options: PickerOptions,
   selected: unknown,
   blank: string | undefined,
-): (posted?: URLSearchParams) => SafeHtml {
+): (posted?: URLSearchParams, error?: FieldError) => SafeHtml {
   const picker = options.picker;
-  return (posted) => {
+  return (posted, error) => {
     if (!picker) {
       return html``;
     }
@@ -221,7 +223,13 @@ export function drawPicker(
       posted,
     };
     const body = picker.total <= SMALL_PICKER ? suggestions(drawing) : search(drawing);
-    return html`${body}<input type="hidden" name="_picker" value="${name}:${picker.kind}" />`;
+    // A refused form names the problem beside the picker too, not only in the banner.
+    const { note } = errorNote(name, error);
+    return html`${body}${note}<input
+        type="hidden"
+        name="_picker"
+        value="${name}:${picker.kind}"
+      />`;
   };
 }
 
