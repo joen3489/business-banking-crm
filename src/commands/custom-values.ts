@@ -5,17 +5,18 @@ import { z } from 'zod';
 import { activeChoices, isArchivedChoice } from '../domain/choices.ts';
 import {
   OBJECT_TABLES,
-  appliesToProduct,
+  appliesToDeal,
   CUSTOM_OBJECTS,
   auditKey,
   customFields,
   customFieldById,
   fieldVocabulary,
 } from '../domain/custom-fields.ts';
-import type { CustomField, CustomObject } from '../domain/custom-fields.ts';
+import type { CustomField, CustomObject, DealScope } from '../domain/custom-fields.ts';
 import { AppError } from '../errors.ts';
 import { defineCommand } from './gateway.ts';
 import type { CommandRegistry, HandlerOutcome } from './gateway.ts';
+import { parsePercent } from '../money.ts';
 import { WRITERS, idField, isoDate, nonNegativeCents, requireRow } from './shared.ts';
 
 type RawValue = string | number | boolean | null | undefined;
@@ -72,7 +73,50 @@ function userText(db: DatabaseSync, field: CustomField, text: string, held: Held
   return text;
 }
 
-/** The canonical stored text for a raw value, or null when it clears the field. Throws a plain 400. */
+function choicesText(field: CustomField, text: string, held: Held): string {
+  const keep = new Set((held ?? '').split(','));
+  const picked = [...new Set(text.split(',').map((key) => key.trim()))].filter(Boolean);
+  for (const key of picked) {
+    choiceText(field, key, keep.has(key) ? key : null);
+  }
+  return picked.sort().join(',');
+}
+
+function percentText(text: string, label: string): string {
+  const bps = parsePercent(text.replace(/%$/, '').trim());
+  if (Number.isNaN(bps) || bps > 100_000) {
+    throw new AppError(400, `${label} must be a percent such as 75 or 6.25`);
+  }
+  return String(bps);
+}
+
+function moneyText(text: string, label: string): string {
+  const cents = /^\d+$/.test(text) ? Number(text) : Number.NaN;
+  return String(parsed(nonNegativeCents, cents, label, 'must be whole cents'));
+}
+
+type Reader = (db: DatabaseSync, field: CustomField, text: string, held: Held) => string;
+
+/** How each kind reads its text; a kind not listed is a person. */
+const READERS: Record<string, Reader> = {
+  text: (_db, field, text) =>
+    parsed(z.string().max(200), text, field.label, 'must be at most 200 characters'),
+  long_text: (_db, field, text) =>
+    parsed(z.string().max(2000), text, field.label, 'must be at most 2000 characters'),
+  number: (_db, field, text) => numberText(text, field.label),
+  money: (_db, field, text) => moneyText(text, field.label),
+  percent: (_db, field, text) => percentText(text, field.label),
+  date: (_db, field, text) => parsed(isoDate, text, field.label, 'must be a real date, YYYY-MM-DD'),
+  yes_no: (_db, field, text) =>
+    parsed(z.string(), YES_WORDS.get(text.toLowerCase()), field.label, 'must be yes or no'),
+  choice: (_db, field, text, held) => choiceText(field, text, held),
+  multi_choice: (_db, field, text, held) => choicesText(field, text, held),
+};
+
+/**
+ * The canonical stored text for a raw value, or null when it clears the field. Throws a plain 400.
+ * A percent is stored in basis points; several choices as their keys, sorted, comma separated.
+ */
 export function canonicalValue(
   db: DatabaseSync,
   field: CustomField,
@@ -83,32 +127,8 @@ export function canonicalValue(
   if (text === '') {
     return null;
   }
-  const { label } = field;
-  switch (field.kind) {
-    case 'text':
-      return parsed(z.string().max(200), text, label, 'must be at most 200 characters');
-    case 'long_text':
-      return parsed(z.string().max(2000), text, label, 'must be at most 2000 characters');
-    case 'number':
-      return numberText(text, label);
-    case 'money':
-      return String(
-        parsed(
-          nonNegativeCents,
-          /^\d+$/.test(text) ? Number(text) : Number.NaN,
-          label,
-          'must be whole cents',
-        ),
-      );
-    case 'date':
-      return parsed(isoDate, text, label, 'must be a real date, YYYY-MM-DD');
-    case 'yes_no':
-      return parsed(z.string(), YES_WORDS.get(text.toLowerCase()), label, 'must be yes or no');
-    case 'choice':
-      return choiceText(field, text, held);
-    default:
-      return userText(db, field, text, held);
-  }
+  const reader = READERS[field.kind] ?? userText;
+  return reader(db, field, text, held);
 }
 
 /** The running command's sight; code outside a command is system code and sees every unit. */
@@ -261,7 +281,7 @@ function requireFilled(
   db: DatabaseSync,
   object: CustomObject,
   entries: CreateEntry[],
-  product?: string,
+  scope?: DealScope,
 ): void {
   const filled = new Set<string>();
   for (const entry of entries) {
@@ -270,7 +290,7 @@ function requireFilled(
       filled.add(field.id);
     }
   }
-  const missing = customFields(db, object, false, product).filter(
+  const missing = customFields(db, object, false, scope).filter(
     (field) => field.required && !filled.has(field.id),
   );
   if (missing.length > 0) {
@@ -296,16 +316,16 @@ export function withCustomValues(
   object: CustomObject,
   entries: CreateEntry[] | undefined,
   now: string,
-  product?: string,
+  scope?: DealScope,
 ): HandlerOutcome {
   if (!entries) {
     return outcome;
   }
-  requireFilled(db, object, entries, product);
+  requireFilled(db, object, entries, scope);
   const changes: Change[] = [];
   for (const entry of entries) {
     const field = requireActiveField(db, entry.fieldId, object);
-    if (product !== undefined && !appliesToProduct(field, product)) {
+    if (scope !== undefined && !appliesToDeal(field, scope)) {
       continue;
     }
     const change = writeValue(db, field, outcome.recordId, entry.value, now);

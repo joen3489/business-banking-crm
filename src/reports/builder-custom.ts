@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { YES_NO, customFields, customVocabulary } from '../domain/custom-fields.ts';
 import type { CustomField, CustomObject } from '../domain/custom-fields.ts';
 import { builderObject } from './builder-fields.ts';
-import type { BuilderField, BuilderObject } from './builder-fields.ts';
+import type { BuilderField, BuilderObject, FieldType } from './builder-fields.ts';
 import { TABLEAU_KEY_PREFIX, tableauFields } from './builder-tableau.ts';
 
 export const CUSTOM_KEY_PREFIX = 'custom:';
@@ -28,17 +28,36 @@ function valueSql(field: CustomField, idSql: string): string {
   return `(SELECT cv.value FROM custom_values cv WHERE cv.field_id = '${field.id}' AND cv.record_id = ${idSql} AND {visible:custom_values:cv})`;
 }
 
+/** Numeric kinds: how the stored text is cast and the report type it becomes. */
+const NUMERIC_KINDS: Record<string, { cast: string; type: FieldType }> = {
+  number: { cast: 'REAL', type: 'number' },
+  money: { cast: 'INTEGER', type: 'money' },
+  percent: { cast: 'INTEGER', type: 'bps' },
+};
+
+const LIST_NAME = /^custom:[a-z_]+:[a-z0-9_]+$/;
+
+/** Several choices as their labels in list order, so the text filter "contains" finds a label. */
+function choiceLabelsSql(field: CustomField, value: string): string {
+  const list = LIST_NAME.test(field.choice_list ?? '') ? field.choice_list : '';
+  return `(SELECT group_concat(label, ', ') FROM (SELECT ch.label FROM choice_values ch
+    WHERE ch.list = '${list}' AND instr(',' || ${value} || ',', ',' || ch.value || ',') > 0
+    ORDER BY ch.position))`;
+}
+
 function reportField(field: CustomField, idSql: string): BuilderField {
   const value = valueSql(field, idSql);
   const base = {
     key: `${CUSTOM_KEY_PREFIX}${field.id}`,
     label: field.archived_at ? `${field.label} (archived)` : field.label,
   };
+  const numeric = NUMERIC_KINDS[field.kind];
+  if (numeric) {
+    return { ...base, sql: `CAST(${value} AS ${numeric.cast})`, type: numeric.type };
+  }
   switch (field.kind) {
-    case 'number':
-      return { ...base, sql: `CAST(${value} AS REAL)`, type: 'number' };
-    case 'money':
-      return { ...base, sql: `CAST(${value} AS INTEGER)`, type: 'money' };
+    case 'multi_choice':
+      return { ...base, sql: choiceLabelsSql(field, value), type: 'text' };
     case 'date':
       return { ...base, sql: value, type: 'date' };
     case 'choice':

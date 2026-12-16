@@ -1,4 +1,5 @@
 import { sightOf } from '../auth/sight.ts';
+import { HIDEABLE_DEAL_FIELDS } from '../domain/hidden-fields.ts';
 import { page, readForm, redirect, runForm } from './forms.ts';
 import type { FieldSpec } from './forms.ts';
 import { pipelineAdminPage } from './pages/pipeline-admin.ts';
@@ -82,6 +83,19 @@ export const pipelineRoutes: Route[] = [
           products,
         },
       );
+      return redirect(BACK);
+    },
+  },
+  {
+    method: 'POST',
+    pattern: '/admin/pipelines/:id/fields',
+    access: 'manager',
+    handler: async (context) => {
+      const form = await readForm(context);
+      const hidden = HIDEABLE_DEAL_FIELDS.map(([key]) => key).filter((key) =>
+        form.has(`hide_${key}`),
+      );
+      await runForm(context, 'pipeline.hideFields', {}, { id: context.params.id, hidden });
       return redirect(BACK);
     },
   },

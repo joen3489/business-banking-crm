@@ -6,6 +6,7 @@ import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { card, pageHeader, pill } from './layout-widgets.ts';
 import { addDetails, subline } from './record-layout.ts';
+import { pipelineFieldsFold } from './pipeline-fields.ts';
 import { requirementsBlock, ruleSummary, stageRuleFields } from './pipeline-stage-rules.ts';
 import { postForm, selectField, table, textField } from './widgets.ts';
 import type { Option } from './widgets.ts';
@@ -214,6 +215,7 @@ function pipelineCard(db: DatabaseSync, sight: Sight, pipeline: PipelineRow): Sa
     pipeline.name,
     html`${pipelineActions(pipeline, openDeals)}
       ${pipeline.kind === 'relationship' ? relationshipNote() : productLine(db, pipeline.id)}
+      ${pipelineFieldsFold(db, pipeline)}
       <div class="scroll-x">${rows}</div>
       ${add} ${archivedStages(db, pipeline.id)}`,
   );

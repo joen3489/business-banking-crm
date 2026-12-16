@@ -75,7 +75,7 @@ test('deal, company and contact form errors show beside the field and in the sum
   const db = freshDatabase();
   const field = run(db, ADMIN, 'customField.create', {
     object: 'deal',
-    label: 'SBA guaranty percent',
+    label: 'Guaranty share',
     kind: 'number',
     required: true,
     products: ['sba_7a'],
@@ -97,7 +97,7 @@ test('deal, company and contact form errors show beside the field and in the sum
       ...sba,
     });
     assert.equal(missing.status, 400);
-    assert.match(missing.text, /Couldn&#39;t save: SBA guaranty percent/);
+    assert.match(missing.text, /Couldn&#39;t save: Guaranty share/);
     assert.match(missing.text, besideField(`cf_${field.id}`));
     const contact = await post('/contacts', '/contacts/new', { firstName: 'A', email: 'nope' });
     assert.match(contact.text, besideField('email'));

@@ -4,7 +4,7 @@ import { ADMIN, BANKER, run } from './helpers.ts';
 import { addCompany, pipelineId } from './deal-helpers.ts';
 import { buildTeams, crawl } from './sight-harness.ts';
 
-const LABEL = 'SBA guaranty percent';
+const LABEL = 'Guaranty share';
 
 function addSbaField(db: ReturnType<typeof buildTeams>['db']): string {
   return run(db, ADMIN, 'customField.create', {
@@ -16,7 +16,7 @@ function addSbaField(db: ReturnType<typeof buildTeams>['db']): string {
   }).id;
 }
 
-test('a Deposits deal never shows or requires SBA guaranty percent', async () => {
+test('a Deposits deal never shows or requires a field limited to SBA products', async () => {
   const fixture = buildTeams();
   const { db } = fixture;
   addSbaField(db);

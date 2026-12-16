@@ -12,8 +12,10 @@ export const CUSTOM_KINDS: readonly (readonly [string, string])[] = [
   ['long_text', 'Long text'],
   ['number', 'Number'],
   ['money', 'Money'],
+  ['percent', 'Percent'],
   ['date', 'Date'],
   ['choice', 'Choice'],
+  ['multi_choice', 'Several choices'],
   ['yes_no', 'Yes or no'],
   ['user', 'Person (staff)'],
 ];
@@ -49,8 +51,37 @@ export type CustomField = {
   filterable: number;
   show_in_list: number;
   products: string | null;
+  pipelines: string | null;
+  section: string | null;
   version: number;
 };
+
+export type FieldGroup = { section: string | null; fields: CustomField[] };
+
+/**
+ * Fields grouped by section, in position order within each: fields without a section first, then
+ * each section in the order its first field comes.
+ */
+export function sectionGroups(fields: readonly CustomField[]): FieldGroup[] {
+  const groups = new Map<string | null, CustomField[]>([[null, []]]);
+  for (const field of fields) {
+    groups.set(field.section, [...(groups.get(field.section) ?? []), field]);
+  }
+  return [...groups].flatMap(([section, members]) =>
+    members.length ? [{ section, fields: members }] : [],
+  );
+}
+
+/** Fields in the order a record page shows them: grouped by section. */
+export function inSectionOrder(fields: readonly CustomField[]): CustomField[] {
+  return sectionGroups(fields).flatMap((group) => group.fields);
+}
+
+/** Where a deal sits, for the fields limited to some pipelines or products. */
+export type DealScope = { product: string; pipelineId: string };
+
+/** Kinds whose options are a choice list of their own. */
+export const LISTED_KINDS = ['choice', 'multi_choice'];
 
 export const YES_NO: Vocabulary = [
   ['1', 'Yes'],
@@ -66,26 +97,33 @@ export function isCustomObject(value: string): value is CustomObject {
   return (CUSTOM_OBJECTS as readonly string[]).includes(value);
 }
 
-/** Whether a field applies to a product; a field with no product list applies to all. */
-export function appliesToProduct(field: Pick<CustomField, 'products'>, product: string): boolean {
-  return field.products === null || field.products.split(',').includes(product);
+function listed(keys: string | null, key: string): boolean {
+  return keys === null || keys.split(',').includes(key);
+}
+
+/** Whether a field applies to a deal: its pipeline and its product must both be in the field's limits. */
+export function appliesToDeal(
+  field: Pick<CustomField, 'products' | 'pipelines'>,
+  scope: DealScope,
+): boolean {
+  return listed(field.products, scope.product) && listed(field.pipelines, scope.pipelineId);
 }
 
 /**
- * Fields of an object in position order; archived ones only on request. With a product, fields
- * that apply to other products only are left out (their values stay stored).
+ * Fields of an object in position order; archived ones only on request. With a deal's scope, fields
+ * meant for other pipelines or products are left out (their values stay stored).
  */
 export function customFields(
   db: DatabaseSync,
   object: CustomObject,
   includeArchived = false,
-  product?: string,
+  scope?: DealScope,
 ): CustomField[] {
   const filter = includeArchived ? '' : 'AND archived_at IS NULL';
   const rows = db
     .prepare(`SELECT * FROM custom_fields WHERE object = ? ${filter} ORDER BY position, key`)
     .all(object) as CustomField[];
-  return product === undefined ? rows : rows.filter((field) => appliesToProduct(field, product));
+  return scope === undefined ? rows : rows.filter((field) => appliesToDeal(field, scope));
 }
 
 /** The product names a field is limited to, as people read them. */
@@ -96,11 +134,33 @@ export function productNames(products: string): string {
     .join(', ');
 }
 
-/** The product of a deal, for the pages and forms that hide fields not meant for it. */
-export function dealProduct(db: DatabaseSync, dealId: string): string | undefined {
-  const row = db.prepare(`SELECT ${SIGHT_CHECKED} product FROM deals WHERE id = ?`).get(dealId) as
-    { product: string } | undefined;
-  return row?.product;
+/** The pipeline names a field is limited to, as people read them. */
+export function pipelineNames(db: DatabaseSync, pipelines: string): string {
+  return pipelines
+    .split(',')
+    .map((id) => {
+      const row = db.prepare('SELECT name FROM pipelines WHERE id = ?').get(id) as
+        { name: string } | undefined;
+      return row?.name ?? 'removed pipeline';
+    })
+    .join(', ');
+}
+
+/** Where a field shows, in one line: "SBA lending · SBA 7(a), SBA 504", or "All deals". */
+export function scopeLine(db: DatabaseSync, field: Pick<CustomField, 'products' | 'pipelines'>) {
+  const parts = [
+    field.pipelines ? pipelineNames(db, field.pipelines) : '',
+    field.products ? productNames(field.products) : '',
+  ].filter(Boolean);
+  return parts.length ? parts.join(' · ') : 'All deals';
+}
+
+/** A deal's pipeline and product, for the pages and forms that hide fields not meant for it. */
+export function dealScope(db: DatabaseSync, dealId: string): DealScope | undefined {
+  const row = db
+    .prepare(`SELECT ${SIGHT_CHECKED} product, pipeline_id FROM deals WHERE id = ?`)
+    .get(dealId) as { product: string; pipeline_id: string } | undefined;
+  return row && { product: row.product, pipelineId: row.pipeline_id };
 }
 
 export function customFieldById(db: DatabaseSync, id: string): CustomField | undefined {

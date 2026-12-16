@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { activeChoices } from '../domain/choices.ts';
 import { customFields, fieldVocabulary } from '../domain/custom-fields.ts';
 import type { CustomField, CustomObject } from '../domain/custom-fields.ts';
-import { parseDollars } from '../money.ts';
+import { parseDollars, parsePercent } from '../money.ts';
 import { isSensitiveHeader, parseDateCell, CellError } from './mappings.ts';
 import type { Kind } from './mappings.ts';
 
@@ -52,6 +52,15 @@ function choiceKey(field: CustomField, text: string): string {
   return match[0];
 }
 
+/** A percent cell as the command reads it ("51.5%" becomes "51.5"); the command stores basis points. */
+function percentText(field: CustomField, text: string): string {
+  const plain = text.replace(/\s|%/g, '');
+  if (Number.isNaN(parsePercent(plain))) {
+    throw new CellError(`"${text}" is not a percent for ${field.label}`);
+  }
+  return plain;
+}
+
 function userId(db: DatabaseSync, field: CustomField, text: string): string {
   const row = db
     .prepare(
@@ -75,8 +84,17 @@ function importedText(db: DatabaseSync, field: CustomField, text: string): strin
     }
     case 'date':
       return String(parseDateCell(text));
+    case 'percent':
+      return percentText(field, text);
     case 'choice':
       return choiceKey(field, text);
+    case 'multi_choice':
+      return text
+        .split(/[;,]/)
+        .map((part) => part.trim())
+        .filter(Boolean)
+        .map((part) => choiceKey(field, part))
+        .join(',');
     case 'user':
       return userId(db, field, text);
     default:

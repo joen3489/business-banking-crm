@@ -1,13 +1,19 @@
 import { customFields } from '../domain/custom-fields.ts';
-import type { CustomField, CustomObject } from '../domain/custom-fields.ts';
+import type { CustomField, CustomObject, DealScope } from '../domain/custom-fields.ts';
 import { AppError } from '../errors.ts';
 import { parseDollars } from '../money.ts';
 import { readForm } from './forms.ts';
 import { valueFieldName } from './pages/custom-details.ts';
 import type { RouteContext } from './router.ts';
 
-/** A posted dollar amount becomes cents text; anything else is passed on for the command to check. */
+/**
+ * A posted dollar amount becomes cents text and several choices one comma-separated text; anything
+ * else is passed on for the command to check.
+ */
 export function postedValue(field: CustomField, form: URLSearchParams): string {
+  if (field.kind === 'multi_choice') {
+    return form.getAll(valueFieldName(field)).join(',');
+  }
   const text = (form.get(valueFieldName(field)) ?? '').trim();
   if (field.kind !== 'money' || text === '') {
     return text;
@@ -25,8 +31,11 @@ export async function customCreateInput(
   object: CustomObject,
 ): Promise<{ custom: { fieldId: string; value: string }[] }> {
   const form = await readForm(context);
-  const product = object === 'deal' ? (form.get('product') ?? undefined) : undefined;
-  const custom = customFields(context.db, object, false, product).map((field) => ({
+  const scope: DealScope | undefined =
+    object === 'deal'
+      ? { product: form.get('product') ?? '', pipelineId: form.get('pipelineId') ?? '' }
+      : undefined;
+  const custom = customFields(context.db, object, false, scope).map((field) => ({
     fieldId: field.id,
     value: postedValue(field, form),
   }));

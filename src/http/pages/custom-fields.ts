@@ -4,14 +4,17 @@ import {
   CUSTOM_OBJECTS,
   OBJECT_TITLES,
   customFields,
-  productNames,
+  inSectionOrder,
+  scopeLine,
 } from '../../domain/custom-fields.ts';
 import type { CustomField, CustomObject } from '../../domain/custom-fields.ts';
+import { deleteBlocker } from '../../domain/custom-field-delete.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { card, pageHeader, pill } from './layout-widgets.ts';
 import { addDetails } from './record-layout.ts';
 import { PRODUCTS } from '../../domain/vocab.ts';
+import { pipelineOptions } from './deal-data.ts';
 import { checkboxField, vocabOptions, postForm, selectField, table, textField } from './widgets.ts';
 
 const BASE = '/admin/custom-fields';
@@ -36,13 +39,21 @@ function listFlagFields(field?: CustomField): SafeHtml[] {
   ];
 }
 
-/** The product limit of a deal field: a multi-select; nothing chosen means every product. */
-function productFields(object: CustomObject, field?: CustomField): SafeHtml[] {
+/** The pipeline and product limits of a deal field: multi-selects; nothing chosen means all. */
+function scopeFields(db: DatabaseSync, object: CustomObject, field?: CustomField): SafeHtml[] {
   if (object !== 'deal') {
     return [];
   }
   const chosen = field?.products?.split(',') ?? [];
   return [
+    selectField(
+      'Show in pipelines (none chosen: all)',
+      'pipelines',
+      pipelineOptions(db),
+      field?.pipelines?.split(',') ?? [],
+      undefined,
+      true,
+    ),
     selectField(
       'Show for products (none chosen: all)',
       'products',
@@ -54,28 +65,43 @@ function productFields(object: CustomObject, field?: CustomField): SafeHtml[] {
   ];
 }
 
-function editFields(field: CustomField): SafeHtml[] {
+function sectionInput(field?: CustomField): SafeHtml {
+  return textField('Section on the record page (blank: none)', 'section', field?.section ?? '', {
+    max: 40,
+  });
+}
+
+function editFields(db: DatabaseSync, field: CustomField): SafeHtml[] {
   return [
     textField('Label', 'label', field.label, { required: true, max: 60 }),
     textField('Help text', 'helpText', field.help_text ?? '', { max: 300 }),
+    sectionInput(field),
     checkboxField('Flag as required', 'required', field.required === 1),
     ...listFlagFields(field),
-    ...productFields(field.object, field),
+    ...scopeFields(db, field.object, field),
   ];
 }
 
-function rowActions(field: CustomField): SafeHtml {
+/** Delete when nothing uses the field; otherwise a line saying why, beside Archive. */
+function deleteAction(db: DatabaseSync, field: CustomField, base: string): SafeHtml {
+  const blocker = deleteBlocker(db, field);
+  return blocker
+    ? html`<span class="sub">Can't delete: ${blocker} Archive it instead.</span>`
+    : postForm(`${base}/delete`, 'Delete', [], field.version, { variant: 'danger' });
+}
+
+function rowActions(db: DatabaseSync, field: CustomField): SafeHtml {
   const base = `${BASE}/${encodeURIComponent(field.id)}`;
   if (field.archived_at) {
     return html`<div class="actions">
-      ${postForm(`${base}/restore`, 'Restore', [], field.version)}
+      ${postForm(`${base}/restore`, 'Restore', [], field.version)} ${deleteAction(db, field, base)}
     </div>`;
   }
   const rename = addDetails({
     id: `rename-${field.id}`,
     summary: 'Rename',
     formAction: `${base}/relabel`,
-    body: postForm(`${base}/relabel`, 'Save', editFields(field), field.version),
+    body: postForm(`${base}/relabel`, 'Save', editFields(db, field), field.version),
   });
   const move = [
     postForm(`${base}/move`, 'Up', [directionField('up')], field.version),
@@ -83,15 +109,17 @@ function rowActions(field: CustomField): SafeHtml {
   ];
   return html`<div class="actions">
     ${rename} ${move} ${postForm(`${base}/archive`, 'Archive', [], field.version)}
+    ${deleteAction(db, field, base)}
   </div>`;
 }
 
-function fieldRow(field: CustomField): SafeHtml {
+function fieldRow(db: DatabaseSync, field: CustomField): SafeHtml {
   const marks = [
+    field.section ? pill(`Section: ${field.section}`, 'neutral') : '',
     field.required ? pill('Required', 'info') : '',
     field.filterable ? pill('Filter', 'neutral') : '',
     field.show_in_list ? pill('Column', 'neutral') : '',
-    field.products ? pill(`Products: ${productNames(field.products)}`, 'neutral') : '',
+    field.object === 'deal' ? pill(`Shows on: ${scopeLine(db, field)}`, 'neutral') : '',
     field.archived_at ? pill('Archived', 'neutral') : '',
   ];
   const choices = field.choice_list
@@ -107,11 +135,11 @@ function fieldRow(field: CustomField): SafeHtml {
     <td><strong>${field.label}</strong> ${marks}${help}${choices}</td>
     <td>${kindLabel(field.kind)}</td>
     <td><code>${field.key}</code></td>
-    <td>${rowActions(field)}</td>
+    <td>${rowActions(db, field)}</td>
   </tr>`;
 }
 
-function addForm(object: CustomObject): SafeHtml {
+function addForm(db: DatabaseSync, object: CustomObject): SafeHtml {
   return addDetails({
     id: `add-${object}`,
     summary: 'Add a field',
@@ -121,22 +149,30 @@ function addForm(object: CustomObject): SafeHtml {
       textField('Label', 'label', '', { required: true, max: 60 }),
       selectField('Kind', 'kind', [...CUSTOM_KINDS], 'text'),
       textField('Help text', 'helpText', '', { max: 300 }),
+      sectionInput(),
       checkboxField('Flag as required', 'required', false),
       ...listFlagFields(),
-      ...productFields(object),
+      ...scopeFields(db, object),
     ]),
   });
 }
 
 function objectCard(db: DatabaseSync, object: CustomObject): SafeHtml {
   const fields = customFields(db, object, true);
-  const ordered = [...fields.filter((f) => !f.archived_at), ...fields.filter((f) => f.archived_at)];
+  const ordered = [
+    ...inSectionOrder(fields.filter((field) => !field.archived_at)),
+    ...fields.filter((field) => field.archived_at),
+  ];
   return card(
     OBJECT_TITLES[object],
     html`<div class="scroll-x">
-        ${table(['Field', 'Kind', 'Stored as', ''], ordered.map(fieldRow), 'No custom fields yet.')}
+        ${table(
+          ['Field', 'Kind', 'Stored as', ''],
+          ordered.map((field) => fieldRow(db, field)),
+          'No custom fields yet.',
+        )}
       </div>
-      ${addForm(object)}`,
+      ${addForm(db, object)}`,
   );
 }
 
@@ -146,7 +182,7 @@ export function customFieldsPage(db: DatabaseSync): SafeHtml {
     'Custom fields',
     html`${pageHeader(
       'Custom fields',
-      'Extra details on records. Archiving hides a field from record pages; the values it holds stay in history and reports.',
+      'Extra details on records. Archiving hides a field from record pages; the values it holds stay in history and reports. Up and Down move a field within its section. A field nothing uses yet can be deleted.',
     )}
     ${CUSTOM_OBJECTS.map((object) => objectCard(db, object))}`,
   );

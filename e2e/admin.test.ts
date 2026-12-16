@@ -28,6 +28,10 @@ journey('Admin (Dana)', async (env) => {
   await page.goto(`${env.origin}/deals/new`);
   await expect(page.getByLabel('Fiscal review quarter')).toBeVisible();
   await page.locator('select[name="product"]').selectOption({ label: 'Equipment leasing' });
+  await expect(page.getByLabel('SBA loan number (SBA lending only)')).toHaveCount(0);
+  await page.locator('select[name="pipelineId"]').selectOption({ label: 'SBA lending' });
+  await page.getByRole('button', { name: 'Show products and fields for this choice' }).click();
+  await expect(page.getByLabel('SBA loan number (SBA lending only)')).toBeVisible();
 
   await page.goto(`${env.origin}/deals`);
   await expect(

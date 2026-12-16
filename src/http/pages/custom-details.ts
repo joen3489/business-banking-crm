@@ -4,13 +4,19 @@ import { pickerChoices } from '../../domain/choices.ts';
 import {
   customFields,
   customValues,
-  dealProduct,
+  dealScope,
   fieldVocabulary,
-  productNames,
+  scopeLine,
+  sectionGroups,
 } from '../../domain/custom-fields.ts';
-import type { CustomField, CustomObject, StoredValue } from '../../domain/custom-fields.ts';
+import type {
+  CustomField,
+  CustomObject,
+  DealScope,
+  StoredValue,
+} from '../../domain/custom-fields.ts';
 import { labelOf } from '../../domain/vocab.ts';
-import { formatCents } from '../../money.ts';
+import { formatCents, formatRate } from '../../money.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { card, pill } from './layout-widgets.ts';
@@ -48,6 +54,13 @@ export function displayValue(
   switch (field.kind) {
     case 'money':
       return formatCents(Number(value));
+    case 'percent':
+      return formatRate(Number(value));
+    case 'multi_choice':
+      return value
+        .split(',')
+        .map((key) => labelOf(fieldVocabulary(field), key))
+        .join(', ');
     case 'date':
       return longDate(value);
     case 'yes_no':
@@ -82,6 +95,18 @@ export function pickerFor(db: DatabaseSync, field: CustomField, value: string): 
 
 const PICKED_KINDS = ['yes_no', 'choice', 'user'];
 
+/** A multi-select of a field's active choices, with the record's own archived ones kept. */
+function choicesInput(field: CustomField, name: string, label: string, value: string) {
+  const held = value ? value.split(',') : [];
+  const vocabulary = fieldVocabulary(field);
+  const active = pickerChoices(vocabulary, '');
+  const kept = held
+    .filter((key) => !active.some(([option]) => option === key))
+    .flatMap((key) => pickerChoices(vocabulary, key).filter(([option]) => option === key));
+  const options: Option[] = [...active, ...kept].map(([key, text]) => [key, text] as const);
+  return selectField(label, name, options, held, undefined, true);
+}
+
 function typedInput(field: CustomField, name: string, label: string, held?: StoredValue) {
   const value = held?.value ?? '';
   switch (field.kind) {
@@ -89,6 +114,11 @@ function typedInput(field: CustomField, name: string, label: string, held?: Stor
       return textAreaField(label, name, value, 2000);
     case 'money':
       return moneyField(label, name, held ? Number(value) : null);
+    case 'percent':
+      return textField(`${label} (%)`, name, held ? String(Number(value) / 100) : '', {
+        max: 10,
+        inputmode: 'decimal',
+      });
     case 'date':
       return dateField(label, name, value);
     default:
@@ -98,25 +128,37 @@ function typedInput(field: CustomField, name: string, label: string, held?: Stor
 
 function inputFor(db: DatabaseSync, field: CustomField, held: StoredValue | undefined) {
   const name = valueFieldName(field);
-  const only = field.products ? ` (${productNames(field.products)} only)` : '';
+  const limited = field.products !== null || field.pipelines !== null;
+  const only = limited ? ` (${scopeLine(db, field)} only)` : '';
   const label = `${field.label}${only}${field.required ? ' (required)' : ''}`;
+  const value = held?.value ?? '';
+  if (field.kind === 'multi_choice') {
+    return choicesInput(field, name, label, value);
+  }
   if (!PICKED_KINDS.includes(field.kind)) {
     return typedInput(field, name, label, held);
   }
-  const value = held?.value ?? '';
   return selectField(label, name, pickerFor(db, field, value), value, 'Not set');
 }
 
 /**
  * The inputs of a new-record form: every active field of the type, empty, with the record page's
- * widgets. A new deal passes its product, so fields meant for other products are left out.
+ * widgets. A new deal passes its pipeline and product, so fields meant for others are left out.
  */
 export function newRecordInputs(
   db: DatabaseSync,
   object: CustomObject,
-  product?: string,
+  scope?: DealScope,
 ): SafeHtml[] {
-  return customFields(db, object, false, product).map((field) => inputFor(db, field, undefined));
+  return sectionGroups(customFields(db, object, false, scope)).flatMap((group) => [
+    sectionHeading(group.section),
+    ...group.fields.map((field) => inputFor(db, field, undefined)),
+  ]);
+}
+
+/** A section's heading on a record page or form; nothing for fields outside a section. */
+function sectionHeading(section: string | null): SafeHtml {
+  return section ? html`<h3 class="field-section">${section}</h3>` : html``;
 }
 
 function versionInput(field: CustomField, held: StoredValue | undefined): SafeHtml {
@@ -144,9 +186,9 @@ export function missingRequiredLabels(
   object: CustomObject,
   recordId: string,
 ): string[] {
-  const product = object === 'deal' ? dealProduct(db, recordId) : undefined;
+  const scope = object === 'deal' ? dealScope(db, recordId) : undefined;
   const values = customValues(db, object, recordId);
-  return customFields(db, object, false, product)
+  return customFields(db, object, false, scope)
     .filter((field) => field.required && !values.has(field.id))
     .map((field) => field.label);
 }
@@ -159,9 +201,12 @@ function editForm(
   values: Map<string, StoredValue>,
 ): SafeHtml {
   const action = customValuesPath(object, recordId);
-  const inputs = fields.flatMap((field) => [
-    inputFor(db, field, values.get(field.id)),
-    versionInput(field, values.get(field.id)),
+  const inputs = sectionGroups(fields).flatMap((group) => [
+    sectionHeading(group.section),
+    ...group.fields.flatMap((field) => [
+      inputFor(db, field, values.get(field.id)),
+      versionInput(field, values.get(field.id)),
+    ]),
   ]);
   return addDetails({
     id: 'more-details',
@@ -171,6 +216,44 @@ function editForm(
   });
 }
 
+/** Active fields that hold a value on the record but no longer apply to it (a deal moved product or pipeline). */
+function otherSavedFields(
+  db: DatabaseSync,
+  object: CustomObject,
+  shown: CustomField[],
+  values: Map<string, StoredValue>,
+): CustomField[] {
+  const ids = new Set(shown.map((field) => field.id));
+  return customFields(db, object).filter((field) => !ids.has(field.id) && values.has(field.id));
+}
+
+/** The folded "Other saved fields" line: values kept from fields that do not apply here. */
+function otherSavedLine(
+  db: DatabaseSync,
+  fields: CustomField[],
+  values: Map<string, StoredValue>,
+): SafeHtml {
+  if (fields.length === 0) {
+    return html``;
+  }
+  const lines = fields.map(
+    (field) =>
+      html`<li>
+        ${field.label}: ${displayValue(db, field, values.get(field.id)?.value ?? '')}
+        <span class="sub">(${scopeLine(db, field)} only)</span>
+      </li>`,
+  );
+  return html`<details class="other-saved">
+    <summary>Other saved fields (${fields.length})</summary>
+    <p class="sub">
+      Kept from fields that do not apply to this record now. They show again if it changes back.
+    </p>
+    <ul>
+      ${lines}
+    </ul>
+  </details>`;
+}
+
 /** The "More details" card of a record page: its custom fields and values, with a folded edit form for writers. */
 export function customDetailsCard(
   db: DatabaseSync,
@@ -178,17 +261,23 @@ export function customDetailsCard(
   object: CustomObject,
   recordId: string,
 ): SafeHtml {
-  const product = object === 'deal' ? dealProduct(db, recordId) : undefined;
-  const fields = customFields(db, object, false, product);
-  if (fields.length === 0) {
+  const scope = object === 'deal' ? dealScope(db, recordId) : undefined;
+  const fields = customFields(db, object, false, scope);
+  const values = customValues(db, object, recordId);
+  const other = otherSavedFields(db, object, fields, values);
+  if (fields.length === 0 && other.length === 0) {
     return html``;
   }
-  const values = customValues(db, object, recordId);
-  const rows = fields.map((field) => valueRow(db, field, values.get(field.id)));
-  const edit = actor.role === 'analyst' ? '' : editForm(db, object, recordId, fields, values);
-  return card(
-    'More details',
-    html`<dl class="summary">${rows}</dl>
-      ${edit}`,
+  const rows = sectionGroups(fields).map(
+    (group) =>
+      html`${sectionHeading(group.section)}
+        <dl class="summary">
+          ${group.fields.map((field) => valueRow(db, field, values.get(field.id)))}
+        </dl>`,
   );
+  const edit =
+    actor.role === 'analyst' || fields.length === 0
+      ? ''
+      : editForm(db, object, recordId, fields, values);
+  return card('More details', html`${rows} ${otherSavedLine(db, other, values)} ${edit}`);
 }

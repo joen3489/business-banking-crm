@@ -141,7 +141,10 @@ const create = defineCommand({
     const adopted = adoptFirstReferral(db, now, company.id, input.referralSourceId);
     const created = reload(db, 'deals', 'deal', id, null);
     const withReferral = adopted ? { ...created, related: [adopted] } : created;
-    return withCustomValues(db, withReferral, 'deal', input.custom, now, input.product);
+    return withCustomValues(db, withReferral, 'deal', input.custom, now, {
+      product: input.product,
+      pipelineId: input.pipelineId,
+    });
   },
 });
 

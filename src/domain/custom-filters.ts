@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { SIGHT_CHECKED } from '../auth/scope.ts';
 import { AppError } from '../errors.ts';
-import { parseDollars } from '../money.ts';
+import { parseDollars, parsePercent } from '../money.ts';
 import { customFieldById, customFields } from './custom-fields.ts';
 import type { CustomField, CustomObject } from './custom-fields.ts';
 
@@ -9,7 +9,7 @@ export const FILTER_PREFIX = 'cf_';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-const RANGE_KINDS = ['number', 'money', 'date'];
+const RANGE_KINDS = ['number', 'money', 'percent', 'date'];
 
 export type CustomFilter = { field: CustomField; equals?: string; min?: string; max?: string };
 
@@ -35,6 +35,13 @@ function limitValue(field: CustomField, text: string): string {
       throw new AppError(400, `${field.label} needs a dollar amount such as 1,250.00`);
     }
     return String(cents);
+  }
+  if (field.kind === 'percent') {
+    const bps = parsePercent(text.replace(/%$/, ''));
+    if (Number.isNaN(bps)) {
+      throw new AppError(400, `${field.label} needs a percent such as 75`);
+    }
+    return String(bps);
   }
   if (field.kind === 'date') {
     if (!ISO_DATE.test(text)) {
@@ -85,15 +92,26 @@ function likeText(text: string): string {
   return `%${text.toLowerCase().replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
 }
 
+/** The equals part: text contains, several choices include the chosen one, anything else is exact. */
+function equalsSql(field: CustomField, equals: string): { clause: string; param: string } {
+  if (field.kind === 'text' || field.kind === 'long_text') {
+    return { clause: "lower(value) LIKE ? ESCAPE '\\'", param: likeText(equals) };
+  }
+  if (field.kind === 'multi_choice') {
+    return { clause: "instr(',' || value || ',', ',' || ? || ',') > 0", param: equals };
+  }
+  return { clause: 'value = ?', param: equals };
+}
+
 function matchSql(filter: CustomFilter): { sql: string; params: string[] } {
   const { field } = filter;
   const clauses: string[] = [];
   const params: string[] = [];
   const column = field.kind === 'date' ? 'value' : 'CAST(value AS REAL)';
   if (filter.equals !== undefined) {
-    const text = field.kind === 'text' || field.kind === 'long_text';
-    clauses.push(text ? "lower(value) LIKE ? ESCAPE '\\'" : 'value = ?');
-    params.push(text ? likeText(filter.equals) : filter.equals);
+    const { clause, param } = equalsSql(field, filter.equals);
+    clauses.push(clause);
+    params.push(param);
   }
   if (filter.min !== undefined) {
     clauses.push(`${column} >= ?`);

@@ -191,3 +191,24 @@ export function missingInStage(db: DatabaseSync, dealId: string, stageId: string
 export function anyStageRules(db: DatabaseSync): boolean {
   return db.prepare('SELECT 1 FROM stage_requirements LIMIT 1').get() !== undefined;
 }
+
+/**
+ * The first active stage, as "Stage (Pipeline)", whose rules require `field`; optionally only in
+ * one pipeline. Undefined when no stage requires it.
+ */
+export function requiringStage(
+  db: DatabaseSync,
+  field: string,
+  pipelineId?: string,
+): string | undefined {
+  const row = db
+    .prepare(
+      `SELECT s.name AS stage, p.name AS pipeline FROM stage_requirements r
+       JOIN pipeline_stages s ON s.id = r.stage_id JOIN pipelines p ON p.id = s.pipeline_id
+       WHERE r.field = ? AND s.archived = 0 AND (? IS NULL OR p.id = ?)
+       ORDER BY p.position, s.position LIMIT 1`,
+    )
+    .get(field, pipelineId ?? null, pipelineId ?? null) as
+    { stage: string; pipeline: string } | undefined;
+  return row && `${row.stage} (${row.pipeline})`;
+}

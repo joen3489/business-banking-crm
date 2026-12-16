@@ -5,7 +5,7 @@ import type { Actor } from '../auth/actor.ts';
 import {
   CUSTOM_OBJECTS,
   OBJECT_TITLES,
-  appliesToProduct,
+  appliesToDeal,
   customFields,
 } from '../domain/custom-fields.ts';
 import type { CustomField, CustomObject } from '../domain/custom-fields.ts';
@@ -13,12 +13,13 @@ import { anyStageRules, missingInStage } from '../domain/stage-rules.ts';
 import { companyPath, contactPath, dealPath, loanPath, referralSourcePath } from '../http/paths.ts';
 import type { Cell, ReportContext, Section } from './table.ts';
 
-/** An open record; `product` is a deal's, so fields scoped to other products are not asked of it. */
+/** An open record; `product` and `pipeline_id` are a deal's, so fields scoped elsewhere are not asked of it. */
 type OpenRecord = {
   id: string;
   name: string;
   owner: string | null;
   product: string | null;
+  pipeline_id: string | null;
   stage_id: string | null;
 };
 
@@ -82,6 +83,7 @@ function openRecords(db: DatabaseSync, actor: Actor, object: CustomObject): Open
     .prepare(
       `SELECT t.id, ${source.name} AS name, u.display_name AS owner,
               ${object === 'deal' ? 't.product' : 'NULL'} AS product,
+              ${object === 'deal' ? 't.pipeline_id' : 'NULL'} AS pipeline_id,
               ${object === 'deal' ? 't.stage_id' : 'NULL'} AS stage_id
        FROM ${source.from} LEFT JOIN users u ON u.id = ${source.ownerColumn}
        WHERE ${source.open} ${scope}
@@ -119,7 +121,8 @@ function missingLabels(
     .filter(
       (field) =>
         !held?.has(field.id) &&
-        (record.product === null || appliesToProduct(field, record.product)),
+        (record.product === null ||
+          appliesToDeal(field, { product: record.product, pipelineId: record.pipeline_id ?? '' })),
     )
     .map((field) => field.label);
   const staged = record.stage_id ? missingInStage(db, record.id, record.stage_id) : [];

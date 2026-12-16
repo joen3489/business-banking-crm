@@ -13,6 +13,7 @@ import { companyPath, contactPath, referralSourcePath } from '../paths.ts';
 import { activeStages, loadDealDetail } from './deal-data.ts';
 import type { DealDetail } from './deal-data.ts';
 import { termItems } from './deal-terms.ts';
+import { hiddenDealFields } from '../../domain/hidden-fields.ts';
 import { dealBar, editForm, ownerForm } from './deal-forms.ts';
 import { statusPill } from './deals.ts';
 import { card, pill } from './layout-widgets.ts';
@@ -119,12 +120,31 @@ function neededLine(db: DatabaseSync, dealId: string): SafeHtml | '' {
     : '';
 }
 
+/** Summary labels each hideable built-in field shows under. */
+const HIDDEN_LABELS: Record<string, readonly string[]> = {
+  expected_close: ['Expected close'],
+  next_step: ['Next step'],
+  primary_contact: ['Primary contact'],
+  requested_amount: ['Requested'],
+  loan_terms: ['Rate', 'Term', 'Amortization', 'Purpose', 'Collateral', 'Property address'],
+};
+
+/** Leaves out the summary items of the fields the deal's pipeline hides. */
+function withoutHidden(items: SummaryItem[], hidden: ReadonlySet<string>): SummaryItem[] {
+  const labels = new Set([...hidden].flatMap((key) => HIDDEN_LABELS[key] ?? []));
+  return items.filter((item) => !labels.has(item.label));
+}
+
 function summaryCard(db: DatabaseSync, sight: Sight, deal: DealDetail): SafeHtml {
+  const hidden = hiddenDealFields(db, deal.pipeline_id);
   const all = html`<details class="all-details">
     <summary>All details</summary>
-    ${relatedLinks(deal)} ${summaryList(otherItems(db, deal))}
+    ${relatedLinks(deal, hidden.has('referral_source'))}
+    ${summaryList(withoutHidden(otherItems(db, deal), hidden))}
   </details>`;
-  const top = summaryList([...headlineItems(db, deal), ...closedItems(deal)]);
+  const top = summaryList(
+    withoutHidden([...headlineItems(db, deal), ...closedItems(deal)], hidden),
+  );
   const stage = stageLines(db, sight, deal, configuredToday());
   return card('Summary', html`${top}${stage}${neededLine(db, deal.id)}${all}`);
 }
@@ -137,7 +157,7 @@ function movedNotice(deal: DealDetail): SafeHtml | '' {
     : '';
 }
 
-function relatedLinks(deal: DealDetail): SafeHtml {
+function relatedLinks(deal: DealDetail, hideReferral: boolean): SafeHtml {
   const company = html`<a href="${companyPath(deal.company_id)}">${deal.company_name}</a>`;
   const source = deal.referral_source_id
     ? html`<a href="${referralSourcePath(deal.referral_source_id)}">${deal.referral_source_name}</a>
@@ -154,10 +174,14 @@ function relatedLinks(deal: DealDetail): SafeHtml {
       <dt>Company</dt>
       <dd>${company}</dd>
     </div>
-    <div>
-      <dt>Referral source</dt>
-      <dd>${source}</dd>
-    </div>
+    ${
+      hideReferral
+        ? ''
+        : html`<div>
+            <dt>Referral source</dt>
+            <dd>${source}</dd>
+          </div>`
+    }
     ${
       room || memo
         ? html`<div>

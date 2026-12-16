@@ -1,5 +1,5 @@
 import { runCommand } from '../commands/index.ts';
-import { customFields, dealProduct, isCustomObject } from '../domain/custom-fields.ts';
+import { customFields, dealScope, isCustomObject } from '../domain/custom-fields.ts';
 import type { CustomObject } from '../domain/custom-fields.ts';
 import { AppError } from '../errors.ts';
 import { postedValue } from './custom-form.ts';
@@ -20,12 +20,15 @@ const RECORD_PATHS: Record<CustomObject, (id: string) => string> = {
 
 function definitionAction(command: string, spec: Record<string, 'text' | 'flag'>, withId = true) {
   return async (context: RouteContext) => {
-    // Only the forms that define a field carry a product limit.
-    const limited = 'label' in spec;
-    const products = limited ? (await readForm(context)).getAll('products') : undefined;
+    // Only the forms that define a field carry product and pipeline limits.
+    const form = 'label' in spec ? await readForm(context) : undefined;
+    const limits = form && {
+      products: form.getAll('products'),
+      pipelines: form.getAll('pipelines'),
+    };
     await runForm(context, command, spec, {
       ...(withId ? { id: context.params.id } : {}),
-      ...(products ? { products } : {}),
+      ...limits,
     });
     return redirect(BASE);
   };
@@ -38,8 +41,8 @@ async function saveValues(context: RouteContext) {
     throw new AppError(404, 'Not found');
   }
   const form = await readForm(context);
-  const product = object === 'deal' ? dealProduct(context.db, recordId) : undefined;
-  const values = customFields(context.db, object, false, product).map((field) => ({
+  const scope = object === 'deal' ? dealScope(context.db, recordId) : undefined;
+  const values = customFields(context.db, object, false, scope).map((field) => ({
     fieldId: field.id,
     value: postedValue(field, form),
     version: parseExpectedVersion(form.get(versionFieldName(field))) ?? 0,
@@ -70,6 +73,7 @@ export const customFieldRoutes: Route[] = [
         label: 'text',
         kind: 'text',
         helpText: 'text',
+        section: 'text',
         required: 'flag',
         filterable: 'flag',
         showInList: 'flag',
@@ -84,6 +88,7 @@ export const customFieldRoutes: Route[] = [
     handler: definitionAction('customField.relabel', {
       label: 'text',
       helpText: 'text',
+      section: 'text',
       required: 'flag',
       filterable: 'flag',
       showInList: 'flag',
@@ -106,6 +111,12 @@ export const customFieldRoutes: Route[] = [
     pattern: `${BASE}/:id/restore`,
     access: 'admin',
     handler: definitionAction('customField.restore', {}),
+  },
+  {
+    method: 'POST',
+    pattern: `${BASE}/:id/delete`,
+    access: 'admin',
+    handler: definitionAction('customField.delete', {}),
   },
   {
     method: 'POST',

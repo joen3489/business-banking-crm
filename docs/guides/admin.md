@@ -81,10 +81,13 @@ Journeys:
 
 1. Open **Settings**, **Custom fields**. There is a card for Contacts, Companies, Deals, Loans and Referral sources.
 2. On the card, click **Add a field**. Enter a Label, choose the Kind, optionally add Help text and tick **Flag as required**, then click **Add field**.
-3. Kinds: Text, Long text, Number, Money, Date, Choice, Yes or no, Person (staff).
-4. A Choice field gets its own card on **Choice lists** for its options.
+3. Kinds: Text, Long text, Number, Money, Percent, Date, Choice, Several choices, Yes or no, Person (staff).
+4. A Choice or Several choices field gets its own card on **Choice lists** for its options.
 5. The field now shows in a **More details** card on every record of that type. Bankers click **Edit more details** to fill it in.
-6. **Rename** changes label, help or the required flag; **Up** and **Down** reorder; **Archive** hides it from record pages but keeps its values, history and report column.
+6. **Rename** changes label, help or the required flag; **Up** and **Down** reorder; **Archive** hides it from record pages but keeps its values, history and report column. A field a stage requires cannot be archived; the message names the stage.
+7. **Section on the record page** puts the field under a heading such as "SBA details" or "Treasury setup" in More details and on the forms (any record type; blank: none). **Up** and **Down** move a field within its section.
+8. On a deal field, **Show in pipelines** and **Show for products** limit where it appears (none chosen: all deals). The line "Shows on: SBA lending · SBA 7(a), SBA 504" says where it shows. A deal must match both.
+9. **Delete** removes a field nothing uses yet. While a record holds a value, a saved report or saved view uses it, or a stage requires it, the row says why it can't be deleted; archive it instead. The audit report keeps the deleted field's definition and choices, so it can be made again.
 
 ![Custom fields](img/admin-custom-fields.png)
 
@@ -95,7 +98,9 @@ Journeys:
 - New contact, company, deal and loan forms show the active fields; a required field must be filled when the record is created.
 - Tick **Offer as a filter on the list page** to add the field to the filter form of that list, and **Show as a column on the list page** to add a column.
 - The CSV exports of contacts, companies, deals, loans and referral sources add the same columns as the list, with the same formatting.
-- A CSV import fills a custom field when a column header matches its label.
+- A CSV import fills a custom field when a column header matches its label. Percent reads "51.5%" or "51.5"; Several choices reads labels separated by commas or semicolons.
+- SBA guaranty percent, SBA loan number, SOP version and 504 debenture amount (SBA lending deals) and Treasury services (Deposits and treasury deals) come built in. Edit or archive them like any other field.
+- When a deal moves to a product or pipeline a field does not apply to, its value is kept and shows under **Other saved fields** in More details.
 
 ### Archived stages and branches
 

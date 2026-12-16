@@ -17,7 +17,7 @@ function rangeInputs(field: CustomField, params: URLSearchParams): SafeHtml[] {
       dateField(`${field.label} to`, `${name}_max`, held('max')),
     ];
   }
-  const unit = field.kind === 'money' ? ' ($)' : '';
+  const unit = { money: ' ($)', percent: ' (%)' }[field.kind] ?? '';
   return [
     textField(`${field.label} from${unit}`, `${name}_min`, held('min'), { max: 20 }),
     textField(`${field.label} to${unit}`, `${name}_max`, held('max'), { max: 20 }),
@@ -29,11 +29,13 @@ function filterInputs(db: DatabaseSync, field: CustomField, params: URLSearchPar
   const held = params.get(name) ?? '';
   switch (field.kind) {
     case 'choice':
+    case 'multi_choice':
     case 'yes_no':
     case 'user':
       return [selectField(field.label, name, pickerFor(db, field, ''), held, 'Any')];
     case 'number':
     case 'money':
+    case 'percent':
     case 'date':
       return rangeInputs(field, params);
     default:

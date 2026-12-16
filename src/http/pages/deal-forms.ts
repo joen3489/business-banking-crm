@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { sightOf } from '../../auth/sight.ts';
 import { FORECAST_CATEGORIES, FORECAST_LABELS } from '../../domain/forecast.ts';
+import { hiddenDealFields } from '../../domain/hidden-fields.ts';
 import { amountLabelOf, isLendingProduct } from '../../domain/products.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
@@ -54,12 +55,52 @@ function renewalInput(params: URLSearchParams): SafeHtml {
   return loanId ? html`<input type="hidden" name="renewsLoanId" value="${loanId}" />` : html``;
 }
 
+type Asked = (name: string) => string;
+type Shows = (key: string) => boolean;
+
+/** The new-deal amount and expected close, unless the pipeline hides them. */
+function amountInputs(db: DatabaseSync, product: string, asked: Asked, shows: Shows): SafeHtml[] {
+  const amount = textField(
+    amountLabelOf(db, product),
+    'requestedAmountDollars',
+    asked('requestedAmountDollars'),
+    {
+      max: 20,
+      inputmode: 'decimal',
+    },
+  );
+  return [
+    ...(shows('requested_amount') ? [amount, amountNote(db, product)] : []),
+    shows('expected_close')
+      ? dateField('Expected close', 'expectedCloseOn', asked('expectedCloseOn'))
+      : html``,
+  ];
+}
+
+/** The new-deal contact, referral and next step, unless the pipeline hides them. */
+function contactInputs(db: DatabaseSync, asked: Asked, shows: Shows): SafeHtml[] {
+  const contact = selectField(
+    'Primary contact',
+    'primaryContactId',
+    contactOptions(db),
+    asked('primaryContactId'),
+    'None',
+  );
+  return [
+    ...(shows('primary_contact') ? [contact] : []),
+    ...(shows('referral_source') ? newReferralInputs(db, asked) : []),
+    ...(shows('next_step') ? nextStepInputs() : []),
+  ];
+}
+
 /** The new-deal page; `?companyId=` picks the company, `?name=&product=&requestedAmountDollars=&expectedCloseOn=&renewsLoanId=` fill the form. */
 export function newDealPage(db: DatabaseSync, actor: Actor, params: URLSearchParams): SafeHtml {
   const companyId = params.get('companyId') ?? '';
   const asked = (name: string) => params.get(name) ?? '';
   const { pipelineId, product } = chosenPipelineProduct(db, params);
-  const lending = isLendingProduct(db, product);
+  const hidden = hiddenDealFields(db, pipelineId);
+  const shows = (key: string) => !hidden.has(key);
+  const lending = isLendingProduct(db, product) && shows('loan_terms');
   // A redraw for another pipeline keeps what was already chosen.
   const owner = params.has('ownerId') ? asked('ownerId') : actor.id;
   const fields = [
@@ -74,36 +115,11 @@ export function newDealPage(db: DatabaseSync, actor: Actor, params: URLSearchPar
     productSelect(db, pipelineId, product, 'Product (required)'),
     productRefreshButton('/deals/new'),
     textField('Name (default: company and product)', 'name', asked('name'), { max: 200 }),
-    textField(
-      amountLabelOf(db, product),
-      'requestedAmountDollars',
-      asked('requestedAmountDollars'),
-      {
-        max: 20,
-        inputmode: 'decimal',
-      },
-    ),
-    amountNote(db, product),
-    dateField('Expected close', 'expectedCloseOn', asked('expectedCloseOn')),
+    ...amountInputs(db, product, asked, shows),
     selectField('Owner', 'ownerId', seenUserOptionsFor(db, actor), owner, 'Unassigned'),
-    selectField(
-      'Primary contact',
-      'primaryContactId',
-      contactOptions(db),
-      asked('primaryContactId'),
-      'None',
-    ),
-    selectField(
-      'Referral source',
-      'referralSourceId',
-      referralSourceOptions(db),
-      asked('referralSourceId'),
-      'None',
-    ),
-    dateField('Referred on', 'referredOn', asked('referredOn')),
-    ...nextStepInputs(),
+    ...contactInputs(db, asked, shows),
     lending ? loanTermsFold(termInputs()) : html``,
-    ...newRecordInputs(db, 'deal', product),
+    ...newRecordInputs(db, 'deal', { product, pipelineId }),
   ];
   const form = postForm('/deals', 'Create deal', [...fields, renewalInput(params)], undefined, {
     grid: true,
@@ -158,30 +174,62 @@ function productAndAmount(db: DatabaseSync, deal: DealDetail): SafeHtml[] {
   ];
 }
 
-export function editForm(db: DatabaseSync, deal: DealDetail): SafeHtml {
-  const open = deal.status === 'open';
-  const relationship = deal.pipeline_kind === 'relationship';
-  const fields = [
-    textField('Name', 'name', deal.name, { required: true, max: 200 }),
-    ...productAndAmount(db, deal),
-    dateField('Expected close', 'expectedCloseOn', deal.expected_close_on),
-    selectField(
-      'Primary contact',
-      'primaryContactId',
-      contactOptions(db),
-      deal.primary_contact_id ?? '',
-      'None',
-    ),
+function newReferralInputs(db: DatabaseSync, asked: Asked): SafeHtml[] {
+  return [
     selectField(
       'Referral source',
       'referralSourceId',
       referralSourceOptions(db),
-      deal.referral_source_id ?? '',
+      asked('referralSourceId'),
       'None',
     ),
-    dateField('Referred on', 'referredOn', deal.referred_on),
-    ...nextStepInputs(deal),
-    ...(showsTerms(db, deal) ? [groupLabel('Loan terms'), ...termInputs(deal)] : []),
+    dateField('Referred on', 'referredOn', asked('referredOn')),
+  ];
+}
+
+/** A field the deal's pipeline hides keeps its stored value through the form. */
+function keepValue(name: string, value: string | null): SafeHtml {
+  return html`<input type="hidden" name="${name}" value="${value ?? ''}" />`;
+}
+
+/** The edit form's contact and referral inputs, or hidden inputs keeping them when the pipeline hides them. */
+function linkInputs(db: DatabaseSync, deal: DealDetail, hidden: ReadonlySet<string>): SafeHtml[] {
+  const contact = hidden.has('primary_contact')
+    ? keepValue('primaryContactId', deal.primary_contact_id)
+    : selectField(
+        'Primary contact',
+        'primaryContactId',
+        contactOptions(db),
+        deal.primary_contact_id ?? '',
+        'None',
+      );
+  const referral = hidden.has('referral_source')
+    ? [
+        keepValue('referralSourceId', deal.referral_source_id),
+        keepValue('referredOn', deal.referred_on),
+      ]
+    : newReferralInputs(db, (name) =>
+        name === 'referredOn' ? (deal.referred_on ?? '') : (deal.referral_source_id ?? ''),
+      );
+  return [contact, ...referral];
+}
+
+export function editForm(db: DatabaseSync, deal: DealDetail): SafeHtml {
+  const open = deal.status === 'open';
+  const relationship = deal.pipeline_kind === 'relationship';
+  const hidden = hiddenDealFields(db, deal.pipeline_id);
+  // A relationship deal has no product, so no loan terms.
+  const terms = !relationship && showsTerms(db, deal) && !hidden.has('loan_terms');
+  const fields = [
+    textField('Name', 'name', deal.name, { required: true, max: 200 }),
+    ...productAndAmount(db, deal),
+    hidden.has('expected_close')
+      ? keepValue('expectedCloseOn', deal.expected_close_on)
+      : dateField('Expected close', 'expectedCloseOn', deal.expected_close_on),
+    ...linkInputs(db, deal, hidden),
+    // Left out, the next step and loan terms keep their stored values.
+    ...(hidden.has('next_step') ? [] : nextStepInputs(deal)),
+    ...(terms ? [groupLabel('Loan terms'), ...termInputs(deal)] : []),
     selectField('Forecast', 'forecastCategory', forecastOptions(), deal.forecast_category),
     glossary(['commit', 'bestCase', 'pipeline', 'omitted']),
   ];
