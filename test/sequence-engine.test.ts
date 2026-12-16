@@ -60,6 +60,9 @@ test('a step sends, the next is set for the next business day across a weekend, 
 
 test('nothing is sent outside the window and the daily limit carries the rest to the next day', async () => {
   const w = await world('2026-12-11T23:30:00Z');
+  // The demo seed stamps its own sends relative to the real date; move them out of the test's
+  // fixed week so they never count toward this sender's daily limit.
+  w.db.prepare("UPDATE sequence_sends SET intent_at = '2020-01-01T12:00:00.000Z'").run();
   const sequence = makeSequence(w, [0], { dailyLimit: 2 });
   enroll(w, sequence, [contactAt(w, 20), contactAt(w, 21), contactAt(w, 22)]);
   makeDue(w);
