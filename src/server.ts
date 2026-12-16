@@ -1,5 +1,5 @@
 import { syncDemoFeeds } from './demo/hosted-sync.ts';
-import { buildDemoDatabase } from './demo/build.ts';
+import { assertDemoDatabase, buildDemoDatabase } from './demo/build.ts';
 import { demoRebuildOn, useDemoAccessCode } from './demo/hosted.ts';
 import { isLocalOrigin, loadEntraConfig, resolveAuthMode } from './auth/actor.ts';
 import { demoRuntime, demoSyncDeps } from './demo/runtime.ts';
@@ -24,6 +24,7 @@ import { enrichmentStartupLine, loadEnrichmentRuntime, retentionOf } from './enr
 import { demoEnrichmentRuntime } from './demo/enrichment.ts';
 import { industryWeeklyOn, startIndustryRefresh } from './enrichment/industry.ts';
 import { settleEnrichment } from './enrichment/call.ts';
+import { sweepImportFiles } from './import/uploads.ts';
 import { abandonStaleLookups } from './enrichment/lookup.ts';
 import { sweepEnrichment } from './enrichment/sweep.ts';
 import { loadTableauConfig } from './tableau/client.ts';
@@ -45,6 +46,9 @@ if (mode === 'demo' && demoRebuildOn(process.env)) {
 }
 useDemoAccessCode(mode === 'demo' ? process.env.CRM_DEMO_ACCESS_CODE : undefined);
 const db = openDatabase(databasePath);
+if (mode === 'demo') {
+  assertDemoDatabase(db, databasePath);
+}
 migrate(db);
 abandonStaleRuns(db);
 abandonStaleLookups(db);
@@ -90,6 +94,7 @@ const stopIndustry = industryOn
 const stopPrune = startDailyPrune(db, [
   () => abandonStaleLookups(db, 10),
   () => sweepEnrichment(db, retentionOf(enrichment)),
+  () => sweepImportFiles(db),
 ]);
 sweepPhotos();
 const photoSweep = setInterval(() => sweepPhotos(), 10 * 60 * 1000);

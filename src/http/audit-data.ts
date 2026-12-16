@@ -226,6 +226,8 @@ const NAME_TABLES: Record<string, [table: string, column: string]> = {
   contact: ['contacts', 'display_name'],
   deal: ['deals', 'name'],
   loan: ['loans', 'loan_number'],
+  membership: ['memberships', 'member_number'],
+  activity: ['activities', 'subject'],
 };
 
 /** A viewed record's current name, put where the report reads a record's name. Only rows the viewer may see get here. */
@@ -258,21 +260,33 @@ export function queryAudit(
   return { rows: filters.view === 'views' ? nameViewed(db, rows) : rows, total };
 }
 
+/**
+ * The distinct values of one audit column. Admins get every value; anyone else only values on rows
+ * they may see, so a filter list never names work done only in a walled team.
+ */
+function visibleValues(
+  db: DatabaseSync,
+  actor: Actor,
+  column: 'record_type' | 'command',
+): string[] {
+  const where = actor.role === 'admin' ? '1 = 1' : sightClause(db, actor);
+  const rows = db
+    .prepare(`SELECT DISTINCT l.${column} AS v FROM audit_log l WHERE ${where} ORDER BY v`)
+    .all() as { v: string }[];
+  return rows.map((row) => row.v);
+}
+
 export function auditFilterChoices(
   db: DatabaseSync,
   actor: Actor,
 ): {
   types: string[];
+  /** The commands to offer; null means every labelled command (admins). */
+  commands: string[] | null;
   users: [id: string, name: string][];
 } {
   const everything = actor.role === 'admin';
-  const types = (
-    db.prepare('SELECT DISTINCT record_type AS v FROM audit_log ORDER BY record_type').all() as {
-      v: string;
-    }[]
-  )
-    .map((row) => row.v)
-    .filter((type) => everything || !PRIVATE_TYPES.includes(type));
+  const types = visibleValues(db, actor, 'record_type');
   // Everyone in the viewer's reach, not only those with entries: the list must not change because
   // someone in the line just did something.
   const users = db
@@ -281,6 +295,7 @@ export function auditFilterChoices(
   const hidden = new Set(everything ? [] : hiddenUserIds(db, reportSight(db, actor)));
   return {
     types,
+    commands: everything ? null : [...visibleValues(db, actor, 'command'), VIEW_COMMAND],
     users: users.filter((row) => !hidden.has(row.id)).map((row) => [row.id, row.name]),
   };
 }

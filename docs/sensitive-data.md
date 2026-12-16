@@ -16,9 +16,17 @@ This covers every free-text field of every command, among them:
 - Email templates and sequence steps: subject and body.
 - Reports, pipeline and choice labels, holidays and unit names.
 
-Not screened by this check: identifiers (any field whose name ends in `Id` or `Ids`, `email`, `Url`, `loanNumber`) and the mail, calendar and email commands, which run their own screen. Mail and calendar items that fail it are skipped and counted, and never reach the private Not logged list, which keeps only the sender, subject and date of mail from non-contacts that passed it, for 14 days and only when the banker turned it on (see [mail](mail.md)); a sent email that fails it is refused. A sequence message whose merged text fails it stops the enrollment with reason `sensitive`. Record ids pasted into text are ignored.
+Not screened by this check: values that are identifiers by shape, from an explicit allow-list in `screen.ts` (a whole record UUID under any name; an address under `email` or a name ending in `Email`; a link with no spaces under a name ending in `Url`; a Microsoft Graph id under `driveId`, `itemId`, `siteId`, `parentId`, `messageId`, `eventId` or `graphId`; a `loanNumber` of letters, digits and dashes). Any other text is screened whatever its field is called, so prose typed under an id-like name is still refused. Also not screened here: the mail, calendar and email commands, which run their own screen. Mail and calendar items that fail it are skipped and counted, and never reach the private Not logged list, which keeps only the sender, subject and date of mail from non-contacts that passed it, for 14 days and only when the banker turned it on (see [mail](mail.md)); a sent email that fails it is refused. A sequence message whose merged text fails it stops the enrollment with reason `sensitive`. Record ids pasted into text are ignored.
 
 An import row with such text is a row error and the row is not stored; for notes, calls, meetings and tasks loaded from HubSpot the failed-rows CSV and the batch summary also withhold the cell and the row's name (see [import](import.md)). Loan numbers like `DL-1002`, amounts, 10 and 11 digit phone numbers, ZIP codes and dates without birth wording pass. The exact rules are in [mail](mail.md).
+
+## Folder links
+
+A folder's `driveId` and `itemId` must look like Graph ids (letters, digits and `! . : , @ - _`), and its `webUrl` must be an https SharePoint or OneDrive for Business address (`*.sharepoint.com`, or the demo's own host in demo mode); see [files](files.md).
+
+## Server log
+
+An error reaches the server log as its name, its message cut to 200 characters and its first five stack frames (`errorSummary` in `src/ops/log-error.ts`), never as the whole object, whose other properties can carry a request body.
 
 ## File names
 

@@ -1,7 +1,7 @@
 # nginx in front of the CRM. Save as /etc/nginx/conf.d/crm.conf and replace crm.example.org.
 # The CRM listens on 127.0.0.1:4410 (CRM_HOST and CRM_PORT) and speaks plain http to this proxy.
-# It does not read X-Forwarded-* headers: https is decided by CRM_PUBLIC_ORIGIN, so nothing here
-# changes how the CRM sees the connection.
+# https is decided by CRM_PUBLIC_ORIGIN. X-Forwarded-For carries the client address, which the CRM
+# uses to bound sign-ins per client and writes on sign-in audit rows.
 server {
   listen 80;
   server_name crm.example.org;
@@ -25,6 +25,8 @@ server {
     proxy_pass http://127.0.0.1:4410;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
     proxy_read_timeout 60s;
   }
 }

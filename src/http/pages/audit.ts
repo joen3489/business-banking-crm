@@ -119,8 +119,14 @@ function typeOptions(types: string[]): Option[] {
 }
 
 /** What was done, in plain words, grouped; the stored command name is the value. */
-function commandSelect(selected: string): SafeHtml {
-  const groups = commandGroups().map(
+function commandSelect(selected: string, offered: string[] | null): SafeHtml {
+  const shown = commandGroups()
+    .map(([group, entries]): [string, typeof entries] => [
+      group,
+      entries.filter(([command]) => offered === null || offered.includes(command)),
+    ])
+    .filter(([, entries]) => entries.length > 0);
+  const groups = shown.map(
     ([group, entries]) =>
       html`<optgroup label="${group}">
         ${entries.map(
@@ -150,7 +156,7 @@ function filterForm(db: DatabaseSync, actor: Actor, filters: AuditFilters): Safe
     ${selectField('Record type', 'type', typeOptions(choices.types), filters.type, 'All types')}
     ${textField('Record id or name', 'q', filters.q, { max: 100 })}
     ${selectField('Field changed', 'field', fields, filters.field, 'Any field')}
-    ${commandSelect(filters.command)} ${filterActions()}
+    ${commandSelect(filters.command, choices.commands)} ${filterActions()}
   </form>`;
 }
 

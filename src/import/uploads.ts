@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { createWriteStream, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { createWriteStream, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { AppError } from '../errors.ts';
@@ -9,8 +9,11 @@ import { runImport } from './run.ts';
 import type { ImportResult } from './run.ts';
 
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
-const KEEP_DAYS = 7;
-const DAY_MS = 86_400_000;
+/** An uploaded file waits this long for its commit; the raw file may hold cells the CRM never stores. */
+export const UPLOAD_KEEP_HOURS = 24;
+/** Batch reports and failed-row files are kept this long for the admin to fix and rerun. */
+export const REPORT_KEEP_DAYS = 7;
+const HOUR_MS = 3_600_000;
 
 /** Reports, failed-row files and uploads live here, under the ignored `data/`. */
 export function importDir(): string {
@@ -176,13 +179,34 @@ export function commitUpload(db: DatabaseSync, adminId: string, batchId: string)
   return result;
 }
 
-/** Uploads nobody committed within a week are deleted from disk. */
+/** Uploads nobody committed within a day are deleted from disk. */
 export function sweepUploads(db: DatabaseSync, now = Date.now()): void {
-  const cutoff = new Date(now - KEEP_DAYS * DAY_MS).toISOString();
+  const cutoff = new Date(now - UPLOAD_KEEP_HOURS * HOUR_MS).toISOString();
   const old = db
     .prepare('SELECT * FROM import_uploads WHERE deleted_at IS NULL AND created_at < ?')
     .all(cutoff) as UploadRow[];
   for (const row of old) {
     discard(db, row);
+  }
+}
+
+const BATCH_FILE = /^[0-9a-f-]{36}(?:\.json|-failed-rows\.csv)$/;
+
+/** Daily housekeeping: stale uploads, then batch reports and failed-row files past their week. */
+export function sweepImportFiles(db: DatabaseSync, now = Date.now()): void {
+  sweepUploads(db, now);
+  const directory = importDir();
+  const cutoff = now - REPORT_KEEP_DAYS * 24 * HOUR_MS;
+  let names: string[];
+  try {
+    names = readdirSync(directory);
+  } catch {
+    return;
+  }
+  for (const name of names.filter((entry) => BATCH_FILE.test(entry))) {
+    const path = join(directory, name);
+    if (statSync(path).mtimeMs < cutoff) {
+      rmSync(path, { force: true });
+    }
   }
 }

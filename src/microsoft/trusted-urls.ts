@@ -5,9 +5,11 @@ const DEMO_HOSTS = ['monitor.demo.test', 'sharepoint.demo.test', 'onedrive.demo.
 
 let demoHostsAllowed = false;
 
-/** Demo mode only: lets the demo provider's own addresses through the checks below. */
-export function allowDemoHosts(on: boolean): void {
+/** Demo mode only: lets the demo provider's own addresses through the checks below. Returns the previous setting. */
+export function allowDemoHosts(on: boolean): boolean {
+  const before = demoHostsAllowed;
   demoHostsAllowed = on;
+  return before;
 }
 
 function hostOf(url: string): string | null {

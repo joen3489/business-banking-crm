@@ -1,6 +1,7 @@
 import { screenInput } from './screen.ts';
 import { z } from 'zod';
 import { defineCommand } from './gateway.ts';
+import { graphIdField, microsoftWebUrl } from './graph-fields.ts';
 import { linkAudit, insertActivity } from './activity-store.ts';
 import {
   ADMIN_ONLY,
@@ -14,17 +15,16 @@ import {
 } from './shared.ts';
 import type { Row } from './shared.ts';
 
-const httpsAddress = z
-  .string()
-  .max(2000)
-  .refine((url) => url.startsWith('https://'), 'must be an https address');
-
 const configureSchema = z.strictObject({
-  siteId: z.string().max(300).default(''),
-  driveId: z.string().min(1).max(300),
-  itemId: z.string().min(1).max(300),
+  siteId: z
+    .string()
+    .max(300)
+    .regex(/^[\w!.:,@-]*$/, 'must be a Microsoft Graph id')
+    .default(''),
+  driveId: graphIdField,
+  itemId: graphIdField,
   name: z.string().trim().min(1).max(300),
-  webUrl: httpsAddress,
+  webUrl: microsoftWebUrl,
 });
 
 /** Sets, or replaces, the team's shared library. The first save creates the one row. */
@@ -72,10 +72,14 @@ function subjectFor(input: z.infer<typeof activitySchema>): string {
   return `Shared ${input.fileName} with ${input.people || 'people in the credit union'}`;
 }
 
-/** A timeline note for a file the CRM uploaded or shared. It stores the file's name only. */
+/**
+ * A timeline note for a file the CRM uploaded or shared. It stores the file's name only. Only the
+ * upload and share routes run it, after Microsoft took the file; the JSON command API refuses it.
+ */
 export const fileActivityLog = defineCommand({
   schema: activitySchema,
   roles: WRITERS,
+  internal: true,
   handler: ({ db, actor, input, now }) => {
     requireRow<Row>(db, TABLES[input.object], input.recordId, input.object);
     const id = insertActivity(db, actor, now, {

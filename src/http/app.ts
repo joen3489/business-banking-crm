@@ -1,3 +1,4 @@
+import { logError } from '../ops/log-error.ts';
 import { logRecordView } from '../domain/record-views.ts';
 import { searchSuggestions } from './recents.ts';
 import { randomUUID } from 'node:crypto';
@@ -13,7 +14,8 @@ import type { TableauRuntime } from '../tableau/runner.ts';
 import { useTableauLinks } from '../tableau/links.ts';
 import { createKeyCache } from '../auth/jwks.ts';
 import type { Fetcher } from '../auth/jwks.ts';
-import { SESSION_COOKIE, findSession, readCookie, tokensMatch } from '../auth/sessions.ts';
+import { findSession, readCookie, tokensMatch } from '../auth/sessions.ts';
+import { sessionCookieName } from '../auth/cookies.ts';
 import type { CurrentSession } from '../auth/sessions.ts';
 import { demoRuntime } from '../demo/runtime.ts';
 import { AppError } from '../errors.ts';
@@ -64,7 +66,7 @@ export type AppOptions = {
 function toErrorResult(error: unknown, isApi: boolean): RouteResult {
   const status = error instanceof AppError ? error.status : 500;
   if (status === 500) {
-    console.error(error);
+    logError('Request failed', error);
   }
   const message = error instanceof AppError ? error.message : 'Internal server error';
   if (isApi) {
@@ -81,7 +83,7 @@ async function resolveSession(
   if (auth.mode === 'local') {
     return LOCAL_SESSION;
   }
-  return findSession(db, readCookie(req.headers.cookie, SESSION_COOKIE));
+  return findSession(db, readCookie(req.headers.cookie, sessionCookieName(auth, req)));
 }
 
 function isApiPath(path: string): boolean {

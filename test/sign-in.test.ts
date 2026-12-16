@@ -342,7 +342,7 @@ test('an idle session expires after 30 minutes; last_seen is touched at most onc
   assert.equal(findSession(db, token), null);
 });
 
-test('more than 1,000 open logins is a 429, and expired ones are deleted on start', async () => {
+test('at 1,000 open logins a new start still answers, the table stays bounded, and expired ones are deleted', async () => {
   const harness = await start();
   try {
     const insert = harness.db.prepare(
@@ -355,10 +355,12 @@ test('more than 1,000 open logins is a 429, and expired ones are deleted on star
     for (let index = 0; index < 1001; index += 1) {
       insert.run(`open-${index}`, '2999-01-01T00:00:00.000Z');
     }
-    assert.equal((await get(harness, '/auth/start')).status, 429);
-    assert.equal(count(harness.db, 'oidc_logins'), 1001);
-    harness.db.prepare("DELETE FROM oidc_logins WHERE state_hash = 'open-0'").run();
     assert.equal((await get(harness, '/auth/start')).status, 303);
+    assert.equal(count(harness.db, 'oidc_logins'), 1000);
+    const expired = harness.db
+      .prepare("SELECT count(*) AS n FROM oidc_logins WHERE state_hash LIKE 'old-%'")
+      .get() as { n: number };
+    assert.equal(expired.n, 0);
   } finally {
     harness.server.close();
   }

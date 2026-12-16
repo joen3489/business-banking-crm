@@ -1,3 +1,4 @@
+import { logError } from '../ops/log-error.ts';
 import { SIGHT_CHECKED } from '../auth/scope.ts';
 import { runCommand } from '../commands/index.ts';
 import { screenFileActivity } from '../commands/library.ts';
@@ -59,7 +60,7 @@ export async function filesExtras(
     return { files: filesCard(where, state, actor.role !== 'analyst', notice, handoff) };
   } catch (error) {
     if (!(error instanceof AppError)) {
-      console.error(error);
+      logError('Files request failed', error);
     }
     return { files: card('Files', html`<p>Files are not available right now.</p>`) };
   }

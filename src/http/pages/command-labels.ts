@@ -180,6 +180,7 @@ const LABEL_GROUPS: [group: string, entries: Entry[]][] = [
     'People, teams and access',
     [
       ['user.signIn', 'Signed in'],
+      ['signIn.event', 'Sign-in refused or signed out'],
       ['user.preRegister', 'Added a user before their first sign-in'],
       ['user.setBranch', "Changed a user's branch"],
       ['user.setUnit', 'Moved a user to another team'],

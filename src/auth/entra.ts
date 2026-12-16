@@ -9,10 +9,13 @@ import type { IdTokenClaims } from './id-token.ts';
 import type { Fetcher, KeyCache } from './jwks.ts';
 import { browserMatches, newBrowserToken } from './cookies.ts';
 import { hashToken } from './sessions.ts';
+import { recordSignInEvent } from './sign-in-audit.ts';
 
 const LOGIN_MINUTES = 10;
 const SCOPES = 'openid profile';
 const MAX_OPEN_LOGINS = 1000;
+/** One client's sign-ins in flight; a newer one replaces its oldest. */
+export const MAX_OPEN_PER_CLIENT = 5;
 
 export const NO_ACCESS_MESSAGE = 'Your account has not been given access to the CRM';
 
@@ -49,11 +52,19 @@ export function microsoftLogoutUrl(entra: EntraConfig): string {
   return `${authority(entra)}/oauth2/v2.0/logout?post_logout_redirect_uri=${back}`;
 }
 
+/**
+ * A path on this site, or the fallback: a leading slash, then no slash or backslash, and only
+ * printable ASCII (a tab or other control character could turn `/<tab>/host` into `//host`).
+ */
+export function sameSitePath(value: string | null | undefined, fallback = '/'): string {
+  const path = value ?? '';
+  return /^\/(?![/\\])[\x21-\x7e]*$/.test(path) && path.length <= 500 ? path : fallback;
+}
+
 /** Only a path on this site may follow sign-in. */
 export function safeReturnTo(value: string | null | undefined): string {
-  const path = value ?? '';
-  const local = /^\/(?![/\\])[\x21-\x7e]*$/.test(path) && path.length <= 500;
-  return local && !path.startsWith('/auth/') && !path.startsWith('/sign-in') ? path : '/';
+  const path = sameSitePath(value);
+  return !path.startsWith('/auth/') && !path.startsWith('/sign-in') ? path : '/';
 }
 
 export type AuthorizeRequest = {
@@ -62,6 +73,8 @@ export type AuthorizeRequest = {
   scope: string;
   redirectPath: string;
   extra?: Record<string, string>;
+  /** The address that started it (see `clientAddress`), so one client's logins can be bounded. */
+  client?: string;
 };
 
 export type BegunLogin = {
@@ -86,8 +99,8 @@ export function beginAuthorize(
   db.prepare('DELETE FROM oidc_logins WHERE expires_at <= ?').run(now.toISOString());
   db.prepare(
     `INSERT INTO oidc_logins
-       (state_hash, nonce, code_verifier, return_to, created_at, expires_at, browser_hash)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+       (state_hash, nonce, code_verifier, return_to, created_at, expires_at, browser_hash, client_key)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     hashToken(state),
     nonce,
@@ -96,6 +109,7 @@ export function beginAuthorize(
     now.toISOString(),
     expires.toISOString(),
     hashToken(browserToken),
+    request.client ?? '',
   );
   const query = new URLSearchParams({
     client_id: entra.clientId,
@@ -112,27 +126,53 @@ export function beginAuthorize(
   return { url: `${authority(entra)}/oauth2/v2.0/authorize?${query.toString()}`, browserToken };
 }
 
+/** Deletes the oldest open logins of one client beyond `keep`. */
+function trimClient(db: DatabaseSync, client: string, keep: number): void {
+  db.prepare(
+    `DELETE FROM oidc_logins WHERE state_hash IN (
+       SELECT state_hash FROM oidc_logins WHERE client_key = ?
+       ORDER BY created_at DESC LIMIT -1 OFFSET ?)`,
+  ).run(client, keep);
+}
+
 /**
- * Records a sign-in in flight. Expired logins are deleted first; more than 1,000 open ones is a 429,
- * so anonymous starts cannot fill the table.
+ * Makes room for one more sign-in: expired logins go first, then this client's oldest beyond
+ * `MAX_OPEN_PER_CLIENT - 1`. When the table still holds `MAX_OPEN_LOGINS`, the oldest login of the
+ * client with the most open is dropped, so a flood only ever displaces its own logins and a staff
+ * sign-in is never refused.
  */
+function makeRoom(db: DatabaseSync, client: string): void {
+  db.prepare('DELETE FROM oidc_logins WHERE expires_at <= ?').run(new Date().toISOString());
+  trimClient(db, client, MAX_OPEN_PER_CLIENT - 1);
+  const open = db.prepare('SELECT count(*) AS n FROM oidc_logins').get() as { n: number };
+  if (open.n < MAX_OPEN_LOGINS) {
+    return;
+  }
+  const busiest = db
+    .prepare(
+      `SELECT client_key, count(*) AS n FROM oidc_logins GROUP BY client_key
+       ORDER BY n DESC, min(created_at) LIMIT 1`,
+    )
+    .get() as { client_key: string; n: number };
+  trimClient(db, busiest.client_key, busiest.n - (open.n - MAX_OPEN_LOGINS + 1));
+}
+
+/** Records a sign-in in flight for the client that asked (see `makeRoom`). */
 export function beginLogin(
   db: DatabaseSync,
   entra: EntraConfig,
   returnTo: string,
-  silent = false,
+  options: { silent?: boolean; client?: string } = {},
 ): BegunLogin {
-  db.prepare('DELETE FROM oidc_logins WHERE expires_at <= ?').run(new Date().toISOString());
-  const open = db.prepare('SELECT count(*) AS n FROM oidc_logins').get() as { n: number };
-  if (open.n > MAX_OPEN_LOGINS) {
-    throw new AppError(429, 'Too many sign-ins are in progress. Please try again shortly.');
-  }
+  const client = options.client ?? '';
+  makeRoom(db, client);
   const path = safeReturnTo(returnTo);
   return beginAuthorize(db, entra, {
-    returnTo: silent ? `${SILENT_RETURN_PREFIX}${path}` : path,
+    returnTo: options.silent ? `${SILENT_RETURN_PREFIX}${path}` : path,
     scope: SCOPES,
     redirectPath: '/auth/callback',
-    extra: silent ? { prompt: 'none' } : undefined,
+    extra: options.silent ? { prompt: 'none' } : undefined,
+    client,
   });
 }
 
@@ -147,7 +187,7 @@ const INTERACTION_ERRORS = ['login_required', 'interaction_required', 'consent_r
 export function retryAfterSilent(
   db: DatabaseSync,
   entra: EntraConfig,
-  failure: { state: string; error: string; browserToken: string | undefined },
+  failure: { state: string; error: string; browserToken: string | undefined; client?: string },
 ): BegunLogin | null {
   if (!INTERACTION_ERRORS.includes(failure.error)) {
     return null;
@@ -155,7 +195,9 @@ export function retryAfterSilent(
   try {
     const login = consumeLogin(db, failure.state, 'sign-in', failure.browserToken);
     return login.return_to.startsWith(SILENT_RETURN_PREFIX)
-      ? beginLogin(db, entra, login.return_to.slice(SILENT_RETURN_PREFIX.length))
+      ? beginLogin(db, entra, login.return_to.slice(SILENT_RETURN_PREFIX.length), {
+          client: failure.client,
+        })
       : null;
   } catch {
     return null;
@@ -270,23 +312,38 @@ function recordSignIn(db: DatabaseSync, claims: IdTokenClaims, role: Role): stri
 
 export type CompletedLogin = { userId: string; returnTo: string };
 
+const REFUSALS = ['no_access', 'account_disabled', 'email_in_use'];
+
+/** Writes the audit row for a refused sign-in, then throws the refusal on. */
+function refuse(db: DatabaseSync, error: unknown, who: { email: string; client: string }): never {
+  if (error instanceof AppError && REFUSALS.includes(error.code ?? '')) {
+    recordSignInEvent(db, { event: 'refused', reason: error.code, ...who });
+  }
+  throw error;
+}
+
 /** The callback: state, code exchange, id_token checks, role mapping, user upsert. */
 export async function completeLogin(
   db: DatabaseSync,
   auth: AuthRuntime,
-  params: { state: string; code: string; browserToken: string | undefined },
+  params: { state: string; code: string; browserToken: string | undefined; client?: string },
 ): Promise<CompletedLogin> {
   const idp = requireIdp(auth);
   const login = consumeLogin(db, params.state, 'sign-in', params.browserToken);
   const idToken = await exchangeCode(idp, params.code, login.code_verifier);
   const { tenantId, clientId } = idp.entra;
   const claims = await verifyIdToken(idToken, idp.keys, { tenantId, clientId, nonce: login.nonce });
+  const who = { email: claims.email ?? '', client: params.client ?? '' };
   const role = roleFromClaims(claims.roles);
   if (role === null) {
-    throw new AppError(403, NO_ACCESS_MESSAGE, 'no_access');
+    refuse(db, new AppError(403, NO_ACCESS_MESSAGE, 'no_access'), who);
   }
   const returnTo = login.return_to.startsWith(SILENT_RETURN_PREFIX)
     ? login.return_to.slice(SILENT_RETURN_PREFIX.length)
     : login.return_to;
-  return { userId: recordSignIn(db, claims, role), returnTo };
+  try {
+    return { userId: recordSignIn(db, claims, role), returnTo };
+  } catch (error) {
+    refuse(db, error, who);
+  }
 }

@@ -8,17 +8,22 @@ Every command writes an audit row (who, when, command, record, before and after)
 - Filters: show (Changes by people, which is the default, then Everyone including system, Exports only, Admin actions, Record views), from and to dates (the viewer's local day), user, record type, record id or name (matches the record id or text inside the stored before and after images), field changed (Owner, Stage, Amount, Rate, Expected close date, Team, Role) and "What was done". Entries are newest first, 50 to a page.
 - "Changes by people" leaves out entries by `system:` actors (mail and calendar sync, enrichment, Tableau, housekeeping) and CSV downloads, so the report does not change because someone just downloaded a file. "Everyone, including system" brings both back. "Admin actions" lists entries made while the user held the admin role; "Exports only" lists `export.csv` entries.
 - "What was done" lists a plain label for every command, grouped (Companies and people, Deals, Loans, Activities tasks and email, and so on), for example `deal.move` is "Moved a deal's stage". The labels live in `src/http/pages/command-labels.ts`; `test/command-labels.test.ts` fails when a registered command has none. The stored command name is kept in the database, the filter's value and the CSV's last column ("Command code").
+- For anyone but an admin, the Record type and What was done lists offer only values that appear on entries the viewer may see, so neither names work done only in a walled team. Admins get every value.
 - Columns: when (local time), who and their role at the time, what was done, record (linked for companies, contacts, deals, loans, tasks and referral sources) and the change: each changed field as `Label: before → after`, with owner and stage names and money formatted. Bookkeeping fields (lease tokens, hashes, keys, versions, ids, timestamps) are never shown. Team, wall and link commands read as sentences: "Walled Special Assets", "Linked Portfolio Review ↔ Special Assets (share)", "Unlinked ...", "Moved team ... under ...".
 - `/admin/audit.csv` downloads the filtered result, one row per entry.
 - Sight: admins see every entry. A manager sees the report for their own line: entries for deals, loans, tasks and other work stamped to a team they manage (their home team and the teams under it, not teams that are only visible to them through an open link), and entries made by people whose home team they manage. An analyst sees entries for work in their team sight and by people in teams they can see. For both, entries for unscoped records (directory, settings, teams, exports) stay in, entries for work that no longer exists, and for mailbox connections, mail, calendar sync and personal preferences, are left out, entries by system actors stay, and people outside the viewer's scope are missing from the User filter (their goals, settings and exports included).
 
 ## Record views
 
-Opening a company, contact, deal or loan page writes one row to `record_views` (`user_id`, `record_type`, `record_id`, `viewed_at`) through the internal command `recordView.log`. Nothing the page shows is kept. The server runs it after the page was answered with 200, so a refused or missing page logs nothing. A repeat by the same person on the same record within 10 minutes is not logged again. The command writes no audit row and no receipt (the gateway treats it like a heartbeat); `/api/commands` refuses it with 403.
+Opening a company, contact, deal, loan or member page, a company's meeting prep sheet (logged as a view of the company) or a stored mail message (`/activities/:id/message`, logged as a view of the activity) writes one row to `record_views` (`user_id`, `record_type`, `record_id`, `viewed_at`) through the internal command `recordView.log`. Nothing the page shows is kept. The server runs it after the page was answered with 200, so a refused or missing page logs nothing. A repeat by the same person on the same record within 10 minutes is not logged again. The command writes no audit row and no receipt (the gateway treats it like a heartbeat); `/api/commands` refuses it with 403.
 
 - Record pages: on a company, contact or deal, admins and managers get two tabs on the Changes card, "Changes" and "Viewed by" (`?changes=viewed`): who opened the record, newest first, 100 at most. A manager sees only people in the teams they manage; a deal's Changes card is already limited to people who can see the deal. Bankers and analysts see no tab. Loan pages are logged but have no Changes card.
 - Report: "Record views" under Show lists the same rows (what was done: "Opened a record page") under the same date, user, record type, name and sight filters. A manager sees only views by people in the teams they manage, of records in those teams or in the shared directory.
 - Retention: the setting "Keep record views for (days)" on `/admin/access` (30 to 3650, default 730, two years). The daily housekeeping runs `recordView.prune` (system, admin, internal), which deletes older rows and writes one audit row with the count.
+
+## Sign-in events
+
+`signIn.event` (internal; `/api/commands` refuses it) writes one audit row, record type `sign_in_event`, for each of: a refused Entra sign-in (`refused`, with the reason `no_access`, `account_disabled` or `email_in_use`, the email from the token and the client address), a wrong demo access code (`demoCodeRefused`, with the client address; the typed code is never stored) and a sign-out (`signedOut`, by the person themselves, with the client address). Successful sign-ins are `user.signIn` rows. No token, code or password is written. The client address is the connection's, or the last `X-Forwarded-For` entry when the connection comes from a loopback or private address (the reverse proxy).
 
 ## Retention
 
@@ -35,6 +40,8 @@ What is kept and for how long, as set in code today. Where no rule exists the en
 | Skipped-mail counts | 14 days | `SKIP_COUNT_KEEP_DAYS` |
 | Tableau rows no longer in the feed | 30 days after they went stale (`CRM_TABLEAU_STALE_DAYS`); the newest 200 runs per feed | `src/tableau/prune.ts` |
 | Database backups | The last 14 days and 8 weeks | `src/ops/backup.ts` |
+| Uploaded import files (the raw CSV) | Deleted at a clean commit, else 24 hours after upload | `UPLOAD_KEEP_HOURS`, daily `sweepImportFiles` in `src/import/uploads.ts` |
+| Import batch reports (`<batch>.json`) and failed-row files (`<batch>-failed-rows.csv`) | 7 days | `REPORT_KEEP_DAYS`, daily `sweepImportFiles` |
 
 ## Export log
 

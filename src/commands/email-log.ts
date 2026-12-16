@@ -95,11 +95,14 @@ function linkRecipients(
 /**
  * Logs an email the CRM just sent through the banker's own mailbox. The stored message carries the
  * internet message id, so the sync of Sent Items finds it and adds no second activity. Mail with
- * account, routing or Social Security numbers is refused here as well as before sending.
+ * account, routing or Social Security numbers is refused here as well as before sending. Only the
+ * send route and the sequence runner run it, after Microsoft accepted the message; the JSON command
+ * API refuses it, so nobody can log an email that was never sent.
  */
 export const emailLogSent = defineCommand({
   schema,
   roles: WRITERS,
+  internal: true,
   handler: ({ db, actor, input, now }) => {
     const mailbox = mailboxOf(db, actor);
     requireKnownRecipients(db, input.to, input.cc);

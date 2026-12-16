@@ -45,7 +45,7 @@ Replaced the same way every time when a template is applied: `{{contact.first_na
 4. Mail sync finds the message in Sent Items by the same key it uses for every message (`mail_messages.internet_message_id`), adds only a sighting for that mailbox, and creates no second activity.
 5. The form's idempotency key goes to `email.logSent`; submitting the same form again finds its receipt and sends nothing.
 
-`email.logSent` (admins, managers and bankers) requires an active connection of its own, known recipients and text without sensitive numbers. The audit row carries ids only, never the subject, body or addresses.
+`email.logSent` (admins, managers and bankers; internal, so only the send route and the sequence runner run it and `/api/commands` refuses it with 403) requires an active connection of its own, known recipients and text without sensitive numbers. The audit row carries ids only, never the subject, body or addresses.
 
 ## Templates
 

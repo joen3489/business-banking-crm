@@ -3,6 +3,7 @@ import { SIGHT_CHECKED, visibleSql } from '../auth/scope.ts';
 import { folderCopyCommands } from './folder-copy.ts';
 import { defineCommand } from './gateway.ts';
 import { libraryCommands } from './library.ts';
+import { graphIdField, microsoftWebUrl } from './graph-fields.ts';
 import type { HandlerContext } from './gateway.ts';
 import { WRITERS, idField, insertRow, outcome, refuseIf, requireRow, versionOf } from './shared.ts';
 import type { Row } from './shared.ts';
@@ -12,13 +13,10 @@ const TABLES = { deal: 'deals', company: 'companies', contact: 'contacts' } as c
 const folderFields = {
   object: z.enum(['deal', 'company', 'contact']),
   recordId: idField,
-  driveId: z.string().min(1).max(300),
-  itemId: z.string().min(1).max(300),
+  driveId: graphIdField,
+  itemId: graphIdField,
   name: z.string().trim().min(1).max(300),
-  webUrl: z
-    .string()
-    .max(2000)
-    .refine((url) => url.startsWith('https://'), 'must be an https address'),
+  webUrl: microsoftWebUrl,
 };
 
 const linkSchema = z.strictObject(folderFields);

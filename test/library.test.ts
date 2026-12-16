@@ -361,7 +361,7 @@ test('library and file activity commands keep to their roles', () => {
     driveId: 'd',
     itemId: 'i',
     name: 'Library',
-    webUrl: 'https://sharepoint.example/lib',
+    webUrl: 'https://example.sharepoint.com/lib',
   };
   assert.equal(
     statusOf(() => run(db, BANKER, 'library.configure', input)),

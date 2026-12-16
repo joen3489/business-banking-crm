@@ -1,3 +1,4 @@
+import { allowDemoHosts } from '../microsoft/trusted-urls.ts';
 /**
  * Builds the demo database through the real commands, so the audit log, versions and receipts are
  * genuine. Dates come from `today`, so the demo always looks current.
@@ -337,6 +338,17 @@ function seedWork(seeder: Seeder, seed: DemoSeed): void {
   }
 }
 
+/** Folders and the library point at the demo's own SharePoint host, allowed while they are written. */
+function seedMicrosoftLinks(seeder: Seeder, seed: DemoSeed): void {
+  const before = allowDemoHosts(true);
+  try {
+    seedFolders(seeder, seed);
+    seedLibrarySettings(seeder);
+  } finally {
+    allowDemoHosts(before);
+  }
+}
+
 /** Fills an empty, migrated database with the demo's fictional data. */
 export function seedDemo(db: DatabaseSync, today: string = configuredToday()): DemoSeed {
   const seeder: Seeder = { db, today, people: ensureDemoUsers(db) };
@@ -346,8 +358,7 @@ export function seedDemo(db: DatabaseSync, today: string = configuredToday()): D
   seedMemberships(seeder, seed);
   seedRelations(seeder, seed);
   seedDeals(seeder, seed);
-  seedFolders(seeder, seed);
-  seedLibrarySettings(seeder);
+  seedMicrosoftLinks(seeder, seed);
   seedLoans(seeder, seed);
   seedWork(seeder, seed);
   seedProspecting(db, person(seeder, 'priya'), today, seed.companies.slice(14, 19));

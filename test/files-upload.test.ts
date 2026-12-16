@@ -20,7 +20,7 @@ const FOLDER: DriveItem = {
   size: 0,
   modifiedAt: '',
   modifiedBy: '',
-  webUrl: 'https://example.test/f',
+  webUrl: 'https://example.sharepoint.com/f',
 };
 
 type Seen = { url: string; method: string; range: string | null; bytes: number; produced: number };

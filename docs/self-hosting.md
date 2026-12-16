@@ -73,7 +73,7 @@ systemctl status crm
 curl -s http://127.0.0.1:4410/healthz
 ```
 
-`healthz` should answer 200 with `"ok":true` (the reply also names the database, migrations, last mail sync and version; see section 10). If the service stops at once, `journalctl -u crm -n 50` says why; a missing or malformed setting is named in the message. The unit file assumes Node at `/usr/bin/node`; check with `command -v node` and edit `ExecStart` if it differs. Logs go to the journal: `journalctl -u crm -f`.
+`healthz` should answer 200 with `"ok":true` (on the server itself the reply also names the database, migrations, last mail sync and version; from anywhere else it is `{"ok":true}` only; see section 10). If the service stops at once, `journalctl -u crm -n 50` says why; a missing or malformed setting is named in the message. The unit file assumes Node at `/usr/bin/node`; check with `command -v node` and edit `ExecStart` if it differs. Logs go to the journal: `journalctl -u crm -f`.
 
 ### Windows Server (untested)
 
@@ -114,9 +114,10 @@ Without NSSM, a scheduled task also works: Action `node.exe`, arguments `src/ser
 
 ## 4. TLS and the reverse proxy
 
-The CRM does not read `X-Forwarded-Proto` or any other `X-Forwarded-*` header. Whether it is "on https" is decided only by `CRM_PUBLIC_ORIGIN`: cookies are `Secure` exactly when that origin is https, the sign-in redirect address is built from it, and every POST must carry an `Origin` header equal to it. Nothing else needs to be set for a proxy. What the proxy must do:
+Whether the CRM is "on https" is decided by `CRM_PUBLIC_ORIGIN`: cookies are `Secure` (and the session cookie is named `__Host-crm_session`) when that origin is https, the sign-in redirect address is built from it, and every POST must carry an `Origin` header equal to it. A request with `X-Forwarded-Proto: https` also gets `Secure` cookies (this is how the hosted demo, which has no origin, gets them). The CRM reads `X-Forwarded-For` only when the connection comes from a loopback or private address, and then only its last entry, which the proxy added: that is the client address used to bound sign-ins in flight per client and written on sign-in audit rows. What the proxy must do:
 
 - Serve `CRM_PUBLIC_ORIGIN` over https and forward everything to the CRM's address and port, unchanged.
+- Set `X-Forwarded-For` to the client's address (nginx: the example sets it; IIS ARR: keep "Preserve client IP in the following header: X-Forwarded-For" ticked in Server Proxy Settings). Without it every staff request looks like the proxy's own, which also gives outside callers the full `/healthz` report.
 - Pass the `Origin` header and the cookies through untouched.
 - Not cache responses.
 
@@ -283,6 +284,15 @@ Everything entered after that copy was taken is lost; the nightly copy bounds th
 
 Litestream streams every change to cloud storage, so a loss is seconds rather than a day. Use it if the credit union approves Azure storage for member data. For the Node install on Linux: install the Litestream release (0.5.17 or later) from github.com/benbjohnson/litestream, create a storage account and a private container, copy `deploy/litestream-azure.yml.example` to `/etc/litestream.yml`, and put `LITESTREAM_AZURE_ACCOUNT_NAME`, `LITESTREAM_AZURE_ACCOUNT_KEY` and `LITESTREAM_AZURE_CONTAINER` in `/etc/crm/crm.env`. Run it as a second service next to `crm`, with the same `User=crm`, `EnvironmentFile=/etc/crm/crm.env` and `ReadWritePaths=/var/lib/crm` as `crm.service`, and `ExecStart=/usr/local/bin/litestream replicate -config /etc/litestream.yml`. Restore the latest state into an empty folder with `litestream restore -config /etc/litestream.yml -o /tmp/restored.db /var/lib/crm/workspace.db`, then check it with `sh deploy/restore-drill.sh /tmp/restored.db`. Under Docker, the compose file has an optional `azure` profile with two extra services built from the same image: `litestream-restore` runs once before the CRM and restores the latest replica into the `crm-data` volume only when the volume has no database (and only when the replica holds a backup; any other failure stops the start), and `litestream` then streams every change. Both mount `deploy/litestream-azure.yml.example` as their config. Put the three `LITESTREAM_AZURE_*` values and `LITESTREAM_DISABLED=1` (the image's own S3 replication stays off) in `deploy/crm.env`, then start with `docker compose -f deploy/docker-compose.yml --profile azure up -d --build`. To rebuild a lost machine, start the same command on the new one with the same `crm.env`: the empty volume is filled from Azure before the CRM opens. Check with `docker compose -f deploy/docker-compose.yml --profile azure logs litestream-restore litestream`. Use `--profile azure` on every later `up` and `down` too, or the sidecar stops. The image's built-in replication takes S3-compatible storage (`LITESTREAM_BUCKET`, `LITESTREAM_ENDPOINT` and the key variables in [deploy.md](deploy.md)); without those, set `LITESTREAM_DISABLED=1` as in section 2. Local backups can run alongside Litestream.
 
+### Encryption at rest
+
+The database file, its Litestream replica and every backup copy hold the member directory, member and loan numbers, logged mail and the audit log in plain form; only mailbox refresh tokens are sealed (AES-256-GCM with `CRM_MAIL_KEY`). The CRM does not encrypt the file itself, so encryption at rest is a hosting requirement, not optional:
+
+- The data disk (the volume holding `CRM_DB_PATH` and `data/`) is encrypted: BitLocker on Windows, LUKS or the cloud provider's disk encryption on Linux.
+- The backup target is encrypted: an encrypted file share, or an Azure Storage account or bucket with encryption at rest. Its credential is scoped to that one container or share and kept with the service settings, not in the backups.
+- Key custody: `CRM_MAIL_KEY`, `ENTRA_CLIENT_SECRET` and the disk and bucket keys are kept apart from the backups (a secrets vault or the service's protected settings file), and IT records who holds them.
+- Rotating `CRM_MAIL_KEY`: generate a new key (`openssl rand -base64 32`), set it and restart. Refresh tokens sealed with the old key no longer open, so each connected banker's mailbox shows "Reconnect Outlook" and sync for that mailbox pauses until they click it once; nothing else is lost. Rotate when someone who held the key leaves, and at least yearly. Old backups still hold tokens sealed with the old key; they expire with Microsoft's refresh-token lifetime (90 days of no use), or revoke them in Entra (Users, Revoke sessions).
+
 ## 9. Upgrades
 
 ```sh
@@ -298,7 +308,7 @@ Database migrations run automatically at start, in order, and each runs once. `/
 
 ## 10. Monitoring
 
-- Health: poll `https://crm.example.org/healthz` every minute from your monitoring tool. It answers JSON: `ok`, `db` (the database answers), `migrations` (`applied`, `latest`, `pending`), `lastSyncAt` (the latest mailbox sync, or null), `mailSyncAgeSeconds` and `version`. The status is 200 when `ok` is true and 503 when the database does not answer or a migration has not run.
+- Health: poll `https://crm.example.org/healthz` every minute from your monitoring tool. Through the proxy it answers `{"ok":true}` only. A check on the server itself (`curl -s http://127.0.0.1:4410/healthz`, `deploy/health-check.sh`) gets the full JSON: `ok`, `db` (the database answers), `migrations` (`applied`, `latest`, `pending`), `lastSyncAt` (the latest mailbox sync, or null), `mailSyncAgeSeconds` and `version`; watch `mailSyncAgeSeconds` from there. The status is 200 when `ok` is true and 503 when the database does not answer or a migration has not run.
 - Linux monitor: `deploy/health-check.sh` curls `/healthz` once, logs each failure to the journal and, after three failures in a row (`CRM_HEALTH_FAILURES`), runs `CRM_HEALTH_ALERT_COMMAND` once, and again on recovery. Install it with `sudo cp deploy/crm-health.service deploy/crm-health.timer /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now crm-health.timer`. Set the alert command in `/etc/crm/crm.env`, for example `CRM_HEALTH_ALERT_COMMAND='printf "%s\n" "$CRM_HEALTH_MESSAGE" | mail -s "CRM health" it@example.org'`; it can be any command that sends mail or calls the team's chat webhook. Failures show in `journalctl -t crm-health`.
 - Uptime Kuma: add an HTTP(s) monitor for `https://crm.example.org/healthz`, interval 60 seconds, accepted status 200-299; add a second "HTTP(s) - Json Query" check with query `ok` expecting `true` if you want the body checked too, and attach the notification channel IT already uses.
 - Windows Task Scheduler (untested): a task that runs every minute with `powershell -NoProfile -Command "if ((Invoke-RestMethod https://crm.example.org/healthz).ok -ne $true) { exit 1 }"`, with the option "If the task fails, restart every 1 minute" and an email or event-log action on failure. `Invoke-RestMethod` throws on a 503, which also fails the task.

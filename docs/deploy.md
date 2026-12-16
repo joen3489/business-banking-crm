@@ -22,7 +22,7 @@ The pilot runs as its own Railway service (root directory `crm`, separate from t
 | `CRM_TIME_ZONE` | no | IANA time zone for form times, timelines and "today"; default `America/New_York`. An unknown name stops the service at startup. |
 | `CRM_ALLOW_DEMO` | no | `1` lets `CRM_AUTH_MODE=demo` run when `NODE_ENV=production`, for a demo VM only; refused whenever `ENTRA_CLIENT_SECRET` is set (see `docs/demo.md`). |
 | `CRM_DEMO_REBUILD` | no | `1` (demo mode only) rebuilds the fictional demo database at `CRM_DB_PATH` from the seed at every start, so a hosted demo always starts clean and current. |
-| `CRM_DEMO_ACCESS_CODE` | no | Demo mode only: the code visitors type beside the sample user they pick (at least 8 characters; shorter stops the service). Only its hash is kept in memory. |
+| `CRM_DEMO_ACCESS_CODE` | no | Demo mode only: the code visitors type beside the sample user they pick (at least 8 characters; shorter stops the service). Only its hash is kept in memory. Wrong codes are throttled per client and overall (see `docs/demo.md`). |
 | `CRM_MAIL_SYNC` | no | `1` starts the five-minute Outlook sync. Also runs the sequence runner (`docs/sequences.md`). |
 | `CRM_MS_FILES` | no | `1` turns on OneDrive files: consent also asks for `Files.ReadWrite` (see `docs/files.md`). |
 | `CRM_MS_LIBRARY` | no | `1` turns on the team library: consent also asks for `Sites.Selected`, or for `Files.ReadWrite.All` when `CRM_MS_LIBRARY_SCOPE=Files.ReadWrite.All`. No other scope value is accepted and the service refuses to start with one (see `docs/files.md`). |
@@ -45,9 +45,20 @@ The pilot runs as its own Railway service (root directory `crm`, separate from t
 ## Runtime
 
 - Logs: one JSON line per request on stdout (route pattern, status, milliseconds, user id and role; no query strings, bodies, emails or names). Requests over 500 ms and server errors have `level: "warn"`.
-- Health check: `GET /healthz` returns JSON with `ok`, `db`, `migrations`, `lastSyncAt`, `mailSyncAgeSeconds` and `version`: 200 when the database answers and every migration has run, 503 otherwise. A mail sync age well over five minutes while `CRM_MAIL_SYNC=1` means the runner is stuck or every connection is failing.
+- Health check: `GET /healthz` answers `{"ok":true}` (or false) to anyone; the full JSON with `ok`, `db`, `migrations`, `lastSyncAt`, `mailSyncAgeSeconds` and `version` goes only to a check made on the server itself (a loopback connection with no `X-Forwarded-For` or `Forwarded` header). The status is 200 when the database answers and every migration has run, 503 otherwise. A mail sync age well over five minutes while `CRM_MAIL_SYNC=1` means the runner is stuck or every connection is failing.
 - Shutdown: on SIGTERM the server stops its timers and mail sync, finishes open requests, checkpoints the WAL and closes the database before exiting.
 - Idempotency receipts are kept for 7 days and skipped-mail counts for 14; a daily job prunes both.
+
+## Encryption at rest
+
+The database file, its Litestream replica and every backup copy hold the member directory, member and loan numbers, logged mail and the audit log in plain form; only mailbox refresh tokens are sealed (AES-256-GCM with `CRM_MAIL_KEY`). The CRM does not encrypt the file itself, so encryption at rest is a hosting requirement, not optional:
+
+- The data disk (the volume holding `CRM_DB_PATH` and `data/`) is encrypted: BitLocker on Windows, LUKS or the cloud provider's disk encryption on Linux.
+- The backup target is encrypted: an encrypted file share, or an Azure Storage account or bucket with encryption at rest. Its credential is scoped to that one container or share and kept with the service settings, not in the backups.
+- Key custody: `CRM_MAIL_KEY`, `ENTRA_CLIENT_SECRET` and the disk and bucket keys are kept apart from the backups (a secrets vault or the service's protected settings file), and IT records who holds them.
+- Rotating `CRM_MAIL_KEY`: generate a new key (`openssl rand -base64 32`), set it and restart. Refresh tokens sealed with the old key no longer open, so each connected banker's mailbox shows "Reconnect Outlook" and sync for that mailbox pauses until they click it once; nothing else is lost. Rotate when someone who held the key leaves, and at least yearly. Old backups still hold tokens sealed with the old key; they expire with Microsoft's refresh-token lifetime (90 days of no use), or revoke them in Entra (Users, Revoke sessions).
+
+The full procedure is in `docs/self-hosting.md` (Backups, Encryption at rest).
 
 ## Backups and restore drill
 

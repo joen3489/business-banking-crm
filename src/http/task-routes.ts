@@ -1,3 +1,4 @@
+import { sameSitePath } from '../auth/entra.ts';
 import { configuredToday } from '../dates.ts';
 import { page, readForm, redirect, runForm } from './forms.ts';
 import type { FieldSpec } from './forms.ts';
@@ -32,7 +33,7 @@ const UPDATE_FIELDS: FieldSpec = {
 
 /** A same-site path from a form field, or the fallback; never an outside address. */
 function localPath(value: string | null, fallback: string): string {
-  return value && /^\/(?![/\\])/.test(value) ? value : fallback;
+  return sameSitePath(value, fallback);
 }
 
 async function createTask(context: RouteContext): Promise<RouteResult> {

@@ -25,7 +25,7 @@ import { adminOutlookPage, connectionFor, outlookPage } from './pages/mail.ts';
 import type { Route, RouteContext } from './router.ts';
 
 function consentCookie(context: RouteContext, value: string, maxAgeSeconds: number): string {
-  const secure = cookiesAreSecure(context.auth);
+  const secure = cookiesAreSecure(context.auth, context.req);
   return cookieHeader(LOGIN_COOKIE, value, { path: CONSENT_COOKIE_PATH, maxAgeSeconds, secure });
 }
 

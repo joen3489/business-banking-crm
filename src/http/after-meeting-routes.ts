@@ -1,3 +1,4 @@
+import { sameSitePath } from '../auth/entra.ts';
 import { page, readForm, redirect, runForm } from './forms.ts';
 import type { FieldSpec } from './forms.ts';
 import { AFTER_PATH, afterBackPath, afterMeetingPage } from './pages/after-meeting.ts';
@@ -57,7 +58,7 @@ async function saveAfterMeeting(context: RouteContext) {
 
 /** A same-site path from a form field, or the fallback; never an outside address. */
 function localPath(value: string | null): string {
-  return value && /^\/(?![/\\])/.test(value) ? value : '/';
+  return sameSitePath(value);
 }
 
 async function undoAfterMeeting(context: RouteContext) {

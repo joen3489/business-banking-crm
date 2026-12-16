@@ -1,8 +1,8 @@
-import type { DatabaseSync } from 'node:sqlite';
 import { isInternalCommand, runCommand } from '../commands/index.ts';
 import { configuredToday } from '../dates.ts';
 import { AppError } from '../errors.ts';
 import { healthReport } from '../ops/health.ts';
+import { isInternalCheck } from './client-address.ts';
 import { page } from './forms.ts';
 import { todayPage } from './pages/today.ts';
 import { todayViewOf } from './pages/today-scope.ts';
@@ -54,10 +54,15 @@ export function json(status: number, value: unknown): RouteResult {
   return { status, type: 'application/json', body: JSON.stringify(value) };
 }
 
-/** 200 when the database answers and every migration has run, 503 otherwise. */
-function healthResult(db: DatabaseSync): RouteResult {
-  const report = healthReport(db);
-  return json(report.ok ? 200 : 503, report);
+/**
+ * 200 when the database answers and every migration has run, 503 otherwise. The public answer is
+ * `{ ok }` only; the full report (migrations, last mail sync, version) goes to a check made on the
+ * server itself: a loopback connection that came through no proxy.
+ */
+function healthResult(context: RouteContext): RouteResult {
+  const report = healthReport(context.db);
+  const status = report.ok ? 200 : 503;
+  return json(status, isInternalCheck(context.req) ? report : { ok: report.ok });
 }
 
 async function apiCommand(context: RouteContext): Promise<RouteResult> {
@@ -80,7 +85,7 @@ const coreRoutes: Route[] = [
     method: 'GET',
     pattern: '/healthz',
     access: 'public',
-    handler: (context) => healthResult(context.db),
+    handler: healthResult,
   },
   {
     method: 'GET',

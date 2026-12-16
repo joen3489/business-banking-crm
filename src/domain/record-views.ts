@@ -1,16 +1,23 @@
+import { logError } from '../ops/log-error.ts';
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../auth/actor.ts';
-import { RECORD_VIEW_ACTOR } from '../commands/record-views.ts';
+import { RECORD_VIEW_ACTOR, VIEWED_TYPES } from '../commands/record-views.ts';
 import { runCommand } from '../commands/index.ts';
 import { loadAccessSettings } from './access-settings.ts';
 
-/** The record pages whose opening is logged, by route pattern. */
-const VIEWED_PAGES: Record<string, 'company' | 'contact' | 'deal' | 'loan'> = {
+/**
+ * The pages that show member data and whose opening is logged, by route pattern. A meeting prep
+ * sheet is a view of its company; a stored mail message is a view of its activity.
+ */
+const VIEWED_PAGES: Record<string, (typeof VIEWED_TYPES)[number]> = {
   '/companies/:id': 'company',
+  '/companies/:id/prep': 'company',
   '/contacts/:id': 'contact',
   '/deals/:id': 'deal',
   '/loans/:id': 'loan',
+  '/members/:id': 'membership',
+  '/activities/:id/message': 'activity',
 };
 
 /**
@@ -29,7 +36,7 @@ export function logRecordView(db: DatabaseSync, actor: Actor, pattern: string, i
       input: { type, id },
     });
   } catch (error) {
-    console.error('Could not log a record view', error);
+    logError('Could not log a record view', error);
   }
 }
 

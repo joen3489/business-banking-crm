@@ -217,7 +217,7 @@ test('record folder commands: link, duplicate, unlink, roles', () => {
     driveId: 'd1',
     itemId: 'i1',
     name: 'Maple Works',
-    webUrl: 'https://example.test/maple',
+    webUrl: 'https://example.sharepoint.com/maple',
   };
   assert.equal(
     statusOf(() => run(db, ANALYST, 'recordFolder.link', input)),

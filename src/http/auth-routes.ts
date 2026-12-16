@@ -1,4 +1,11 @@
-import { demoAccessCodeMatches, demoAccessCodeRequired } from '../demo/hosted.ts';
+import {
+  checkDemoAccessCode,
+  demoAccessCodeRequired,
+  demoTicketValid,
+  issueDemoTicket,
+} from '../demo/hosted.ts';
+import { recordSignInEvent } from '../auth/sign-in-audit.ts';
+import { clientAddress } from './client-address.ts';
 import {
   beginLogin,
   completeLogin,
@@ -11,9 +18,9 @@ import {
   LOGIN_COOKIE_SECONDS,
   cookieHeader,
   cookiesAreSecure,
+  sessionCookieName,
 } from '../auth/cookies.ts';
 import {
-  SESSION_COOKIE,
   SESSION_HOURS,
   createSession,
   deleteSession,
@@ -32,12 +39,17 @@ import type { Route, RouteContext, RouteResult } from './router.ts';
 const REFUSAL_CODES = ['no_access', 'account_disabled', 'email_in_use'];
 
 function sessionCookie(context: RouteContext, value: string, maxAgeSeconds: number): string {
-  const secure = cookiesAreSecure(context.auth);
-  return cookieHeader(SESSION_COOKIE, value, { path: '/', maxAgeSeconds, secure });
+  const secure = cookiesAreSecure(context.auth, context.req);
+  const name = sessionCookieName(context.auth, context.req);
+  return cookieHeader(name, value, { path: '/', maxAgeSeconds, secure });
+}
+
+function previousSession(context: RouteContext): string | undefined {
+  return readCookie(context.req.headers.cookie, sessionCookieName(context.auth, context.req));
 }
 
 function loginCookie(context: RouteContext, value: string, maxAgeSeconds: number): string {
-  const secure = cookiesAreSecure(context.auth);
+  const secure = cookiesAreSecure(context.auth, context.req);
   return cookieHeader(LOGIN_COOKIE, value, { path: '/auth', maxAgeSeconds, secure });
 }
 
@@ -50,8 +62,11 @@ function requireEntra(context: RouteContext) {
 
 function signInRoute(context: RouteContext): RouteResult {
   if (context.auth.mode === 'demo') {
-    const wrongCode = context.url.searchParams.get('code') === 'wrong';
-    return page(demoSignInPage(demoPeople(context.db), demoAccessCodeRequired(), wrongCode));
+    const notice = context.url.searchParams.get('code');
+    const needsCode = demoAccessCodeRequired();
+    // With a code set, the sample users are listed only once the code is accepted.
+    const people = needsCode ? [] : demoPeople(context.db);
+    return page(demoSignInPage(people, { needsCode, wrongCode: notice === 'wrong' }));
   }
   if (context.auth.mode === 'local' || !context.auth.entra) {
     return redirect('/');
@@ -65,7 +80,8 @@ function startRoute(context: RouteContext): RouteResult {
   const entra = requireEntra(context);
   const returnTo = safeReturnTo(context.url.searchParams.get('returnTo'));
   const silent = context.url.searchParams.get('silent') === '1';
-  return redirectToMicrosoft(context, beginLogin(context.db, entra, returnTo, silent));
+  const client = clientAddress(context.req);
+  return redirectToMicrosoft(context, beginLogin(context.db, entra, returnTo, { silent, client }));
 }
 
 function redirectToMicrosoft(
@@ -90,7 +106,8 @@ function silentRetry(context: RouteContext): RouteResult | null {
     return null;
   }
   const browserToken = readCookie(context.req.headers.cookie, LOGIN_COOKIE);
-  const failure = { state, error: query.get('error') ?? '', browserToken };
+  const client = clientAddress(context.req);
+  const failure = { state, error: query.get('error') ?? '', browserToken, client };
   const begun = retryAfterSilent(context.db, context.auth.entra, failure);
   return begun ? redirectToMicrosoft(context, begun) : null;
 }
@@ -110,8 +127,14 @@ async function callbackRoute(context: RouteContext): Promise<RouteResult> {
   const browserToken = readCookie(header, LOGIN_COOKIE);
   const clearLogin = loginCookie(context, '', 0);
   try {
-    const login = await completeLogin(context.db, context.auth, { state, code, browserToken });
-    const previous = readCookie(header, SESSION_COOKIE);
+    const client = clientAddress(context.req);
+    const login = await completeLogin(context.db, context.auth, {
+      state,
+      code,
+      browserToken,
+      client,
+    });
+    const previous = previousSession(context);
     if (previous) {
       deleteSession(context.db, hashToken(previous));
     }
@@ -129,6 +152,8 @@ async function callbackRoute(context: RouteContext): Promise<RouteResult> {
 function signOutRoute(context: RouteContext): RouteResult {
   if (context.session?.tokenHash) {
     deleteSession(context.db, context.session.tokenHash);
+    const client = clientAddress(context.req);
+    recordSignInEvent(context.db, { event: 'signedOut', client }, context.actor);
   }
   const target =
     context.auth.mode === 'entra'
@@ -140,21 +165,53 @@ function signOutRoute(context: RouteContext): RouteResult {
   return withCookies(result, [sessionCookie(context, '', 0)]);
 }
 
+function tooManyCodes(seconds: number): RouteResult {
+  const minutes = Math.max(1, Math.ceil(seconds / 60));
+  const body = demoSignInPage([], { needsCode: true, lockedMinutes: minutes });
+  return { ...htmlResult(429, body), headers: { 'Retry-After': String(seconds) } };
+}
+
+/**
+ * With an access code set: a wrong code is counted and audited (never its value); a locked-out
+ * client is answered 429 without the code being compared; a right code without a chosen user
+ * shows the picker, which carries a short-lived ticket in place of the code.
+ */
+function checkCode(context: RouteContext, form: URLSearchParams): RouteResult | null {
+  if (!demoAccessCodeRequired() || demoTicketValid(form.get('ticket'))) {
+    return null;
+  }
+  const client = clientAddress(context.req);
+  const checked = checkDemoAccessCode(client, form.get('code'));
+  if (checked === 'wrong') {
+    recordSignInEvent(context.db, { event: 'demoCodeRefused', client });
+    return redirect('/sign-in?code=wrong');
+  }
+  if (checked !== 'right') {
+    return tooManyCodes(checked.locked);
+  }
+  if (form.get('user')) {
+    return null;
+  }
+  const ticket = issueDemoTicket();
+  return page(demoSignInPage(demoPeople(context.db), { needsCode: false, ticket }));
+}
+
 /** Demo mode: the picked sample user gets a real session, like any other sign-in. */
 async function demoSignInRoute(context: RouteContext): Promise<RouteResult> {
   if (context.auth.mode !== 'demo') {
     throw new AppError(404, 'Not found');
   }
   const form = new URLSearchParams(await context.readBody());
-  if (!demoAccessCodeMatches(form.get('code'))) {
-    return redirect('/sign-in?code=wrong');
+  const answered = checkCode(context, form);
+  if (answered) {
+    return answered;
   }
   const chosen = form.get('user');
   const person = demoPeople(context.db).find((candidate) => candidate.id === chosen);
   if (!person) {
     throw new AppError(400, 'Choose one of the demo users');
   }
-  const previous = readCookie(context.req.headers.cookie, SESSION_COOKIE);
+  const previous = previousSession(context);
   if (previous) {
     deleteSession(context.db, hashToken(previous));
   }

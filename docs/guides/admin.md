@@ -28,7 +28,7 @@ Journeys:
 2. They sign in with Microsoft. Their account appears in **Settings**, **Users** at their first sign-in. Each person is one row with their name, email, role, team and last sign-in. Type in **Find a person** and click **Filter** to narrow the list by name, email, role or team.
 3. To set a branch or team for a banker, click **Edit** on their row. The page holds **Set branch**, **Set team** and **Disable** or **Enable**, and ends with "Saved." (Branches are used in reports. Add them under **Settings**, **Branches** with **Add branch**.)
 4. When someone leaves, click **Edit** on their row, then **Hand over work**, first: pick the receiving person, review the preview, tick **Deactivate this user in the same step** if wanted, and click **Hand over**. You cannot deactivate your own account this way. Then they are disabled as below.
-5. To stop someone using the CRM, click **Edit** on their row, then **Disable**. They are signed out, and their Outlook connection is paused and its sign-in deleted. You cannot disable yourself. Click **Enable** to restore them. Also remove them from the Entra group.
+5. To stop someone using the CRM, click **Edit** on their row, then **Disable**. They are signed out, and their Outlook connection is paused and its sign-in deleted. You cannot disable yourself. Click **Enable** to restore them. Also remove them from the Entra group. Do both: removing someone in Entra alone takes effect only at their next sign-in, up to 10 hours later, while **Disable** stops them on their next click.
 
 **The first admin.** There is no setup screen and no default password. The first person to sign in who is assigned `CRM.Admin` becomes an admin. IT sets this up as part of [self-hosting](../self-hosting.md).
 
@@ -115,7 +115,7 @@ An archived pipeline stage appears under **Archived stages** on its pipeline car
 1. Open **Settings**, **Imports**. Under **Import a file** choose what is in the file (companies, contacts, deals, memberships, loans, notes and calls and meetings, or tasks) and a CSV of up to 10 MB, then **Upload and check**. The file is checked as you, as a dry run: every row goes through the real checks and nothing is saved. IT can still run `npm run import` from the command line.
 2. Read the warning first. If columns will not be read, or an expected column is not in the file, the top of the batch page says so, for example "7 of 10 columns will not be read". Do not commit a file with that warning until you know why. The page then shows the counts, duplicates, errors, warnings and dropped columns.
 3. Fix the file until there are no errors. Every problem of a row is listed at once, with the row number, the HubSpot record ID and the name; **Download the failed rows (CSV)** gives you those rows to fix and upload again.
-4. When the check is clean, click **Commit this import** and confirm. The commit uses the file you uploaded; if the file or the mappings changed since the check, it is refused and you upload again. The uploaded file is deleted after the commit, or after 7 days.
+4. When the check is clean, click **Commit this import** and confirm. The commit uses the file you uploaded; if the file or the mappings changed since the check, it is refused and you upload again. The uploaded file is deleted after the commit, or 24 hours after upload, so commit the same day. The failed-rows file and batch report are deleted after 7 days; download the failed rows within the week.
 5. Run in this order: companies, contacts, deals; memberships, then loans.
 
 **Tips.**
@@ -225,7 +225,7 @@ The CRM refuses account, routing and Social Security numbers and birth dates in 
 
 **Steps.**
 
-1. Open **Settings**, **Audit report**. Times appear on the credit union's clock (the header says "Times are Eastern"), the same as on Users, Imports and the Outlook pages. The report opens on **Changes by people**; **Everyone, including system** adds Outlook sync, enrichment, housekeeping and CSV downloads. Filter by dates, user, record type, a record's name or id, the field changed (Owner, Amount and so on) or **What was done** (plain words, grouped). **Exports only** shows CSV downloads; **Admin actions** shows what admins did, including team walls and links in plain words; **Record views** shows who opened a company, person, deal or loan.
+1. Open **Settings**, **Audit report**. Times appear on the credit union's clock (the header says "Times are Eastern"), the same as on Users, Imports and the Outlook pages. The report opens on **Changes by people**; **Everyone, including system** adds Outlook sync, enrichment, housekeeping and CSV downloads. Filter by dates, user, record type, a record's name or id, the field changed (Owner, Amount and so on) or **What was done** (plain words, grouped). **Exports only** shows CSV downloads; **Admin actions** shows what admins did, including team walls and links in plain words; **Record views** shows who opened a company, person, deal, loan or member page, a meeting prep sheet or a stored email. Refused sign-ins, wrong demo access codes and sign-outs appear as "Sign-in refused or signed out" with the reason and the client address.
 2. Click **Download CSV** to take the filtered result.
 3. Open **Settings**, **Access** to let analysts read the audit report (they see only work in their own team's sight), to choose which roles may download CSV and to set how many days record views are kept (default 730, two years). Admins always may download. A role that may not sees no download buttons and a no-access page on CSV links. Managers always read the audit report, limited to their own line.
 4. On a company, person or deal page, the **Changes** card has a **Viewed by** tab: who opened that record, newest first.
@@ -265,5 +265,7 @@ Give this to an examiner who asks. "Kept until deleted by IT" means the CRM has 
 | Command receipts and skipped-mail counts | 7 and 14 days |
 | Tableau rows no longer in the feed | 30 days; the newest 200 runs per feed |
 | Database backups | Last 14 days and 8 weeks |
+| Uploaded import files | Until a clean commit, at most 24 hours |
+| Import batch reports and failed-row files | 7 days |
 
 The audit report, the record views and the retention rules are described in `docs/audit.md`.

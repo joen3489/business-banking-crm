@@ -7,7 +7,14 @@ import { ADMIN_ONLY, ALL_STAFF } from './shared.ts';
 /** A repeat view by the same person of the same record inside this window is not logged again. */
 export const VIEW_WINDOW_MINUTES = 10;
 
-export const VIEWED_TYPES = ['company', 'contact', 'deal', 'loan'] as const;
+export const VIEWED_TYPES = [
+  'company',
+  'contact',
+  'deal',
+  'loan',
+  'membership',
+  'activity',
+] as const;
 
 export const RECORD_VIEW_ACTOR: Actor = {
   id: 'system:record-views',

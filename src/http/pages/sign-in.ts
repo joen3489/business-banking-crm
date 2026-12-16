@@ -42,45 +42,63 @@ export function refusalPage(message: string): SafeHtml {
 
 type DemoPerson = { id: string; name: string; role: string };
 
-/** Demo mode's sign-in: pick a sample user. Nothing here is a real account. */
-export function demoSignInPage(
-  people: DemoPerson[],
-  needsCode = false,
-  wrongCode = false,
-): SafeHtml {
-  const codeField = needsCode
-    ? html`<label class="field"
+export type DemoSignInOptions = {
+  /** An access code is set and has not been accepted yet: ask for it and list nobody. */
+  needsCode?: boolean;
+  wrongCode?: boolean;
+  /** Minutes left of a lockout after too many wrong codes. */
+  lockedMinutes?: number;
+  /** After a right code: proves it on each user button in place of the code. */
+  ticket?: string;
+};
+
+function codeForm(options: DemoSignInOptions): SafeHtml {
+  const notice = options.lockedMinutes
+    ? html`<p class="error" role="alert">
+        Too many wrong codes. Try again in ${options.lockedMinutes} minutes.
+      </p>`
+    : options.wrongCode
+      ? html`<p class="error" role="alert">That access code is not right.</p>`
+      : '';
+  return html`<p>Enter the access code you were given, then pick a sample user.</p>
+    ${notice}
+    <form method="post" action="/sign-in/demo">
+      ${csrfField()}
+      <label class="field"
         >Access code
         <input type="password" name="code" required autocomplete="off" />
-      </label>`
+      </label>
+      <button class="button" type="submit">Continue</button>
+    </form>`;
+}
+
+/** Demo mode's sign-in: pick a sample user. Nothing here is a real account. */
+export function demoSignInPage(people: DemoPerson[], options: DemoSignInOptions = {}): SafeHtml {
+  const ticket = options.ticket
+    ? html`<input type="hidden" name="ticket" value="${options.ticket}" />`
     : '';
   const choices = people.map(
     (person) =>
       html`<li>
         <form method="post" action="/sign-in/demo">
-          ${csrfField()} ${codeField}
+          ${csrfField()} ${ticket}
           <input type="hidden" name="user" value="${person.id}" />
           <button class="button" type="submit">${person.name}</button>
           <span class="muted">${person.role}</span>
         </form>
       </li>`,
   );
+  const body = options.needsCode
+    ? codeForm(options)
+    : html`<p>Pick a sample user. Everything here is fictional test data.</p>
+        <ul class="demo-users">
+          ${choices}
+        </ul>`;
   return layout(
     'Sign in',
     signPanel(
       html`<h1>Business CRM demo</h1>
-        <p>Pick a sample user. Everything here is fictional test data.</p>
-        ${
-          needsCode
-            ? html`<p class="muted">
-                Enter the access code you were given beside the user you pick.
-              </p>`
-            : ''
-        }
-        ${wrongCode ? html`<p class="error" role="alert">That access code is not right.</p>` : ''}
-        <ul class="demo-users">
-          ${choices}
-        </ul>`,
+        ${body}`,
     ),
   );
 }

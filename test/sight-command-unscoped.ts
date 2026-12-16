@@ -132,6 +132,7 @@ export const UNSCOPED_COMMANDS: Record<string, string> = {
   'importMapping.set': setting,
   'importMapping.remove': setting,
   'user.signIn': 'sign-in, admin and system sight',
+  'signIn.event': 'sign-in audit row; touches no record, and only the sign-in flow writes refusals',
   'user.setBranch': 'user directory, admin only',
   'user.setUnit': 'admin only; moves people and optionally their work between teams',
   'user.disable': 'user directory, admin only',

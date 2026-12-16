@@ -1,3 +1,4 @@
+import { logError } from '../ops/log-error.ts';
 import type { Actor } from '../auth/actor.ts';
 import { AppError } from '../errors.ts';
 import { withScope } from './form-state.ts';
@@ -31,7 +32,7 @@ async function renderPage(context: RouteContext, target: Target, state: FormStat
     return isHtml ? result : undefined;
   } catch (inner) {
     if (!(inner instanceof AppError)) {
-      console.error(inner);
+      logError('Form failed', inner);
     }
     return undefined;
   }

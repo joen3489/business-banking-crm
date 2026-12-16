@@ -15,8 +15,27 @@ const FEED_COMMAND = /^tableauFeed\./;
 const REPORT_NAME_KEY =
   /^(?:keyColumn|rmColumn|linkColumn|source|field|viewName|viewPath|workbookName)$/;
 
-/** Values that are identifiers, addresses or links, not prose: loan numbers may run long. */
-const STRUCTURAL_KEY = /(?:^id$|Ids?$|^email$|Email$|Url$|^loanNumber$)/;
+/**
+ * The explicit allow-list of values that are identifiers, addresses or links, not prose. A value is
+ * skipped only when its key is listed here and the value has that shape; anything else under any
+ * key name is screened. Loan numbers may run long and are stored by design.
+ */
+const STRUCTURAL: [key: RegExp, shape: RegExp][] = [
+  [/^(?:email|\w+Email)$/, /^[^\s@]+@[^\s@]+$/],
+  [/^\w*Url$/, /^https?:\/\/\S+$/],
+  [/^(?:driveId|itemId|siteId|parentId|messageId|eventId|graphId)$/, /^[\w!.:,=+/-]+$/],
+  [/^loanNumber$/, /^[\w-]+$/],
+];
+/** A record id, alone or in a list, is never a number a person typed. */
+const WHOLE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isStructural(key: string, value: string): boolean {
+  return (
+    WHOLE_UUID.test(value) ||
+    STRUCTURAL.some(([name, shape]) => name.test(key) && shape.test(value))
+  );
+}
+
 const MAX_DEPTH = 6;
 /** Record ids pasted into text are not numbers a person typed. */
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
@@ -35,7 +54,7 @@ function refusal(key: string, reason: string): AppError {
 }
 
 function screenText(key: string, value: string, names: RegExp | null): void {
-  if (STRUCTURAL_KEY.test(key) || names?.test(key)) {
+  if (isStructural(key, value) || names?.test(key)) {
     return;
   }
   const reason = sensitiveReason(value.replace(UUID, ' '));

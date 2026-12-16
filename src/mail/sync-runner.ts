@@ -1,3 +1,4 @@
+import { logError } from '../ops/log-error.ts';
 import { randomUUID } from 'node:crypto';
 import { snapshotOpenDeals } from '../forecast/snapshot-runner.ts';
 import { sweepVendorReviews } from '../vendors/review-runner.ts';
@@ -297,7 +298,7 @@ function pruneOldRows(db: DatabaseSync, asOf: string): void {
       input: { asOf },
     });
   } catch (error) {
-    console.error('Housekeeping failed', error);
+    logError('Housekeeping failed', error);
   }
 }
 
@@ -315,7 +316,7 @@ export async function syncAllDue(db: DatabaseSync, deps: SyncDeps): Promise<void
     syncConnection(db, connection.id, deps).then(
       () => undefined,
       (error: unknown) => {
-        console.error('Outlook sync failed', error);
+        logError('Outlook sync failed', error);
       },
     ),
   );
@@ -332,7 +333,7 @@ export function startMailSync(db: DatabaseSync, deps: SyncDeps): () => Promise<v
       .then(() => runSequences(db, deps))
       .then(() => undefined)
       .catch((error: unknown) => {
-        console.error('Outlook sync failed', error);
+        logError('Outlook sync failed', error);
       })
       .finally(() => {
         running = null;
@@ -362,7 +363,7 @@ export function startDailyPrune(db: DatabaseSync, sweeps: (() => void)[] = []): 
       pruneRecordViews(db);
       sweeps.forEach((sweep) => sweep());
     } catch (error) {
-      console.error('Housekeeping failed', error);
+      logError('Housekeeping failed', error);
     }
   };
   prune();

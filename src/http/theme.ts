@@ -1,3 +1,4 @@
+import { sameSitePath } from '../auth/entra.ts';
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { runCommand } from '../commands/index.ts';
@@ -99,9 +100,9 @@ export function themeForm(session: CurrentSession, path: string, theme: ThemeCho
   </form>`;
 }
 
-/** Only a path on this site: a leading slash and no second slash or backslash after it. */
+/** Only a path on this site (see `sameSitePath`). */
 function safeReturn(value: string | null): string {
-  return value && /^\/(?![/\\])/.test(value) ? value : '/';
+  return sameSitePath(value);
 }
 
 async function setThemeRoute(context: RouteContext): Promise<RouteResult> {
@@ -120,7 +121,7 @@ async function setThemeRoute(context: RouteContext): Promise<RouteResult> {
   const cookie = cookieHeader(THEME_COOKIE, choice, {
     path: '/',
     maxAgeSeconds: choice === 'system' ? 0 : ONE_YEAR_SECONDS,
-    secure: cookiesAreSecure(context.auth),
+    secure: cookiesAreSecure(context.auth, context.req),
   });
   const result = redirect(safeReturn(form.get('returnTo')));
   return { ...result, headers: { ...result.headers, 'Set-Cookie': cookie } };

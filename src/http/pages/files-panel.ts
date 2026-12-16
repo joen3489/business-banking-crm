@@ -1,4 +1,5 @@
 import type { DriveItem } from '../../microsoft/files.ts';
+import { isMicrosoftUrl } from '../../microsoft/trusted-urls.ts';
 import { csrfField, html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath, contactPath, dealPath } from '../paths.ts';
@@ -43,8 +44,9 @@ export function formatSize(bytes: number): string {
 
 type Where = { object: FolderObject; recordId: string };
 
+/** Only a SharePoint or OneDrive address gets the button, whatever an older row holds. */
 function openLink(url: string): SafeHtml | '' {
-  return url.startsWith('https://')
+  return isMicrosoftUrl(url)
     ? html`<a class="button secondary small" href="${url}" target="_blank" rel="noopener noreferrer"
         >Open in OneDrive</a
       >`
