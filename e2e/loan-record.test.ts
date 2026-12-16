@@ -20,7 +20,10 @@ journey('Loan record (Priya)', async (env) => {
   await page.locator('#balance').getByRole('button', { name: 'Save balance' }).click();
   await expect(page.getByText('Balance updated.')).toBeVisible();
 
-  await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link').first().click();
+  await page
+    .getByRole('navigation', { name: 'Breadcrumb' })
+    .getByRole('link', { name: 'Cobalt Ridge Machining' })
+    .click();
   await expect(
     page.getByRole('heading', { name: 'Cobalt Ridge Machining', level: 1 }),
   ).toBeVisible();
