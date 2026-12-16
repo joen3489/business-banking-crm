@@ -2,7 +2,7 @@
 
 To run the CRM on an internal VM, follow [self-hosting.md](self-hosting.md). This page describes the Railway pilot and the settings both setups share.
 
-The pilot runs as its own Railway service (root directory `crm`, separate from the concept's service) built from `deploy/Dockerfile` (`deploy/railway.json`, which the service names as its config file and which redeploys only on changes under `crm/`), on a volume at `/data`, with Litestream streaming the SQLite database to an S3-compatible bucket. It holds fictional data only until the credit union's vendor and security review approves real member data and a hosting decision is made.
+The pilot runs as its own Railway service (root directory `crm`, separate from the concept's service) built from `deploy/Dockerfile` (`railway.json` at the root of `crm/`, with a copy in `deploy/railway.json`; its watch pattern `/crm/**` redeploys only on changes under `crm/`, so the concept site's root `railway.json` does not decide when the CRM deploys), on a volume at `/data`, with Litestream streaming the SQLite database to an S3-compatible bucket. It holds fictional data only until the credit union's vendor and security review approves real member data and a hosting decision is made.
 
 ## Build and start
 
