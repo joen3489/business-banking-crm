@@ -1,4 +1,5 @@
-import { activeChoices } from '../domain/choices.ts';
+import type { DatabaseSync } from 'node:sqlite';
+import { pipelineProducts } from '../domain/products.ts';
 import { SIGHT_CHECKED, visibleSql } from '../auth/scope.ts';
 import { SYSTEM_SIGHT } from '../auth/sight.ts';
 import { z } from 'zod';
@@ -44,9 +45,11 @@ const intakeSchema = z.strictObject({
 
 type Context = HandlerContext<ConceptIntake>;
 
-function productFor(input: ConceptIntake): string {
+/** The product the concept names when it is one of the pipeline's, else the track's default. */
+function productFor(db: DatabaseSync, input: ConceptIntake, pipelineId: string): string {
   const wanted = input.product?.trim().toLowerCase();
-  const match = activeChoices(PRODUCTS).find(
+  const offered = pipelineProducts(db, pipelineId);
+  const match = offered.find(
     ([value, label]) => value === wanted || label.toLowerCase() === wanted,
   );
   if (match) {
@@ -73,7 +76,7 @@ function createDeal(context: Context, parties: ConceptParties): string {
   if (!stage) {
     throw new AppError(409, 'The pipeline has no stage for new concept deals');
   }
-  const product = productFor(input);
+  const product = productFor(db, input, pipeline.id);
   const id = insertRow(db, 'deals', now, {
     name: `${input.business.name} ${labelOf(PRODUCTS, product)}`,
     company_id: parties.company.id,

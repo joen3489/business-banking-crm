@@ -17,9 +17,14 @@ journey('Analyst (Lena)', async (env) => {
   await expect(page.getByRole('heading', { name: 'Banker activity', level: 1 })).toBeVisible();
 
   await page.goto(`${env.origin}/deals`);
-  await page.getByRole('link', { name: 'Foxglove Landscaping Line of credit' }).click();
+  await page
+    .getByRole('link', { name: 'Foxglove Landscaping Conventional line of credit' })
+    .click();
   await expect(
-    page.getByRole('heading', { name: 'Foxglove Landscaping Line of credit', level: 1 }),
+    page.getByRole('heading', {
+      name: 'Foxglove Landscaping Conventional line of credit',
+      level: 1,
+    }),
   ).toBeVisible();
   const dealId = page.url().split('/deals/')[1] ?? '';
   assert.ok(dealId.length > 0, 'the deal id is in the address');
@@ -61,7 +66,9 @@ journey('Analyst (Lena)', async (env) => {
   problems.splice(echo, 1);
 
   await page.goto(`${env.origin}/deals`);
-  await page.getByRole('link', { name: 'Foxglove Landscaping Line of credit' }).click();
+  await page
+    .getByRole('link', { name: 'Foxglove Landscaping Conventional line of credit' })
+    .click();
   await expect(page.getByText('Lead (stage 1 of 6)')).toBeVisible();
   assertClean();
 });

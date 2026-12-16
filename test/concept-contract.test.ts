@@ -22,7 +22,8 @@ function pipelineAndStage(db: DatabaseSync, caseId: string): string[] {
 }
 
 const EXPECTED: Record<string, string[]> = {
-  bb_sba: ['sba', 'lead', 'equipment', 'open'],
+  // Equipment loans live in Commercial lending, so an SBA case keeps the track's default product.
+  bb_sba: ['sba', 'lead', 'sba_7a', 'open'],
   bb_fin: ['commercial', 'lead', 'equipment', 'open'],
   bb_dep: ['deposits', 'discovery', 'deposits', 'open'],
   bb_dead: ['commercial', 'lost', 'term_loan', 'lost'],

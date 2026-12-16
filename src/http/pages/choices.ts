@@ -119,7 +119,7 @@ export function choiceListsPage(db: DatabaseSync, open = ''): SafeHtml {
     'Choice lists',
     html`${pageHeader(
       'Choice lists',
-      'The options in pickers across the CRM. Archiving hides a choice from new records; records that already use it keep it. Choices marked "Used by the system" can be renamed and moved but not archived.',
+      'The options in pickers across the CRM. Archiving hides a choice from new records; records that already use it keep it. Choices marked "Used by the system" can be renamed and moved but not archived. Products have their own page, Settings, Products.',
     )}
     ${card(
       'Jump to a list',

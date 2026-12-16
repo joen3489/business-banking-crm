@@ -1,3 +1,4 @@
+import { productTag } from './deal-product.ts';
 import type { SafeHtml } from '../html.ts';
 import { html } from '../html.ts';
 import { formatCents } from '../../money.ts';
@@ -137,6 +138,9 @@ export function boardCard(deal: BoardDeal, context: BoardContext): SafeHtml {
         >${deal.name}</a
       >
       ${context.writable ? moreControls(deal, context) : ''}
+    </div>
+    <div class="board-card-line board-card-product">
+      ${productTag(deal.product, deal.product_family)}
     </div>
     <div class="board-card-line">
       <strong>${amount}</strong>

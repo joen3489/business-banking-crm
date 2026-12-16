@@ -12,7 +12,9 @@ journey('Manager (Marcus)', async (env) => {
   await scope.getByRole('link', { name: 'Team' }).click();
   await expect(page.getByText('Calls this week')).toBeVisible();
   await page.getByRole('link', { name: 'Deals', exact: true }).first().click();
-  await page.getByRole('link', { name: 'Foxglove Landscaping Line of credit' }).click();
+  await page
+    .getByRole('link', { name: 'Foxglove Landscaping Conventional line of credit' })
+    .click();
   await expect(page.getByText('Priya Nair').first()).toBeVisible();
   const ownerForm = page.locator('form[action$="/owner"]');
   await ownerForm.locator('input[name="ownerId"]').fill('Tom Reyes');
@@ -25,15 +27,17 @@ journey('Manager (Marcus)', async (env) => {
     .click();
   await expect(page.getByRole('heading', { name: 'Boards', level: 1 })).toBeVisible();
   await expect(page.getByRole('link', { name: 'SBA lending' })).toBeVisible();
-  await expect(page.locator('main').getByText('Foxglove Landscaping Line of credit')).toBeVisible();
+  await expect(
+    page.locator('main').getByText('Foxglove Landscaping Conventional line of credit'),
+  ).toBeVisible();
   const foxgloveCard = page.locator('.board-card', { hasText: 'Foxglove Landscaping' });
   await foxgloveCard.getByRole('button', { name: 'Next stage ›' }).click();
   await expect(
-    page.getByText('Moved Foxglove Landscaping Line of credit to Discovery'),
+    page.getByText('Moved Foxglove Landscaping Conventional line of credit to Discovery'),
   ).toBeVisible();
   await page.locator('.board-notice').getByRole('button', { name: 'Undo' }).click();
   await expect(
-    page.getByText('Moved Foxglove Landscaping Line of credit back to Lead'),
+    page.getByText('Moved Foxglove Landscaping Conventional line of credit back to Lead'),
   ).toBeVisible();
 
   await page.getByRole('link', { name: 'Reports', exact: true }).first().click();
@@ -66,7 +70,7 @@ journey('Manager (Marcus)', async (env) => {
   await page.locator('select[name="f0value"]').selectOption({ label: 'Open' });
   await page.getByRole('button', { name: 'Preview' }).click();
   const previewRows = page.locator('main table tbody tr', {
-    hasText: 'Foxglove Landscaping Line of credit',
+    hasText: 'Foxglove Landscaping Conventional line of credit',
   });
   await expect(previewRows).toBeVisible();
   await expect(previewRows.getByText('Tom Reyes')).toBeVisible();
@@ -77,7 +81,9 @@ journey('Manager (Marcus)', async (env) => {
   await saveForm.getByRole('button', { name: 'Save report' }).click();
   await page.goto(`${env.origin}/reports`);
   await page.getByRole('link', { name: 'Open deals by owner' }).click();
-  await expect(page.locator('main').getByText('Foxglove Landscaping Line of credit')).toBeVisible();
+  await expect(
+    page.locator('main').getByText('Foxglove Landscaping Conventional line of credit'),
+  ).toBeVisible();
 
   await page.goto(`${env.origin}/reports/missing-fields`);
   await expect(

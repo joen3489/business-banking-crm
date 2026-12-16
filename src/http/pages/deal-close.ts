@@ -3,6 +3,7 @@ import type { Actor } from '../../auth/actor.ts';
 import { sightOf } from '../../auth/sight.ts';
 import { configuredToday } from '../../dates.ts';
 import { AppError } from '../../errors.ts';
+import { isLendingProduct } from '../../domain/products.ts';
 import { LOST_REASONS } from '../../domain/vocab.ts';
 import { html, layout, registerSavedNotice } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
@@ -64,11 +65,9 @@ export function dealClosePage(
   );
 }
 
-/** Products that never become a loan, so the win does not offer to book one. */
-const NO_LOAN_PRODUCTS = ['deposits', 'treasury_management'];
-
-export function offersLoan(product: string): boolean {
-  return !NO_LOAN_PRODUCTS.includes(product);
+/** Only a lending product becomes a loan, so only its win offers to book one. */
+export function offersLoan(db: DatabaseSync, product: string): boolean {
+  return isLendingProduct(db, product);
 }
 
 /** After a win: "Saved. Deal won." and, for a lending product, a link to book the loan. */

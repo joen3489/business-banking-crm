@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { PRODUCTS } from '../../domain/vocab.ts';
+import { PRODUCTS, PRODUCT_FAMILIES } from '../../domain/vocab.ts';
 import { formatCents, formatRate, formatWholeDollars } from '../../money.ts';
 import type { Cell, Control, ReportDefinition, Section } from '../../reports/table.ts';
 import { chartFigure } from '../chart-svg.ts';
@@ -77,11 +77,23 @@ function controlField(
       return [
         selectField('Product', 'product', vocabOptions(PRODUCTS), value('product'), 'All products'),
       ];
+    case 'family':
+      return [familySelect(value('family'))];
     case 'close':
       return [selectField('Expected close', 'close', CLOSE_OPTIONS, value('close'), 'Any time')];
     default:
       return forecastControl(db, sight, control, value(control));
   }
+}
+
+function familySelect(chosen: string): SafeHtml {
+  return selectField(
+    'Product family',
+    'family',
+    vocabOptions(PRODUCT_FAMILIES),
+    chosen,
+    'All families',
+  );
 }
 
 function filterForm(

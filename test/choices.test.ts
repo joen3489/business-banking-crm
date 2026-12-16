@@ -61,8 +61,8 @@ test('choice.add derives a value, appends it, and refuses a repeat', () => {
 
 test('choice.relabel and choice.move are versioned and audited', () => {
   const db = freshDatabase();
-  const first = choice(db, 'product', 'term_loan');
-  const second = choice(db, 'product', 'line_of_credit');
+  const first = choice(db, 'deal_role', 'decision_maker');
+  const second = choice(db, 'deal_role', 'borrower_signer');
   const renamed = run(db, ADMIN, 'choice.relabel', { id: first.id, label: 'Term loans' }, 1);
   assert.equal(renamed.version, 2);
   assert.equal(
@@ -74,8 +74,8 @@ test('choice.relabel and choice.move are versioned and audited', () => {
     409,
   );
   run(db, ADMIN, 'choice.move', { id: first.id, direction: 'down' }, 2);
-  assert.equal(choice(db, 'product', 'term_loan').position, second.position);
-  assert.equal(choice(db, 'product', 'line_of_credit').position, first.position);
+  assert.equal(choice(db, 'deal_role', 'decision_maker').position, second.position);
+  assert.equal(choice(db, 'deal_role', 'borrower_signer').position, first.position);
   const audits = db
     .prepare("SELECT count(*) AS n FROM audit_log WHERE command LIKE 'choice.%'")
     .get() as { n: number };
@@ -84,10 +84,10 @@ test('choice.relabel and choice.move are versioned and audited', () => {
 
 test('only admins run the choice commands', () => {
   const db = freshDatabase();
-  const row = choice(db, 'product', 'equipment');
+  const row = choice(db, 'deal_role', 'guarantor');
   for (const actor of [MANAGER, BANKER, ANALYST]) {
     const attempts: [string, Record<string, unknown>, number?][] = [
-      ['choice.add', { list: 'product', label: 'Leasing' }],
+      ['choice.add', { list: 'deal_role', label: 'Leasing' }],
       ['choice.relabel', { id: row.id, label: 'Gear' }, 1],
       ['choice.move', { id: row.id, direction: 'up' }, 1],
       ['choice.archive', { id: row.id }, 1],
@@ -106,8 +106,8 @@ test('only admins run the choice commands', () => {
 test('archiving hides a value from new records, but old records keep it and stay editable', () => {
   const db = freshDatabase();
   const deal = newDeal(db, 'equipment');
-  const row = choice(db, 'product', 'equipment');
-  const archived = run(db, ADMIN, 'choice.archive', { id: row.id }, 1);
+  const row = db.prepare("SELECT id FROM products WHERE key = 'equipment'").get() as { id: string };
+  const archived = run(db, ADMIN, 'product.archive', { id: row.id }, 1);
   assert.equal(
     statusOf(() => newDeal(db, 'equipment')),
     400,
@@ -123,7 +123,7 @@ test('archiving hides a value from new records, but old records keep it and stay
     400,
   );
   assert.equal(labelOf(DEAL_ROLES, 'decision_maker'), 'Decision maker');
-  run(db, ADMIN, 'choice.restore', { id: row.id }, archived.version);
+  run(db, ADMIN, 'product.restore', { id: row.id }, archived.version);
   assert.equal(
     statusOf(() => newDeal(db, 'equipment')),
     0,
@@ -163,10 +163,12 @@ test('pipeline.create adds built-in stages; pipeline.archive is refused with ope
     ['open', 'won', 'lost'],
   );
   const renamed = run(db, MANAGER, 'pipeline.rename', { id: created.id, name: 'Equipment' }, 1);
+  const leasing = { label: 'Leasing', family: 'other', amountMeaning: 'loan_amount' };
+  run(db, ADMIN, 'product.create', { ...leasing, pipelineId: created.id, isLending: true });
   const deal = run(db, BANKER, 'deal.create', {
     companyId: addCompany(db),
     pipelineId: created.id,
-    product: 'equipment',
+    product: 'leasing',
   });
   assert.equal(
     statusOf(() => run(db, MANAGER, 'pipeline.archive', { id: created.id }, renamed.version)),

@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { COMPANY_ROLES, DEAL_ROLES, ENTITY_TYPES, PRODUCTS } from '../../domain/vocab.ts';
+import { productRows } from '../../domain/products.ts';
+import { COMPANY_ROLES, DEAL_ROLES, ENTITY_TYPES } from '../../domain/vocab.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { unloggedField } from './contacts.ts';
@@ -19,6 +20,7 @@ import {
   textField,
   vocabOptions,
 } from './widgets.ts';
+import type { Option } from './widgets.ts';
 
 export const RELATIONSHIP_ACTION = '/relationships';
 
@@ -75,6 +77,13 @@ function personFields(
   ];
 }
 
+/** Every active product, named with its pipeline; deal.create refuses one from another pipeline. */
+function productChoices(db: DatabaseSync): Option[] {
+  return productRows(db)
+    .filter((row) => !row.archived_at)
+    .map((row) => [row.key, `${row.label} (${row.pipeline_name})`] as const);
+}
+
 function dealFields(db: DatabaseSync, prefill: RelationshipPrefill): SafeHtml[] {
   const pipelines = pipelineOptions(db);
   // A deal name suggested from a subject starts a deal in the first pipeline; clear it to skip the deal.
@@ -84,7 +93,7 @@ function dealFields(db: DatabaseSync, prefill: RelationshipPrefill): SafeHtml[] 
     textField('Deal name (default: company and product)', 'dealName', prefill.dealName ?? '', {
       max: 200,
     }),
-    selectField('Product', 'dealProduct', vocabOptions(PRODUCTS), 'term_loan'),
+    selectField('Product', 'dealProduct', productChoices(db), '', "The pipeline's first product"),
     moneyField('Requested amount', 'dealRequestedAmountDollars', null),
     dateField('Expected close', 'dealExpectedCloseOn'),
     selectField('Referral source', 'referralSourceId', referralSourceOptions(db), '', 'None'),

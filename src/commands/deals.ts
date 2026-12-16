@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { requireManages } from '../auth/scope.ts';
 import { AppError } from '../errors.ts';
 import { FORECAST_CATEGORIES } from '../domain/forecast.ts';
+import { requireProductInPipeline } from '../domain/products.ts';
 import { PRODUCTS, labelOf, vocabField } from '../domain/vocab.ts';
 import { dealTermFields, termColumns } from './deal-terms.ts';
 import { dealCloseCommands } from './deal-close.ts';
@@ -50,6 +51,30 @@ function requireReferralDate(sourceId: string | null, referredOn: string | null)
   }
 }
 
+type CreateTargets = { companyId: string; pipelineId: string; product: string };
+
+/** The company and pipeline a new deal goes in: both open, and the product one of the pipeline's. */
+function requireCreateTargets(db: DatabaseSync, actorId: string, input: CreateTargets) {
+  const company = requireRow<{ id: string; legal_name: string; archived_at: string | null }>(
+    db,
+    'companies',
+    input.companyId,
+    'Company',
+  );
+  if (company.archived_at) {
+    throw new AppError(409, 'This company is archived');
+  }
+  const pipeline = requireRow<{ archived: number }>(db, 'pipelines', input.pipelineId, 'Pipeline');
+  if (pipeline.archived) {
+    throw new AppError(409, 'This pipeline is archived');
+  }
+  // Imported history keeps the product and pipeline the source system had.
+  if (!actorId.startsWith('import:')) {
+    requireProductInPipeline(db, input.product, input.pipelineId);
+  }
+  return company;
+}
+
 const create = defineCommand({
   schema: z.strictObject({
     companyId: idField,
@@ -68,24 +93,7 @@ const create = defineCommand({
   }),
   roles: WRITERS,
   handler: ({ db, actor, input, now }) => {
-    const company = requireRow<{ id: string; legal_name: string; archived_at: string | null }>(
-      db,
-      'companies',
-      input.companyId,
-      'Company',
-    );
-    if (company.archived_at) {
-      throw new AppError(409, 'This company is archived');
-    }
-    const pipeline = requireRow<{ archived: number }>(
-      db,
-      'pipelines',
-      input.pipelineId,
-      'Pipeline',
-    );
-    if (pipeline.archived) {
-      throw new AppError(409, 'This pipeline is archived');
-    }
+    const company = requireCreateTargets(db, actor.id, input);
     const ownerId = input.ownerId === undefined ? actor.id : input.ownerId || null;
     requireLinks(db, {
       primaryContactId: input.primaryContactId,
@@ -151,6 +159,9 @@ const update = defineCommand({
       referralSourceId: input.referralSourceId,
     });
     requireReferralDate(input.referralSourceId, input.referredOn);
+    if (input.product !== before.product) {
+      requireProductInPipeline(db, input.product, before.pipeline_id);
+    }
     const amountChanged = input.amountCents !== before.amount_cents;
     if (amountChanged) {
       requireOpenDeal(before);

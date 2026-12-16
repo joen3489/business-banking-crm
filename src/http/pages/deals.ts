@@ -42,7 +42,9 @@ import {
   table,
   textField,
   userOptions,
+  vocabOptions,
 } from './widgets.ts';
+import { PRODUCTS, PRODUCT_FAMILIES, labelOf } from '../../domain/vocab.ts';
 import type { Option } from './widgets.ts';
 import { configuredDateOf } from '../../dates.ts';
 
@@ -65,9 +67,15 @@ function wholeDays(value: string | null): number {
   return Number.isInteger(days) && days > 0 ? Math.min(days, 3650) : 0;
 }
 
+/** The product and family a list or report filters on, from `?product=` and `?family=`. */
+export function productFiltersFrom(params: URLSearchParams): { product: string; family: string } {
+  return { product: params.get('product') ?? '', family: params.get('family') ?? '' };
+}
+
 export function filtersFrom(params: URLSearchParams): DealFilters {
   return {
     pipelineId: params.get('pipelineId') ?? '',
+    ...productFiltersFrom(params),
     stageId: params.get('stageId') ?? '',
     owner: params.get('owner') ?? '',
     status: params.get('status') ?? 'open',
@@ -81,6 +89,12 @@ export function filtersFrom(params: URLSearchParams): DealFilters {
   };
 }
 
+/** Product and Product family pickers, shared by the deals list and the pipeline reports. */
+export function productFilters(filters: { product?: string; family?: string }): SafeHtml {
+  return html`${selectField('Product', 'product', vocabOptions(PRODUCTS), filters.product, 'All products')}
+  ${selectField('Product family', 'family', vocabOptions(PRODUCT_FAMILIES), filters.family, 'All families')}`;
+}
+
 function ownerOptions(db: DatabaseSync): Option[] {
   return [['mine', 'Mine'], ['unassigned', 'Unassigned'], ...userOptions(db)];
 }
@@ -89,7 +103,7 @@ function filterForm(db: DatabaseSync, filters: DealFilters, params: URLSearchPar
   return html`<form class="filters" method="get" action="/deals">
     ${rememberField} ${textField('Search', 'q', filters.text, { max: 100 })}
     ${selectField('Pipeline', 'pipelineId', pipelineOptions(db), filters.pipelineId, 'All pipelines')}
-    ${stageSelect(db, filters.stageId)}
+    ${productFilters(filters)} ${stageSelect(db, filters.stageId)}
     ${selectField('Owner', 'owner', ownerOptions(db), filters.owner, 'Anyone')}
     ${selectField('Status', 'status', STATUS_OPTIONS, filters.status)}
     ${selectField('Expected close', 'close', CLOSE_OPTIONS, filters.close, 'Any time')}
@@ -189,6 +203,8 @@ const CSV_HEADERS = [
   'Last activity',
   'Next task',
   'Next task due',
+  'Product',
+  'Product family',
 ];
 
 function csvCents(cents: number | null): string | null {
@@ -228,6 +244,8 @@ export function dealsCsvRows(
     deal.last_activity ? configuredDateOf(deal.last_activity) : null,
     deal.next_task_title,
     deal.next_task_due,
+    labelOf(PRODUCTS, deal.product),
+    deal.product_family ? labelOf(PRODUCT_FAMILIES, deal.product_family) : null,
     ...columnTexts(deal.id),
   ]);
   return [header, ...body];

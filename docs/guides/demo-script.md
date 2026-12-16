@@ -36,7 +36,7 @@ Say and do:
 
 ## 3. A deal from start to finish (3:30 to 6:30)
 
-Click **Deals** in the sidebar, then **Foxglove Landscaping Line of credit**.
+Click **Deals** in the sidebar, then **Foxglove Landscaping Conventional line of credit**.
 
 Say: "A deal belongs to a company and sits in a pipeline stage. This one is brand new, in Lead."
 
@@ -102,8 +102,8 @@ Click your name, **Sign out**. Choose **Dana Whitlock admin**.
 
 1. Click **Settings** in the sidebar to unfold it, then **Custom fields**. In **Companies** click **Add a field**. Label **Fiscal year end**, Kind **Date**, click **Add field**. "A new field, in under a minute."
 2. Click **Companies**, then **Cobalt Ridge Machining**. Point at **More details**, **Fiscal year end**. "It is already on every company."
-3. Click **Settings**, **Choice lists**. In **Products** click **Add a choice**, type **Merchant services**, add it. "A new product."
-4. Click **New**, then **Deal**. Open the **Product** list: "Merchant services" is there. "No developer and no release."
+3. Click **Settings**, **Products**. Open **Add a product**, type **Equipment leasing**, family **Conventional lending**, pipeline **Commercial lending**, click **Add product**. "A new product, in the right family and pipeline."
+4. Click **New**, then **Deal**. Open the **Product** list: "Equipment leasing" is there. "No developer and no release."
 
 Say: "Roles are not managed here. They come from Microsoft groups the credit union already runs."
 

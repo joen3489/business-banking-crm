@@ -3,7 +3,8 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { sightOf } from '../../auth/sight.ts';
 import { configuredToday } from '../../dates.ts';
-import { PRODUCTS } from '../../domain/vocab.ts';
+import { pipelineProducts } from '../../domain/products.ts';
+import { PRODUCT_FAMILIES } from '../../domain/vocab.ts';
 import { AppError } from '../../errors.ts';
 import { formatCents } from '../../money.ts';
 import { html, layout } from '../html.ts';
@@ -86,12 +87,18 @@ const CLOSE_OPTIONS: Option[] = [
   ['quarter', 'This quarter'],
 ];
 
-function filterForm(db: DatabaseSync, filters: BoardFilters, compact: boolean): SafeHtml {
+function filterForm(
+  db: DatabaseSync,
+  pipelineId: string,
+  filters: BoardFilters,
+  compact: boolean,
+): SafeHtml {
   const owners: Option[] = [['mine', 'Mine'], ['unassigned', 'Unassigned'], ...userOptions(db)];
   const keep = compact ? html`<input type="hidden" name="compact" value="1" />` : '';
   return html`<form class="filters" method="get">
     ${keep} ${rememberField} ${selectField('Owner', 'owner', owners, filters.owner, 'Anyone')}
-    ${selectField('Product', 'product', vocabOptions(PRODUCTS), filters.product, 'All products')}
+    ${selectField('Product', 'product', [...pipelineProducts(db, pipelineId)], filters.product, 'All products')}
+    ${selectField('Product family', 'family', vocabOptions(PRODUCT_FAMILIES), filters.family, 'All families')}
     ${selectField('Expected close', 'close', CLOSE_OPTIONS, filters.close, 'Any time')}
     ${filterActions()}
   </form>`;
@@ -164,7 +171,7 @@ export function boardPage(
   return layout(
     `${pipeline.name} board`,
     html`${pageHeader('Boards')} ${notice} ${tabs(pipelines, pipeline)}
-      ${foldFilters(filterForm(db, filters, compact))}
+      ${foldFilters(filterForm(db, pipeline.id, filters, compact))}
       <div class="board-summary">
         ${compactToggle(pipeline, clean, compact)}
         ${closedLine(pipeline, 'won', won, filters.owner)}

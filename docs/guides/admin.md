@@ -1,11 +1,12 @@
 # Admin guide
 
-Admins do everything managers do (see the [manager guide](manager.md)) and also run the settings that need no developer: users, choice lists, custom fields, imports and the feature switches. The Settings group in the sidebar is split into four parts: People and access (Users, Teams, Branches, Access, Audit report), Sales setup (Pipelines, Choice lists, Custom fields, Holidays, Event settings), Outreach (Email templates, Sequences, Library settings) and Data (Imports, Tableau, Enrichment, Ask IT for).
+Admins do everything managers do (see the [manager guide](manager.md)) and also run the settings that need no developer: users, choice lists, custom fields, imports and the feature switches. The Settings group in the sidebar is split into four parts: People and access (Users, Teams, Branches, Access, Audit report), Sales setup (Pipelines, Products, Choice lists, Custom fields, Holidays, Event settings), Outreach (Email templates, Sequences, Library settings) and Data (Imports, Tableau, Enrichment, Ask IT for).
 
 Journeys:
 
 1. [Users and roles](#1-users-and-roles)
 2. [Choice lists](#2-choice-lists)
+   - [Products](#products)
 3. [Custom fields](#3-custom-fields)
 4. [Deal folder subfolders](#4-deal-folder-subfolders)
 5. [Imports with a dry run](#5-imports-with-a-dry-run)
@@ -45,7 +46,7 @@ Journeys:
 
 **Steps.**
 
-1. Open **Settings**, **Choice lists**. The links at the top jump to a list; each list is one folded section that opens when you jump to it (and after you save a change in it). The lists are: Company types, Roles at a company, Deal roles, Products, Lost reasons, Referral source kinds, Task types, Call outcomes, Payment frequencies, Deal folder subfolders and Prospect statuses.
+1. Open **Settings**, **Choice lists**. The links at the top jump to a list; each list is one folded section that opens when you jump to it (and after you save a change in it). The lists are: Company types, Roles at a company, Deal roles, Product families, Lost reasons, Referral source kinds, Task types, Call outcomes, Payment frequencies, Deal folder subfolders and Prospect statuses.
 2. To add an option, click **Add a choice** under the list, type the label and click the add button. It goes last.
 3. To rename, click **Rename**. Records keep their value; only the label changes.
 4. To reorder, click **Up** or **Down**.
@@ -56,10 +57,20 @@ Journeys:
 
 **Tips.**
 
-- A choice marked **Used by the system** is named by the code (for example LLC, Decision maker, Term loan, the lost reasons, Website). It can be renamed and moved but not archived.
+- A choice marked **Used by the system** is named by the code (for example LLC, Decision maker, the lost reasons, Website). It can be renamed and moved but not archived.
 - Under **Technical name** a choice shows the permanent key it is stored as. It is made once from the first label and never changes when you rename.
 - Lost reasons describe the member's outcome. Do not add a reason that records a credit decision. Credit decisions stay in the loan system.
 - "Vendor" is a company type, while "Broker" and "Borrower" are deal roles.
+
+### Products
+
+**Goal.** Say exactly what kind of deal each one is (SBA 7(a), investment real estate, merchant processing, a new deposit) and which pipeline it lives in.
+
+1. Open **Settings**, **Products**. Products are grouped by family (SBA lending, Conventional lending, Commercial real estate, Deposits, Treasury and cash management, Cards, Merchant services, Other). Each row shows the pipeline its deals live in, what the deal amount means and whether it is lending.
+2. To add one, open **Add a product** at the foot: name, family, pipeline, what the amount is (loan amount, expected balance, annual volume or annual fees) and **Lending** (lending products show loan terms on the deal and offer **Add the booked loan** after a win). Click **Add product**.
+3. **Edit** changes any of these. **Up** and **Down** reorder within the family. **Archive** hides a product from new deals; deals that have it keep showing it. **Restore** brings it back.
+4. Term loan, SBA 7(a) and Operating deposits are marked **Used by concept intake**: rename them freely, but they cannot be archived or moved to another pipeline.
+5. The families themselves are a choice list (**Choice lists**, Product families). **Settings**, **Pipelines** lists each pipeline's products.
 
 ## 3. Custom fields
 

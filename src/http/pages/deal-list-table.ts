@@ -2,6 +2,7 @@ import { formatCents } from '../../money.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath, dealPath } from '../paths.ts';
+import { productTag } from './deal-product.ts';
 import { percentText } from './deal-terms.ts';
 import { daysInStage, weightedCents } from './deal-data.ts';
 import type { DealListRow } from './deal-data.ts';
@@ -86,7 +87,10 @@ function nameCell(deal: DealListRow): SafeHtml {
   const company = named
     ? ''
     : subline(html`<a href="${companyPath(deal.company_id)}">${deal.company_name}</a>`);
-  return html`<td class="c-name">${recordIdentity(dealPath(deal.id), deal.name)}${company}</td>`;
+  const product = subline(productTag(deal.product, deal.product_family));
+  return html`<td class="c-name">
+    ${recordIdentity(dealPath(deal.id), deal.name)}${company}${product}
+  </td>`;
 }
 
 function stageCell(deal: DealListRow, today: string): SafeHtml {

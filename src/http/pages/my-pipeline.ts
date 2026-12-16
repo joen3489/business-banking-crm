@@ -18,6 +18,8 @@ import {
 import type { PipelineDeal, StageGroup, Totals } from './my-pipeline-data.ts';
 import { card, pageHeader, pill, statTiles } from './layout-widgets.ts';
 import { TERMS, glossary } from './terms.ts';
+import { productTag } from './deal-product.ts';
+import { subline } from './record-layout.ts';
 import { seenUserOptions } from './user-pickers.ts';
 import { selectField, table } from './widgets.ts';
 import { recencyTag } from './when.ts';
@@ -40,7 +42,10 @@ function dealRow(deal: PipelineDeal, today: string, showOwner: boolean): SafeHtm
   const touched = deal.last_activity ? recencyTag(deal.last_activity) : 'None yet';
   const owner = showOwner ? html`<td>${deal.owner_name ?? 'Unassigned'}</td>` : '';
   return html`<tr>
-    <td><a href="${dealPath(deal.id)}">${deal.name}</a></td>
+    <td>
+      <a href="${dealPath(deal.id)}">${deal.name}</a>
+      ${subline(productTag(deal.product, deal.product_family))}
+    </td>
     <td><a href="${companyPath(deal.company_id)}">${deal.company_name}</a></td>
     ${owner}
     <td>${deal.amount_cents === null ? 'No amount' : formatWholeDollars(deal.amount_cents)}</td>

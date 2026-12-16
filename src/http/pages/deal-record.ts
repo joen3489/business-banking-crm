@@ -2,7 +2,8 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { sightOf } from '../../auth/sight.ts';
 import { configuredToday } from '../../dates.ts';
-import { LOST_REASONS, PRODUCTS, labelOf } from '../../domain/vocab.ts';
+import { LOST_REASONS, labelOf } from '../../domain/vocab.ts';
+import { productWithFamily } from './deal-product.ts';
 import { AppError } from '../../errors.ts';
 import { currentPagePath } from '../form-state.ts';
 import { html, layout } from '../html.ts';
@@ -88,11 +89,11 @@ function closedItems(deal: DealDetail): SummaryItem[] {
 }
 
 /** Everything the six headline fields leave out, behind "All details". */
-function otherItems(deal: DealDetail): SummaryItem[] {
+function otherItems(db: DatabaseSync, deal: DealDetail): SummaryItem[] {
   return [
     { label: 'Team', value: deal.unit_name },
     { label: 'Pipeline', value: deal.pipeline_name },
-    { label: 'Product', value: labelOf(PRODUCTS, deal.product) },
+    { label: 'Product', value: productWithFamily(db, deal.product) },
     { label: 'Requested', value: money(deal.requested_amount_cents) },
     { label: 'Probability', value: `${deal.probability_bps / 100}%` },
     { label: 'Weighted amount', value: money(weightedCents(deal)) },
@@ -111,7 +112,7 @@ function neededLine(db: DatabaseSync, dealId: string): SafeHtml | '' {
 function summaryCard(db: DatabaseSync, deal: DealDetail): SafeHtml {
   const all = html`<details class="all-details">
     <summary>All details</summary>
-    ${relatedLinks(deal)} ${summaryList(otherItems(deal))}
+    ${relatedLinks(deal)} ${summaryList(otherItems(db, deal))}
   </details>`;
   const top = summaryList([...headlineItems(db, deal), ...closedItems(deal)]);
   return card('Summary', html`${top}${neededLine(db, deal.id)}${all}`);
@@ -186,7 +187,7 @@ export function dealPage(
         record: { label: deal.company_name, href: companyPath(deal.company_id) },
       },
       title: deal.name,
-      subtitle: company,
+      subtitle: html`${company} · ${productWithFamily(db, deal.product)}`,
       badge: statusPill(deal.status),
       symbol: 'briefcase',
     })}

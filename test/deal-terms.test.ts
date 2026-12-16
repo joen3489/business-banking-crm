@@ -247,9 +247,9 @@ test('a field limited to products shows only for them and keeps its values', asy
     assert.equal(stored.value, '$1.2M');
     assert.doesNotMatch(await (await web.get(`/deals/${deal.id}`)).text(), /<dt>Appraised value/);
     const newForm = await (await web.get('/deals/new')).text();
-    assert.match(newForm, /Appraised value \(Commercial real estate only\)/);
+    assert.match(newForm, /Appraised value \(Owner-occupied commercial real estate only\)/);
     const admin = await (await client(harness, ADMIN).get('/admin/custom-fields')).text();
-    assert.match(admin, /Products: Commercial real estate/);
+    assert.match(admin, /Products: Owner-occupied commercial real estate/);
   } finally {
     harness.server.close();
   }

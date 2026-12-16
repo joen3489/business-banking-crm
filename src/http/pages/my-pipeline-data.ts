@@ -1,3 +1,4 @@
+import { PRODUCT_FAMILY_SQL } from './deal-data.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { visibleSql } from '../../auth/scope.ts';
 import type { Sight } from '../../auth/sight.ts';
@@ -22,6 +23,8 @@ export type PipelineDeal = {
   stage_entered_at: string;
   created_at: string;
   last_activity: string | null;
+  product: string;
+  product_family: string | null;
 };
 
 export type Totals = { count: number; amount: number; weighted: number };
@@ -45,7 +48,8 @@ export function myPipelineDeals(
       `SELECT d.id, d.name, d.company_id, c.legal_name AS company_name, d.owner_id,
               u.display_name AS owner_name, p.name AS pipeline_name, d.stage_id,
               s.name AS stage_name, d.amount_cents, d.probability_bps, d.expected_close_on,
-              d.next_step, d.stage_entered_at, d.created_at,
+              d.next_step, d.stage_entered_at, d.created_at, d.product,
+              ${PRODUCT_FAMILY_SQL} AS product_family,
               (SELECT max(a.occurred_at) FROM activities a
                  JOIN activity_links l ON l.activity_id = a.id
                 WHERE l.deal_id = d.id AND a.hidden_at IS NULL

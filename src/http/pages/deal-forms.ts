@@ -2,13 +2,19 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { sightOf } from '../../auth/sight.ts';
 import { FORECAST_CATEGORIES, FORECAST_LABELS } from '../../domain/forecast.ts';
-import { PRODUCTS } from '../../domain/vocab.ts';
+import { amountLabelOf, isLendingProduct } from '../../domain/products.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath, dealPath } from '../paths.ts';
 import { activeStages, pipelineOptions } from './deal-data.ts';
 import type { DealDetail, StageInfo } from './deal-data.ts';
 import { newRecordInputs } from './custom-details.ts';
+import {
+  amountNote,
+  chosenPipelineProduct,
+  productRefreshButton,
+  productSelect,
+} from './deal-product.ts';
 import { loanTermsFold, nextStepInputs, termInputs } from './deal-terms.ts';
 import { pageHeader, card } from './layout-widgets.ts';
 import { relationshipFlag } from './prospect-flag.ts';
@@ -26,7 +32,6 @@ import {
   referralSourceOptions,
   selectField,
   textField,
-  vocabOptions,
 } from './widgets.ts';
 import type { Option } from './widgets.ts';
 
@@ -47,10 +52,10 @@ function groupLabel(text: string): SafeHtml {
 export function newDealPage(db: DatabaseSync, actor: Actor, params: URLSearchParams): SafeHtml {
   const companyId = params.get('companyId') ?? '';
   const asked = (name: string) => params.get(name) ?? '';
-  const product = PRODUCTS.some(([key]) => key === asked('product'))
-    ? asked('product')
-    : 'term_loan';
-  const pipelines = pipelineOptions(db);
+  const { pipelineId, product } = chosenPipelineProduct(db, params);
+  const lending = isLendingProduct(db, product);
+  // A redraw for another pipeline keeps what was already chosen.
+  const owner = params.has('ownerId') ? asked('ownerId') : actor.id;
   const fields = [
     selectField(
       'Company (required)',
@@ -59,20 +64,39 @@ export function newDealPage(db: DatabaseSync, actor: Actor, params: URLSearchPar
       companyId,
       'Choose a company',
     ),
-    selectField('Pipeline (required)', 'pipelineId', pipelines, pipelines[0]?.[0] ?? ''),
+    selectField('Pipeline (required)', 'pipelineId', pipelineOptions(db), pipelineId),
+    productSelect(db, pipelineId, product, 'Product (required)'),
+    productRefreshButton('/deals/new'),
     textField('Name (default: company and product)', 'name', asked('name'), { max: 200 }),
-    selectField('Product (required)', 'product', vocabOptions(PRODUCTS), product),
-    textField('Requested amount', 'requestedAmountDollars', asked('requestedAmountDollars'), {
-      max: 20,
-      inputmode: 'decimal',
-    }),
+    textField(
+      amountLabelOf(db, product),
+      'requestedAmountDollars',
+      asked('requestedAmountDollars'),
+      {
+        max: 20,
+        inputmode: 'decimal',
+      },
+    ),
+    amountNote(db, product),
     dateField('Expected close', 'expectedCloseOn', asked('expectedCloseOn')),
-    selectField('Owner', 'ownerId', seenUserOptionsFor(db, actor), actor.id, 'Unassigned'),
-    selectField('Primary contact', 'primaryContactId', contactOptions(db), '', 'None'),
-    selectField('Referral source', 'referralSourceId', referralSourceOptions(db), '', 'None'),
-    dateField('Referred on', 'referredOn'),
+    selectField('Owner', 'ownerId', seenUserOptionsFor(db, actor), owner, 'Unassigned'),
+    selectField(
+      'Primary contact',
+      'primaryContactId',
+      contactOptions(db),
+      asked('primaryContactId'),
+      'None',
+    ),
+    selectField(
+      'Referral source',
+      'referralSourceId',
+      referralSourceOptions(db),
+      asked('referralSourceId'),
+      'None',
+    ),
+    dateField('Referred on', 'referredOn', asked('referredOn')),
     ...nextStepInputs(),
-    loanTermsFold(termInputs()),
+    lending ? loanTermsFold(termInputs()) : html``,
     ...newRecordInputs(db, 'deal'),
   ];
   const form = postForm('/deals', 'Create deal', fields, undefined, {
@@ -108,12 +132,18 @@ export function forecastOptions(): Option[] {
   return FORECAST_CATEGORIES.map((key) => [key, FORECAST_LABELS[key]] as const);
 }
 
+/** Loan terms are for lending products; a deal that already holds terms keeps showing them. */
+function showsTerms(db: DatabaseSync, deal: DealDetail): boolean {
+  const held = [deal.rate_bps, deal.term_months, deal.amortization_months, deal.purpose];
+  return isLendingProduct(db, deal.product) || held.some((value) => value !== null && value !== '');
+}
+
 export function editForm(db: DatabaseSync, deal: DealDetail): SafeHtml {
   const open = deal.status === 'open';
   const fields = [
     textField('Name', 'name', deal.name, { required: true, max: 200 }),
-    selectField('Product', 'product', vocabOptions(PRODUCTS, deal.product), deal.product),
-    moneyField('Amount', 'amountDollars', deal.amount_cents),
+    productSelect(db, deal.pipeline_id, deal.product),
+    moneyField(amountLabelOf(db, deal.product), 'amountDollars', deal.amount_cents),
     dateField('Expected close', 'expectedCloseOn', deal.expected_close_on),
     selectField(
       'Primary contact',
@@ -131,8 +161,7 @@ export function editForm(db: DatabaseSync, deal: DealDetail): SafeHtml {
     ),
     dateField('Referred on', 'referredOn', deal.referred_on),
     ...nextStepInputs(deal),
-    groupLabel('Loan terms'),
-    ...termInputs(deal),
+    ...(showsTerms(db, deal) ? [groupLabel('Loan terms'), ...termInputs(deal)] : []),
     selectField('Forecast', 'forecastCategory', forecastOptions(), deal.forecast_category),
     glossary(['commit', 'bestCase', 'pipeline', 'omitted']),
   ];

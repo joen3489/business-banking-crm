@@ -39,6 +39,7 @@ export type Control =
   | 'branch'
   | 'team'
   | 'product'
+  | 'family'
   | 'close'
   | 'period'
   | 'compare';

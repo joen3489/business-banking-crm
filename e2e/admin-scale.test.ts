@@ -32,7 +32,7 @@ journey('Admin pages scale; key dates, events and wins offer the next step', asy
     await page.getByRole('link', { name: 'Edit' }).first().click();
     await expect(page.getByRole('button', { name: 'Set team' })).toBeVisible();
     await shot('2-user-edit');
-    await page.goto(`${env.origin}/admin/choices?open=list-product#list-product`);
+    await page.goto(`${env.origin}/admin/choices?open=list-product_family#list-product_family`);
     await shot('3-choice-lists');
     await page.goto(`${env.origin}/admin/ask-it`);
     await expect(page.getByText('CRM_TABLEAU_URL')).toBeVisible();

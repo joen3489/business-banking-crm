@@ -31,7 +31,7 @@ test('seeded pipelines each have one first stage, one won and one lost stage', (
          sum(concept_key IS NOT NULL) AS concept FROM pipeline_stages GROUP BY pipeline_id`,
     )
     .all() as { won: number; lost: number; concept: number }[];
-  assert.equal(rows.length, 3);
+  assert.equal(rows.length, 4);
   for (const row of rows) {
     assert.deepEqual([row.won, row.lost, row.concept], [1, 1, 2]);
   }

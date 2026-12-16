@@ -1,10 +1,11 @@
+import { PRODUCT_FAMILY_SQL, productConditions } from './deal-data.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { visibleSql } from '../../auth/scope.ts';
 import type { Sight } from '../../auth/sight.ts';
 import { ownerFilter } from './filters.ts';
 import { addMonths } from '../../dates.ts';
 
-export type BoardFilters = { owner: string; product: string; close: string };
+export type BoardFilters = { owner: string; product: string; family?: string; close: string };
 
 export type BoardDeal = {
   id: string;
@@ -23,6 +24,8 @@ export type BoardDeal = {
   forecast_category: string;
   created_at: string;
   last_activity: string | null;
+  product: string;
+  product_family: string | null;
 };
 
 export type BoardPipeline = { id: string; key: string; name: string };
@@ -31,6 +34,7 @@ export function boardFilters(params: URLSearchParams): BoardFilters {
   return {
     owner: params.get('owner') ?? '',
     product: params.get('product') ?? '',
+    family: params.get('family') ?? '',
     close: params.get('close') ?? '',
   };
 }
@@ -60,10 +64,10 @@ function sharedWhere(filters: BoardFilters, actorId: string, sight: Sight) {
     sql.push(owner.sql);
     params.push(...owner.params);
   }
-  if (filters.product) {
-    sql.push('d.product = ?');
-    params.push(filters.product);
-  }
+  productConditions(filters, (clause, ...values) => {
+    sql.push(clause);
+    params.push(...values);
+  });
   return { sql, params };
 }
 
@@ -85,7 +89,8 @@ export function openBoardDeals(
   return db
     .prepare(
       `SELECT d.id, d.name, d.stage_id, d.version, d.company_id, c.legal_name AS company_name,
-              d.amount_cents, d.probability_bps, u.display_name AS owner_name,
+              d.amount_cents, d.probability_bps, u.display_name AS owner_name, d.product,
+              ${PRODUCT_FAMILY_SQL} AS product_family,
               d.stage_entered_at, d.expected_close_on, d.next_step, d.next_step_on, d.forecast_category, d.created_at,
               (SELECT max(a.occurred_at) FROM activities a
                  JOIN activity_links l ON l.activity_id = a.id

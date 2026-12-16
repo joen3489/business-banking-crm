@@ -8,6 +8,7 @@ import { mergeCommands } from './merge.ts';
 import { membershipCommands } from './memberships.ts';
 import { pipelineCommands } from './pipelines.ts';
 import { choiceCommands } from './choices.ts';
+import { productCommands } from './products.ts';
 import { dealCommands } from './deals.ts';
 import { dealContactCommands } from './deal-contacts.ts';
 import { dealPersonCommands } from './deal-person.ts';
@@ -66,6 +67,7 @@ export const commandRegistry: CommandRegistry = {
   ...membershipCommands,
   ...pipelineCommands,
   ...choiceCommands,
+  ...productCommands,
   ...dealCommands,
   ...dealContactCommands,
   ...dealPersonCommands,

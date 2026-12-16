@@ -179,6 +179,17 @@ function ownedBy(deal: ForecastDeal, filters: ReportFilters): boolean {
   return !filters.ownerId || deal.owner_id === filters.ownerId;
 }
 
+function productFiltersOf(params: URLSearchParams): { product: string; family: string } {
+  return { product: params.get('product') ?? '', family: params.get('family') ?? '' };
+}
+
+/** The `product` and `family` filters; goals are not by product, so they stay whole. */
+function productMatcher(params: URLSearchParams): (deal: ForecastDeal) => boolean {
+  const { product, family } = productFiltersOf(params);
+  return (deal) =>
+    (!product || deal.product === product) && (!family || deal.product_family === family);
+}
+
 /** The bucket the `period` parameter names; this quarter when missing or unknown. */
 export function chosenBucket(buckets: Bucket[], key: string): Bucket {
   return buckets.find((bucket) => bucket.key === key) ?? (buckets[4] as Bucket);
@@ -190,7 +201,7 @@ export function forecastSections(context: ReportContext): Section[] {
   const sight = sightOf(db, actor);
   const buckets = forecastBuckets(today);
   const bucket = chosenBucket(buckets, params.get('period') ?? '');
-  const everyDeal = forecastDeals(db, sight, filters.teamId);
+  const everyDeal = forecastDeals(db, sight, filters.teamId).filter(productMatcher(params));
   const deals = everyDeal.filter((deal) => ownedBy(deal, filters));
   const goals = bookedGoalsByOwner(db, sight);
   const byPeriod = periodRows(deals, goals, buckets, filters);
@@ -208,5 +219,7 @@ export function forecastSections(context: ReportContext): Section[] {
     teamSection(db, everyDeal, goals, bucket, sight),
   ];
   const week = params.get('compare') ?? '';
-  return week ? [...sections, compareSection(db, sight, week, bucket, filters)] : sections;
+  return week
+    ? [...sections, compareSection(db, sight, week, bucket, filters, productFiltersOf(params))]
+    : sections;
 }

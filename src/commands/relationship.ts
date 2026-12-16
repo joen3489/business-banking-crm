@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { COMPANY_ROLES, DEAL_ROLES, ENTITY_TYPES, PRODUCTS, vocabField } from '../domain/vocab.ts';
+import { defaultProductOf } from '../domain/products.ts';
 import { AppError } from '../errors.ts';
 import { nullable } from './directory-shared.ts';
 import { emailInput, phoneInput } from './directory-links.ts';
@@ -45,7 +46,8 @@ const personFields = z.strictObject({
 const dealFields = z.strictObject({
   pipelineId: idField,
   name: optionalText(200),
-  product: vocabField(PRODUCTS),
+  // Left out: the pipeline's first product.
+  product: vocabField(PRODUCTS).nullish(),
   requestedAmountCents: optionalCount,
   expectedCloseOn: optionalDate,
 });
@@ -175,7 +177,9 @@ function requireTwoPeople(input: Input): void {
 
 /** Opens the deal and gives the people their roles on it; the first person is its primary contact. */
 function openDeal(steps: Steps, input: Input, people: { companyId: string; ids: string[] }) {
-  const deal = nested(steps, 'deal.create', { ...input.deal, companyId: people.companyId });
+  const fields = input.deal!;
+  const product = fields.product ?? defaultProductOf(steps.context.db, fields.pipelineId);
+  const deal = nested(steps, 'deal.create', { ...fields, product, companyId: people.companyId });
   if (input.referralSourceId) {
     const { referralSourceId, referredOn } = input;
     nested(steps, 'deal.setReferral', { id: deal.id, referralSourceId, referredOn }, deal.version);

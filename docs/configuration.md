@@ -4,7 +4,7 @@ What admins change in the app, with no code change. Every change is a command wi
 
 ## Choice lists
 
-Settings, Choice lists (admins only) shows an index of jump links and one folded section per list (the one named by `?open=<list anchor>` starts open, and a save returns with it open): company types, roles at a company, deal roles, products, lost reasons, referral source kinds, task types, call outcomes, payment frequencies and deal folder subfolders (the subfolders "Create deal folder" makes and the deal checklist, see `docs/files.md`). Each value shows its label, the stored key (behind a small "Technical name" fold) and buttons to Rename, move Up or Down, and Archive. An Add form at the foot of each card appends a value.
+Settings, Choice lists (admins only) shows an index of jump links and one folded section per list (the one named by `?open=<list anchor>` starts open, and a save returns with it open): company types, roles at a company, deal roles, product families, lost reasons, referral source kinds, task types, call outcomes, payment frequencies and deal folder subfolders (the subfolders "Create deal folder" makes and the deal checklist, see `docs/files.md`). Each value shows its label, the stored key (behind a small "Technical name" fold) and buttons to Rename, move Up or Down, and Archive. An Add form at the foot of each card appends a value.
 
 Storage is the `choice_values` table (migration 0013): `list`, `value` (the stored key), `label`, `position`, `locked`, `archived_at`, `version`. `UNIQUE (list, value)`. The migration seeds every list from the constants in `src/domain/vocab.ts`; those constants remain the seed and the fallback for a database without rows. Choice custom fields keep their options in this table too, under the list name `custom:<object>:<key>`; the `choice.*` commands accept those names once the field exists.
 
@@ -29,7 +29,7 @@ The code names these values, so they can be renamed and moved but not archived:
 - Company types: LLC, S corporation, C corporation, Partnership, Sole proprietor, Nonprofit, Other (concept intake maps what a member writes onto them).
 - Roles at a company: Employee (the form default), Other (concept intake).
 - Deal roles: Decision maker (concept intake and the default primary contact role).
-- Products: Term loan, SBA 7(a), Deposits (concept intake's default by track).
+- Product families: Other.
 - Lost reasons: all six (concept intake maps its reasons onto them).
 - Referral source kinds: Website, Event, Campaign (no thank-you task is made for them).
 - Task types: Call, Email, Follow-up (the task page offers to log them as activities; follow-up is also the thank-you and intake task), Thank the referrer, Other (the default).
@@ -39,9 +39,24 @@ The code names these values, so they can be renamed and moved but not archived:
 ### Vendor and broker
 "Broker" and "Borrower" are deal roles. "Vendor" is a company type: of the two company-side lists, the company type is the field a company itself carries, while "roles at a company" describes a person's role at a company. A company's type is a single choice, so a vendor is not also marked LLC; vendor relationships (categories, status, review date) are a separate record described in [vendors](vendors.md), with their own choice list "Vendor categories".
 
+## Products
+
+Settings, Products (admins only; `/admin/products`) is the product catalog every deal names. Products are grouped in one card per family, in the order of the Product families choice list; each row shows the product, the pipeline its deals live in, what the deal amount means and whether it is lending, with Edit, Up and Down (within its family), Archive or Restore. An Add form at the foot adds one. Settings, Pipelines lists each pipeline's products with a link here.
+
+Storage is `products` (migration 0059): `key` (unique, made once from the first label, never changed; deals, loans, goals and custom-field limits store it), `label`, `family` (a key of the `product_family` choice list), `pipeline_id`, `amount_meaning` (`loan_amount`, `expected_balance`, `annual_volume` or `annual_fees`), `is_lending`, `position`, `locked`, `archived_at`, `version`. The choice helpers read the `product` list from this table, so `labelOf(PRODUCTS, key)`, pickers and the archived-value rules work as for any choice list, and old records keep showing an archived product's label.
+
+Seed, by family: SBA lending (SBA 7(a), SBA 504, SBA Express; SBA lending pipeline); Commercial real estate (Owner-occupied commercial real estate, Investment real estate, Construction) and Conventional lending (Conventional line of credit, Working capital loan, Equipment loan, Term loan, Vehicle or fleet loan), in Commercial lending; Cards (Business credit card) and Merchant services (Merchant processing), in Cards and merchant services; Deposits (Operating deposits, Savings or money market, Certificates of deposit) and Treasury and cash management (Cash management services, Payroll services), in Deposits and treasury; Other (Other lending in Commercial lending, Other service in Deposits and treasury). The migration kept every key of the old `product` choice list (with its archived state) and every key a deal, loan or goal held; a key no list had is kept archived.
+
+Commands (admin only, versioned and audited): `product.create` (label, family, pipeline, amount meaning, lending; the key is a slug of the label, and a repeat is refused with 409), `product.update` (the same fields), `product.move` (up or down among active products of its family), `product.archive`, `product.restore` (last in the catalog). Term loan, SBA 7(a) and Operating deposits are concept intake's defaults by track: they can be edited but not archived or moved to another pipeline.
+
+What the catalog drives:
+- A deal's product must be one of its pipeline's (`deal.create`, and `deal.update` when the product changes; a plain 400 names the product's pipeline). A deal keeps its product if the product later moves pipeline. Imported deals keep whatever the source system had. Concept intake takes the case's product only when it belongs to the track's pipeline, else the track's default.
+- Deal forms offer only the pipeline's active products; the deal amount is labelled by its meaning; loan terms show only for a lending product (or a deal that already holds terms); only a lending product's win offers **Add the booked loan**.
+- An import matches a product by key, label or a label that slugs to the key, so "Line of credit" still finds `line_of_credit`.
+
 ## Pipelines
 
-Settings, Pipelines (admins and managers). Commands `pipeline.create` (name: a pipeline starts with built-in Lead, Won and Lost stages, then stages are added as before), `pipeline.rename` and `pipeline.archive`. Archiving is refused while the pipeline has open deals, with the count in the message, and for the three pipelines concept intake files into (Commercial lending, SBA lending, Deposits and treasury). Archived pipelines leave boards, pickers and report filters; their deals and history stay.
+Settings, Pipelines (admins and managers). Commands `pipeline.create` (name: a pipeline starts with built-in Lead, Won and Lost stages, then stages are added as before), `pipeline.rename` and `pipeline.archive`. Archiving is refused while the pipeline has open deals, with the count in the message, and for the three pipelines concept intake files into (Commercial lending, SBA lending, Deposits and treasury). A fourth seeded pipeline, Cards and merchant services (Lead, Discovery, Proposal, Onboarding, Active, Lost), holds card and merchant deals. Archived pipelines leave boards, pickers and report filters; their deals and history stay.
 
 ## Custom fields
 

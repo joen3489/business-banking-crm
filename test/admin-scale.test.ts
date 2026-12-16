@@ -134,13 +134,16 @@ test('choice lists have jump links and folded sections, and the stored key is be
   await withApp(db, async (client) => {
     const admin = client(ADMIN);
     const page = await admin.get('/admin/choices');
-    assert.match(page.text, /href="\/admin\/choices\?open=list-product#list-product"/);
-    assert.match(page.text, /<details class="card choice-list" id="list-product" >/);
+    assert.match(
+      page.text,
+      /href="\/admin\/choices\?open=list-product_family#list-product_family"/,
+    );
+    assert.match(page.text, /<details class="card choice-list" id="list-product_family" >/);
     assert.doesNotMatch(page.text, /<details class="card choice-list"[^>]* open/);
     assert.match(page.text, /<summary>Technical name<\/summary>\s*Stored as <code>s_corp<\/code>/);
-    const open = await admin.get('/admin/choices?open=list-product');
+    const open = await admin.get('/admin/choices?open=list-product_family');
     assert.equal((open.text.match(/<details class="card choice-list"[^>]* open/g) ?? []).length, 1);
-    assert.match(open.text, /id="list-product" open/);
+    assert.match(open.text, /id="list-product_family" open/);
     const added = await admin.post('/admin/choices', { list: 'deal_role', label: 'Underwriter' });
     assert.equal(added.location, '/admin/choices?saved=log&open=list-deal_role#list-deal_role');
   });
@@ -201,7 +204,7 @@ test('Insert library link is hidden when a recipient is outside the credit union
 function wonDeal(db: DatabaseSync, product: string) {
   const deal = run(db, BANKER, 'deal.create', {
     companyId: addCompany(db),
-    pipelineId: pipelineId(db),
+    pipelineId: pipelineId(db, product === 'deposits' ? 'deposits' : 'commercial'),
     product,
     termMonths: 60,
     requestedAmountCents: 250_000_00,

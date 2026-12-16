@@ -77,7 +77,7 @@ Journeys:
 1. Search first, so you do not add a duplicate. Type the business name in the search box at the top.
 2. Click **New**, then **Company**. Enter the Legal name (required), and fill in what you know: DBA name, Entity type, industry, revenue, employees, website, phone, address, branch. Click **Create company**. The page opens with a "Prospect" tag.
 3. Click **New**, then **Contact**. Enter First name and Last name, then Title, Email and Phone. In **Company**, start typing the company name and choose it from the list; choose the Role at company (Owner, Officer, CFO and so on). Click **Create contact**.
-4. On the company page, click **New deal** in the bar under the title. Choose the Pipeline and Product, enter the Requested amount and Expected close, choose the Primary contact and, if someone referred them, the Referral source and Referred on date. Leave Name empty to get "<company> <product>". You are the owner. Click **Create deal**.
+4. On the company page, click **New deal** in the bar under the title. Choose the Pipeline (click **Show this pipeline's products** if you changed it) and the Product, which lists only that pipeline's products, enter the amount (labelled Loan amount, Expected balance, Annual volume or Annual fees by product) and Expected close, choose the Primary contact and, if someone referred them, the Referral source and Referred on date. Leave Name empty to get "<company> <product>". You are the owner. Click **Create deal**.
 5. The new deal starts at the first stage of its pipeline.
 
 **Tips.**
@@ -140,7 +140,7 @@ Owners often run more than one business. On a company page, **Related companies*
 
 - Lost reasons describe what the member did: Chose another lender, Withdrew, Referred elsewhere, Stopped responding, Duplicate or test, Other. Never record a credit decision here. Credit decisions stay in the loan system.
 - Only a manager can reopen a closed deal.
-- The **Boards** page (under Sales) shows every stage as a column. Each card shows the name, amount, your initials, the expected close, the next step and a **Stuck** flag when the deal has gone quiet. Click **Next stage ›** or **‹ Back** to move it one stage; the board says "Moved Foxglove to Discovery" with **Undo** beside it. **More** on the card holds any other stage, the forecast, **Win** and **Lose** (which open the same confirmation page). **Compact** hides the next steps. Filters narrow by owner, product and expected close. Wins and losses of the last 30 days are on one line above the columns.
+- The **Boards** page (under Sales) shows every stage as a column. Each card shows the name, amount, your initials, the expected close, the next step and a **Stuck** flag when the deal has gone quiet. Click **Next stage ›** or **‹ Back** to move it one stage; the board says "Moved Foxglove to Discovery" with **Undo** beside it. **More** on the card holds any other stage, the forecast, **Win** and **Lose** (which open the same confirmation page). **Compact** hides the next steps. Each card shows its product with a small family pill. Filters narrow by owner, product, product family and expected close. Wins and losses of the last 30 days are on one line above the columns.
 
 ![The commercial lending pipeline board](img/board.png)
 

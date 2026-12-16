@@ -22,7 +22,9 @@ export function requireArchivedChoicesAlreadyHeld(
   const befores = [outcome, ...(outcome.related ?? [])].map((entry) => entry.before);
   for (const use of uses) {
     if (!befores.some((before) => holdsValue(before, use.value))) {
-      const title = CHOICE_LISTS.find((entry) => entry.name === use.list)?.title ?? use.list;
+      const title =
+        CHOICE_LISTS.find((entry) => entry.name === use.list)?.title ??
+        (use.list === 'product' ? 'Products' : use.list);
       throw new AppError(
         400,
         `"${use.label}" is archived and cannot be chosen now. Pick a current value from ${title.toLowerCase()}.`,

@@ -32,7 +32,10 @@ test('the Files panel shows the folder name once and offers Download and Open in
   const name = /Add a file to ([^<]+)</.exec(page)?.[1] ?? '';
   assert.ok(name);
   const root = await (await get(harness, priya, base)).text();
-  assert.equal(root.split('<strong>Cobalt Ridge Machining - Equipment</strong>').length - 1, 1);
+  assert.equal(
+    root.split('<strong>Cobalt Ridge Machining - Equipment loan</strong>').length - 1,
+    1,
+  );
   assert.doesNotMatch(root, /Cobalt Ridge Machining - Cobalt Ridge/);
   assert.match(page, new RegExp(`href="${base}/files/download\\?item=[^"]+"\\s*>Download`));
   assert.match(page, /Open in browser/);

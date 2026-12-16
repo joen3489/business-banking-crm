@@ -16,9 +16,14 @@ journey('Banker morning (Priya)', async (env) => {
   await page.goto(new URL('/', page.url()).toString());
 
   await page.getByRole('link', { name: 'Deals', exact: true }).first().click();
-  await page.getByRole('link', { name: 'Foxglove Landscaping Line of credit' }).click();
+  await page
+    .getByRole('link', { name: 'Foxglove Landscaping Conventional line of credit' })
+    .click();
   await expect(
-    page.getByRole('heading', { name: 'Foxglove Landscaping Line of credit', level: 1 }),
+    page.getByRole('heading', {
+      name: 'Foxglove Landscaping Conventional line of credit',
+      level: 1,
+    }),
   ).toBeVisible();
   await expect(page.getByText('Lead (stage 1 of 6)')).toBeVisible();
 

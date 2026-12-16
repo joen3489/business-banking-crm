@@ -111,7 +111,7 @@ const winRoute: Route = {
     await runForm(context, 'deal.win', { closedAmountCents: 'dollars', closedOn: 'text' }, { id });
     const deal = context.db.prepare('SELECT product FROM deals WHERE id = ?').get(id) as
       { product: string } | undefined;
-    const loan = deal && offersLoan(deal.product) ? '&loan=1' : '';
+    const loan = deal && offersLoan(context.db, deal.product) ? '&loan=1' : '';
     return redirect(`${dealPath(id)}?saved=won&deal=${encodeURIComponent(id)}${loan}`);
   },
 };

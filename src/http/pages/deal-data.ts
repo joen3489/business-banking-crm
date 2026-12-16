@@ -34,6 +34,8 @@ export type DealListRow = Pick<
   company_name: string;
   pipeline_name: string;
   stage_name: string;
+  product: string;
+  product_family: string | null;
   status: 'open' | 'won' | 'lost';
   amount_cents: number | null;
   owner_id: string | null;
@@ -49,6 +51,9 @@ export type DealListRow = Pick<
 
 export type DealFilters = {
   pipelineId: string;
+  /** A product key, and a product family key; empty for any. */
+  product?: string;
+  family?: string;
   stageId: string;
   owner: string;
   status: string;
@@ -109,8 +114,25 @@ export function filterByPace(deals: DealListRow[], filters: DealFilters, today: 
 }
 
 /** The amount a deal counts for: its closed amount once won, else the expected amount. */
+/** A deal's product family key, read from the catalog. */
+export const PRODUCT_FAMILY_SQL = '(SELECT pr.family FROM products pr WHERE pr.key = d.product)';
+
 const SHOWN_AMOUNT = `CASE WHEN d.status = 'won'
   THEN COALESCE(d.closed_amount_cents, d.amount_cents) ELSE d.amount_cents END`;
+
+/** Product and family filters; a family matches the deals whose product is in it. */
+export function productConditions(
+  filters: { product?: string; family?: string },
+  add: (clause: string, ...values: string[]) => void,
+  column = 'd.product',
+): void {
+  if (filters.product) {
+    add(`${column} = ?`, filters.product);
+  }
+  if (filters.family) {
+    add(`${column} IN (SELECT key FROM products WHERE family = ?)`, filters.family);
+  }
+}
 
 function conditions(
   filters: DealFilters,
@@ -129,6 +151,7 @@ function conditions(
   if (filters.stageId) {
     add('d.stage_id = ?', filters.stageId);
   }
+  productConditions(filters, add);
   const owner = ownerFilter('d.owner_id', filters.owner, actorId);
   if (owner) {
     add(owner.sql, ...owner.params);
@@ -155,7 +178,8 @@ export function listDeals(
   return db
     .prepare(
       `SELECT d.id, d.name, d.company_id, c.legal_name AS company_name, p.name AS pipeline_name,
-              s.name AS stage_name, d.status, ${SHOWN_AMOUNT} AS amount_cents, d.owner_id,
+              s.name AS stage_name, d.product, ${PRODUCT_FAMILY_SQL} AS product_family,
+              d.status, ${SHOWN_AMOUNT} AS amount_cents, d.owner_id,
               u.display_name AS owner_name, d.expected_close_on, d.rate_bps, d.term_months,
               d.amortization_months, d.purpose, d.collateral, d.property_address, d.next_step,
               d.next_step_on,

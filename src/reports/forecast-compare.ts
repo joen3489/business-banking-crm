@@ -1,3 +1,4 @@
+import { productConditions } from '../http/pages/deal-data.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { visibleSql } from '../auth/scope.ts';
 import type { Sight } from '../auth/sight.ts';
@@ -103,6 +104,26 @@ export function snapshotWeeks(db: DatabaseSync, sight: Sight): string[] {
   return rows.map((row) => row.week_of);
 }
 
+/** The team, owner, product and family conditions, as SQL after the sight clause and its values. */
+function narrowing(
+  db: DatabaseSync,
+  filters: ReportFilters,
+  products: { product?: string; family?: string },
+): { extra: string; ownerParams: string[] } {
+  const team = teamClause(db, filters.teamId, 'd');
+  const clauses = team ? [`AND ${team}`] : [];
+  const ownerParams: string[] = [];
+  const add = (clause: string, ...values: string[]) => {
+    clauses.push(`AND ${clause}`);
+    ownerParams.push(...values);
+  };
+  if (filters.ownerId) {
+    add('d.owner_id = ?', filters.ownerId);
+  }
+  productConditions(products, add);
+  return { extra: clauses.join(' '), ownerParams };
+}
+
 /** Changes in the period's forecast since the snapshot of `week`, among deals the viewer sees. */
 export function compareSection(
   db: DatabaseSync,
@@ -110,11 +131,9 @@ export function compareSection(
   week: string,
   bucket: Bucket,
   filters: ReportFilters,
+  products: { product?: string; family?: string } = {},
 ): Section {
-  const team = teamClause(db, filters.teamId, 'd');
-  const owner = filters.ownerId ? ['AND d.owner_id = ?', filters.ownerId] : ['', null];
-  const extra = `${team ? `AND ${team}` : ''} ${owner[0]}`;
-  const ownerParams = owner[1] ? [owner[1]] : [];
+  const { extra, ownerParams } = narrowing(db, filters, products);
   const saved = db
     .prepare(
       `SELECT d.id, d.name, s.expected_close_on AS then_close, s.amount_cents AS then_amount,

@@ -4,14 +4,14 @@ import { expect, journey } from './support.ts';
 journey('Admin (Dana)', async (env) => {
   const { page, assertClean } = await env.signInAs('Dana Whitlock');
 
-  await page.goto(`${env.origin}/admin/choices`);
-  await expect(page.getByRole('heading', { name: 'Choice lists', level: 1 })).toBeVisible();
-  await page.locator('#list-product > summary').click();
+  await page.goto(`${env.origin}/admin/products`);
+  await expect(page.getByRole('heading', { name: 'Products', level: 1 })).toBeVisible();
   await page.locator('#add-product > summary').click();
-  const addChoice = page.locator('form[action="/admin/choices"]:has(input[value="product"])');
-  await addChoice.locator('input[name="label"]').fill('Merchant services');
-  await addChoice.getByRole('button', { name: 'Add choice' }).click();
-  await expect(page.getByText('Merchant services')).toBeVisible();
+  const addProduct = page.locator('form[action="/admin/products"]');
+  await addProduct.locator('input[name="label"]').fill('Equipment leasing');
+  await addProduct.locator('select[name="family"]').selectOption({ label: 'Conventional lending' });
+  await addProduct.getByRole('button', { name: 'Add product' }).click();
+  await expect(page.getByText('Equipment leasing')).toBeVisible();
 
   await page.goto(`${env.origin}/admin/custom-fields`);
   await expect(page.getByRole('heading', { name: 'Custom fields', level: 1 })).toBeVisible();
@@ -26,7 +26,7 @@ journey('Admin (Dana)', async (env) => {
 
   await page.goto(`${env.origin}/deals/new`);
   await expect(page.getByLabel('Fiscal review quarter')).toBeVisible();
-  await page.locator('select[name="product"]').selectOption({ label: 'Merchant services' });
+  await page.locator('select[name="product"]').selectOption({ label: 'Equipment leasing' });
 
   await page.goto(`${env.origin}/deals`);
   await expect(
@@ -34,7 +34,7 @@ journey('Admin (Dana)', async (env) => {
   ).toBeVisible();
 
   await page.goto(`${env.origin}/reports/missing-fields`);
-  await expect(page.getByText('Foxglove Landscaping Line of credit')).toBeVisible();
+  await expect(page.getByText('Foxglove Landscaping Conventional line of credit')).toBeVisible();
 
   await page.goto(`${env.origin}/admin/holidays`);
   await expect(page.getByRole('heading', { name: 'Holidays', level: 1 })).toBeVisible();

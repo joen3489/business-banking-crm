@@ -44,6 +44,20 @@ export function clearChoiceCache(db: DatabaseSync): void {
   caches.delete(db);
 }
 
+/** The `product` list is the product catalog (migration 0059), read like any other list. */
+function productRecords(db: DatabaseSync): ChoiceRecord[] {
+  try {
+    return db
+      .prepare(
+        `SELECT id, 'product' AS list, key AS value, label, position, locked, archived_at, version
+         FROM products ORDER BY position, key`,
+      )
+      .all() as ChoiceRecord[];
+  } catch {
+    return [];
+  }
+}
+
 function loadAll(db: DatabaseSync): Map<string, ChoiceRow[]> {
   const byList = new Map<string, ChoiceRow[]>();
   let records: ChoiceRecord[] = [];
@@ -54,6 +68,7 @@ function loadAll(db: DatabaseSync): Map<string, ChoiceRow[]> {
   } catch {
     // A database from before the table existed: the code constants apply.
   }
+  records.push(...productRecords(db));
   for (const { locked, archived_at: archivedAt, ...rest } of records) {
     const rows = byList.get(rest.list) ?? [];
     rows.push({ ...rest, locked: locked === 1, archived: archivedAt !== null });

@@ -15,6 +15,7 @@ import { searchRoutes } from './search-routes.ts';
 import { meetingRoutes } from './meeting-routes.ts';
 import { savedViewRoutes } from './saved-view-routes.ts';
 import { pipelineRoutes } from './pipeline-routes.ts';
+import { productRoutes } from './product-routes.ts';
 import { myPipelineRoutes } from './my-pipeline-routes.ts';
 import { dealRoutes } from './deal-routes.ts';
 import { boardRoutes } from './board-routes.ts';
@@ -134,6 +135,7 @@ export const routes: Route[] = [
   ...meetingRoutes,
   ...savedViewRoutes,
   ...pipelineRoutes,
+  ...productRoutes,
   ...myPipelineRoutes,
   ...dealRoutes,
   ...boardRoutes,

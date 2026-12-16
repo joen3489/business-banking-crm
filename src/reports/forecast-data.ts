@@ -18,6 +18,8 @@ export type ForecastDeal = {
   expected_close_on: string | null;
   closed_on: string | null;
   forecast_category: string;
+  product: string;
+  product_family: string | null;
 };
 
 /** Open deals with an expected close and won deals with a close date, as the viewer sees them. */
@@ -26,7 +28,8 @@ export function forecastDeals(db: DatabaseSync, sight: Sight, teamId: string): F
   return db
     .prepare(
       `SELECT d.id, d.name, d.owner_id, d.unit_id, d.status, d.amount_cents, d.closed_amount_cents,
-              d.probability_bps, d.expected_close_on, d.closed_on, d.forecast_category
+              d.probability_bps, d.expected_close_on, d.closed_on, d.forecast_category, d.product,
+              (SELECT pr.family FROM products pr WHERE pr.key = d.product) AS product_family
        FROM deals d
        WHERE ${visibleSql(sight, 'deals', 'd')} ${team ? `AND ${team}` : ''}
          AND ((d.status = 'open' AND d.expected_close_on IS NOT NULL)

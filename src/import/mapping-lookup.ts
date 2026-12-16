@@ -1,3 +1,4 @@
+import { slugOf } from '../commands/choices.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { DEAL_ROLES, LOST_REASONS, PRODUCTS } from '../domain/vocab.ts';
 import { rowName } from './headers.ts';
@@ -43,7 +44,8 @@ function mappedTarget(db: DatabaseSync, kind: MappingKind, value: string): strin
 function vocabularyMatch(vocabulary: Vocabulary, value: string): string | null {
   const wanted = sourceKey(value);
   const found = activeChoices(vocabulary).find(
-    ([key, label]) => key === wanted || sourceKey(label) === wanted,
+    // A label as it read before a rename ("Line of credit") still finds its key (line_of_credit).
+    ([key, label]) => key === wanted || sourceKey(label) === wanted || key === slugOf(wanted),
   );
   return found?.[0] ?? null;
 }

@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { visibleSql } from '../../auth/scope.ts';
 import type { Sight } from '../../auth/sight.ts';
+import { pipelineProducts } from '../../domain/products.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { card, pageHeader, pill } from './layout-widgets.ts';
@@ -120,6 +121,15 @@ function pipelineActions(pipeline: PipelineRow): SafeHtml {
   return html`<div class="actions">${rename} ${archive}</div>`;
 }
 
+/** The products whose deals live in this pipeline; admins change them on Settings, Products. */
+function productLine(db: DatabaseSync, pipelineId: string): SafeHtml {
+  const names = pipelineProducts(db, pipelineId).map(([, label]) => label);
+  const listed = names.length ? names.join(', ') : 'None yet';
+  return html`<p class="muted">
+    Products: ${listed} · <a href="/admin/products">Products settings</a>
+  </p>`;
+}
+
 function pipelineCard(db: DatabaseSync, sight: Sight, pipeline: PipelineRow): SafeHtml {
   const stages = stagesOf(db, sight, pipeline.id);
   const openStages = stages.filter((stage) => stage.kind === 'open');
@@ -143,7 +153,7 @@ function pipelineCard(db: DatabaseSync, sight: Sight, pipeline: PipelineRow): Sa
   const headers = ['Stage', 'Probability', 'Open deals', ''];
   return card(
     pipeline.name,
-    html`${pipelineActions(pipeline)}
+    html`${pipelineActions(pipeline)} ${productLine(db, pipeline.id)}
       <div class="scroll-x">${table(headers, stages.map(stageRowHtml), 'No stages.', [2, 3])}</div>
       ${add} ${archivedStages(db, pipeline.id)}`,
   );

@@ -88,15 +88,41 @@ export const DEAL_ROLES: Vocabulary = defineList('deal_role', [
   ['other', 'Other'],
 ]);
 
+/**
+ * The seed of the product catalog (`products`, migration 0059) and the fallback for a database
+ * without it. Admins manage the catalog on Settings, Products; see `src/domain/products.ts`.
+ */
 export const PRODUCTS: Vocabulary = defineList('product', [
-  ['term_loan', 'Term loan'],
-  ['line_of_credit', 'Line of credit'],
-  ['commercial_real_estate', 'Commercial real estate'],
-  ['equipment', 'Equipment'],
   ['sba_7a', 'SBA 7(a)'],
   ['sba_504', 'SBA 504'],
+  ['sba_express', 'SBA Express'],
+  ['commercial_real_estate', 'Owner-occupied commercial real estate'],
+  ['investment_real_estate', 'Investment real estate'],
+  ['construction', 'Construction'],
+  ['line_of_credit', 'Conventional line of credit'],
+  ['working_capital', 'Working capital loan'],
+  ['equipment', 'Equipment loan'],
+  ['term_loan', 'Term loan'],
+  ['vehicle_fleet', 'Vehicle or fleet loan'],
+  ['business_credit_card', 'Business credit card'],
+  ['merchant_processing', 'Merchant processing'],
+  ['deposits', 'Operating deposits'],
+  ['savings_money_market', 'Savings or money market'],
+  ['certificates_of_deposit', 'Certificates of deposit'],
+  ['treasury_management', 'Cash management services (ACH, wires, remote deposit, positive pay)'],
+  ['payroll_services', 'Payroll services'],
+  ['other', 'Other lending'],
+  ['other_service', 'Other service'],
+]);
+
+export const PRODUCT_FAMILIES: Vocabulary = defineList('product_family', [
+  ['sba_lending', 'SBA lending'],
+  ['conventional_lending', 'Conventional lending'],
+  ['commercial_real_estate', 'Commercial real estate'],
   ['deposits', 'Deposits'],
-  ['treasury_management', 'Treasury management'],
+  ['treasury', 'Treasury and cash management'],
+  ['cards', 'Cards'],
+  ['merchant_services', 'Merchant services'],
   ['other', 'Other'],
 ]);
 
@@ -232,7 +258,7 @@ export const CHOICE_LISTS: readonly { name: string; title: string; vocabulary: V
   { name: 'entity_type', title: 'Company types', vocabulary: ENTITY_TYPES },
   { name: 'company_role', title: 'Roles at a company', vocabulary: COMPANY_ROLES },
   { name: 'deal_role', title: 'Deal roles', vocabulary: DEAL_ROLES },
-  { name: 'product', title: 'Products', vocabulary: PRODUCTS },
+  { name: 'product_family', title: 'Product families', vocabulary: PRODUCT_FAMILIES },
   { name: 'lost_reason', title: 'Lost reasons', vocabulary: LOST_REASONS },
   { name: 'referral_kind', title: 'Referral source kinds', vocabulary: REFERRAL_KINDS },
   { name: 'task_type', title: 'Task types', vocabulary: TASK_TYPES },

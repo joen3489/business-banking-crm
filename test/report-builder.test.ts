@@ -39,9 +39,10 @@ function seedDeals(db: DatabaseSync): void {
     const deal = makeDeal(db, name, extra);
     db.prepare('UPDATE deals SET amount_cents = ? WHERE id = ?').run(cents, deal.id);
   };
-  add('A', { pipelineId: sba, ...referral(smith) }, 100_000);
-  add('B', { pipelineId: sba, ...referral(smith) }, 250_000);
-  add('C', { pipelineId: sba, ...referral(jones) }, 40_000);
+  const inSba = { pipelineId: sba, product: 'sba_7a' };
+  add('A', { ...inSba, ...referral(smith) }, 100_000);
+  add('B', { ...inSba, ...referral(smith) }, 250_000);
+  add('C', { ...inSba, ...referral(jones) }, 40_000);
   add('D', referral(jones), 999_000);
 }
 
