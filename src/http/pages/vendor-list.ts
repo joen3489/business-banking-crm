@@ -9,7 +9,7 @@ import type { SafeHtml } from '../html.ts';
 import { companyPath, dealPath } from '../paths.ts';
 import { csvButton, listCard, pageHeader, pill } from './layout-widgets.ts';
 import { pageOf, pager } from './paging.ts';
-import { longDate, recordIdentity } from './record-layout.ts';
+import { breadcrumb, longDate, recordIdentity } from './record-layout.ts';
 import { checkboxField, filterActions, selectField, table, vocabOptions } from './widgets.ts';
 import type { Option } from './widgets.ts';
 import { listOrders, listVendors } from './vendor-data.ts';
@@ -145,11 +145,10 @@ export function ordersPage(db: DatabaseSync, actor: Actor, url: URL, today: stri
   const rows = slice.rows.map((order) => orderRow(order, today));
   return layout(
     'Vendor orders',
-    html`${pageHeader(
-      'Vendor orders',
-      overdue ? 'Ordered over 21 days ago, not yet received' : '',
-      [csvButton(csvHref('/vendors/orders.csv', url))],
-    )}
+    html`${breadcrumb('Vendors', '/vendors', 'Vendor orders')}
+    ${pageHeader('Vendor orders', overdue ? 'Ordered over 21 days ago, not yet received' : '', [
+      csvButton(csvHref('/vendors/orders.csv', url)),
+    ])}
     ${listCard(html`${table(ORDER_HEADERS, rows, 'No vendor orders.', [8])}${pager(slice, url.searchParams)}`, form)}`,
   );
 }

@@ -8,7 +8,15 @@ import type { SafeHtml } from '../html.ts';
 import { taskPath } from '../paths.ts';
 import { card, pill, words } from './layout-widgets.ts';
 import type { Tone } from './layout-widgets.ts';
-import { addDetails, longDate, recordColumns, recordHeader, summaryList } from './record-layout.ts';
+import { taskParent } from './crumb-parents.ts';
+import {
+  addDetails,
+  longDate,
+  recordColumns,
+  recordHeader,
+  recordTitle,
+  summaryList,
+} from './record-layout.ts';
 import { loadTask } from './task-data.ts';
 import type { TaskListRow } from './task-data.ts';
 import { detailFields } from './task-forms.ts';
@@ -101,9 +109,10 @@ export function taskPage(db: DatabaseSync, actor: Actor, id: string): SafeHtml {
   }
   const manage = actionsCard(db, task, actor);
   return layout(
-    task.title,
+    recordTitle('Task', task.title),
     html`${recordHeader({
       collection: { label: 'Tasks', href: '/tasks' },
+      parent: taskParent(task),
       title: task.title,
       badge: pill(words(task.status), STATUS_TONES[task.status] ?? 'neutral'),
       symbol: 'tasks',

@@ -129,7 +129,7 @@ export function layout(title: string, body: SafeHtml): SafeHtml {
         <link rel="manifest" href="${MANIFEST_URL}" />
         <link rel="apple-touch-icon" href="${TOUCH_ICON_URL}" />
         <link rel="icon" type="image/png" href="${SMALL_ICON_URL}" />
-        <title>${title} - Business CRM</title>
+        <title>${title} · Business CRM</title>
         <link rel="stylesheet" href="${STYLESHEET_URL}" />
       </head>
       <body>

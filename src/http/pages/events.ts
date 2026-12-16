@@ -8,7 +8,7 @@ import { cardActionLabel } from '../card-wording.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath, contactPath, eventPath } from '../paths.ts';
-import { addDetails, breadcrumb, longDate } from './record-layout.ts';
+import { addDetails, breadcrumb, longDate, recordTitle } from './record-layout.ts';
 import { card, listCard, pageHeader, pill } from './layout-widgets.ts';
 import { dateField, postForm, table, textField } from './widgets.ts';
 import { dateTag } from './when.ts';
@@ -141,7 +141,7 @@ export function eventPage(db: DatabaseSync, actor: Actor, id: string): SafeHtml 
   const where = [longDate(event.held_on), event.location].filter(Boolean).join(' · ');
   const badge = event.archived_at ? pill('Archived', 'warn') : undefined;
   return layout(
-    event.name,
+    recordTitle('Event', event.name),
     html`${breadcrumb('Events', '/events', event.name)}
     ${pageHeader(event.name, where, undefined, badge)}
     ${card(

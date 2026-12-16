@@ -11,7 +11,7 @@ import { termItems } from './deal-terms.ts';
 import { seenUserOptionsFor } from './user-pickers.ts';
 import { loanFormFields, termFields } from './loan-forms.ts';
 import { card, pageHeader } from './layout-widgets.ts';
-import { breadcrumb, money, summaryList } from './record-layout.ts';
+import { breadcrumb, cancelLink, money, summaryList } from './record-layout.ts';
 import { postForm } from './widgets.ts';
 
 type DealRow = {
@@ -92,6 +92,6 @@ export function loanNewPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtml 
   ];
   return layout(
     'New loan',
-    html`${header}${card('Loan', html`${note}${postForm('/loans', 'Create loan', fields, undefined, { grid: true })}`)}`,
+    html`${header}${card('Loan', html`${note}${postForm('/loans', 'Create loan', fields, undefined, { grid: true, extraButton: cancelLink('/loans') })}`)}`,
   );
 }

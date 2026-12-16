@@ -24,8 +24,10 @@ import { customDetailsCard, newRecordInputs } from './custom-details.ts';
 import {
   addDetails,
   breadcrumb,
+  cancelLink,
   recordColumns,
   recordHeader,
+  recordTitle,
   summaryList,
 } from './record-layout.ts';
 import {
@@ -65,10 +67,10 @@ function sourceFields(db: DatabaseSync, source: Partial<SourceRow>, actor: Actor
 }
 
 export function newReferralSourcePage(db: DatabaseSync, actor: Actor): SafeHtml {
-  const form = postForm('/referral-sources', 'Create source', [
-    ...sourceFields(db, {}, actor),
-    ...newRecordInputs(db, 'referral_source'),
-  ]);
+  const fields = [...sourceFields(db, {}, actor), ...newRecordInputs(db, 'referral_source')];
+  const form = postForm('/referral-sources', 'Create source', fields, undefined, {
+    extraButton: cancelLink('/referral-sources'),
+  });
   return layout(
     'New referral source',
     html`${breadcrumb('Referral sources', '/referral-sources', 'New source')}
@@ -201,7 +203,7 @@ export function referralSourcePage(db: DatabaseSync, actor: Actor, id: string): 
   const slots = drawSlots(db, actor, id, {}, referralSourcePanels);
   const { nav, body } = layoutSections(slots, {});
   return layout(
-    source.name,
+    recordTitle('Referral source', source.name),
     html`${recordHeader({
       collection: { label: 'Referral sources', href: '/referral-sources' },
       title: source.name,

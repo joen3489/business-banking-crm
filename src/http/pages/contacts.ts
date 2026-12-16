@@ -17,11 +17,14 @@ import type { PanelExtras } from './panels.ts';
 import { card, pageHeader, pill } from './layout-widgets.ts';
 import {
   addDetails,
+  breadcrumb,
+  cancelLink,
   emptyRow,
   panel,
   recordColumns,
   recordHeader,
   recordIdentity,
+  recordTitle,
   summaryList,
 } from './record-layout.ts';
 import {
@@ -115,8 +118,14 @@ export function newContactPage(db: DatabaseSync, url: URL, prefill: ContactPrefi
   ];
   return layout(
     'New contact',
-    html`${pageHeader('New contact')}
-    ${card('Contact', postForm('/contacts', 'Create contact', fields, undefined, { grid: true }))}`,
+    html`${breadcrumb('Contacts', '/contacts', 'New contact')} ${pageHeader('New contact')}
+    ${card(
+      'Contact',
+      postForm('/contacts', 'Create contact', fields, undefined, {
+        grid: true,
+        extraButton: cancelLink('/contacts'),
+      }),
+    )}`,
   );
 }
 
@@ -212,7 +221,7 @@ export function contactPage(
   slots.splice(slots.findIndex((slot) => slot.info?.id === 'timeline') + 1, 0, companies);
   const { nav, body } = layoutSections(slots, contactCounts(db, actor, id));
   return layout(
-    contact.display_name,
+    recordTitle('Contact', contact.display_name),
     html`${extras.notice ?? ''}${recordHeader({
       collection: { label: 'Contacts', href: '/contacts' },
       title: contact.display_name,

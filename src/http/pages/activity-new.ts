@@ -4,6 +4,7 @@ import { utcToLocalInput } from '../../domain/time-zone.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { followUpBlock } from './follow-up-form.ts';
+import { breadcrumb, cancelLink } from './record-layout.ts';
 import { card, pageHeader } from './layout-widgets.ts';
 import type { PickerOptions } from './picker.ts';
 import { activityFields } from './timeline-forms.ts';
@@ -71,10 +72,12 @@ export function newLogPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtml {
     ...activityFields(kind, { occurredAt: when, direction: 'outbound' }),
     followUpBlock([]),
   ];
-  const form = postForm(action, `Log ${kind}`, fields);
+  const form = postForm(action, `Log ${kind}`, fields, undefined, {
+    extraButton: cancelLink('/activities'),
+  });
   return layout(
     'Log a call or note',
-    html`${pageHeader('Log a call or note')}
-    ${card('What happened', html`${kindLinks(kind)}${form}`)}`,
+    html`${breadcrumb('Activities', '/activities', 'Log a call or note')}
+    ${pageHeader('Log a call or note')} ${card('What happened', html`${kindLinks(kind)}${form}`)}`,
   );
 }

@@ -49,7 +49,7 @@ export function gateExport(route: Route, context: RouteContext, result: RouteRes
     return result;
   }
   if (!csvAllowedFor(context)) {
-    return htmlResult(403, forbiddenPage());
+    return htmlResult(403, forbiddenPage('export'));
   }
   runCommand(context.db, context.actor, {
     command: 'export.csv',

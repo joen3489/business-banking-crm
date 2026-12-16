@@ -58,7 +58,8 @@ export function dealClosePage(
   const cancel = html`<p><a href="${dealPath(id)}">Cancel and go back to the deal</a></p>`;
   return layout(
     title,
-    html`${breadcrumb('Deals', '/deals', deal.name)} ${pageHeader(title, deal.company_name)}
+    html`${breadcrumb('Deals', '/deals', won ? 'Win' : 'Lose', { label: deal.name, href: dealPath(id) })}
+    ${pageHeader(title, deal.company_name)}
     ${card(won ? 'Confirm the win' : 'Confirm the loss', html`${form}${cancel}`)}`,
   );
 }

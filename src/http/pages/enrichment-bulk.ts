@@ -16,6 +16,7 @@ import type { SafeHtml } from '../html.ts';
 import { companyPath } from '../paths.ts';
 import { listCompanies, readFilters } from './directory-data.ts';
 import { isManager } from './directory-widgets.ts';
+import { breadcrumb } from './record-layout.ts';
 import { card, pageHeader, pill } from './layout-widgets.ts';
 import { entryFilters, listEntries } from './prospect-data.ts';
 import { viewableList } from './prospect-list.ts';
@@ -149,7 +150,8 @@ export function bulkPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtml {
   );
   return layout(
     'Look up these companies',
-    html`${pageHeader('Look up these companies', chosen.title)}
+    html`${breadcrumb('Companies', '/companies', 'Look up these companies')}
+    ${pageHeader('Look up these companies', chosen.title)}
     ${card(
       'Units this run would use',
       html`${table(['Provider', 'Companies', 'People', 'Left'], estimateRows(db, ids), 'No provider is turned on.')}
@@ -234,7 +236,8 @@ export function runPage(db: DatabaseSync, id: string): SafeHtml {
   const used = lines.reduce((sum, line) => sum + line.units, 0);
   return layout(
     'Lookup run',
-    html`${pageHeader('Lookup run', `Started by ${run.starter ?? run.started_by}, ${whenTag(run.started_at)}`, [html`<a class="button small" href="${runPath(run.id)}">Refresh</a>`], pill(run.status, tone))}
+    html`${breadcrumb('Companies', '/companies', 'Lookup run')}
+    ${pageHeader('Lookup run', `Started by ${run.starter ?? run.started_by}, ${whenTag(run.started_at)}`, [html`<a class="button small" href="${runPath(run.id)}">Refresh</a>`], pill(run.status, tone))}
     ${card(
       'Progress',
       html`<p>${done} of ${companyIds.length} companies done. ${used} units used.</p>

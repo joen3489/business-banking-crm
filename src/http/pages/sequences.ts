@@ -12,7 +12,7 @@ import { card, listCard, pageHeader, pill } from './layout-widgets.ts';
 import { enrollmentTable } from './sequence-enrollments.ts';
 import { enrollmentsOfSequence, visibleSequences } from './sequence-data.ts';
 import { previewCard } from './sequence-preview.ts';
-import { addDetails, breadcrumb } from './record-layout.ts';
+import { addDetails, breadcrumb, recordTitle } from './record-layout.ts';
 import { checkboxField, postForm, selectField, table, textField } from './widgets.ts';
 import type { Option } from './widgets.ts';
 
@@ -281,6 +281,19 @@ function headerFor(row: SequenceRow, sendOn: boolean): SafeHtml {
   );
 }
 
+/**
+ * Managers go back to the shared list they run; bankers to their own Sequences page, which lists
+ * shared ones too. Analysts open no sequence list, so theirs leads to Today.
+ */
+function sequenceCrumb(actor: Actor, row: SequenceRow): SafeHtml {
+  if (actor.role === 'analyst') {
+    return breadcrumb('Today', '/', row.name);
+  }
+  return row.scope === 'shared' && isManager(actor)
+    ? breadcrumb('Shared sequences', sequenceBase('shared'), row.name)
+    : breadcrumb('Sequences', sequenceBase('personal'), row.name);
+}
+
 /** One sequence: settings, steps, a preview for a sample contact and who is enrolled. */
 export function sequencePage(
   db: DatabaseSync,
@@ -292,11 +305,10 @@ export function sequencePage(
   const writable = mayChange(actor, row);
   const lock = { open: openCount(db, actor, row.id), locked: anyoneOpen(db, row.id) };
   const canEdit = writable && !row.archived_at && !lock.locked;
-  const back = sequenceBase(row.scope);
   const sample = url.searchParams.get('sample') ?? '';
   return layout(
-    row.name,
-    html`${breadcrumb('Sequences', back, row.name)} ${headerFor(row, sendOn)}
+    recordTitle('Sequence', row.name),
+    html`${sequenceCrumb(actor, row)} ${headerFor(row, sendOn)}
     ${notices(db, row, lock, writable)}${stepsCard(db, actor, { row, canEdit })}
     ${previewCard(db, actor, row.id, sample)}${writable ? settingsCard(row) : ''}
     ${enrollmentsCard(db, actor, row.id, url.searchParams.get('status') ?? '')}`,

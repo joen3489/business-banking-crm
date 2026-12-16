@@ -6,7 +6,7 @@ import { unloggedField } from './contacts.ts';
 import { createAnywayField } from './directory-widgets.ts';
 import { pipelineOptions } from './deal-data.ts';
 import { card, pageHeader } from './layout-widgets.ts';
-import { breadcrumb } from './record-layout.ts';
+import { breadcrumb, cancelLink } from './record-layout.ts';
 import {
   FieldHtml,
   companyOptions,
@@ -142,6 +142,7 @@ export function newRelationshipPage(db: DatabaseSync, prefill: RelationshipPrefi
   ];
   const form = postForm(RELATIONSHIP_ACTION, 'Create relationship', fields, undefined, {
     grid: true,
+    extraButton: cancelLink('/companies'),
   });
   return layout(
     'New relationship',

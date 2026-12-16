@@ -28,6 +28,7 @@ In the demo, the sign-in page lists five sample users instead; pick one. Everyth
 - **New.** The blue button at the top opens a menu: Deal, Company, Contact, Task, Loan, Referral source. Analysts do not get it.
 - **Your name.** The menu at the top right holds your role, a Light, Dark or System theme choice (saved on your account, so it follows you to any browser), your Outlook connection and Sign out.
 - **Today.** The home page: your open deals, tasks, deals needing attention, upcoming meetings and key dates.
+- **The way back.** The line above a page's title leads back: a deal reads Companies / its company / the deal, so one click returns to the company. Every new-record form has **Cancel** beside the Create button. A page that cannot be found says why that usually happens (archived, merged, another team's record, a mistyped address) and links to its list and to Search; a page your role cannot open says who to ask.
 
 ![Today for a banker: tiles, then overdue tasks](img/today-banker.png)
 

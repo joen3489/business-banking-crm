@@ -12,7 +12,7 @@ A sequence is a short series of emails sent from a banker's own mailbox, one ste
 
 ## Building
 
-Sequences are at `/sequences` (mine) and `/admin/sequences` (shared, managers and admins). Bankers and analysts also see the shared sequences, read-only, under "Shared sequences" on `/sequences` (name, step count and who made it); managers and admins get the link to `/admin/sequences` there instead. A personal sequence is visible only to its owner (others get 404, admins included). A shared sequence may use only shared templates. Steps pick a template; the page shows each step merged for a sample contact and flags unknown or missing merge fields. A sequence with no steps, an archived template or an unknown merge field cannot enroll anyone. Steps are locked while any enrollment is active or paused. Archiving a sequence makes the runner skip its enrollments.
+Sequences are at `/sequences` (mine) and `/admin/sequences` (shared, managers and admins). Bankers and analysts also see the shared sequences, read-only, under "Shared sequences" on `/sequences` (name, step count and who made it); managers and admins get the link to `/admin/sequences` there instead. A sequence page's crumb leads to `/admin/sequences` for managers and admins on a shared sequence, else to `/sequences`. A personal sequence is visible only to its owner (others get 404, admins included). A shared sequence may use only shared templates. Steps pick a template; the page shows each step merged for a sample contact and flags unknown or missing merge fields. A sequence with no steps, an archived template or an unknown merge field cannot enroll anyone. Steps are locked while any enrollment is active or paused. Archiving a sequence makes the runner skip its enrollments.
 
 ## Enrolling
 

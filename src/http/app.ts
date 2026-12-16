@@ -63,16 +63,16 @@ export type AppOptions = {
   log?: (line: string) => void;
 };
 
-function toErrorResult(error: unknown, isApi: boolean): RouteResult {
+function toErrorResult(error: unknown, path: string): RouteResult {
   const status = error instanceof AppError ? error.status : 500;
   if (status === 500) {
     logError('Request failed', error);
   }
   const message = error instanceof AppError ? error.message : 'Internal server error';
-  if (isApi) {
+  if (isApiPath(path)) {
     return { status, type: 'application/json', body: JSON.stringify({ error: message }) };
   }
-  return htmlResult(status, errorPage(status, message));
+  return htmlResult(status, errorPage(status, message, path));
 }
 
 async function resolveSession(
@@ -189,7 +189,7 @@ function accessDenial(
   const body = JSON.stringify({ error: 'Not allowed for your role' });
   return isApiPath(url.pathname)
     ? { status: 403, type: 'application/json', body }
-    : htmlResult(403, forbiddenPage());
+    : htmlResult(403, forbiddenPage(route.access ?? 'staff'));
 }
 
 /** For raw routes, which read the `_csrf` field themselves once the body is in. */
@@ -274,7 +274,7 @@ async function dispatch(
     );
     result = cleaned ? redirect(cleaned) : await handle(db, auth, req, session, trace);
   } catch (error) {
-    result = toErrorResult(error, isApiPath(req.url?.split('?')[0] ?? ''));
+    result = toErrorResult(error, req.url?.split('?')[0] ?? '/');
   }
   // Badge counts never stop a page: on a failure the sidebar shows no badges.
   const counts = () => {

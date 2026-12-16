@@ -7,7 +7,7 @@ import { TASK_TYPES } from '../../domain/vocab.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { card, pageHeader } from './layout-widgets.ts';
-import { addDetails } from './record-layout.ts';
+import { addDetails, breadcrumb, cancelLink } from './record-layout.ts';
 import {
   companyOptions,
   contactOptions,
@@ -85,8 +85,14 @@ function newTaskFields(db: DatabaseSync, actor: Actor, params: URLSearchParams):
 
 /** The new-task page; `?companyId=&contactId=&dealId=&loanId=` preselect the links, `?title=&dueOn=` the wording and date. */
 export function newTaskPage(db: DatabaseSync, actor: Actor, params: URLSearchParams): SafeHtml {
-  const form = postForm('/tasks', 'Create task', newTaskFields(db, actor, params));
-  return layout('New task', html`${pageHeader('New task')} ${card('Task', form)}`);
+  const form = postForm('/tasks', 'Create task', newTaskFields(db, actor, params), undefined, {
+    extraButton: cancelLink('/tasks'),
+  });
+  return layout(
+    'New task',
+    html`${breadcrumb('Tasks', '/tasks', 'New task')} ${pageHeader('New task')}
+    ${card('Task', form)}`,
+  );
 }
 
 /** A record page's quick-add form: a title and a due date, linked to that record. */

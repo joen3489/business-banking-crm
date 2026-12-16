@@ -13,7 +13,7 @@ import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { card, pageHeader } from './layout-widgets.ts';
 import { runPill } from './tableau-run-pill.ts';
-import { summaryList } from './record-layout.ts';
+import { breadcrumb, summaryList } from './record-layout.ts';
 import { companyOptions, postForm, selectField, table, userOptions } from './widgets.ts';
 
 function runRow(run: RunRow): SafeHtml {
@@ -154,7 +154,8 @@ export function tableauFeedPage(db: DatabaseSync, id: string, canSync: boolean):
   const runs = table(headers, recentRuns(db, id).map(runRow), 'This feed has not run yet.');
   return layout(
     feed.name,
-    html`${pageHeader(feed.name, `${feed.workbook_name} / ${feed.view_name}`, sync)}
+    html`${breadcrumb('Tableau', '/admin/tableau', feed.name)}
+    ${pageHeader(feed.name, `${feed.workbook_name} / ${feed.view_name}`, sync)}
     ${settingsCard(feed, columns)} ${card('Last 20 runs', runs)} ${unmatchedCard(db, feed, columns)}
     ${unmappedCard(db, feed)}`,
   );

@@ -6,7 +6,13 @@ import type { SafeHtml } from '../html.ts';
 import { companyPath, contactPath } from '../paths.ts';
 import { card, pill } from './layout-widgets.ts';
 import { companyLoansPanel, contactLoansPanel } from './loan-panels.ts';
-import { longDate, recordColumns, recordHeader, summaryList } from './record-layout.ts';
+import {
+  longDate,
+  recordColumns,
+  recordHeader,
+  recordTitle,
+  summaryList,
+} from './record-layout.ts';
 import { companyTimelinePanel, contactTimelinePanel } from './timeline.ts';
 import { table } from './widgets.ts';
 
@@ -111,7 +117,7 @@ export function memberRecordPage(db: DatabaseSync, actor: Actor, id: string): Sa
     : contactTimelinePanel(db, actor, holderId);
   const title = `Member ${member.member_number}`;
   return layout(
-    title,
+    recordTitle(title, member.holder_name),
     html`${recordHeader({
       collection: { label: 'Members', href: '/members' },
       title,

@@ -21,7 +21,14 @@ import { drawSlots, layoutSections } from './record-sections.ts';
 import { dateTag } from './when.ts';
 import type { PanelExtras } from './panels.ts';
 import { relationshipBanner } from './prospect-flag.ts';
-import { longDate, money, recordColumns, recordHeader, summaryList } from './record-layout.ts';
+import {
+  longDate,
+  money,
+  recordColumns,
+  recordHeader,
+  recordTitle,
+  summaryList,
+} from './record-layout.ts';
 import type { SummaryItem } from './record-layout.ts';
 
 /** "Stage 3 of 6" among the pipeline's open stages; closed deals show their stage name only. */
@@ -171,9 +178,13 @@ export function dealPage(
   ${customDetailsCard(db, actor, 'deal', id)} ${card('Owner', ownerBody)}`;
   const company = html`<a href="${companyPath(deal.company_id)}">${deal.company_name}</a>`;
   return layout(
-    deal.name,
+    recordTitle('Deal', deal.name),
     html`${movedNotice(deal)}${recordHeader({
       collection: { label: 'Deals', href: '/deals' },
+      parent: {
+        collection: { label: 'Companies', href: '/companies' },
+        record: { label: deal.company_name, href: companyPath(deal.company_id) },
+      },
       title: deal.name,
       subtitle: company,
       badge: statusPill(deal.status),

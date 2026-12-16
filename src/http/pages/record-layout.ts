@@ -1,5 +1,6 @@
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
+import { safeReturnTo } from '../../auth/entra.ts';
 import { currentPagePath, submittedForm } from '../form-state.ts';
 import { icon } from '../icons.ts';
 import { pageHeader } from './layout-widgets.ts';
@@ -16,15 +17,48 @@ export function daysUntil(from: string, to: string): number {
   return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
 }
 
-/** "Investor accounts / Avery Alder", with the first part linking back to the list. */
-export function breadcrumb(parent: string, href: string, name: string): SafeHtml {
+/** One step of a breadcrumb: a label and the page it opens. */
+export type Crumb = { label: string; href: string };
+
+/** A parent record and the list it belongs to, e.g. Companies and the deal's company. */
+export type CrumbParent = { collection: Crumb; record: Crumb };
+
+/**
+ * "Companies / Tallgrass Farm Supply / Term loan": the list, then the parent record when the caller
+ * knows one the viewer may see, then this page. A hidden parent is passed as null and never named.
+ */
+export function breadcrumb(
+  parent: string,
+  href: string,
+  name: string,
+  middle?: Crumb | null,
+): SafeHtml {
+  const step = middle ? html` / <a href="${middle.href}">${middle.label}</a>` : '';
   return html`<nav class="breadcrumb" aria-label="Breadcrumb">
-    <a href="${href}">${parent}</a> / ${name}
+    <a href="${href}">${parent}</a>${step} / <span aria-current="page">${name}</span>
   </nav>`;
 }
 
+/** "Deal · Riverside expansion": the browser title of a record page names its kind first. */
+export function recordTitle(kind: string, name: string): string {
+  return `${kind} · ${name}`;
+}
+
+/** Where Cancel on a new-record form goes: the page that sent the banker here, else the list. */
+export function cancelHref(list: string): string {
+  const asked = new URL(currentPagePath() ?? '/', 'http://local').searchParams.get('returnTo');
+  return asked !== null && safeReturnTo(asked) === asked ? asked : list;
+}
+
+/** The Cancel link drawn beside a new-record form's Create button. */
+export function cancelLink(list: string): SafeHtml {
+  return html`<a class="button tertiary" href="${cancelHref(list)}">Cancel</a>`;
+}
+
 type RecordHeader = {
-  collection: { label: string; href: string };
+  collection: Crumb;
+  /** The record this one hangs from; its list then leads the crumb instead of `collection`. */
+  parent?: CrumbParent | null;
   title: string;
   subtitle?: string | SafeHtml;
   actions?: SafeHtml | SafeHtml[];
@@ -34,6 +68,7 @@ type RecordHeader = {
 
 export function recordHeader({
   collection,
+  parent,
   title,
   subtitle,
   actions,
@@ -41,7 +76,11 @@ export function recordHeader({
   symbol,
 }: RecordHeader): SafeHtml {
   return html`<header class="record-header">
-    ${breadcrumb(collection.label, collection.href, title)}
+    ${
+      parent
+        ? breadcrumb(parent.collection.label, parent.collection.href, title, parent.record)
+        : breadcrumb(collection.label, collection.href, title)
+    }
     ${pageHeader(title, subtitle, actions, badge, symbol ? html`<span class="record-symbol">${icon(symbol)}</span>` : undefined)}
   </header>`;
 }

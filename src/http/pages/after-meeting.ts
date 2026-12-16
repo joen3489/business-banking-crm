@@ -13,6 +13,7 @@ import { companyPath, dealPath } from '../paths.ts';
 import { activeStages, loadDealDetail } from './deal-data.ts';
 import type { DealDetail } from './deal-data.ts';
 import { completeBoxes, priorFollowUps } from './follow-up-form.ts';
+import { breadcrumb } from './record-layout.ts';
 import { card, pageHeader } from './layout-widgets.ts';
 import { linkedRecords } from './timeline-links.ts';
 import type { LinkedRecord } from './timeline-links.ts';
@@ -197,6 +198,10 @@ export function afterMeetingPage(db: DatabaseSync, actor: Actor, url: URL): Safe
   const form = postForm(AFTER_PATH, 'Save', formFields(db, actor, context));
   return layout(
     'After the meeting',
-    html`${pageHeader('After the meeting', subtitle)} ${card(context.companyName, form)}`,
+    html`${breadcrumb('Companies', '/companies', 'After the meeting', {
+      label: context.companyName,
+      href: companyPath(context.companyId),
+    })}
+    ${pageHeader('After the meeting', subtitle)} ${card(context.companyName, form)}`,
   );
 }

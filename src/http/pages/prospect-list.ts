@@ -25,7 +25,7 @@ import { relationshipFlag } from './prospect-flag.ts';
 import { entryEnrollForm, entryPickBox } from './sequence-enroll.ts';
 import { bulkLookupLink } from './enrichment-bulk.ts';
 import { csvQuery, pageOf, pager } from './paging.ts';
-import { addDetails, longDate, recordIdentity } from './record-layout.ts';
+import { addDetails, breadcrumb, longDate, recordIdentity, recordTitle } from './record-layout.ts';
 import {
   csvResult,
   filterActions,
@@ -256,8 +256,9 @@ export function prospectListPage(
   const subtitle = `${(owner as { display_name: string }).display_name}${list.description ? `. ${list.description}` : ''}`;
   const archivedPill = list.archived_at ? pill('Archived', 'warn') : undefined;
   return layout(
-    list.name,
-    html`${pageHeader(list.name, subtitle, [csv, lookup], archivedPill)}
+    recordTitle('Prospect list', list.name),
+    html`${breadcrumb('Prospecting', '/prospecting', list.name)}
+    ${pageHeader(list.name, subtitle, [csv, lookup], archivedPill)}
     ${listCard(
       html`${enroll}${table(headers, rows, 'No entries match.')}${pager(slice, url.searchParams)}`,
       filterForm(filters),

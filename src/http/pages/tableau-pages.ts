@@ -9,6 +9,7 @@ import { readTable } from '../../import/csv.ts';
 import { whenTag } from './when.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
+import { breadcrumb } from './record-layout.ts';
 import { card, pageHeader, pill } from './layout-widgets.ts';
 import { runPill } from './tableau-run-pill.ts';
 import { feedForm } from './tableau-feed-form.ts';
@@ -50,6 +51,8 @@ function feedRow(db: DatabaseSync, feed: FeedRow): SafeHtml {
 type MapRow = { id: string; value_text: string; display_name: string; version: number };
 
 type Unmapped = { value: string; n: number };
+
+const tableauCrumb = (name: string): SafeHtml => breadcrumb('Tableau', '/admin/tableau', name);
 
 /** Active users whose display name equals the text, ignoring case and surrounding spaces. */
 function usersNamed(db: DatabaseSync, value: string): { id: string; display_name: string }[] {
@@ -210,7 +213,7 @@ export async function tableauViewsPage(runtime: TableauRuntime, search: string):
   </form>`;
   return layout(
     'Choose a report',
-    html`${pageHeader('Choose a report', 'Pick an existing report. Nothing is kept until you choose its columns.')}${card('Search', form)}${card('Reports', body)}`,
+    html`${tableauCrumb('Choose a report')}${pageHeader('Choose a report', 'Pick an existing report. Nothing is kept until you choose its columns.')}${card('Search', form)}${card('Reports', body)}`,
   );
 }
 
@@ -240,10 +243,13 @@ export async function tableauNewFeedPage(
     });
     return layout(
       'New feed',
-      html`${pageHeader('New feed', `${view.workbook} / ${view.name}`)}${form}`,
+      html`${tableauCrumb('New feed')}${pageHeader('New feed', `${view.workbook} / ${view.name}`)}${form}`,
     );
   } catch (error) {
-    return layout('New feed', html`${pageHeader('New feed')}${failed(error)}`);
+    return layout(
+      'New feed',
+      html`${tableauCrumb('New feed')}${pageHeader('New feed')}${failed(error)}`,
+    );
   } finally {
     await client.signOut();
   }
@@ -281,5 +287,9 @@ export async function tableauEditFeedPage(
     feed,
     name: feed.name,
   });
-  return layout('Edit feed', html`${pageHeader(`Edit ${feed.name}`)}${problem}${form}`);
+  const crumb = breadcrumb('Tableau', '/admin/tableau', 'Edit', {
+    label: feed.name,
+    href: `/admin/tableau/feeds/${encodeURIComponent(feed.id)}`,
+  });
+  return layout('Edit feed', html`${crumb}${pageHeader(`Edit ${feed.name}`)}${problem}${form}`);
 }

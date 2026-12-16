@@ -4,6 +4,7 @@ import { SIGHT_CHECKED } from '../../auth/scope.ts';
 import { sightOf } from '../../auth/sight.ts';
 import { onOwnCalendar } from '../../commands/after-meeting-target.ts';
 import { configuredToday } from '../../dates.ts';
+import { breadcrumb, recordTitle } from './record-layout.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath } from '../paths.ts';
@@ -55,9 +56,13 @@ export function prepSheetPage(
     >Company page</a
   >`;
   const back = html`${logLink(db, actor, company.id, prep.meeting?.id ?? null)} ${companyPage}`;
+  const crumb = breadcrumb('Companies', '/companies', 'Meeting prep', {
+    label: company.legal_name,
+    href: companyPath(company.id),
+  });
   return layout(
-    `Prep: ${company.legal_name}`,
-    html`${pageHeader(`Prep: ${company.legal_name}`, prep.meeting?.subject, back)}
+    recordTitle('Meeting prep', company.legal_name),
+    html`${crumb} ${pageHeader(`Prep: ${company.legal_name}`, prep.meeting?.subject, back)}
       <div class="prep">
         ${headerSection(prep)} ${talkingPointsSection(prep, notes)} ${profileSection(prep)} ${book}
         ${dealsSection(prep)} ${activitySection(prep)} ${peopleSection(prep)}

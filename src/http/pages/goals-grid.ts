@@ -7,6 +7,7 @@ import { goalGrid, metricColumns } from '../../goals/grid.ts';
 import { visibleGoals } from '../../goals/progress.ts';
 import { html, layout, registerSavedNotice } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
+import { breadcrumb } from './record-layout.ts';
 import { card, pageHeader } from './layout-widgets.ts';
 import { BASE, navigation, ownerOptions, query } from './goals.ts';
 import type { GoalsView } from './goals.ts';
@@ -91,7 +92,8 @@ export function goalsGridPage(db: DatabaseSync, actor: Actor, view: GoalsView): 
   ]);
   return layout(
     'Goals grid',
-    html`${pageHeader(
+    html`${breadcrumb('Goals', `${BASE}?${query(view)}`, 'Goals grid')}
+    ${pageHeader(
       'Goals grid',
       'Type a target in any cell and save once. Amounts are in dollars. Targets for one product are set from Goals.',
       [back],

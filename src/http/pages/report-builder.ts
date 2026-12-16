@@ -17,6 +17,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
+import { breadcrumb, recordTitle } from './record-layout.ts';
 import { card, csvButton, pageHeader, words } from './layout-widgets.ts';
 import { columnGroups, nameChoices } from './report-columns.ts';
 import { sectionTable } from './report-shell.ts';
@@ -290,9 +291,9 @@ export function savedReportPage(report: SavedReport, section: Section, actor: Ac
   const object = BUILDER_OBJECTS.find((item) => item.key === report.definition.object);
   const subtitle = `${object?.label ?? ''} · ${report.shared ? 'Shared' : 'Private'} · ${report.ownerName}`;
   return layout(
-    report.name,
-    html`${pageHeader(report.name, subtitle, actions)}
-    ${card(report.name, sectionTable(section, false))}`,
+    recordTitle('Report', report.name),
+    html`${breadcrumb('Reports', '/reports', report.name)}
+    ${pageHeader(report.name, subtitle, actions)} ${card(report.name, sectionTable(section, false))}`,
   );
 }
 

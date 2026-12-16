@@ -5,7 +5,7 @@ import { html, layout } from '../html.ts';
 import { icon } from '../icons.ts';
 import type { SafeHtml } from '../html.ts';
 import { card, pageHeader } from './layout-widgets.ts';
-import { breadcrumb, longDate } from './record-layout.ts';
+import { breadcrumb, cancelLink, longDate } from './record-layout.ts';
 import { fieldset } from './relationship-new.ts';
 import {
   companyOptions,
@@ -116,6 +116,7 @@ export function newCardPage(db: DatabaseSync, options: NewCardOptions): SafeHtml
   const form = postForm(CARD_READ_ACTION, 'Read card', fields, undefined, {
     variant: 'primary',
     multipart: true,
+    extraButton: cancelLink('/contacts'),
   });
   const title = cardPageTitle(options.ocrOn);
   const saved = options.savedNotice

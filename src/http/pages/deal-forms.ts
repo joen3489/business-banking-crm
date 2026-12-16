@@ -15,7 +15,7 @@ import { relationshipFlag } from './prospect-flag.ts';
 import { glossary } from './terms.ts';
 import { seenUserOptionsFor } from './user-pickers.ts';
 import { moreActions, openFormLink, stageMeter, actionBar } from './record-bar.ts';
-import { addDetails, breadcrumb } from './record-layout.ts';
+import { addDetails, breadcrumb, cancelLink } from './record-layout.ts';
 import { dateTag } from './when.ts';
 import {
   companyOptions,
@@ -75,7 +75,10 @@ export function newDealPage(db: DatabaseSync, actor: Actor, params: URLSearchPar
     loanTermsFold(termInputs()),
     ...newRecordInputs(db, 'deal'),
   ];
-  const form = postForm('/deals', 'Create deal', fields, undefined, { grid: true });
+  const form = postForm('/deals', 'Create deal', fields, undefined, {
+    grid: true,
+    extraButton: cancelLink('/deals'),
+  });
   return layout(
     'New deal',
     html`${breadcrumb('Deals', '/deals', 'New deal')} ${pageHeader('New deal')}

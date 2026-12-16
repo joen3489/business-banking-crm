@@ -7,6 +7,7 @@ import type { SafeHtml } from '../html.ts';
 import { companyPath, contactPath } from '../paths.ts';
 import { canMergeSome, duplicateGroups } from './duplicates-data.ts';
 import type { Candidate, Group, Kind } from './duplicates-data.ts';
+import { breadcrumb } from './record-layout.ts';
 import { card, pageHeader } from './layout-widgets.ts';
 import { table } from './widgets.ts';
 
@@ -55,7 +56,8 @@ export function duplicatesPage(db: DatabaseSync, actor: Actor): SafeHtml {
     'Listed for review. Nothing is merged unless a person chooses to, and a merge can be undone for 7 days.';
   return layout(
     'Possible duplicates',
-    html`${pageHeader('Possible duplicates', subtitle)}
+    html`${breadcrumb('Companies', '/companies', 'Possible duplicates')}
+    ${pageHeader('Possible duplicates', subtitle)}
     ${groupCard('company', 'Companies with the same name', duplicateGroups(db, actor, 'company'), 'No duplicate company names.')}
     ${groupCard('contact', 'People sharing an email', duplicateGroups(db, actor, 'contact'), 'No shared emails.')}`,
   );

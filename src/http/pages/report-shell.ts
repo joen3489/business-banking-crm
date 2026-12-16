@@ -3,6 +3,7 @@ import { PRODUCTS } from '../../domain/vocab.ts';
 import { formatCents, formatRate, formatWholeDollars } from '../../money.ts';
 import type { Cell, Control, ReportDefinition, Section } from '../../reports/table.ts';
 import { chartFigure } from '../chart-svg.ts';
+import { breadcrumb, recordTitle } from './record-layout.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { teamOptions } from '../../reports/team.ts';
@@ -179,9 +180,9 @@ export function reportPage(
 ): SafeHtml {
   const [firstSection] = sections;
   const single = sections.length === 1 && firstSection;
-  const allReports = html`<a class="button tertiary small" href="/reports">All reports</a>`;
   const csv = single ? csvLink(report, firstSection, true, query) : '';
-  const header = pageHeader(report.title, report.summary, [html`${csv}`, allReports]);
+  const header = html`${breadcrumb('Reports', '/reports', report.title)}
+  ${pageHeader(report.title, report.summary, [html`${csv}`])}`;
   const body = sections.map((section) => {
     const chart = section.chart ? chartFigure(section.chart) : html``;
     if (single) {
@@ -198,7 +199,10 @@ export function reportPage(
   const terms = REPORT_TERMS[report.slug];
   const explain = terms ? glossary(terms) : '';
   const switcher = ownerSwitch(report, sight, state.params);
-  return layout(report.title, html`${header}${switcher}${separate}${body}${explain}`);
+  return layout(
+    recordTitle('Report', report.title),
+    html`${header}${switcher}${separate}${body}${explain}`,
+  );
 }
 
 /** The list of built-in reports. */

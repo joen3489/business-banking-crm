@@ -19,12 +19,15 @@ import type { PanelExtras } from './panels.ts';
 import { card, pageHeader, pill } from './layout-widgets.ts';
 import {
   addDetails,
-  money,
+  breadcrumb,
+  cancelLink,
   emptyRow,
+  money,
   panel,
   recordColumns,
   recordHeader,
   recordIdentity,
+  recordTitle,
   summaryList,
 } from './record-layout.ts';
 import {
@@ -144,8 +147,14 @@ export function newCompanyPage(db: DatabaseSync): SafeHtml {
   ];
   return layout(
     'New company',
-    html`${pageHeader('New company')}
-    ${card('Company', postForm('/companies', 'Create company', fields, undefined, { grid: true }))}`,
+    html`${breadcrumb('Companies', '/companies', 'New company')} ${pageHeader('New company')}
+    ${card(
+      'Company',
+      postForm('/companies', 'Create company', fields, undefined, {
+        grid: true,
+        extraButton: cancelLink('/companies'),
+      }),
+    )}`,
   );
 }
 
@@ -302,7 +311,7 @@ export function companyPage(
   slots.splice(afterTasks, 0, people);
   const { nav, body } = layoutSections(slots, companyCounts(db, actor, id));
   return layout(
-    company.legal_name,
+    recordTitle('Company', company.legal_name),
     html`${extras.notice ?? ''}${recordHeader({
       collection: { label: 'Companies', href: '/companies' },
       title: company.legal_name,
