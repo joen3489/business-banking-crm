@@ -36,6 +36,7 @@ function valueFor(world: World, variant: Variant, previous: string, name: string
     book: ids.deal,
     loans: ids.loan,
     guarantors: ids.guarantor,
+    ticklers: ids.tickler,
     activities: ids.activity,
     links: ids.activityLink,
     tasks: ids.task,

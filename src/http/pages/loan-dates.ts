@@ -86,13 +86,13 @@ function createTaskFold(loan: LoanDateSource, kind: DateKind, on: string, today:
 
 /**
  * A maturity or review date with its "In N days" pill; on an open loan a writer also gets Create
- * task and, for a maturity with a borrower, Start renewal deal.
+ * task and, for a maturity with a borrower and no renewal yet, Start renewal deal.
  */
 export function loanDateValue(
   loan: LoanDateSource,
   kind: DateKind,
   on: string | null | undefined,
-  options: { today: string; writable: boolean },
+  options: { today: string; writable: boolean; renewal?: unknown },
 ): SafeHtml | string {
   if (!on) {
     return '';
@@ -101,7 +101,7 @@ export function loanDateValue(
     return dateTag(on);
   }
   const renewal =
-    kind === 'maturity' && loan.borrower_company_id !== null
+    kind === 'maturity' && loan.borrower_company_id !== null && !options.renewal
       ? html`<a class="button small" href="${loanRenewalHref(loan, on)}">Start renewal deal</a>`
       : '';
   const actions = options.writable

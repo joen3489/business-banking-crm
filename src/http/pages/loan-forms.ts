@@ -126,7 +126,7 @@ export function loanFormFields(
   const borrower = withBorrower
     ? [
         selectField(
-          'Borrower',
+          'Borrower (required)',
           'borrowerCompanyId',
           companyOptions(db),
           values.borrower_company_id ?? '',

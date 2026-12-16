@@ -285,3 +285,8 @@ Give this to an examiner who asks. "Kept until deleted by IT" means the CRM has 
 | Import batch reports and failed-row files | 7 days |
 
 The audit report, the record views and the retention rules are described in `docs/audit.md`.
+
+## Ticklers and renewals
+
+- Settings, **Choice lists**, **Tickler kinds** holds the kinds a banker picks when adding a tickler (annual financial statements, tax returns, insurance certificate and so on). Rename, reorder, add or archive them like any list; Other cannot be archived.
+- Settings, **Loan settings** sets how many days ahead Today warns about loans maturing with no renewal started (default 120). Managers may change it too.

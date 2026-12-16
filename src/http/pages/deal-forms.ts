@@ -48,7 +48,13 @@ function groupLabel(text: string): SafeHtml {
   return html`<h3>${text}</h3>`;
 }
 
-/** The new-deal page; `?companyId=` picks the company, `?name=&product=&requestedAmountDollars=&expectedCloseOn=` fill the form. */
+/** Start renewal deal names the maturing loan; the deal then counts as a renewal. */
+function renewalInput(params: URLSearchParams): SafeHtml {
+  const loanId = params.get('renewsLoanId');
+  return loanId ? html`<input type="hidden" name="renewsLoanId" value="${loanId}" />` : html``;
+}
+
+/** The new-deal page; `?companyId=` picks the company, `?name=&product=&requestedAmountDollars=&expectedCloseOn=&renewsLoanId=` fill the form. */
 export function newDealPage(db: DatabaseSync, actor: Actor, params: URLSearchParams): SafeHtml {
   const companyId = params.get('companyId') ?? '';
   const asked = (name: string) => params.get(name) ?? '';
@@ -99,7 +105,7 @@ export function newDealPage(db: DatabaseSync, actor: Actor, params: URLSearchPar
     lending ? loanTermsFold(termInputs()) : html``,
     ...newRecordInputs(db, 'deal', product),
   ];
-  const form = postForm('/deals', 'Create deal', fields, undefined, {
+  const form = postForm('/deals', 'Create deal', [...fields, renewalInput(params)], undefined, {
     grid: true,
     extraButton: cancelLink('/deals'),
   });

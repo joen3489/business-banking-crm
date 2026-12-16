@@ -89,12 +89,17 @@ const create = defineCommand({
     primaryContactId: optionalId,
     referralSourceId: optionalId,
     referredOn: optionalDate,
+    // The loan this deal renews; left out for new money.
+    renewsLoanId: optionalId,
     ...dealTermFields,
     custom: customOnCreate,
   }),
   roles: WRITERS,
   handler: ({ db, actor, input, now }) => {
     const company = requireCreateTargets(db, actor.id, input);
+    if (input.renewsLoanId) {
+      requireRow(db, 'loans', input.renewsLoanId, 'Loan');
+    }
     const ownerId = input.ownerId === undefined ? actor.id : input.ownerId || null;
     requireLinks(db, {
       primaryContactId: input.primaryContactId,
@@ -118,6 +123,7 @@ const create = defineCommand({
       primary_contact_id: input.primaryContactId,
       referral_source_id: input.referralSourceId,
       referred_on: input.referredOn,
+      renews_loan_id: input.renewsLoanId ?? null,
       ...termColumns(input),
       origin: 'manual',
       created_by: actor.id,

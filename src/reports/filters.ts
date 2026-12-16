@@ -123,3 +123,16 @@ export function openStages(db: DatabaseSync, pipelineId: string): PipelineStage[
     .filter((row) => !pipelineId || row.pipeline_id === pipelineId)
     .map((row) => ({ id: row.id, name: row.name, pipelineName: row.pipeline_name }));
 }
+
+/** The "New money | Renewals | All" choice: `new`, `renewal`, or '' for all deals. */
+export type RenewalChoice = 'new' | 'renewal' | '';
+
+export function renewalChoice(params: URLSearchParams): RenewalChoice {
+  const chosen = params.get('renewal') ?? '';
+  return chosen === 'new' || chosen === 'renewal' ? chosen : '';
+}
+
+/** Whether a deal that does (or does not) renew a loan belongs to the choice. */
+export function matchesRenewal(choice: RenewalChoice, renewsLoanId: string | null): boolean {
+  return choice === '' || (choice === 'renewal') === (renewsLoanId !== null);
+}

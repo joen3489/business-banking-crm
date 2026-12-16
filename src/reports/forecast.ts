@@ -10,6 +10,7 @@ import { goalOwnerName, partialGoalNote, periodGoal } from '../goals/period-goal
 import { bookedGoalsByOwner, bucketGoal, forecastDeals, totalsFor } from './forecast-data.ts';
 import type { ForecastDeal, Totals } from './forecast-data.ts';
 import type { ReportFilters } from './filters.ts';
+import { matchesRenewal, renewalChoice } from './filters.ts';
 import type { Cell, ReportContext, Section } from './table.ts';
 
 const HEADERS = [
@@ -180,11 +181,14 @@ function productFiltersOf(params: URLSearchParams): { product: string; family: s
   return { product: params.get('product') ?? '', family: params.get('family') ?? '' };
 }
 
-/** The `product` and `family` filters; goals are not by product, so they stay whole. */
+/** The `product`, `family` and `renewal` filters; goals are not by product, so they stay whole. */
 function productMatcher(params: URLSearchParams): (deal: ForecastDeal) => boolean {
   const { product, family } = productFiltersOf(params);
+  const choice = renewalChoice(params);
   return (deal) =>
-    (!product || deal.product === product) && (!family || deal.product_family === family);
+    (!product || deal.product === product) &&
+    (!family || deal.product_family === family) &&
+    matchesRenewal(choice, deal.renews_loan_id);
 }
 
 /** The bucket the `period` parameter names; this quarter when missing or unknown. */

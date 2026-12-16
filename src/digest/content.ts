@@ -88,12 +88,17 @@ function stuckItems(db: DatabaseSync, actor: Actor, today: string): DigestItem[]
   }));
 }
 
-function maturityItems(db: DatabaseSync, actor: Actor, today: string): DigestItem[] {
+function loanDateItems(
+  db: DatabaseSync,
+  actor: Actor,
+  today: string,
+  kind: 'maturity' | 'tickler',
+): DigestItem[] {
   const dates = listKeyDates(db, {
     sight: sightOf(db, actor),
     today,
     days: MATURITY_DAYS,
-    kind: 'maturity',
+    kind,
     mineId: actor.id,
     upcomingOnly: true,
   });
@@ -114,7 +119,8 @@ export function buildDigest(db: DatabaseSync, actor: Actor, today: string, now: 
     ...section("Today's meetings", meetingItems(db, actor, today, now)),
     ...section('Deals assigned to you since yesterday', assignedItems(db, actor, today)),
     ...section('Stuck deals', stuckItems(db, actor, today)),
-    ...section('Maturities in the next 30 days', maturityItems(db, actor, today)),
+    ...section('Maturities in the next 30 days', loanDateItems(db, actor, today, 'maturity')),
+    ...section('Ticklers due in the next 30 days', loanDateItems(db, actor, today, 'tickler')),
   ];
   const count = sections.reduce((total, one) => total + one.items.length + one.more, 0);
   return { sections, count };

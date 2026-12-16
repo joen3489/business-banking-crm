@@ -32,8 +32,13 @@ import {
   summaryList,
 } from './record-layout.ts';
 import { companyOptions, dateField, moneyField, postForm, selectField } from './widgets.ts';
+import type { Option } from './widgets.ts';
 import { tableauMarker } from './loan-tableau.ts';
 import { guarantorsCard } from './loan-guarantors.ts';
+import { ticklersCard } from './loan-ticklers.ts';
+import { renewalLine } from './key-dates.ts';
+import { renewalsOf } from '../../domain/renewals.ts';
+import type { Renewal } from '../../domain/renewals.ts';
 
 export type LoanRecord = LoanFormValues & {
   id: string;
@@ -46,9 +51,17 @@ export type LoanRecord = LoanFormValues & {
   balance_as_of: string | null;
   status: string;
   closed_on: string | null;
+  renewal_outcome: string | null;
   officer_name: string | null;
   version: number;
 };
+
+const RENEWAL_OUTCOMES: Option[] = [
+  ['renewed', 'Renewed'],
+  ['paid_off', 'Paid off'],
+  ['other_lender', 'Moved to another lender'],
+  ['other', 'Other'],
+];
 
 registerSavedNotice('balance', () => html`<p class="notice" role="status">Balance updated.</p>`);
 registerSavedNotice('closed', () => html`<p class="notice" role="status">Loan closed.</p>`);
@@ -67,7 +80,7 @@ named(sections.tasks, loanTasksPanel);
 named(sections.timeline, loanTimelinePanel);
 named(sections.changes, loanChangesPanel);
 
-type PageOptions = { today: string; writable: boolean };
+type PageOptions = { today: string; writable: boolean; renewal: Renewal | undefined };
 
 /** The loan with its borrower, officer and (visible) deal; a loan outside the viewer's sight is a 404. */
 function loadLoan(db: DatabaseSync, actor: Actor, id: string): LoanRecord {
@@ -141,6 +154,7 @@ function summary(loan: LoanRecord, marker: SafeHtml | '', options: PageOptions):
           { label: 'Rate', value: rateText(loan) },
           { label: 'Originated', value: longDate(loan.originated_on ?? null) },
           { label: 'Matures', value: loanDateValue(loan, 'maturity', loan.maturity_on, options) },
+          { label: 'Renewal', value: renewalValue(loan, options) },
           {
             label: 'Payments',
             value: labelOf(PAYMENT_FREQUENCIES, loan.payment_frequency ?? null),
@@ -157,6 +171,14 @@ function summary(loan: LoanRecord, marker: SafeHtml | '', options: PageOptions):
   );
 }
 
+/** Open and maturing: where its renewal stands. Closed: what became of it. */
+function renewalValue(loan: LoanRecord, options: PageOptions): SafeHtml | string {
+  if (loan.closed_on !== null) {
+    return RENEWAL_OUTCOMES.find(([key]) => key === loan.renewal_outcome)?.[1] ?? '';
+  }
+  return loan.maturity_on ? renewalLine(options.renewal) : '';
+}
+
 function closeForm(loan: LoanRecord, today: string): SafeHtml {
   const action = loanPath(loan.id, '/close');
   const outcomes = [
@@ -169,6 +191,7 @@ function closeForm(loan: LoanRecord, today: string): SafeHtml {
     [
       selectField('Outcome', 'status', [...outcomes], 'paid_off'),
       dateField('Closed on', 'closedOn', today, true),
+      selectField('What became of it', 'renewalOutcome', RENEWAL_OUTCOMES, '', 'Not recorded'),
     ],
     loan.version,
   );
@@ -245,6 +268,14 @@ function mainSections(db: DatabaseSync, actor: Actor, loan: LoanRecord, options:
       info: { id: 'guarantors', label: 'Guarantors', nav: true },
       out: guarantorsCard(db, loan.id, options.writable),
     },
+    {
+      info: { id: 'ticklers', label: 'Ticklers', nav: true },
+      out: ticklersCard(db, {
+        loanId: loan.id,
+        today: options.today,
+        writable: options.writable && loan.closed_on === null,
+      }),
+    },
     ...drawSlots(db, actor, loan.id, {}, [...loanPanels, loanChangesPanel]),
   ];
   return layoutSections(slots, {});
@@ -258,7 +289,8 @@ export function loanRecordPage(
   writable: boolean,
 ): SafeHtml {
   const loan = loadLoan(db, actor, id);
-  const options = { today, writable };
+  const renewal = renewalsOf(db, sightOf(db, actor), [loan.id]).get(loan.id);
+  const options = { today, writable, renewal };
   const people = loanPeople(db, loan);
   const { nav, body } = mainSections(db, actor, loan, options);
   const side = html`${sidePanel(db, actor, loan, options)}${loanPeopleCard(people)}

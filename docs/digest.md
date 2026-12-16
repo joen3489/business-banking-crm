@@ -19,6 +19,7 @@ Built by `buildDigest` (`src/digest/content.ts`) from the same queries as Today,
 - Deals assigned to the person since the start of yesterday: open deals that someone else reassigned to them or created for them (`deal_events`).
 - Stuck deals: the person's own, by the rule in `src/http/pages/today-deals.ts` (`classifyDeal`).
 - Maturities in the next 30 days (the Key dates query, maturities only).
+- Ticklers due in the next 30 days (the Key dates query, ticklers only).
 
 Each section lists at most ten items and then "and N more". Each item is followed by its CRM address, built from `CRM_PUBLIC_ORIGIN`. The body is plain text, sent as escaped simple HTML like a compose email. It carries only what Today already shows the person, never account numbers.
 

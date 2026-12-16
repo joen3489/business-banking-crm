@@ -4,7 +4,10 @@ import type { Actor } from '../../auth/actor.ts';
 import { sightOf } from '../../auth/sight.ts';
 import { KEY_DATE_WINDOWS, listKeyDates } from '../../domain/key-dates.ts';
 import type { KeyDate, KeyDateKind } from '../../domain/key-dates.ts';
+import { renewalText, renewalsOf } from '../../domain/renewals.ts';
+import type { Renewal } from '../../domain/renewals.ts';
 import { html, layout } from '../html.ts';
+import { dealPath } from '../paths.ts';
 import type { SafeHtml } from '../html.ts';
 import { listCard, pageHeader, pill } from './layout-widgets.ts';
 import { foldCard } from './phone-fold.ts';
@@ -16,6 +19,7 @@ import { dateTag } from './when.ts';
 export const KIND_LABELS: Record<KeyDateKind, string> = {
   maturity: 'Maturity',
   review: 'Annual review',
+  tickler: 'Tickler',
   anniversary: 'Anniversary',
 };
 
@@ -61,19 +65,36 @@ export function renewalHref(date: KeyDate): string {
   if (date.balanceCents !== null) {
     query.set('requestedAmountDollars', (date.balanceCents / 100).toFixed(2));
   }
+  if (date.loanId) {
+    query.set('renewsLoanId', date.loanId);
+  }
   return `/deals/new?${query.toString()}`;
 }
 
-function rowActions(date: KeyDate, today: string): SafeHtml {
-  const renewal =
-    date.kind === 'maturity' && date.companyId
+function rowActions(date: KeyDate, today: string, renewal: Renewal | undefined): SafeHtml {
+  const start =
+    date.kind === 'maturity' && date.companyId && !renewal
       ? html` <a class="button small" href="${renewalHref(date)}">Start renewal deal</a>`
       : '';
-  return html`<a class="button small" href="${taskHref(date, today)}">Create task</a>${renewal}`;
+  return html`<a class="button small" href="${taskHref(date, today)}">Create task</a>${start}`;
 }
 
-function keyDateRow(date: KeyDate, today: string, canWrite: boolean): SafeHtml {
+/** On a maturity: where its renewal stands, linked to the deal only when the viewer sees it. */
+export function renewalLine(renewal: Renewal | undefined): SafeHtml {
+  const text = renewalText(renewal);
+  if (renewal && 'dealId' in renewal) {
+    return html`<div class="sub"><a href="${dealPath(renewal.dealId)}">${text}</a></div>`;
+  }
+  return html`<div class="sub">${renewal ? text : pill(text, 'warn')}</div>`;
+}
+
+type RowOptions = { today: string; canWrite: boolean; renewals: Map<string, Renewal> };
+
+function keyDateRow(date: KeyDate, options: RowOptions): SafeHtml {
+  const { today, canWrite } = options;
   const overdue = date.on < today;
+  const renewal = date.loanId ? options.renewals.get(date.loanId) : undefined;
+  const status = date.kind === 'maturity' ? renewalLine(renewal) : '';
   return html`<tr>
     <td>${dateTag(date.on)}</td>
     <td>${pill(keyDateWhen(date, today), overdue ? 'bad' : 'neutral')}</td>
@@ -81,9 +102,10 @@ function keyDateRow(date: KeyDate, today: string, canWrite: boolean): SafeHtml {
     <td>
       <a href="${date.href}">${date.title}</a>
       <div class="sub">${date.detail}</div>
+      ${status}
     </td>
     <td>${date.ownerName ?? ''}</td>
-    ${canWrite ? html`<td class="actions">${rowActions(date, today)}</td>` : ''}
+    ${canWrite ? html`<td class="actions">${rowActions(date, today, renewal)}</td>` : ''}
   </tr>`;
 }
 
@@ -133,20 +155,28 @@ export function keyDatesPage(
   today: string,
   query: KeyDateQuery,
 ): SafeHtml {
+  const sight = sightOf(db, actor);
   const dates = listKeyDates(db, {
-    sight: sightOf(db, actor),
+    sight,
     today,
     days: query.days,
     kind: query.kind,
     mineId: query.owner === 'mine' ? actor.id : query.owner || undefined,
   });
-  const canWrite = WRITE_ROLES.includes(actor.role);
-  const rows = dates.map((date) => keyDateRow(date, today, canWrite));
+  const maturing = dates.filter((date) => date.kind === 'maturity' && date.loanId);
+  const renewals = renewalsOf(
+    db,
+    sight,
+    maturing.map((date) => date.loanId ?? ''),
+  );
+  const options = { today, canWrite: WRITE_ROLES.includes(actor.role), renewals };
+  const rows = dates.map((date) => keyDateRow(date, options));
+  const canWrite = options.canWrite;
   const headers = ['Date', 'When', 'Kind', 'Record', 'Responsible'];
   const empty = 'No key dates in this window.';
   return layout(
     'Key dates',
-    html`${pageHeader('Key dates', 'Loan maturities, annual reviews and membership anniversaries.')}
+    html`${pageHeader('Key dates', 'Loan maturities, annual reviews, ticklers and membership anniversaries.')}
     ${listCard(table(canWrite ? [...headers, ''] : headers, rows, empty), filterForm(db, query))}`,
   );
 }

@@ -2,8 +2,9 @@ import type { DatabaseSync } from 'node:sqlite';
 import { visibleSql } from '../auth/scope.ts';
 import type { Sight } from '../auth/sight.ts';
 import { companyPath, contactPath, loanPath } from '../http/paths.ts';
+import { TICKLER_KINDS, labelOf } from './vocab.ts';
 
-export type KeyDateKind = 'maturity' | 'review' | 'anniversary';
+export type KeyDateKind = 'maturity' | 'review' | 'tickler' | 'anniversary';
 
 export type KeyDate = {
   kind: KeyDateKind;
@@ -74,25 +75,40 @@ type LoanDateRow = {
   borrower_company_id: string | null;
   product: string;
   current_balance_cents: number | null;
+  tickler_kind: string | null;
 };
 
 const LOAN_DATE_COLUMNS = {
-  maturity: { column: 'maturity_on', detail: 'matures' },
-  review: { column: 'next_review_on', detail: 'annual review' },
+  maturity: { column: 'maturity_on', detail: 'matures', from: '' },
+  review: { column: 'next_review_on', detail: 'annual review', from: '' },
+  tickler: {
+    column: 'next_due_on',
+    detail: 'tickler',
+    from: 'JOIN loan_ticklers t ON t.loan_id = l.id AND t.next_due_on IS NOT NULL',
+  },
 } as const;
 
-/** One kind of loan date inside the window, read through its partial index (loans_maturity, loans_review). */
+/** "Loan DL-1 matures", or for a tickler "Loan DL-1: Rent roll". */
+function loanDetail(kind: keyof typeof LOAN_DATE_COLUMNS, row: LoanDateRow): string {
+  const loan = row.loan_number ? `Loan ${row.loan_number}` : 'Loan';
+  return kind === 'tickler'
+    ? `${loan}: ${labelOf(TICKLER_KINDS, row.tickler_kind)}`
+    : `${loan} ${LOAN_DATE_COLUMNS[kind].detail}`;
+}
+
+/** One kind of loan date inside the window; a tickler's date is on its own row. */
 function loanDates(
   db: DatabaseSync,
   kind: keyof typeof LOAN_DATE_COLUMNS,
   filter: KeyDateFilter,
   end: string,
 ): KeyDate[] {
-  const { column, detail } = LOAN_DATE_COLUMNS[kind];
-  const where = [`l.closed_on IS NULL`, `l.${column} <= ?`, visibleSql(filter.sight, 'loans', 'l')];
+  const { from } = LOAN_DATE_COLUMNS[kind];
+  const column = kind === 'tickler' ? 't.next_due_on' : `l.${LOAN_DATE_COLUMNS[kind].column}`;
+  const where = [`l.closed_on IS NULL`, `${column} <= ?`, visibleSql(filter.sight, 'loans', 'l')];
   const params: string[] = [end];
   if (filter.upcomingOnly) {
-    where.push(`l.${column} >= ?`);
+    where.push(`${column} >= ?`);
     params.push(filter.today);
   }
   if (filter.mineId) {
@@ -101,10 +117,10 @@ function loanDates(
   }
   const rows = db
     .prepare(
-      `SELECT l.id, l.loan_number, c.legal_name, l.${column} AS "on", l.officer_id,
+      `SELECT l.id, l.loan_number, c.legal_name, ${column} AS "on", l.officer_id,
               u.display_name AS officer_name, l.borrower_company_id, l.product,
-              l.current_balance_cents
-       FROM loans l
+              l.current_balance_cents, ${kind === 'tickler' ? 't.kind' : 'NULL'} AS tickler_kind
+       FROM loans l ${from}
        LEFT JOIN companies c ON c.id = l.borrower_company_id
        LEFT JOIN users u ON u.id = l.officer_id
        WHERE ${where.join(' AND ')}`,
@@ -114,8 +130,8 @@ function loanDates(
     kind,
     on: row.on,
     title: row.legal_name ?? 'Borrower not linked',
-    detail: `${row.loan_number ? `Loan ${row.loan_number}` : 'Loan'} ${detail}`,
-    href: loanPath(row.id),
+    detail: loanDetail(kind, row),
+    href: kind === 'tickler' ? `${loanPath(row.id)}#sec-ticklers` : loanPath(row.id),
     ownerId: row.officer_id,
     ownerName: row.officer_name,
     loanId: row.id,
@@ -183,13 +199,14 @@ function anniversaryDates(
   return dates;
 }
 
-/** Maturities, annual reviews and membership anniversaries, earliest first; overdue ones come first. */
+/** Maturities, annual reviews, ticklers and membership anniversaries, earliest first; overdue ones come first. */
 export function listKeyDates(db: DatabaseSync, filter: KeyDateFilter): KeyDate[] {
   const end = addDays(filter.today, filter.days);
   const wants = (kind: KeyDateKind) => !filter.kind || filter.kind === kind;
   const all = [
     ...(wants('maturity') ? loanDates(db, 'maturity', filter, end) : []),
     ...(wants('review') ? loanDates(db, 'review', filter, end) : []),
+    ...(wants('tickler') ? loanDates(db, 'tickler', filter, end) : []),
     ...(wants('anniversary') ? anniversaryDates(db, filter.today, end, filter.mineId) : []),
   ];
   return all

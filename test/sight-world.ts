@@ -17,6 +17,7 @@ export type TeamWork = {
   deal: string;
   loan: string;
   guarantor: string;
+  tickler: string;
   activity: string;
   activityLink: string;
   task: string;
@@ -81,6 +82,13 @@ function dealWork(world: World, team: Team) {
     contactId,
     guarantee: 'unlimited',
   });
+  const tickler = run(db, banker, 'loanTickler.add', {
+    loanId: loan.id,
+    kind: 'annual_financials',
+    frequency: 'annual',
+    nextDueOn: '2027-03-31',
+    note: `${label} tickler note`,
+  });
   const note = { kind: 'note', subject: `${label} note`, companyId, dealId };
   const activity = run(db, banker, 'activity.log', note);
   const task = { title: `${label} task`, dealId, companyId, dueOn: LONG_AGO };
@@ -94,7 +102,7 @@ function dealWork(world: World, team: Team) {
   });
   const values = [{ fieldId, value: `${label} custom` }];
   run(db, banker, 'customValue.setMany', { object: 'deal', recordId: dealId, values });
-  return { loan, guarantor, activity, folder, task: run(db, banker, 'task.create', task) };
+  return { loan, guarantor, tickler, activity, folder, task: run(db, banker, 'task.create', task) };
 }
 
 /** The prospect list, sequence with an enrollment, vendor order and saved report. */
@@ -131,6 +139,7 @@ function teamWork(world: World, team: Team): TeamWork {
     deal: team.dealId,
     loan: made.loan.id,
     guarantor: made.guarantor.id,
+    tickler: made.tickler.id,
     activity: made.activity.id,
     activityLink: pick(
       'SELECT id FROM activity_links WHERE activity_id = ? LIMIT 1',
@@ -187,7 +196,15 @@ export function buildWorld(): World {
     ...base,
     ...sharedDirectory(base),
     work: {} as World['work'],
-    canaries: ['East deal', 'East note', 'East task', 'East list', 'East touch', 'East folder'],
+    canaries: [
+      'East deal',
+      'East note',
+      'East task',
+      'East list',
+      'East touch',
+      'East folder',
+      'East tickler',
+    ],
   };
   const teams: Record<TeamKey, Team> = {
     north: {

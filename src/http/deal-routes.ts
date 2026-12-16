@@ -155,6 +155,7 @@ const CREATE_FIELDS: FieldSpec = {
   primaryContactId: 'text',
   referralSourceId: 'text',
   referredOn: 'text',
+  renewsLoanId: 'text',
   ...TERMS_SPEC,
 };
 

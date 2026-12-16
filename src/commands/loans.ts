@@ -43,6 +43,9 @@ const optionalBasisPoints = (max: number) =>
 
 const openStatus = z.enum(['pending', 'booked']);
 
+/** What became of a maturing loan when it was closed out. */
+export const RENEWAL_OUTCOMES = ['renewed', 'paid_off', 'other_lender', 'other'] as const;
+
 /** What a loan carries beyond its borrower, product and amount; shared by create, update and booking. */
 const termFields = {
   loanNumber: optionalText(40),
@@ -262,6 +265,10 @@ export const loanClose = defineCommand({
     id: idField,
     status: z.enum(['paid_off', 'charged_off']),
     closedOn: isoDate,
+    renewalOutcome: z
+      .enum(RENEWAL_OUTCOMES)
+      .nullish()
+      .transform((value) => value ?? null),
   }),
   roles: WRITERS,
   currentVersion: versionOf('loans'),
@@ -270,7 +277,11 @@ export const loanClose = defineCommand({
     if (before.originated_on && input.closedOn < before.originated_on) {
       throw new AppError(400, 'The closing date cannot be before the origination date.');
     }
-    updateRow(db, 'loans', input.id, now, { status: input.status, closed_on: input.closedOn });
+    updateRow(db, 'loans', input.id, now, {
+      status: input.status,
+      closed_on: input.closedOn,
+      renewal_outcome: input.renewalOutcome,
+    });
     return reload(db, 'loans', 'loan', input.id, before);
   },
 });

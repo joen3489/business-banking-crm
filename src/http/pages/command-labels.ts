@@ -86,6 +86,11 @@ const LABEL_GROUPS: [group: string, entries: Entry[]][] = [
       ['loan.linkBorrower', "Linked a loan's borrower"],
       ['loanGuarantor.add', 'Added a loan guarantor'],
       ['loanGuarantor.remove', 'Removed a loan guarantor'],
+      ['loanTickler.add', 'Added a tickler'],
+      ['loanTickler.update', 'Changed a tickler'],
+      ['loanTickler.receive', 'Marked a tickler received'],
+      ['loanTickler.remove', 'Removed a tickler'],
+      ['loanSettings.update', 'Changed the loan settings'],
     ],
   ],
   [

@@ -15,6 +15,7 @@ export type Extras = { stageId: string; sourceId: string };
 type Make = (world: World, extras: Extras) => Attack;
 
 const TERMS = { product: 'term_loan', originalAmountCents: 100_000, status: 'booked' };
+const TICKLER = { kind: 'rent_roll', frequency: 'annual', nextDueOn: '2027-03-31' };
 const FOLDER = { driveId: 'd', itemId: 'i', name: 'n', webUrl: 'https://example.sharepoint.com/x' };
 
 /** A stage and a referral source that exist, so a refusal can only be about East's record. */
@@ -113,6 +114,13 @@ export const SCOPED_COMMANDS: Record<string, Make> = {
     input: { loanId: east(w).loan, contactId: w.otherContactId, guarantee: 'unlimited' },
   }),
   'loanGuarantor.remove': (w) => ({ input: { id: east(w).guarantor }, version: 1 }),
+  'loanTickler.add': (w) => ({ input: { loanId: east(w).loan, ...TICKLER } }),
+  'loanTickler.update': (w) => ({ input: { id: east(w).tickler, ...TICKLER }, version: 1 }),
+  'loanTickler.receive': (w) => ({
+    input: { id: east(w).tickler, receivedOn: '2026-12-01' },
+    version: 1,
+  }),
+  'loanTickler.remove': (w) => ({ input: { id: east(w).tickler }, version: 1 }),
   'customValue.set': (w) => ({
     input: { fieldId: w.fieldId, recordId: east(w).deal, value: 'x' },
     version: 1,

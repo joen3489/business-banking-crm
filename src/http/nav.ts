@@ -80,6 +80,7 @@ const SETTINGS: NavLink[] = [
   ...inSection('Sales setup', [
     link('/admin/pipelines', 'Pipelines', 'funnel'),
     link('/admin/products', 'Products', 'wallet'),
+    link('/admin/loans', 'Loan settings', 'calendar'),
     adminLink('/admin/choices', 'Choice lists', 'sliders'),
     adminLink('/admin/custom-fields', 'Custom fields', 'sliders'),
     adminLink('/admin/holidays', 'Holidays', 'calendar'),

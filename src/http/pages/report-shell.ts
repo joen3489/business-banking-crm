@@ -19,6 +19,11 @@ import type { Term } from './terms.ts';
 import { dateField, filterActions, selectField, table, vocabOptions } from './widgets.ts';
 import type { Option } from './widgets.ts';
 
+const RENEWAL_OPTIONS: Option[] = [
+  ['new', 'New money'],
+  ['renewal', 'Renewals'],
+];
+
 const CLOSE_OPTIONS: Option[] = [
   ['month', 'This month'],
   ['quarter', 'This quarter'],
@@ -31,6 +36,9 @@ function periodOptions(): Option[] {
 function forecastControl(db: DatabaseSync, sight: Sight, control: Control, chosen: string) {
   if (control === 'period') {
     return [selectField('Period', 'period', periodOptions(), chosen || 'q0')];
+  }
+  if (control === 'renewal') {
+    return [selectField('Deals', 'renewal', RENEWAL_OPTIONS, chosen, 'All')];
   }
   const weeks = snapshotWeeks(db, sight).map((week) => [week, week] as const);
   return [selectField('Compare with week of', 'compare', weeks, chosen, 'No comparison')];

@@ -22,6 +22,7 @@ import { analystDeskSection } from './today-analyst.ts';
 import { closingSoonSection, stuckDealsSection } from './today-attention.ts';
 import { teamPipelineSection } from './today-deals.ts';
 import { teamKeyDatesSection } from './today-team.ts';
+import { renewalsDueSection } from './today-renewals.ts';
 import {
   dueTodaySection,
   figureStripSection,
@@ -169,6 +170,7 @@ export const todaySections: TodayEntry[] = [
   { name: 'upcoming', section: upcomingSection, for: WORK },
   { name: 'key-dates', section: keyDatesSection, for: ['mine'] },
   { name: 'key-dates', section: teamKeyDatesSection, for: ['team'], teamRank: 3 },
+  { name: 'renewals', section: renewalsDueSection, for: WORK },
   { name: 'sequences', section: sequencesTodaySection, for: WORK },
   { name: 'prospecting', section: prospectingTodaySection, for: WORK },
   { name: 'vendors', section: vendorOverdueSection, for: WORK },

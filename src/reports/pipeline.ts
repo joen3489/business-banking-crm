@@ -4,6 +4,7 @@ import { activePipelines, boardFilters, openBoardDeals } from '../http/pages/boa
 import type { BoardDeal } from '../http/pages/board-data.ts';
 import { activeStages } from '../http/pages/deal-data.ts';
 import { stageChart } from '../charts/stage-chart.ts';
+import { matchesRenewal, renewalChoice } from './filters.ts';
 import { teamClause } from './team.ts';
 import { rateBps } from './table.ts';
 import type { Cell, ReportContext, Section } from './table.ts';
@@ -49,6 +50,19 @@ function teamDealIds(context: ReportContext): Set<string> | null {
   return new Set(rows.map((row) => row.id));
 }
 
+/** The visible open deals that renew a loan, for the "New money | Renewals" choice. */
+function renewalDealIds(context: ReportContext): Set<string> {
+  const { db, actor } = context;
+  const rows = db
+    .prepare(
+      `SELECT d.id FROM deals d
+       WHERE d.renews_loan_id IS NOT NULL AND d.status = 'open'
+         AND ${visibleSql(sightOf(db, actor), 'deals', 'd')}`,
+    )
+    .all() as Array<{ id: string }>;
+  return new Set(rows.map((row) => row.id));
+}
+
 /**
  * Open deals by pipeline and stage, from the board's own query, so each pipeline's totals equal
  * what its board shows for the same owner, product and expected-close filters.
@@ -58,6 +72,11 @@ export function pipelineSections(context: ReportContext): Section[] {
   const boardParams = boardFilters(params);
   const rows: Cell[][] = [];
   const inTeam = teamDealIds(context);
+  const choice = renewalChoice(params);
+  const renewals = choice ? renewalDealIds(context) : new Set<string>();
+  const wanted = (deal: BoardDeal) =>
+    (!inTeam || inTeam.has(deal.id)) &&
+    matchesRenewal(choice, renewals.has(deal.id) ? deal.id : null);
   for (const pipeline of activePipelines(db)) {
     if (filters.pipelineId && pipeline.id !== filters.pipelineId) {
       continue;
@@ -69,7 +88,7 @@ export function pipelineSections(context: ReportContext): Section[] {
       actor.id,
       today,
       sightOf(db, actor),
-    ).filter((deal) => !inTeam || inTeam.has(deal.id));
+    ).filter(wanted);
     const whole = totalsOf(deals).weighted;
     for (const stage of activeStages(db, pipeline.id).filter((item) => item.kind === 'open')) {
       const inStage = totalsOf(deals.filter((deal) => deal.stage_id === stage.id));

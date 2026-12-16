@@ -2,7 +2,7 @@ import { configuredToday } from '../dates.ts';
 import { SIGHT_CHECKED, requireVisible } from '../auth/scope.ts';
 import { sightOf } from '../auth/sight.ts';
 import { AppError } from '../errors.ts';
-import { page, redirect, runForm } from './forms.ts';
+import { page, readForm, redirect, runForm } from './forms.ts';
 import { listParams, withParams } from './list-defaults.ts';
 import type { FieldSpec } from './forms.ts';
 import { customCreateInput } from './custom-form.ts';
@@ -10,6 +10,7 @@ import { CREATE_SPEC, TERM_SPEC, UPDATE_SPEC } from './pages/loan-forms.ts';
 import { loansCsv, loansPage } from './pages/loan-list.ts';
 import { loanNewPage } from './pages/loan-new.ts';
 import { loanRecordPage } from './pages/loan-record.ts';
+import { loanSettingsPage } from './pages/loan-settings.ts';
 import { loanPath } from './paths.ts';
 import { roleMayAccess } from './router.ts';
 import type { Route, RouteContext } from './router.ts';
@@ -42,6 +43,31 @@ async function addGuarantor(context: RouteContext) {
   return redirect(savedAt(loanId, 'guarantor'));
 }
 
+const TICKLER_SPEC = { kind: 'text', frequency: 'text', nextDueOn: 'text', note: 'text' } as const;
+
+async function addTickler(context: RouteContext) {
+  const loanId = context.params.id ?? '';
+  await runForm(context, 'loanTickler.add', TICKLER_SPEC, { loanId });
+  return redirect(`${savedAt(loanId, 'tickler')}#sec-ticklers`);
+}
+
+/** Receive, update or remove one of the loan's ticklers; a tickler of another loan is a 404. */
+function ticklerAction(command: string, spec: FieldSpec, notice: string) {
+  return async (context: RouteContext) => {
+    const loanId = context.params.id ?? '';
+    const id = context.params.ticklerId ?? '';
+    requireVisible(context.db, sightOf(context.db, context.actor), 'loans', loanId, 'Loan');
+    const owned = context.db
+      .prepare(`SELECT ${SIGHT_CHECKED} 1 FROM loan_ticklers WHERE id = ? AND loan_id = ?`)
+      .get(id, loanId);
+    if (!owned) {
+      throw new AppError(404, 'Tickler not found');
+    }
+    await runForm(context, command, spec, { id });
+    return redirect(`${savedAt(loanId, notice)}#sec-ticklers`);
+  };
+}
+
 async function removeGuarantor(context: RouteContext) {
   const loanId = context.params.id ?? '';
   const id = context.params.guarantorId ?? '';
@@ -57,6 +83,22 @@ async function removeGuarantor(context: RouteContext) {
 }
 
 export const loanRoutes: Route[] = [
+  {
+    method: 'GET',
+    pattern: '/admin/loans',
+    access: 'manager',
+    handler: (context) => page(loanSettingsPage(context.db)),
+  },
+  {
+    method: 'POST',
+    pattern: '/admin/loans',
+    access: 'manager',
+    handler: async (context) => {
+      const spec = { renewalLookaheadDays: 'int' } as const;
+      await runForm(context, 'loanSettings.update', spec, { id: 'main' });
+      return redirect('/admin/loans?saved=loan-settings');
+    },
+  },
   {
     method: 'GET',
     pattern: '/loans',
@@ -87,6 +129,10 @@ export const loanRoutes: Route[] = [
     pattern: '/loans',
     access: 'writer',
     handler: async (context) => {
+      // The plain form always names a borrower, so key dates and ticklers have a company; imports may not.
+      if (!(await readForm(context)).get('borrowerCompanyId')) {
+        throw new AppError(400, 'Choose the borrower company.');
+      }
       const created = await runForm(
         context,
         'loan.create',
@@ -152,9 +198,32 @@ export const loanRoutes: Route[] = [
     method: 'POST',
     pattern: '/loans/:id/close',
     access: 'writer',
-    handler: loanAction('loan.close', { status: 'text', closedOn: 'text' }, 'closed'),
+    handler: loanAction(
+      'loan.close',
+      { status: 'text', closedOn: 'text', renewalOutcome: 'text' },
+      'closed',
+    ),
   },
   { method: 'POST', pattern: '/loans/:id/guarantors', access: 'writer', handler: addGuarantor },
+  { method: 'POST', pattern: '/loans/:id/ticklers', access: 'writer', handler: addTickler },
+  {
+    method: 'POST',
+    pattern: '/loans/:id/ticklers/:ticklerId/receive',
+    access: 'writer',
+    handler: ticklerAction('loanTickler.receive', { receivedOn: 'text' }, 'received'),
+  },
+  {
+    method: 'POST',
+    pattern: '/loans/:id/ticklers/:ticklerId/update',
+    access: 'writer',
+    handler: ticklerAction('loanTickler.update', TICKLER_SPEC, 'log'),
+  },
+  {
+    method: 'POST',
+    pattern: '/loans/:id/ticklers/:ticklerId/remove',
+    access: 'writer',
+    handler: ticklerAction('loanTickler.remove', {}, 'unticklered'),
+  },
   {
     method: 'POST',
     pattern: '/loans/:id/guarantors/:guarantorId/remove',

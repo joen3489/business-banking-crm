@@ -41,6 +41,7 @@ export type Control =
   | 'product'
   | 'family'
   | 'close'
+  | 'renewal'
   | 'period'
   | 'compare';
 

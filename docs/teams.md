@@ -23,7 +23,7 @@ Sight is an extra AND on top of existing per-user rules (a banker's own prospect
 
 `units` (tree; `segregated`; `archived_at`; versioned), `unit_links` (`share` or `block` between two units, `unit_a_id < unit_b_id`, one per pair), `users.unit_id`.
 
-**Stamped** tables carry `unit_id`: `deals`, `loans`, `activities`, `tasks`, `prospect_lists`, `sequences`, `sequence_enrollments`, `record_folders`. **Derived** tables take their parent's unit through a column: `deal_contacts`, `deal_events`, `deal_vendors` (deal); `loan_guarantors` (loan); `activity_links`, `calendar_events` (activity); `prospect_entries` (list); `sequence_steps` (sequence); `sequence_sends` (enrollment); `folder_shares`, `folder_copies` (record folder); `custom_values` (deal or loan, by `object`). A derived row with no parent (a calendar event with no activity) is visible only to viewers who see every unit.
+**Stamped** tables carry `unit_id`: `deals`, `loans`, `activities`, `tasks`, `prospect_lists`, `sequences`, `sequence_enrollments`, `record_folders`. **Derived** tables take their parent's unit through a column: `deal_contacts`, `deal_events`, `deal_vendors` (deal); `loan_guarantors` (loan); `activity_links`, `calendar_events` (activity); `prospect_entries` (list); `sequence_steps` (sequence); `sequence_sends` (enrollment); `folder_shares`, `folder_copies` (record folder); `custom_values` (deal or loan, by `object`), `loan_ticklers` (loan). A derived row with no parent (a calendar event with no activity) is visible only to viewers who see every unit.
 
 Stamping is done by triggers, so no handler can forget it. The first match wins:
 
@@ -214,6 +214,7 @@ Sight hides work; a few shared rules can still tell a person that something exis
 - **Handover.** A manager moves deals, loans, prospect lists, sequences and enrollments only from teams in their own line; a loan follows its deal's team, else the new officer's. Companies whose manager is set in Tableau stay with that manager and are counted as kept.
 - **Another team works this company.** Prospect rows, the Converted confirmation and the new deal page say so when a team the viewer cannot see has open work on the company. They name the team and the people holding the work (or the team's manager) as the next step, never amounts, deal names or stages. This is wanted: walls protect clients from unrelated entities, not from knowing whom to ask, and the note lets bankers check before pitching and avoid friction.
 - **Changes panel.** A record's Changes panel shows only the record being viewed.
+- **Renewals.** A maturing loan whose renewal deal sits in a team the viewer cannot see reads "Renewal in progress", and is left off Today's "Maturing with no renewal started". No stage, link, name or amount is shown.
 
 ## Guards
 

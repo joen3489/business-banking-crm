@@ -205,6 +205,19 @@ export const VENDOR_CATEGORIES: Vocabulary = defineList('vendor_category', [
   ['other', 'Other'],
 ]);
 
+/** What a loan tickler asks the borrower for. Other is named by the code (locked). */
+export const TICKLER_KINDS: Vocabulary = defineList('tickler_kind', [
+  ['annual_financials', 'Annual financial statements'],
+  ['interim_financials', 'Interim financial statements'],
+  ['tax_returns', 'Tax returns'],
+  ['insurance', 'Insurance certificate'],
+  ['rent_roll', 'Rent roll'],
+  ['borrowing_base', 'Borrowing base certificate'],
+  ['ucc_continuation', 'UCC continuation'],
+  ['site_visit', 'Site visit'],
+  ['other', 'Other'],
+]);
+
 /**
  * Values fixed by a CHECK in the schema. They are not admin lists (no `choice_values` rows); the
  * report builder uses them for choice pickers, and a test keeps each equal to its CHECK.
@@ -271,4 +284,5 @@ export const CHOICE_LISTS: readonly { name: string; title: string; vocabulary: V
   },
   { name: 'prospect_status', title: 'Prospect statuses', vocabulary: PROSPECT_STATUSES },
   { name: 'vendor_category', title: 'Vendor categories', vocabulary: VENDOR_CATEGORIES },
+  { name: 'tickler_kind', title: 'Tickler kinds', vocabulary: TICKLER_KINDS },
 ];
