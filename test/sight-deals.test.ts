@@ -6,16 +6,21 @@ import { dealEvents, loadDealDetail } from '../src/http/pages/deal-data.ts';
 import { contactDealsPanel, dealContactsPanel } from '../src/http/pages/deal-contacts.ts';
 import { companyDealsPanel } from '../src/http/pages/deal-panels.ts';
 import { priorFollowUps } from '../src/http/pages/follow-up-form.ts';
-import { buildTeams, crawl, unguardedSql } from './sight-harness.ts';
+import { buildTeams, crawl, steadyLogClock, unguardedSql } from './sight-harness.ts';
 import { pipelineId, stageId } from './deal-helpers.ts';
 import { count, run, statusOf } from './helpers.ts';
 
 const CONTACT_INPUT = { firstName: 'Sam', lastName: 'Shared' };
 
+/** JSON replacer that blanks the log forms' prefilled current minute in page text. */
+function clockFree(key: string, value: unknown): unknown {
+  return key === 'text' && typeof value === 'string' ? steadyLogClock(value) : value;
+}
+
 /** Pages with the per-session CSRF token blanked, so two crawls compare byte for byte. */
 function stable(crawls: unknown): unknown {
   return JSON.parse(
-    JSON.stringify(crawls)
+    JSON.stringify(crawls, clockFree)
       .replaceAll(/name=\\"(_csrf|idempotencyKey)\\" value=\\"[0-9a-f-]+\\"/g, 'token')
       .replaceAll(/suggest-(\w+)-\d+/g, 'suggest-$1'),
   );

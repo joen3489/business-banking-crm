@@ -6,16 +6,21 @@ import { metricsBySource } from '../src/http/pages/referral-data.ts';
 import { dealVendorsPanel } from '../src/http/pages/vendor-deal-panel.ts';
 import { listOrders, overdueCount } from '../src/http/pages/vendor-data.ts';
 import { scorecards } from '../src/http/pages/vendor-scorecard.ts';
-import { buildTeams, crawl, unguardedSql } from './sight-harness.ts';
+import { buildTeams, crawl, steadyLogClock, unguardedSql } from './sight-harness.ts';
 import { run, statusOf } from './helpers.ts';
 import { makeVendor } from './vendor-helpers.ts';
 
 const TODAY = '2026-12-10';
 
+/** JSON replacer that blanks the log forms' prefilled current minute in page text. */
+function clockFree(key: string, value: unknown): unknown {
+  return key === 'text' && typeof value === 'string' ? steadyLogClock(value) : value;
+}
+
 /** Pages with the per-session tokens blanked, so two crawls compare byte for byte. */
 function stable(crawls: unknown): unknown {
   return JSON.parse(
-    JSON.stringify(crawls)
+    JSON.stringify(crawls, clockFree)
       .replaceAll(/name=\\"(_csrf|idempotencyKey)\\" value=\\"[0-9a-f-]+\\"/g, 'token')
       .replaceAll(/suggest-(\w+)-\d+/g, 'suggest-$1'),
   );

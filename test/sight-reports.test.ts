@@ -4,7 +4,7 @@ import type { Actor } from '../src/auth/actor.ts';
 import { BUILDER_OBJECTS } from '../src/reports/builder-fields.ts';
 import { REPORTS } from '../src/reports/registry.ts';
 import { run } from './helpers.ts';
-import { addDealFor, buildTeams, crawl, unguardedSql } from './sight-harness.ts';
+import { addDealFor, buildTeams, crawl, steadyLogClock, unguardedSql } from './sight-harness.ts';
 import type { Page, TeamsFixture } from './sight-harness.ts';
 
 const RANGE = 'from=2026-01-01&to=2026-12-31';
@@ -73,9 +73,10 @@ function paths(fixture: Fixture): string[] {
 }
 
 function steady(text: string): string {
-  return text
+  const tokensBlank = text
     .replace(/(name="(?:_csrf|idempotencyKey)" value=")[^"]*/g, '$1')
     .replace(/suggest-(\w+)-\d+/g, 'suggest-$1');
+  return steadyLogClock(tokensBlank);
 }
 
 async function fetchAll(fixture: Fixture, viewer: Actor): Promise<Record<string, Page>> {

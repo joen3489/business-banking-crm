@@ -16,7 +16,14 @@ import {
   makeSequence,
   world,
 } from './sequence-harness.ts';
-import { addMember, addUnit, buildTeams, crawl, unguardedSql } from './sight-harness.ts';
+import {
+  addMember,
+  addUnit,
+  buildTeams,
+  crawl,
+  steadyLogClock,
+  unguardedSql,
+} from './sight-harness.ts';
 import type { Page, TeamsFixture } from './sight-harness.ts';
 
 const FRIDAY_10AM = '2026-12-11T15:00:00Z';
@@ -125,9 +132,10 @@ function paths(fixture: Fixture): string[] {
 }
 
 function steady(text: string): string {
-  return text
+  const tokensBlank = text
     .replace(/(name="(?:_csrf|idempotencyKey)" value=")[^"]*/g, '$1')
     .replace(/suggest-(\w+)-\d+/g, 'suggest-$1');
+  return steadyLogClock(tokensBlank);
 }
 
 async function fetchAll(fixture: Fixture, viewer: Actor): Promise<Record<string, Page>> {

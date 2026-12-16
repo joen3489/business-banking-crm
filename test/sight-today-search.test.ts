@@ -7,7 +7,7 @@ import { navCounts } from '../src/http/nav.ts';
 import { openDealTotals } from '../src/http/pages/today-deals.ts';
 import { addContact } from './deal-helpers.ts';
 import { run } from './helpers.ts';
-import { addDealFor, buildTeams, crawl, unguardedSql } from './sight-harness.ts';
+import { addDealFor, buildTeams, crawl, steadyLogClock, unguardedSql } from './sight-harness.ts';
 import type { Page, TeamsFixture } from './sight-harness.ts';
 
 const LONG_AGO = '2020-01-01';
@@ -57,9 +57,10 @@ function paths(fixture: Fixture): string[] {
 }
 
 function steady(text: string): string {
-  return text
+  const tokensBlank = text
     .replace(/(name="(?:_csrf|idempotencyKey)" value=")[^"]*/g, '$1')
     .replace(/suggest-(\w+)-\d+/g, 'suggest-$1');
+  return steadyLogClock(tokensBlank);
 }
 
 async function fetchAll(fixture: Fixture, viewer: Actor): Promise<Record<string, Page>> {

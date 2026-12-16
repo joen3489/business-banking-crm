@@ -14,7 +14,7 @@ import { syncConnection } from '../src/mail/sync-runner.ts';
 import { addContact } from './deal-helpers.ts';
 import { FakeGraph, connectMailbox, deltaPage, graphMessage } from './fake-graph.ts';
 import { count, run, statusOf } from './helpers.ts';
-import { addMember, buildTeams, crawl } from './sight-harness.ts';
+import { addMember, buildTeams, crawl, steadyLogClock } from './sight-harness.ts';
 import type { TeamsFixture } from './sight-harness.ts';
 
 const DELTA = 'https://graph.microsoft.com/v1.0/me/mailFolders';
@@ -27,7 +27,11 @@ function stable(pages: Record<string, { status: number; text: string }>) {
     text
       .replace(/name="(_csrf|idempotencyKey)" value="[0-9a-f-]+"/g, 'name="$1"')
       .replace(counted, '$1');
-  return Object.entries(pages).map(([path, page]) => [path, page.status, blank(page.text)]);
+  return Object.entries(pages).map(([path, page]) => [
+    path,
+    page.status,
+    steadyLogClock(blank(page.text)),
+  ]);
 }
 
 const timelineOf = (db: DatabaseSync, actor: Actor, target: TimelineTarget) =>

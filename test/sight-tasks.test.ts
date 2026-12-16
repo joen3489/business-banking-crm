@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import type { Actor } from '../src/auth/actor.ts';
 import { companyTasksPanel, dealTasksPanel } from '../src/http/pages/task-panels.ts';
 import { count, run, statusOf } from './helpers.ts';
-import { buildTeams, crawl, unguardedSql } from './sight-harness.ts';
+import { buildTeams, crawl, steadyLogClock, unguardedSql } from './sight-harness.ts';
 import type { Page, TeamsFixture } from './sight-harness.ts';
 
 type Fixture = TeamsFixture & { tasks: { north: string; south: string; east: string } };
@@ -76,9 +76,10 @@ async function fetchAll(
 }
 
 function steady(text: string): string {
-  return text
+  const tokensBlank = text
     .replace(/(name="(?:_csrf|idempotencyKey)" value=")[^"]*/g, '$1')
     .replace(/suggest-(\w+)-\d+/g, 'suggest-$1');
+  return steadyLogClock(tokensBlank);
 }
 
 function ownerOf(fixture: Fixture, id: string): string {

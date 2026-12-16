@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { SCOPED } from '../src/auth/scope.ts';
 import type { Route } from '../src/http/router.ts';
 import type { Reply } from './sight-client.ts';
+import { steadyLogClock } from './sight-harness.ts';
 import type { TeamKey, TeamWork, World } from './sight-world.ts';
 
 /** Whose ids fill a route's parameters: a team's own work, or ids that exist nowhere. */
@@ -106,12 +107,12 @@ const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 /** A reply with everything that differs per request (ids, tokens, counters) blanked. */
 export function steady(reply: Reply): Reply {
   const blank = (text: string) =>
-    text
-      .replace(UUID, 'ID')
-      .replace(TOKEN, 'TOKEN')
-      .replace(/suggest-(\w+)-\d+/g, 'suggest-$1')
-      // Log forms prefill the current minute; a crawl that spans a minute must not count that.
-      .replace(/(name="occurredAt"[^>]*?value=")\d{4}-\d\d-\d\dT\d\d:\d\d"/g, '$1NOW"');
+    steadyLogClock(
+      text
+        .replace(UUID, 'ID')
+        .replace(TOKEN, 'TOKEN')
+        .replace(/suggest-(\w+)-\d+/g, 'suggest-$1'),
+    );
   return {
     status: reply.status,
     text: blank(reply.text),

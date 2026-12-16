@@ -6,7 +6,7 @@ import { companyProspectPanel, contactProspectPanel } from '../src/http/pages/pr
 import { configuredToday } from '../src/dates.ts';
 import { addContact } from './deal-helpers.ts';
 import { ADMIN, count, run, statusOf } from './helpers.ts';
-import { buildTeams, crawl, unguardedSql } from './sight-harness.ts';
+import { buildTeams, crawl, steadyLogClock, unguardedSql } from './sight-harness.ts';
 import type { Page, TeamsFixture } from './sight-harness.ts';
 
 type Fixture = TeamsFixture & {
@@ -60,9 +60,10 @@ function paths(fixture: Fixture): string[] {
 }
 
 function steady(text: string): string {
-  return text
+  const tokensBlank = text
     .replace(/(name="(?:_csrf|idempotencyKey)" value=")[^"]*/g, '$1')
     .replace(/suggest-(\w+)-\d+/g, 'suggest-$1');
+  return steadyLogClock(tokensBlank);
 }
 
 async function fetchAll(

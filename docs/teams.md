@@ -223,6 +223,7 @@ All three run on `test/sight-world.ts`: open teams North and South, walled team 
 - `test/sight-commands.test.ts` aims every scoped command (listed in `test/sight-command-cases.ts`) at East's records as each role that may run it: 404, no audit row, nothing changed. Every other command is in `UNSCOPED_COMMANDS` with a reason, so a new command fails until it is classified.
 - `test/sight-static.test.ts`: a `src/` file that names a scoped table in SQL imports `scope.ts` or is allowlisted with a reason; a stale allowlist entry fails too.
 - The per-module `test/sight-*.test.ts` files and `test/sight-harness.ts`: the same byte-identity and auditor checks per module.
+- Byte-identity blanks only per-request values: the CSRF token, form idempotency keys, suggestion counters and, through `steadyLogClock`, the current minute prefilled in "When" on new call, meeting and note forms. Edit forms keep their stored time.
 - `test/backend-speed.test.ts` loads the deals list, a company timeline, Today and the pipeline report over 3 teams of 2,000 deals each within 1,500 ms a page.
 - `test/sight.test.ts` (the rule as a table) and `test/gateway-sight.test.ts` (writes by another team answer 404 with no audit row).
 
