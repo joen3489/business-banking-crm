@@ -6,12 +6,16 @@ import type { Harness } from './files-harness.ts';
 
 type Person = { id: string; value: string; name: string };
 
+/** A contact whose email no other contact holds: the demo seeds some shared emails for duplicate review. */
 function existing(harness: Harness): Person {
   return harness.db
     .prepare(
       `SELECT c.id, m.value, c.display_name AS name FROM contacts c
        JOIN contact_methods m ON m.contact_id = c.id
-       WHERE m.kind = 'email' AND c.archived_at IS NULL ORDER BY c.id LIMIT 1`,
+       WHERE m.kind = 'email' AND c.archived_at IS NULL
+         AND (SELECT count(DISTINCT o.contact_id) FROM contact_methods o
+              WHERE o.kind = 'email' AND o.value_normalized = m.value_normalized) = 1
+       ORDER BY c.id LIMIT 1`,
     )
     .get() as Person;
 }
