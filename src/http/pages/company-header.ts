@@ -7,6 +7,7 @@ import { configuredDateOf, configuredToday } from '../../dates.ts';
 import { daysSinceContact, lastContactSql } from '../../domain/last-contact.ts';
 import { dateText } from '../../domain/time-format.ts';
 import { formatWholeDollars } from '../../money.ts';
+import { tip } from './tip.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { phoneLink } from './contact-links.ts';
@@ -31,11 +32,6 @@ type StripItem = {
 };
 
 type Context = { db: DatabaseSync; sight: Sight; company: HeaderCompany; today: string };
-
-/** The explanation beside a label. Plain text for now; the shared hover tip replaces it. */
-function tipText(text: string): SafeHtml {
-  return html`<span class="tip-text">${text}</span>`;
-}
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
@@ -164,7 +160,7 @@ function stripItems(context: Context): StripItem[] {
 
 function itemHtml(item: StripItem): SafeHtml {
   return html`<div class="${item.phoneOnly ? 'strip-item phone-only' : 'strip-item'}">
-    <dt><span class="strip-label">${item.label}</span> ${tipText(item.tip)}</dt>
+    <dt>${tip(html`<span class="strip-label">${item.label}</span>`, item.tip, item.label)}</dt>
     <dd>
       <span class="strip-value">${item.value}</span>
       ${item.asOf ? html`<span class="strip-as-of">${item.asOf}</span>` : ''}

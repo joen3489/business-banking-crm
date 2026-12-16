@@ -205,16 +205,10 @@ details.fold-empty .empty-message {
   font-variant-numeric: tabular-nums;
 }
 
-.relationship-strip .strip-as-of,
-.relationship-strip .tip-text {
+.relationship-strip .strip-as-of {
   color: var(--muted);
   font-size: var(--fs-sm);
   font-weight: 400;
-}
-
-.relationship-strip .tip-text {
-  order: 3;
-  font-size: 0.75rem;
 }
 
 .relationship-strip .phone-only {
@@ -301,10 +295,6 @@ details.terms-fold > summary {
   .relationship-strip .phone-only .strip-value {
     font-size: var(--fs-lg);
     white-space: nowrap;
-  }
-
-  .relationship-strip .tip-text {
-    display: none;
   }
 
   .record-bar {
