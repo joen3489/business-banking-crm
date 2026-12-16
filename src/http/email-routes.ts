@@ -18,6 +18,7 @@ import { composeLibrary } from './library-data.ts';
 import { bodyToHtml } from './email-html.ts';
 import { composeState, usableTemplates } from './email-state.ts';
 import { page, readForm, redirect } from './forms.ts';
+import { pageReturnTo, withSaved } from './return-to.ts';
 import { html, layout } from './html.ts';
 import { composeBlocked, composePage } from './pages/email-compose.ts';
 import { companyPath, contactPath, dealPath } from './paths.ts';
@@ -189,7 +190,8 @@ async function sendRoute(context: RouteContext, target: Target) {
     return shareWithRecipients(context, target, form);
   }
   const key = form.get('idempotencyKey') ?? '';
-  const done = redirect(recordHref(target));
+  const asked = pageReturnTo(form);
+  const done = redirect(asked ? withSaved(asked, 'log') : recordHref(target));
   if (alreadySent(context, key)) {
     return done;
   }

@@ -158,7 +158,7 @@ test('the source page lists open tasks, adds a task, and holds the referral than
     assert.match(after, /Send holiday card/);
     assert.match(after, /Task added\./);
     const tasks = await (await web.get('/tasks?tab=team')).text();
-    assert.match(tasks, /href="\/referral-sources\/[^"]+">Kim CPA</);
+    assert.match(tasks, /href="\/referral-sources\/[^"]+">Referral source: Kim CPA</);
     const row = db
       .prepare("SELECT referral_source_id FROM tasks WHERE title = 'Send holiday card'")
       .get() as { referral_source_id: string };

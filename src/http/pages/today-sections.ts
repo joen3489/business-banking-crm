@@ -85,7 +85,7 @@ const SNOOZE_OPTIONS: Option[] = [
   ['next_week', 'Next week'],
 ];
 
-function snoozeForm(task: TaskListRow, actor: Actor): SafeHtml | '' {
+export function snoozeForm(task: TaskListRow, actor: Actor): SafeHtml | '' {
   if (!mayManageTask(actor, task)) {
     return '';
   }

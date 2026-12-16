@@ -12,7 +12,14 @@ import { AppError } from '../../errors.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { card, pill, words } from './layout-widgets.ts';
-import { addDetails, recordColumns, recordHeader, summaryList } from './record-layout.ts';
+import {
+  addDetails,
+  recordColumns,
+  recordHeader,
+  recordTitle,
+  summaryList,
+} from './record-layout.ts';
+import { activityParent, followUpLink } from './activity-follow-up.ts';
 import { activityFields } from './timeline-forms.ts';
 import { activityPath, whenText } from './timeline.ts';
 import { linkedRecords } from './timeline-links.ts';
@@ -96,8 +103,13 @@ function linkRow(row: ActivityRow, link: LinkedRecord, canUnlink: boolean): Safe
   </tr>`;
 }
 
-function linksCard(db: DatabaseSync, sight: Sight, row: ActivityRow, canWrite: boolean): SafeHtml {
-  const links = linkedRecords(db, sight, [row.id]);
+function linksCard(
+  db: DatabaseSync,
+  sight: Sight,
+  row: ActivityRow,
+  canWrite: boolean,
+  links: LinkedRecord[],
+): SafeHtml {
   const rows = links.map((link) => linkRow(row, link, canWrite && links.length > 1));
   const action = activityPath(row.id, '/link');
   const add = canWrite
@@ -225,6 +237,10 @@ export function activityPage(db: DatabaseSync, actor: Actor, id: string): SafeHt
   const canEdit = row.origin === 'manual' && canWrite && (row.created_by === actor.id || isManager);
   const badge = row.hidden_at ? pill('Hidden', 'warn') : pill(words(row.kind));
   const { calendar, wrapUp } = calendarFacts(db, actor, row, canWrite);
+  const sight = sightOf(db, actor);
+  const links = linkedRecords(db, sight, [row.id]);
+  const title = row.subject ?? words(row.kind);
+  const followUp = followUpLink(activityPath(row.id), title, links);
   const manage = canWrite
     ? card(
         'Manage',
@@ -233,15 +249,16 @@ export function activityPage(db: DatabaseSync, actor: Actor, id: string): SafeHt
       )
     : '';
   return layout(
-    row.subject ?? words(row.kind),
+    recordTitle('Activity', title),
     html`${recordHeader({
-      collection: { label: 'Today', href: '/' },
-      title: row.subject ?? words(row.kind),
+      collection: { label: 'Activities', href: '/activities' },
+      parent: activityParent(links),
+      title,
       badge,
-      actions: wrapUp,
+      actions: wrapUp ? [wrapUp, followUp] : followUp,
     })}
     ${recordColumns(
-      [summaryCard(row, calendar), linksCard(db, sightOf(db, actor), row, canWrite)],
+      [summaryCard(row, calendar), linksCard(db, sight, row, canWrite, links)],
       manage ? [manage] : [],
     )}`,
   );

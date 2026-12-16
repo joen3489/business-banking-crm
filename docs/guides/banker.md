@@ -39,6 +39,8 @@ Journeys:
 - Click a column heading on Deals, Companies, Contacts, Loans or Tasks to sort by it; click again to reverse. Filters sit under a **Filters** line that stays open until you set one.
 - The **Tasks** page has tabs Mine, Team, Created by me and Done (30 days), with filters and a CSV download. The number beside Tasks in the sidebar is how many of your tasks are overdue.
 - Snoozing to a weekend day moves the task to Monday.
+- Open a task to see who to contact (name, phone and email of the task's person, or of its deal's primary contact), where it came from (for example its prospect list), and **Log a call**, **Email** and **Snooze**. Logging the call or sending the email brings you back to the task; **Mark done** then returns you to the record you opened the task from.
+- On an activity page, **Add a follow-up task** opens the task form already linked to the same deal, company and person.
 
 **Daily digest (optional).** If you would rather get the day in your inbox, open your name at the top right, then **Daily digest**, tick "Email me this digest every weekday morning", choose 6, 7 or 8 AM and click **Save**. The email comes from your own Outlook to your own address, needs Outlook connected with sending turned on, and lists overdue and due tasks, today's meetings, deals handed to you since yesterday, stuck deals and loan maturities in the next 30 days. The same page shows what it would hold right now. See [daily digest](../digest.md).
 

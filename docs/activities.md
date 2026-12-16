@@ -37,7 +37,7 @@ The timeline is registered as a panel in `companyPanels`, `contactPanels`, `deal
 ## Pages and routes
 
 - `GET /activities`: every visible activity, newest first, 50 a page, with filters for type (call, meeting, note, email), who logged it (Mine or a person), a date range (in the CRM's time zone) and a linked record type (company, contact, deal, loan, referral source). Each row shows when, type, subject, the records it is linked to and the author. Hidden activities are never listed, for any role. Every signed-in role can read it.
-- `GET /activities/:id`: the activity, its links (with unlink and link forms), edit, hide and unhide. A hidden activity is a 404 for non-managers.
+- `GET /activities/:id`: the activity, its links (with unlink and link forms), edit, hide and unhide. A hidden activity is a 404 for non-managers. The browser title is "Activity · <subject>" and the crumb reads "Activities / <deal> / <subject>", the parent being its first visible deal, else its company or contact (a deal the viewer cannot see is never named). **Add a follow-up task** opens `/tasks/new` titled "Follow up: <subject>", linked to the activity's deal, loan, company and contact, and returns to the activity with "Task added." (`activity-follow-up.ts`).
 - `POST /activities/log/:kind` (call, meeting, note), `/activities/:id/update`, `/link`, `/links/:linkId/unlink`, `/hide`, `/unhide`.
 
 ## Time zone

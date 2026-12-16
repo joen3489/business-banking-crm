@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { sightOf } from '../../auth/sight.ts';
+import type { Sight } from '../../auth/sight.ts';
 import { mayManageTask, mayReassignTask, userSeesUnit } from '../../commands/tasks.ts';
 import { AppError } from '../../errors.ts';
 import { html, layout } from '../html.ts';
@@ -20,14 +21,18 @@ import {
 import { loadTask } from './task-data.ts';
 import type { TaskListRow } from './task-data.ts';
 import { detailFields } from './task-forms.ts';
-import { relatedLinks, typeLabel } from './task-widgets.ts';
+import { dueCell, relatedLinks, typeLabel } from './task-widgets.ts';
+import { contactActions, contactCard, taskContact } from './task-contact.ts';
+import { originLine } from './task-origin.ts';
+import { actionBar } from './record-bar.ts';
+import { snoozeForm } from './today-sections.ts';
 import { checkboxField, postForm, selectField, userOptions } from './widgets.ts';
-import { configuredDateOf } from '../../dates.ts';
+import { configuredDateOf, configuredToday } from '../../dates.ts';
 
 const STATUS_TONES: Record<string, Tone> = { open: 'info', done: 'good', cancelled: 'warn' };
 const LOGGABLE_TYPES = ['call', 'email', 'follow_up'];
 
-function summaryCard(task: TaskListRow): SafeHtml {
+function summaryCard(db: DatabaseSync, sight: Sight, task: TaskListRow): SafeHtml {
   const closed = task.completed_at ? longDate(configuredDateOf(task.completed_at)) : '';
   const items = [
     { label: 'Type', value: typeLabel(task.type) },
@@ -42,6 +47,7 @@ function summaryCard(task: TaskListRow): SafeHtml {
     'Details',
     html`${summaryList(shown)}
       <p>${relatedLinks(task)}</p>
+      ${originLine(db, sight, task.id)}
       <p class="activity-body">${task.notes}</p>`,
   );
 }
@@ -108,15 +114,24 @@ export function taskPage(db: DatabaseSync, actor: Actor, id: string): SafeHtml {
     throw new AppError(404, 'Task not found');
   }
   const manage = actionsCard(db, task, actor);
+  const sight = sightOf(db, actor);
+  const contact = taskContact(db, sight, task);
+  const today = configuredToday();
+  const overdue = task.status === 'open' && task.due_on && task.due_on < today;
+  const badge = html`${pill(words(task.status), STATUS_TONES[task.status] ?? 'neutral')}
+  ${overdue ? dueCell(task, today) : ''}`;
+  const actions = [...contactActions(task, actor, contact), snoozeForm(task, actor)];
+  const bar = task.status === 'open' ? actionBar('Task actions', actions) : '';
+  const side = [contactCard(db, contact), manage].filter((item) => item !== '');
   return layout(
     recordTitle('Task', task.title),
     html`${recordHeader({
       collection: { label: 'Tasks', href: '/tasks' },
       parent: taskParent(task),
       title: task.title,
-      badge: pill(words(task.status), STATUS_TONES[task.status] ?? 'neutral'),
+      badge,
       symbol: 'tasks',
     })}
-    ${recordColumns(summaryCard(task), manage ? [manage] : [])}`,
+    ${bar} ${recordColumns(summaryCard(db, sight, task), side)}`,
   );
 }

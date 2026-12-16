@@ -10,6 +10,7 @@ import { activitiesPage } from './pages/activity-list.ts';
 import { activityPath } from './pages/timeline.ts';
 import { linkedRecords } from './pages/timeline-links.ts';
 import type { Route, RouteContext } from './router.ts';
+import { pageReturnTo, withSaved } from './return-to.ts';
 
 const EDIT_SPEC: FieldSpec = {
   occurredAt: 'localTime',
@@ -51,6 +52,10 @@ async function logActivity(context: RouteContext) {
     ['dealId', 'loanId', 'contactId', 'companyId', 'referralSourceId'] as const
   ).flatMap((key) => linked.filter((link) => link.key === key && link.recordId === form.get(key)));
   const target = named[0] ?? linked[0];
+  const asked = pageReturnTo(form);
+  if (asked) {
+    return redirect(withSaved(asked, 'log'));
+  }
   return redirect(target ? `${target.path}?saved=log#timeline` : '/');
 }
 

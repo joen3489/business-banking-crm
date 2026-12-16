@@ -7,6 +7,7 @@ import { taskPage } from './pages/task-record.ts';
 import { tasksCsvRows, tasksPage } from './pages/tasks.ts';
 import { csvResult } from './pages/widgets.ts';
 import { taskPath } from './paths.ts';
+import { pageReturnTo, withSaved } from './return-to.ts';
 import type { Route, RouteContext, RouteResult } from './router.ts';
 
 const CREATE_FIELDS: FieldSpec = {
@@ -39,7 +40,9 @@ function localPath(value: string | null, fallback: string): string {
 async function createTask(context: RouteContext): Promise<RouteResult> {
   const created = await runForm(context, 'task.create', CREATE_FIELDS);
   const form = await readForm(context);
-  return redirect(localPath(form.get('returnTo'), taskPath(created.id)));
+  const fromPage = pageReturnTo(form);
+  const back = form.get('returnTo') ?? (fromPage ? withSaved(fromPage, 'task') : null);
+  return redirect(localPath(back, taskPath(created.id)));
 }
 
 /** Today's address carries the finished task for one view, so its notice can offer Undo. */
@@ -57,6 +60,19 @@ function withoutDoneNotice(path: string): string {
   return `${url.pathname}${url.search}`;
 }
 
+/** Where a POST about a task lands: Done honours the page's `returnTo`; Snooze says so. */
+function landing(verb: string, back: string, id: string, form: URLSearchParams): string {
+  if (verb === 'complete') {
+    const asked = pageReturnTo(form);
+    const target = withDoneNotice(asked ?? back, id);
+    return asked && new URL(target, 'http://local').pathname !== '/'
+      ? withSaved(target, 'taskdone')
+      : target;
+  }
+  const plain = withoutDoneNotice(back);
+  return verb === 'snooze' ? withSaved(plain, 'snoozed') : plain;
+}
+
 /** A POST about one task. Done returns to the page it was clicked on; the rest to the task. */
 function taskAction(verb: string, spec: FieldSpec, returnToPage = false): Route {
   return {
@@ -67,7 +83,7 @@ function taskAction(verb: string, spec: FieldSpec, returnToPage = false): Route 
       await runForm(context, `task.${verb}`, spec, { id });
       const form = await readForm(context);
       const back = localPath(returnToPage ? form.get('_page') : null, taskPath(id));
-      return redirect(verb === 'complete' ? withDoneNotice(back, id) : withoutDoneNotice(back));
+      return redirect(landing(verb, back, id, form));
     },
   };
 }
