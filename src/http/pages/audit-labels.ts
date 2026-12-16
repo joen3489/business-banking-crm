@@ -40,8 +40,17 @@ function teamSentence(db: DatabaseSync, row: AuditRow, after: Image): string | n
   return sentences[row.command]?.() ?? null;
 }
 
-/** A plain sentence for team, wall and link commands; null for every other command. */
+function reviewSentence(after: Image): string {
+  const note = after.note ? ` Note: ${String(after.note)}` : '';
+  const counts = `${String(after.people)} people, ${String(after.inactive)} inactive over 90 days`;
+  return `Reviewed who has access (${counts}).${note}`;
+}
+
+/** A plain sentence for team, wall, link and access review commands; null for every other command. */
 export function readableChange(db: DatabaseSync, row: AuditRow): string | null {
+  if (row.command === 'accessReview.mark') {
+    return reviewSentence(parse(row.after_json) ?? {});
+  }
   if (row.command.startsWith('unitLink.')) {
     return linkSentence(db, row);
   }

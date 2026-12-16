@@ -5,6 +5,7 @@ import type { Actor } from '../auth/actor.ts';
 import { RECORD_VIEW_ACTOR, VIEWED_TYPES } from '../commands/record-views.ts';
 import { runCommand } from '../commands/index.ts';
 import { loadAccessSettings } from './access-settings.ts';
+import { loadRetention } from './retention.ts';
 
 /**
  * The pages that show member data and whose opening is logged, by route pattern. A meeting prep
@@ -40,8 +41,14 @@ export function logRecordView(db: DatabaseSync, actor: Actor, pattern: string, i
   }
 }
 
-/** Housekeeping: deletes record views past the kept days in the access settings. */
+/**
+ * Housekeeping: deletes record views past the kept days in the access settings, unless the retention
+ * schedule keeps them until IT deletes them.
+ */
 export function pruneRecordViews(db: DatabaseSync): void {
+  if (loadRetention(db).recordViewsUntilIt) {
+    return;
+  }
   const keepDays = loadAccessSettings(db).recordViewKeepDays;
   const cutoff = new Date(Date.now() - keepDays * 86_400_000).toISOString();
   if (!db.prepare('SELECT 1 FROM record_views WHERE viewed_at < ? LIMIT 1').get(cutoff)) {

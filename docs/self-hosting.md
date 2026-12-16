@@ -315,6 +315,10 @@ Database migrations run automatically at start, in order, and each runs once. `/
 - Logs: the service writes one JSON line per request to standard output (journal, container log or the NSSM file): route pattern, status, milliseconds, user id and role; never query strings, bodies, emails or names. Ship them to the log collector with your usual agent. Requests over 500 ms and server errors have `"level":"warn"`.
 - Alert on: `/healthz` not 200 for 3 minutes; the service restarting more than three times in an hour; `"level":"warn"` lines rising sharply, or any status 500; with `CRM_MAIL_SYNC=1`, `mailSyncAgeSeconds` above 900 (the sync runs every five minutes, so this means it is stuck or every connection is failing); the latest backup file older than 26 hours or the backup job failed; backup folder or data disk above 80 percent full; the Entra client secret within 30 days of expiry; the TLS certificate within 30 days of expiry.
 
+### What the daily housekeeping deletes
+
+Once a day, and at start, the CRM deletes on its own: command receipts past 7 days and skipped-mail counts past 14; Not-logged mail list rows past 14 days; Tableau rows stale for 30 days; enrichment data past each provider's retention; uploaded import files after 24 hours (or at a clean commit), batch reports and failed-row files after 7 days; record views past the days set on Settings, Access (none while the retention schedule keeps them until deleted by IT); and the stored text of logged mail past the retention schedule's period (none while it is "Keep until deleted by IT"). It never deletes the audit log, activities or notes: Settings, Access shows how many are past their period and the oldest date, and IT deletes them by hand in a maintenance window, after a backup, if the credit union's policy says so. See [audit](audit.md#retention).
+
 ## 11. Hosting decision checklist
 
 Settle the hosting target before real member data goes in. Fill in one column per option and choose the one with no unacceptable "no".

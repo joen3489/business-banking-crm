@@ -12,6 +12,7 @@ import { ReconnectNeededError, accessTokenFor } from './access-token.ts';
 import type { MailDeps } from './access-token.ts';
 import { runSequences } from '../sequences/runner.ts';
 import { pruneRecordViews } from '../domain/record-views.ts';
+import { clearOldMailBodies } from '../domain/retention.ts';
 import { pruneTableau } from '../tableau/prune.ts';
 import { calendarOn, syncCalendar } from '../calendar/sync.ts';
 import { FOLDERS, GraphGoneError, GraphThrottledError, firstDeltaUrl, readDelta } from './graph.ts';
@@ -361,6 +362,7 @@ export function startDailyPrune(db: DatabaseSync, sweeps: (() => void)[] = []): 
       snapshotOpenDeals(db);
       pruneTableau(db);
       pruneRecordViews(db);
+      clearOldMailBodies(db);
       sweeps.forEach((sweep) => sweep());
     } catch (error) {
       logError('Housekeeping failed', error);

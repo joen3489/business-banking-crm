@@ -1,4 +1,4 @@
-/** Admin: a Tableau sync, a choice, a required filterable custom field, federal holidays, users and branches. */
+/** Admin: a Tableau sync, an access review, a retention period, a choice, a required filterable custom field, federal holidays, users and branches. */
 import { strict as assert } from 'node:assert';
 import { expect, journey } from './support.ts';
 
@@ -58,6 +58,18 @@ journey('Admin (Dana)', async (env) => {
   await page.getByRole('button', { name: 'Set branch' }).click();
   await expect(page.getByText('Saved.')).toBeVisible();
   await expect(page.getByText('Downtown').first()).toBeVisible();
+
+  await page.goto(`${env.origin}/admin/access-review`);
+  await expect(page.getByRole('heading', { name: 'Access review', level: 1 })).toBeVisible();
+  await page.locator('textarea[name="note"]').fill('Quarterly check');
+  await page.getByRole('button', { name: 'Mark reviewed' }).click();
+  await expect(page.getByText('Reviewed by Dana Whitlock, on')).toBeVisible();
+  await page.goto(`${env.origin}/admin/access`);
+  await page
+    .locator('select[name="loggedMailMonths"]')
+    .selectOption({ label: '2 years (24 months)' });
+  await page.getByRole('button', { name: 'Save retention schedule' }).click();
+  await expect(page.getByText('Saved.')).toBeVisible();
 
   await page.goto(`${env.origin}/admin/tableau`);
   await expect(page.getByRole('heading', { name: 'Tableau', level: 1 })).toBeVisible();

@@ -3,9 +3,10 @@ import { loadAccessSettings } from '../../domain/access-settings.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { card, pageHeader } from './layout-widgets.ts';
+import { retentionCard } from './retention-settings.ts';
 import { checkboxField, postForm, textField } from './widgets.ts';
 
-export function accessSettingsPage(db: DatabaseSync): SafeHtml {
+export function accessSettingsPage(db: DatabaseSync, now: string): SafeHtml {
   const settings = loadAccessSettings(db);
   const form = postForm(
     '/admin/access',
@@ -39,6 +40,8 @@ export function accessSettingsPage(db: DatabaseSync): SafeHtml {
   );
   return layout(
     'Access settings',
-    html`${pageHeader('Access settings', 'Audit report and CSV downloads')} ${card('Access', form)}`,
+    html`${pageHeader('Access settings', 'Audit report, CSV downloads and retention')}
+      ${card('Access', form)} ${retentionCard(db, now)}
+      <p><a href="/admin/access-review">Access review</a>: who has access, with a sign-off.</p>`,
   );
 }

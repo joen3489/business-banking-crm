@@ -44,6 +44,9 @@ export const UNSCOPED_COMMANDS: Record<string, string> = {
   'recordView.log':
     'logs who opened a record page the server already showed them; the JSON API refuses it (403)',
   'recordView.prune': `record view housekeeping ${runner}; the server only, never the JSON API`,
+  'retention.update': setting,
+  'accessReview.mark': 'an admin sign-off written to the audit log; admin only',
+  'retention.clearMailBodies': `retention housekeeping ${runner}; the server only, never the JSON API`,
   'export.csv': 'a download record carrying the route, filters and row count only',
   'branch.create': setting,
   'branch.rename': setting,

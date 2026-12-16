@@ -73,6 +73,7 @@ const SETTINGS: NavLink[] = [
     { ...link('/teams', 'Teams', 'sliders'), only: 'manager' },
     link('/admin/branches', 'Branches', 'building'),
     adminLink('/admin/access', 'Access', 'key'),
+    adminLink('/admin/access-review', 'Access review', 'shield'),
     adminLink('/admin/audit', 'Audit report', 'list'),
     { ...link('/admin/audit', 'Audit report', 'list'), only: 'manager' },
   ]),

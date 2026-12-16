@@ -25,16 +25,21 @@ Opening a company, contact, deal, loan or member page, a company's meeting prep 
 
 `signIn.event` (internal; `/api/commands` refuses it) writes one audit row, record type `sign_in_event`, for each of: a refused Entra sign-in (`refused`, with the reason `no_access`, `account_disabled` or `email_in_use`, the email from the token and the client address), a wrong demo access code (`demoCodeRefused`, with the client address; the typed code is never stored) and a sign-out (`signedOut`, by the person themselves, with the client address). Successful sign-ins are `user.signIn` rows. No token, code or password is written. The client address is the connection's, or the last `X-Forwarded-For` entry when the connection comes from a loopback or private address (the reverse proxy).
 
+## Access review
+
+`/admin/access-review` (admins; managers, bankers and analysts get 403, the CSV and the form too) lists every user, active or disabled: name and email, role, team, the walled teams they see into from outside their own (through a share link, or down a manager's line; "Every team" for an admin; "None" otherwise), last sign-in, created and a red "Inactive over 90 days" mark for an active user whose last sign-in, or creation when they never signed in, is more than 90 days ago. The top card shows the last review: "Reviewed by <name>, on <date>" and its note. **Mark reviewed** (an optional note, up to 1000 characters) runs `accessReview.mark` (admin only), which writes one audit row, record type `access_review`, with the reviewer's name, the note, and the number of people and inactive people at that moment; the audit report reads it as "Reviewed who has access (N people, M inactive over 90 days)". `/admin/access-review.csv` downloads the same list (gated and logged like every CSV). The link is under Settings, People and access, and on `/admin/access`.
+
 ## Retention
 
-What is kept and for how long, as set in code today. Where no rule exists the entry says "kept until deleted by IT": the CRM never deletes it.
+The retention schedule is a card on `/admin/access` (admins), one row `retention_schedule`, changed by `retention.update` (audited with before and after). Each period is "Keep until deleted by IT" (the default, stored as no value) or a number of months; the audit log's is at least 12 months. The daily housekeeping (`startDailyPrune`) applies what it can delete safely; the audit log, activities and notes are never deleted by the CRM: the card lists how many rows are past their period and the oldest date, for IT to act on.
 
 | Data | Kept for | Where the rule is |
 | --- | --- | --- |
-| Audit log (every command's before and after, exports) | Kept until deleted by IT | No rule |
-| Activities (notes, calls, meetings, tasks, timeline) | Kept until deleted by IT | No rule; archiving and hiding an activity keep the row |
-| Logged mail (the activity, plus the stored subject, body, sender and recipients) | Kept until deleted by IT. Unlinking a message from every record removes its activity; the stored copy stays | No rule |
-| Record views | 2 years (730 days), changeable by an admin on `/admin/access` between 30 and 3650 days | `access_settings.record_view_keep_days`, `pruneRecordViews` |
+| Audit log (every command's before and after, exports) | The schedule's period, never deleted by the CRM; the card counts entries past it | `retention_schedule.audit_log_months`, `auditPastPeriod` |
+| Activities (notes, calls, meetings, tasks, timeline) | The schedule's period, never deleted by the CRM; the card counts activities whose date is past it. Archiving and hiding an activity keep the row | `retention_schedule.activities_months`, `activitiesPastPeriod` |
+| Logged mail text (the stored body, and the excerpt on its timeline entry) | The schedule's period by the date sent. Past it, housekeeping runs `retention.clearMailBodies` (system, internal): the body is emptied and stamped `body_deleted_at`, the excerpt is removed, and one audit row records the count. The subject, sender, recipients and the entry stay; the stored message page says when the text was deleted. Unlinking a message from every record removes its activity; the stored copy stays | `retention_schedule.logged_mail_months`, `clearOldMailBodies` |
+| Not-logged mail lists | 14 days, and at once when the mailbox is disconnected; shorter than any period, so not a setting | `UNLOGGED_KEEP_DAYS` |
+| Record views | 2 years (730 days), changeable by an admin on `/admin/access` between 30 and 3650 days; or kept until deleted by IT when the schedule says so, and then housekeeping deletes none | `access_settings.record_view_keep_days`, `retention_schedule.record_views_until_it`, `pruneRecordViews` |
 | Enrichment data (provider facts, source records, industry profiles, unacted Apollo contacts) | 365 days per provider by default; `CRM_<P>_RETAIN_DAYS` changes it; a value a banker accepted into the company stays | `src/enrichment/config.ts`, daily `enrichment.sweep` |
 | Command receipts (idempotency) | 7 days | `RECEIPT_KEEP_DAYS` in `src/commands/mail-sync.ts` |
 | Skipped-mail counts | 14 days | `SKIP_COUNT_KEEP_DAYS` |
@@ -54,3 +59,5 @@ Every signed-in route that answers a CSV file (lists, reports, saved reports, bu
 - Analysts may read the audit report (default off). Admins and managers always may; a manager's report is limited to their own line.
 - Who may download CSV: managers, bankers, analysts (default all on). Admins always may. A role that may not gets the no-access page on every CSV route, and the Download CSV buttons are not drawn for it. `export.csv` itself refuses the role.
 - Keep record views for (days): 30 to 3650, default 730.
+
+The retention schedule (above) is a second form on the same page.

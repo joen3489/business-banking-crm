@@ -242,6 +242,8 @@ The CRM refuses account, routing and Social Security numbers and birth dates in 
 2. Click **Download CSV** to take the filtered result.
 3. Open **Settings**, **Access** to let analysts read the audit report (they see only work in their own team's sight), to choose which roles may download CSV and to set how many days record views are kept (default 730, two years). Admins always may download. A role that may not sees no download buttons and a no-access page on CSV links. Managers always read the audit report, limited to their own line.
 4. On a company, person or deal page, the **Changes** card has a **Viewed by** tab: who opened that record, newest first.
+5. Each quarter, open **Settings**, **Access review**. Check each person's role, team and the walled teams they see into; disable anyone marked **Inactive over 90 days** who should no longer have access (on **Users**), then click **Mark reviewed** with a note. The page shows "Reviewed by <you>, on <date>" at the top, and the audit report keeps it. **Download CSV** gives the examiner the list.
+6. On **Settings**, **Access**, the **Retention schedule** card records the credit union's periods for the audit log, activities and notes, and logged mail text, and whether record views are kept until IT deletes them. Choose "Keep until deleted by IT" or a number of months. Housekeeping empties logged mail text past its period; it never deletes the audit log or activities, and the card shows how many are past their period so you can ask IT.
 
 **Tips.**
 
@@ -270,10 +272,11 @@ Give this to an examiner who asks. "Kept until deleted by IT" means the CRM has 
 
 | Data | Kept for |
 | --- | --- |
-| Audit log | Kept until deleted by IT |
-| Activities (notes, calls, meetings, tasks) | Kept until deleted by IT |
-| Logged mail (subject, body, sender, recipients) | Kept until deleted by IT |
-| Record views | 2 years by default; set on **Settings**, **Access** (30 to 3650 days) |
+| Audit log | The retention schedule's period (until deleted by IT by default); never deleted by the CRM |
+| Activities (notes, calls, meetings, tasks) | The retention schedule's period (until deleted by IT by default); never deleted by the CRM |
+| Logged mail text | The retention schedule's period (until deleted by IT by default); past it the text is emptied, the subject and people stay |
+| Not-logged mail lists | 14 days |
+| Record views | 2 years by default; set on **Settings**, **Access** (30 to 3650 days), or kept until deleted by IT by the retention schedule |
 | Enrichment data | 365 days per provider by default (`CRM_<P>_RETAIN_DAYS`); a value a banker accepted into the company stays |
 | Command receipts and skipped-mail counts | 7 and 14 days |
 | Tableau rows no longer in the feed | 30 days; the newest 200 runs per feed |

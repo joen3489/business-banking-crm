@@ -11,6 +11,7 @@ import { card } from './layout-widgets.ts';
 import { recordColumns, recordHeader, summaryList } from './record-layout.ts';
 import { activityPath, whenText } from './timeline.ts';
 import { table } from './widgets.ts';
+import { dayTag } from './when.ts';
 
 export function storedMessagePath(activityId: string): string {
   return `${activityPath(activityId)}/message`;
@@ -20,6 +21,7 @@ type Stored = {
   id: string;
   subject: string;
   body_text: string;
+  body_deleted_at: string | null;
   sent_at: string;
   from_address: string;
   from_name: string | null;
@@ -31,6 +33,15 @@ function addressText(name: string | null, address: string): string {
   return name ? `${name} <${address}>` : address;
 }
 
+function bodyOf(message: Stored): SafeHtml {
+  if (message.body_deleted_at) {
+    return html`<p class="muted">
+      The text was deleted under the retention schedule on ${dayTag(message.body_deleted_at)}.
+    </p>`;
+  }
+  return html`<p class="activity-body">${message.body_text}</p>`;
+}
+
 /**
  * The stored message of a logged email. Anyone but the mailbox owner or an admin gets a 404, in the
  * same team or not: sight never opens another banker's mailbox.
@@ -38,7 +49,7 @@ function addressText(name: string | null, address: string): string {
 export function storedMessagePage(db: DatabaseSync, actor: Actor, activityId: string): SafeHtml {
   const message = db
     .prepare(
-      `SELECT m.id, m.subject, m.body_text, m.sent_at, m.from_address, m.from_name
+      `SELECT m.id, m.subject, m.body_text, m.body_deleted_at, m.sent_at, m.from_address, m.from_name
        FROM activities a JOIN mail_messages m ON m.id = a.mail_message_id
        WHERE a.id = ? AND ${visibleSql(sightOf(db, actor), 'activities', 'a')}`,
     )
@@ -70,11 +81,7 @@ export function storedMessagePage(db: DatabaseSync, actor: Actor, activityId: st
     })}
     ${recordColumns(
       [
-        card(
-          'Stored message',
-          html`${summary}
-            <p class="activity-body">${message.body_text}</p>`,
-        ),
+        card('Stored message', html`${summary} ${bodyOf(message)}`),
         card('Participants', table(['Role', 'Address'], rows, 'No other participants.')),
       ],
       [],
