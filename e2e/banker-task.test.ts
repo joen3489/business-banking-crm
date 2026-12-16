@@ -5,7 +5,9 @@ journey('Banker works a task from a deal (Priya)', async (env) => {
   const { page, assertClean } = await env.signInAs('Priya Nair');
 
   await page.getByRole('link', { name: 'Deals', exact: true }).first().click();
-  await page.getByRole('link', { name: 'Foxglove Landscaping Line of credit' }).click();
+  await page
+    .getByRole('link', { name: 'Foxglove Landscaping Conventional line of credit' })
+    .click();
   await openFolded(page, 'Add a task');
   const taskForm = page.locator('form[action="/tasks"]');
   await taskForm.locator('input[name="title"]').fill('Ask for the year-end statements');
@@ -31,7 +33,10 @@ journey('Banker works a task from a deal (Priya)', async (env) => {
   // The deal's call form ticked this follow-up done, so the task is finished.
   await expect(page.getByRole('button', { name: 'Reopen' })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Foxglove Landscaping Line of credit' }).first().click();
+  await page
+    .getByRole('link', { name: 'Foxglove Landscaping Conventional line of credit' })
+    .first()
+    .click();
   await openFolded(page, 'Add a task');
   await taskForm.locator('input[name="title"]').fill('Send the signed term sheet');
   await taskForm.getByRole('button', { name: 'Add task' }).click();
@@ -39,7 +44,10 @@ journey('Banker works a task from a deal (Priya)', async (env) => {
   await page.getByRole('button', { name: 'Mark done' }).click();
   await expect(page.getByText('Task marked done.', { exact: true })).toBeVisible();
   await expect(
-    page.getByRole('heading', { name: 'Foxglove Landscaping Line of credit', level: 1 }),
+    page.getByRole('heading', {
+      name: 'Foxglove Landscaping Conventional line of credit',
+      level: 1,
+    }),
   ).toBeVisible();
 
   await page.getByRole('link', { name: 'Asked for statements' }).first().click();

@@ -94,10 +94,7 @@ journey('Hover tips explain figures on a wide screen (Priya)', async (env) => {
   const openDeals = page.getByRole('button', { name: 'What is Open deals?' });
   await openDeals.click();
   assert.match(page.url(), /\/$/, 'the mark on a linked tile does not follow the link');
-  await page
-    .locator('.tile.linked')
-    .first()
-    .click({ position: { x: 20, y: 60 } });
+  await page.locator('.tile.linked', { has: openDeals }).click({ position: { x: 20, y: 60 } });
   await page.waitForURL(/\/deals\?owner=mine/);
 
   await page.goto(`${env.origin}/pipeline`);
