@@ -6,7 +6,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { crc32, deflateSync } from 'node:zlib';
 
-const GREEN: Rgb = [30, 91, 71];
+const BRAND_BLUE: Rgb = [31, 90, 168];
 const WHITE: Rgb = [255, 255, 255];
 const SAMPLES = 4;
 
@@ -68,7 +68,7 @@ export function drawIcon(size: number, scale = 1): Buffer {
     const row = Buffer.alloc(1 + size * 3);
     for (let px = 0; px < size; px += 1) {
       const share = coverage(px, py, size, scale);
-      GREEN.forEach((channel, index) => {
+      BRAND_BLUE.forEach((channel, index) => {
         row[1 + px * 3 + index] = Math.round(channel + ((WHITE[index] ?? 0) - channel) * share);
       });
     }

@@ -33,6 +33,7 @@ const STYLESHEET_PARTS = [
   'prep.css',
   'pipeline-page.css',
   'record.css',
+  'theme.css',
 ];
 
 const STYLESHEET = STYLESHEET_PARTS.map(staticFile).join('\n');

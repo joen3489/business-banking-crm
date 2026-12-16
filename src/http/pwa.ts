@@ -3,10 +3,10 @@ import { join } from 'node:path';
 import { AppError } from '../errors.ts';
 import type { Route, RouteResult } from './router.ts';
 
-/** Colors of the sidebar's top edge: the Home Screen app and Safari tint their bars with them. */
-export const THEME_COLOR_LIGHT = '#fbfcfa';
-export const THEME_COLOR_DARK = '#141a16';
-const BACKGROUND_COLOR = '#f3f6f3';
+/** Colors of the phone's top bar: the Home Screen app and Safari tint their bars with them. */
+export const THEME_COLOR_LIGHT = '#ffffff';
+export const THEME_COLOR_DARK = '#141d2f';
+const BACKGROUND_COLOR = '#f6f4ee';
 
 export const MANIFEST_URL = '/manifest.webmanifest';
 export const TOUCH_ICON_URL = '/apple-touch-icon.png';

@@ -1,0 +1,396 @@
+/* Theme: the navy sidebar, gradients, elevation and states. Loaded last, so it restyles the parts above. */
+
+/* Type: titles carry the weight; figures line up. */
+h1 {
+  font-weight: var(--fw-title);
+  letter-spacing: -0.02em;
+}
+
+h2,
+.card > h2 {
+  font-weight: var(--fw-strong);
+  letter-spacing: -0.005em;
+}
+
+::selection {
+  background: var(--accent-line);
+  color: var(--ink);
+}
+
+/* Sidebar: a navy band in both themes. Its links are light, so the page link colors never apply. */
+.brand {
+  color: var(--nav-active-ink);
+  letter-spacing: -0.01em;
+}
+
+.mark {
+  background: var(--grad-mark);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 22%),
+    var(--shadow-button);
+  color: #fff;
+}
+
+.nav-group a {
+  transition: background-color var(--motion-fast) ease;
+}
+
+.nav-group a:hover {
+  background: var(--nav-hover-bg);
+  color: var(--nav-active-ink);
+}
+
+.nav-group a[aria-current='page'] {
+  background: var(--nav-active-bg);
+  box-shadow: inset 3px 0 0 var(--nav-marker);
+  color: var(--nav-active-ink);
+}
+
+.nav-label:hover {
+  color: var(--nav-active-ink);
+}
+
+.sidebar :focus-visible {
+  outline-color: var(--focus-ring-on-navy);
+}
+
+@media (min-width: 560px) {
+  .sidebar {
+    border-right: 0;
+    background: var(--grad-sidebar);
+    color: var(--nav-ink);
+  }
+
+  .sidebar-head {
+    margin-bottom: var(--space-3);
+    border-bottom: 1px solid rgb(255 255 255 / 12%);
+  }
+}
+
+@media (max-width: 559px) {
+  /* The menu sheet is the same navy; the tab bar under it is a card surface. */
+  .sidebar .nav-toggle:checked ~ nav {
+    background: var(--grad-sidebar);
+  }
+
+  .nav-toggle:checked ~ nav .nav-close {
+    color: var(--nav-active-ink);
+    font-weight: 600;
+  }
+
+  .tabbar {
+    box-shadow: 0 -2px 10px var(--shadow-ink);
+  }
+
+  .tabbar a[aria-current='page'] {
+    box-shadow: inset 0 3px 0 var(--accent);
+  }
+
+  .topbar {
+    box-shadow: 0 1px 4px var(--shadow-ink);
+  }
+}
+
+/* Top bar */
+.search input[type='search'] {
+  background: var(--head-bg);
+  border-color: var(--line);
+}
+
+.search input[type='search']:focus {
+  background: var(--surface);
+}
+
+.avatar {
+  background: var(--grad-primary);
+  color: var(--on-accent);
+}
+
+/* Buttons: the primary is a two-step blue gradient; the secondary lifts a little off the card. */
+button,
+.button {
+  box-shadow: 0 1px 1px var(--shadow-ink);
+  transition:
+    background-color var(--motion-fast) ease,
+    border-color var(--motion-fast) ease,
+    box-shadow var(--motion-fast) ease;
+}
+
+button:hover,
+.button:hover {
+  border-color: var(--accent);
+}
+
+.primary,
+.topbar .menu > summary.button,
+.segmented button[aria-pressed='true'] {
+  border-color: light-dark(#1a4f97, #6fa6f0);
+  background: var(--grad-primary);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 18%),
+    var(--shadow-button);
+  color: var(--on-accent);
+}
+
+.primary:hover,
+.topbar .menu > summary.button:hover {
+  border-color: light-dark(#164482, #8dbcf7);
+  background: var(--grad-primary-hover);
+  color: var(--on-accent);
+}
+
+.tertiary,
+.tertiary:hover {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.danger:hover {
+  border-color: var(--danger-line);
+}
+
+/* Fields: a soft blue halo joins the outline, so focus reads on white and on off-white. */
+input:not([type='checkbox'], [type='radio'], [type='hidden'], [type='file']):focus,
+select:focus,
+textarea:focus {
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* Cards and tiles */
+.card > h2 {
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  background: var(--grad-tile);
+}
+
+.tile {
+  background: var(--grad-tile);
+}
+
+.tile .label {
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.tile .value {
+  font-weight: var(--fw-title);
+  letter-spacing: -0.02em;
+}
+
+.tile:has(.note.warn) {
+  box-shadow:
+    inset 3px 0 0 var(--warn-line),
+    var(--shadow-card);
+}
+
+a.tile {
+  transition:
+    box-shadow var(--motion-fast) ease,
+    border-color var(--motion-fast) ease;
+}
+
+a.tile:hover {
+  box-shadow: var(--shadow-raised);
+}
+
+a.tile:has(.note.warn):hover {
+  box-shadow:
+    inset 3px 0 0 var(--warn-line),
+    var(--shadow-raised);
+}
+
+a.tile[aria-current='true'] {
+  box-shadow:
+    inset 0 -3px 0 var(--accent),
+    var(--shadow-card);
+}
+
+/* Today's first row: each tile wears the brand rule along its top edge. */
+.b-tiles .tile {
+  position: relative;
+}
+
+.b-tiles .tile::before {
+  content: '';
+  position: absolute;
+  inset: -1px -1px auto;
+  height: 4px;
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  background: var(--grad-rule);
+}
+
+.goal-bar {
+  background: var(--bar-track);
+}
+
+.goal-bar-fill {
+  border-radius: 4px;
+  background: var(--grad-rule);
+}
+
+/* Tables: a blue-grey heading row with firmer labels, and a blue hover. */
+th {
+  color: light-dark(#465066, #b8c1d1);
+  font-weight: 650;
+}
+
+/* Pills are rounded and carry a hairline of their own ink, so they hold on tinted rows. */
+.pill {
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-pill);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 18%, transparent);
+  font-weight: 600;
+}
+
+.record-symbol,
+.empty-symbol {
+  background: linear-gradient(180deg, var(--surface) 0%, var(--accent-soft) 100%);
+}
+
+/* An empty list: its symbol and one line, centered in a quiet dashed frame. */
+.table-empty {
+  margin: var(--space-3);
+  border: 1px dashed var(--accent-line);
+  border-radius: var(--radius);
+  background: var(--head-bg);
+}
+
+/* A chart on the bare page gets a card of its own, so its white gaps sit on white. */
+main > figure.chart {
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+/* Floating layers share one shadow. */
+.bar-more-body,
+.board-more-body {
+  box-shadow: var(--shadow-pop);
+}
+
+.record-bar {
+  box-shadow: var(--shadow-raised);
+}
+
+.board-column {
+  background: var(--head-bg);
+}
+
+.board-card {
+  border-color: var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.notice {
+  border-color: var(--accent-line);
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+}
+
+.error {
+  border-left-width: 3px;
+}
+
+.demo-banner {
+  background: var(--sidebar-deep);
+  color: var(--nav-ink);
+  letter-spacing: 0.02em;
+}
+
+/* Sign-in and the other pages with no session: a white card on the navy field. */
+.shell.plain {
+  background: var(--grad-hero);
+}
+
+.plain main {
+  padding-top: var(--space-4);
+}
+
+.plain main > .card {
+  border-color: transparent;
+  box-shadow: var(--shadow-pop);
+}
+
+.plain main > .card > .card-body {
+  padding: var(--space-5) var(--space-6);
+}
+
+.sign-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 12vh var(--space-4) var(--space-3);
+  color: var(--nav-active-ink);
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-title);
+  letter-spacing: -0.02em;
+}
+
+.sign-brand .mark {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-card);
+}
+
+.sign-brand .mark svg {
+  width: 30px;
+  height: 30px;
+}
+
+.sign-tagline {
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-3);
+  color: var(--nav-ink);
+  text-align: center;
+}
+
+.demo-users li form {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.demo-users .button {
+  min-width: 11rem;
+  justify-content: flex-start;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button,
+  .button,
+  a.tile,
+  .nav-group a {
+    transition: none;
+  }
+}
+
+/* Paper: no gradients, shadows or navy; black on white. */
+@media print {
+  .card > h2,
+  .tile,
+  .record-symbol,
+  .goal-bar-fill {
+    background: none;
+    box-shadow: none;
+  }
+
+  .goal-bar-fill {
+    background: #000;
+  }
+
+  .card,
+  .tile,
+  .record-bar,
+  .board-card,
+  main > figure.chart {
+    box-shadow: none;
+  }
+
+  .b-tiles .tile::before {
+    display: none;
+  }
+}

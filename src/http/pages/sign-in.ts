@@ -1,13 +1,24 @@
 import { csrfField, html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
+import { icon } from '../icons.ts';
 import { panel } from './record-layout.ts';
+
+/** The mark and one line above the sign-in card. */
+const SIGN_BRAND = html`<p class="sign-brand">
+    <span class="mark" aria-hidden="true">${icon('bank')}</span>
+  </p>
+  <p class="sign-tagline">Business banking relationships, in one place.</p>`;
+
+function signPanel(body: SafeHtml): SafeHtml {
+  return html`${SIGN_BRAND}${panel(body)}`;
+}
 
 /** The public sign-in page. `logoutUrl` is Microsoft's sign-out address, shown after signing out. */
 export function signInPage(returnTo: string, logoutUrl: string, signedOut = false): SafeHtml {
   const start = `/auth/start?returnTo=${encodeURIComponent(returnTo)}`;
   return layout(
     'Sign in',
-    panel(
+    signPanel(
       html`<h1>Business CRM</h1>
         ${signedOut ? html`<p class="muted">You are signed out.</p>` : ''}
         <p>Sign in with your credit union Microsoft account.</p>
@@ -56,7 +67,7 @@ export function demoSignInPage(
   );
   return layout(
     'Sign in',
-    panel(
+    signPanel(
       html`<h1>Business CRM demo</h1>
         <p>Pick a sample user. Everything here is fictional test data.</p>
         ${

@@ -1,7 +1,7 @@
 /* iPhone: safe areas, the bottom tab bar, touch sizes and the Home Screen app. Loaded last. */
 :root {
   --tabbar-h: 56px;
-  -webkit-tap-highlight-color: rgb(30 91 71 / 14%);
+  -webkit-tap-highlight-color: rgb(31 90 168 / 14%);
 }
 
 /* Safe areas: the Dynamic Island in landscape and the home indicator are never covered. */
@@ -254,7 +254,7 @@ tbody tr:active > td {
     min-height: var(--tabbar-h);
     margin: 0;
     padding: 0;
-    color: var(--nav-ink);
+    color: var(--tab-ink);
     font-size: 11px;
     font-weight: 600;
     text-decoration: none;

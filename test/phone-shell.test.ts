@@ -121,10 +121,10 @@ test('a chosen theme keeps one theme-color tag; System keeps both', () => {
   assert.equal(applyTheme(page, 'system'), page);
   const dark = applyTheme(page, 'dark');
   assert.equal(dark.match(/name="theme-color"/g)?.length, 1);
-  assert.match(dark, /name="theme-color" content="#141a16" \/>/);
+  assert.match(dark, /name="theme-color" content="#141d2f" \/>/);
   const light = applyTheme(page, 'light');
   assert.equal(light.match(/name="theme-color"/g)?.length, 1);
-  assert.match(light, /name="theme-color" content="#fbfcfa" \/>/);
+  assert.match(light, /name="theme-color" content="#ffffff" \/>/);
   assert.doesNotMatch(light, /prefers-color-scheme/);
 });
 

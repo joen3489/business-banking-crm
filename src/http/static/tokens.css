@@ -11,7 +11,7 @@
   --fs-sm: 13px;
   --fs-md: 14px;
   --fs-lg: 16px;
-  --fs-xl: 22px;
+  --fs-xl: 24px;
 
   /* Spacing scale */
   --space-1: 4px;
@@ -30,47 +30,104 @@
   --radius-card: 12px;
   --radius-pill: 999px;
 
-  --ground: light-dark(#f3f6f3, #101512);
-  --sidebar: light-dark(#fbfcfa, #141a16);
-  --surface: light-dark(#fff, #1a211c);
-  --ink: light-dark(#17191f, #e8ece9);
-  --muted: light-dark(#5c6270, #a6afa9);
-  --faint: light-dark(#5c6370, #9ea8a1);
-  --nav-ink: light-dark(#3a3f4b, #cdd4cf);
-  --group-label: light-dark(#5f6779, #9ea8a1);
-  --line: light-dark(#dce5de, #2b3630);
-  --row-line: light-dark(#efefeb, #242d27);
-  --head-bg: light-dark(#f6f8f5, #1f2722);
-  --hover-bg: light-dark(#f7f7f4, #222b25);
-  --input-line: light-dark(#8b9189, #7a847d);
-  --accent: light-dark(#1e5b47, #6fc4a0);
-  --accent-hover: light-dark(#123b2e, #97dbbd);
-  --accent-soft: light-dark(#e6efea, #1b2f26);
-  --accent-line: light-dark(#c9ddd1, #2f4d3f);
-  --on-accent: light-dark(#fff, #0b1a13);
-  --focus-ring: light-dark(#23664f, #8ad6b4);
+  /* Type: page titles 24/700, card titles 16/650, body 14/400, labels 12/600. */
+  --fw-title: 700;
+  --fw-strong: 650;
 
-  --good-ink: light-dark(#1d6b45, #6fd09a);
-  --good-bg: light-dark(#e7f4ec, #14301f);
+  /* Blue scale: 600 is the brand blue, 800 to 950 the navy of the sidebar and the sign-in page. */
+  --blue-50: #f2f6fc;
+  --blue-100: #e8f0fb;
+  --blue-200: #c3d6f0;
+  --blue-300: #8db4e6;
+  --blue-400: #62b6f0;
+  --blue-500: #2a68ba;
+  --blue-600: #1f5aa8;
+  --blue-700: #164482;
+  --blue-800: #14396b;
+  --blue-900: #0f2444;
+  --blue-950: #0b2242;
+
+  /* Page: warm off-white ground, white cards, navy ink. */
+  --ground: light-dark(#f6f4ee, #0b1220);
+  --surface: light-dark(#fff, #141d2f);
+  --ink: light-dark(#14213a, #e7ecf5);
+  --muted: light-dark(#55607a, #a3aec4);
+  --faint: light-dark(#5b667f, #9aa6bd);
+  --line: light-dark(#dcdfe6, #27344d);
+  --row-line: light-dark(#eceef2, #1e2a40);
+  --head-bg: light-dark(#f2f5fa, #19243a);
+  --hover-bg: light-dark(#f4f7fc, #1b2740);
+  --input-line: light-dark(#7f8aa0, #74829d);
+
+  /* The sidebar is navy in both themes, so its inks are light in both. */
+  --sidebar: light-dark(#14396b, #0f2444);
+  --sidebar-deep: light-dark(#0b2242, #0a1629);
+  --nav-ink: light-dark(#dbe6f7, #d3def0);
+  --group-label: light-dark(#a9bfe0, #9db1d1);
+  --nav-hover-bg: light-dark(#1b4379, #16335f);
+  --nav-active-bg: light-dark(#234f8c, #1d4279);
+  --nav-active-ink: #fff;
+  --nav-marker: #62b6f0;
+  --focus-ring-on-navy: #8cc8ff;
+  /* The phone's tab bar sits on a card surface, so its links use the page inks. */
+  --tab-ink: light-dark(#3b4660, #c8d2e4);
+
+  --accent: light-dark(#1f5aa8, #7fb2f5);
+  --accent-hover: light-dark(#164482, #a9cdfa);
+  --accent-soft: light-dark(#e8f0fb, #18294a);
+  --accent-line: light-dark(#c3d6f0, #2c4674);
+  --on-accent: light-dark(#fff, #08162b);
+  --focus-ring: light-dark(#1f5aa8, #8cc8ff);
+
+  --good-ink: light-dark(#176a43, #6fd09a);
+  --good-bg: light-dark(#e6f4ec, #12301f);
   --warn-ink: light-dark(#7a4f00, #f0c36a);
   --warn-bg: light-dark(#fdf3dc, #33270e);
-  --warn-line: light-dark(#e7b84b, #8a6a1c);
+  --warn-line: light-dark(#b8860b, #b98f2a);
   --bad-ink: light-dark(#a12b22, #ff9a90);
   --bad-bg: light-dark(#fdecea, #3a1816);
-  --info-ink: light-dark(#1f4f8a, #8db8f0);
-  --info-bg: light-dark(#e8f0fb, #162a47);
-  --neutral-ink: light-dark(#4a505c, #b8bfc8);
-  --neutral-bg: light-dark(#f0f0ec, #272c2a);
+  --info-ink: light-dark(#1c4f96, #8db8f0);
+  --info-bg: light-dark(#e6eefb, #162a47);
+  --neutral-ink: light-dark(#465066, #b8c1d1);
+  --neutral-bg: light-dark(#eef0f4, #232d40);
   --danger-line: light-dark(#c0392b, #e5645a);
   --danger-bg: light-dark(#fdecea, #3a1816);
 
   /* Bars: dark is spent or in hand, light is committed, the track is what remains. */
-  --bar-fill: light-dark(#1e5b47, #4fae86);
-  --bar-committed: light-dark(#8dbfa7, #2f6b53);
-  --bar-track: light-dark(#ecece7, #2a332d);
+  --bar-fill: light-dark(#1f5aa8, #5b9bea);
+  --bar-committed: light-dark(#8db4e6, #2d5590);
+  --bar-track: light-dark(#e6e9ef, #243049);
 
-  --shadow-card: light-dark(0 1px 2px rgb(20 48 35 / 6%), 0 1px 2px rgb(0 0 0 / 40%));
-  --shadow-pop: light-dark(0 8px 24px rgb(0 0 0 / 8%), 0 8px 24px rgb(0 0 0 / 50%));
+  /* Gradients: always two near steps of one hue, so text contrast holds at both ends. */
+  --grad-sidebar: linear-gradient(180deg, var(--sidebar) 0%, var(--sidebar-deep) 100%);
+  --grad-primary: linear-gradient(
+    180deg,
+    light-dark(#2a68ba, #8dbcf7) 0%,
+    light-dark(#1a4f97, #6fa6f0) 100%
+  );
+  --grad-primary-hover: linear-gradient(
+    180deg,
+    light-dark(#1f5aa8, #a9cdfa) 0%,
+    light-dark(#164482, #8dbcf7) 100%
+  );
+  --grad-mark: linear-gradient(135deg, #62b6f0 0%, #2a68ba 55%, #1f5aa8 100%);
+  --grad-tile: linear-gradient(
+    180deg,
+    light-dark(#fff, #17213a) 0%,
+    light-dark(#f5f8fd, #141d2f) 100%
+  );
+  --grad-rule: linear-gradient(90deg, #1f5aa8 0%, #62b6f0 100%);
+  --grad-hero:
+    radial-gradient(120% 140% at 0% 0%, rgb(98 182 240 / 22%) 0%, transparent 55%),
+    linear-gradient(160deg, var(--sidebar) 0%, var(--sidebar-deep) 100%);
+
+  /* Elevation: resting card, raised (hover, sticky bars), floating (menus, sheets). */
+  --shadow-ink: light-dark(rgb(15 36 68 / 8%), rgb(0 0 0 / 45%));
+  --shadow-ink-strong: light-dark(rgb(15 36 68 / 14%), rgb(0 0 0 / 55%));
+  --shadow-card: 0 1px 2px var(--shadow-ink), 0 2px 6px var(--shadow-ink);
+  --shadow-raised: 0 2px 4px var(--shadow-ink), 0 8px 20px var(--shadow-ink);
+  --shadow-pop: 0 4px 8px var(--shadow-ink), 0 16px 40px var(--shadow-ink-strong);
+  --shadow-button: 0 1px 2px light-dark(rgb(15 36 68 / 22%), rgb(0 0 0 / 50%));
   --motion-fast: 150ms;
 }
 
