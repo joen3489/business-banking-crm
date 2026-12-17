@@ -231,6 +231,21 @@ export const COLLATERAL_TYPES: Vocabulary = defineList('collateral_type', [
   ['other', 'Other'],
 ]);
 
+/** A company's relationship tier; each tier has a contact cadence (`relationship_tier_cadences`). */
+export const RELATIONSHIP_TIERS: Vocabulary = defineList('relationship_tier', [
+  ['a', 'A'],
+  ['b', 'B'],
+  ['c', 'C'],
+]);
+
+/** The roles of a company's relationship team, beside its relationship manager. */
+export const TEAM_ROLES: Vocabulary = defineList('team_role', [
+  ['secondary_banker', 'Secondary banker'],
+  ['treasury_officer', 'Treasury management officer'],
+  ['credit_analyst', 'Credit analyst'],
+  ['branch_contact', 'Branch contact'],
+]);
+
 /**
  * Values fixed by a CHECK in the schema. They are not admin lists (no `choice_values` rows); the
  * report builder uses them for choice pickers, and a test keeps each equal to its CHECK.
@@ -299,4 +314,6 @@ export const CHOICE_LISTS: readonly { name: string; title: string; vocabulary: V
   { name: 'vendor_category', title: 'Vendor categories', vocabulary: VENDOR_CATEGORIES },
   { name: 'tickler_kind', title: 'Tickler kinds', vocabulary: TICKLER_KINDS },
   { name: 'collateral_type', title: 'Collateral types', vocabulary: COLLATERAL_TYPES },
+  { name: 'relationship_tier', title: 'Relationship tiers', vocabulary: RELATIONSHIP_TIERS },
+  { name: 'team_role', title: 'Relationship team roles', vocabulary: TEAM_ROLES },
 ];

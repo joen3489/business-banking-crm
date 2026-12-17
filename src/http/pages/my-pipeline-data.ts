@@ -15,6 +15,7 @@ export type PipelineDeal = {
   owner_id: string | null;
   owner_name: string | null;
   pipeline_name: string;
+  pipeline_kind: string;
   stage_id: string;
   stage_name: string;
   amount_cents: number | null;
@@ -47,7 +48,7 @@ export function myPipelineDeals(
   return db
     .prepare(
       `SELECT d.id, d.name, d.company_id, c.legal_name AS company_name, d.owner_id,
-              u.display_name AS owner_name, p.name AS pipeline_name, d.stage_id,
+              u.display_name AS owner_name, p.name AS pipeline_name, p.kind AS pipeline_kind, d.stage_id,
               s.name AS stage_name, d.amount_cents, d.probability_bps, d.expected_close_on,
               d.next_step, d.stage_entered_at, d.created_at, d.product,
               ${PRODUCT_FAMILY_SQL} AS product_family,

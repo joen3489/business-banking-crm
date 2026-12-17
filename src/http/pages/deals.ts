@@ -57,6 +57,11 @@ const STATUS_OPTIONS: Option[] = [
   ['all', 'All'],
 ];
 
+const KIND_OPTIONS: Option[] = [
+  ['relationship', 'Relationships'],
+  ['all', 'Product deals and relationships'],
+];
+
 const CLOSE_OPTIONS: Option[] = [
   ['month', 'This month'],
   ['quarter', 'This quarter'],
@@ -72,6 +77,11 @@ export function productFiltersFrom(params: URLSearchParams): { product: string; 
   return { product: params.get('product') ?? '', family: params.get('family') ?? '' };
 }
 
+/** The value when it is one of `allowed`, else empty. */
+function oneOf(value: string | null, allowed: string[]): string {
+  return value !== null && allowed.includes(value) ? value : '';
+}
+
 export function filtersFrom(params: URLSearchParams): DealFilters {
   return {
     pipelineId: params.get('pipelineId') ?? '',
@@ -83,9 +93,10 @@ export function filtersFrom(params: URLSearchParams): DealFilters {
     stageDays: wholeDays(params.get('stageDays')),
     quietDays: wholeDays(params.get('quietDays')),
     attention: ['on', '1'].includes(params.get('attention') ?? ''),
-    close: ['month', 'quarter'].includes(params.get('close') ?? '')
-      ? (params.get('close') ?? '')
+    kind: ['relationship', 'all'].includes(params.get('kind') ?? '')
+      ? (params.get('kind') ?? '')
       : '',
+    close: oneOf(params.get('close'), ['month', 'quarter']),
   };
 }
 
@@ -102,6 +113,7 @@ function ownerOptions(db: DatabaseSync): Option[] {
 function filterForm(db: DatabaseSync, filters: DealFilters, params: URLSearchParams): SafeHtml {
   return html`<form class="filters" method="get" action="/deals">
     ${rememberField} ${textField('Search', 'q', filters.text, { max: 100 })}
+    ${selectField('Show', 'kind', KIND_OPTIONS, filters.kind, 'Product deals')}
     ${selectField('Pipeline', 'pipelineId', pipelineOptions(db), filters.pipelineId, 'All pipelines')}
     ${productFilters(filters)} ${stageSelect(db, filters.stageId)}
     ${selectField('Owner', 'owner', ownerOptions(db), filters.owner, 'Anyone')}

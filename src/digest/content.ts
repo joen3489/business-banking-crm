@@ -6,7 +6,8 @@ import { addDays, listKeyDates } from '../domain/key-dates.ts';
 import { dateText, stampText } from '../domain/time-format.ts';
 import { localInputToUtc } from '../domain/time-zone.ts';
 import { ownMeetingsBetween } from '../http/pages/calendar.ts';
-import { dealPath, taskPath } from '../http/paths.ts';
+import { companyPath, dealPath, taskPath } from '../http/paths.ts';
+import { dueForTouch, touchReason } from '../domain/touch.ts';
 import { ownStuckDeals } from '../http/pages/today-attention.ts';
 import { dueTodayTasks, overdueTasks } from '../http/pages/today-sections.ts';
 import { linkedRecords } from '../http/pages/timeline-links.ts';
@@ -88,6 +89,14 @@ function stuckItems(db: DatabaseSync, actor: Actor, today: string): DigestItem[]
   }));
 }
 
+/** The person's own tiered companies past their cadence, as on Today. */
+function touchItems(db: DatabaseSync, actor: Actor, today: string): DigestItem[] {
+  return dueForTouch(db, sightOf(db, actor), today, { ownerId: actor.id }).map((row) => ({
+    text: `${row.legal_name}: ${touchReason(row, today)}`,
+    path: companyPath(row.id),
+  }));
+}
+
 function loanDateItems(
   db: DatabaseSync,
   actor: Actor,
@@ -119,6 +128,7 @@ export function buildDigest(db: DatabaseSync, actor: Actor, today: string, now: 
     ...section("Today's meetings", meetingItems(db, actor, today, now)),
     ...section('Deals assigned to you since yesterday', assignedItems(db, actor, today)),
     ...section('Stuck deals', stuckItems(db, actor, today)),
+    ...section('Relationships due for a touch', touchItems(db, actor, today)),
     ...section('Maturities in the next 30 days', loanDateItems(db, actor, today, 'maturity')),
     ...section('Ticklers due in the next 30 days', loanDateItems(db, actor, today, 'tickler')),
   ];

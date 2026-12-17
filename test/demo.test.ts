@@ -196,7 +196,7 @@ test('the seed runs on a fresh database and fills every commercial stage', () =>
   assert.equal(count(db, 'contacts'), 60);
   assert.equal(count(db, 'prospect_lists'), 6);
   assert.equal(count(db, 'prospect_entries'), 21);
-  assert.equal(count(db, 'deals'), 56);
+  assert.equal(count(db, 'deals'), 58);
   assert.equal(count(db, 'loans'), 18);
   assert.ok(count(db, 'saved_reports') >= 2);
   const stages = db
@@ -322,7 +322,7 @@ test('the demo seeds open and won deals on the non-lending pipelines, inside the
     [
       ['cards', 'open', 4, 4, 2],
       ['cards', 'won', 1, 1, 1],
-      ['deposits', 'open', 8, 4, 2],
+      ['deposits', 'open', 9, 4, 2],
       ['deposits', 'won', 2, 1, 2],
     ],
   );

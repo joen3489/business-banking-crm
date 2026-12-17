@@ -38,12 +38,17 @@ test("East's product deals reach no North share of basket, relationship card or 
   assert.match(east[`/companies/${companyId}`]?.text ?? '', /East terminals|Merchant processing/);
 });
 
-test('a hidden relationship deal is refused without being named', () => {
+test("another team's relationship cannot be named on a new product deal", () => {
   const { db, actors, companyId } = buildTeams();
-  run(db, actors.eastBanker, 'deal.startRelationship', { companyId });
-  assert.throws(
-    () => run(db, actors.northBanker, 'deal.startRelationship', { companyId }),
-    (error: Error) =>
-      /already has an open relationship/.test(error.message) && !/East/.test(error.message),
-  );
+  const east = run(db, actors.eastBanker, 'deal.startRelationship', { companyId });
+  // Both teams keep their own relationship with the shared company.
+  run(db, actors.northBanker, 'deal.startRelationship', { companyId });
+  const link = () =>
+    run(db, actors.northBanker, 'deal.create', {
+      companyId,
+      pipelineId: pipelineId(db, 'deposits'),
+      product: 'deposits',
+      relationshipDealId: east.id,
+    });
+  assert.throws(link, (error: Error) => /not found/i.test(error.message));
 });

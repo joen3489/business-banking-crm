@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { AppError } from '../errors.ts';
-import { ENTITY_TYPES, COMPANY_ROLES, vocabField } from '../domain/vocab.ts';
+import { ENTITY_TYPES, COMPANY_ROLES, RELATIONSHIP_TIERS, vocabField } from '../domain/vocab.ts';
 import { normalizeEmail, normalizeName } from '../domain/normalize.ts';
 import { customOnCreate, withCustomValues } from './custom-values.ts';
 import { defineCommand } from './gateway.ts';
@@ -60,6 +60,8 @@ export const companyFields = {
   postalCode: optionalText(20),
   branchId: optionalId,
   notes: optionalText(4000),
+  /** The relationship tier. Left out of a request it keeps its stored value; null clears it. */
+  tier: vocabField(RELATIONSHIP_TIERS).nullish(),
 };
 type CompanyFields = z.output<z.ZodObject<typeof companyFields>>;
 
@@ -83,6 +85,7 @@ function companyColumns(input: CompanyFields) {
     postal_code: input.postalCode,
     branch_id: input.branchId,
     notes: input.notes,
+    ...(input.tier === undefined ? {} : { tier: input.tier }),
   };
 }
 

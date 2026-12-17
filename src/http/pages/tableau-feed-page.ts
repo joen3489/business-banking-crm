@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { holdingsCard } from './tableau-holdings-card.ts';
 import { whenTag } from './when.ts';
 import { AppError } from '../../errors.ts';
 import {
@@ -158,6 +159,6 @@ export function tableauFeedPage(db: DatabaseSync, id: string, canSync: boolean):
     html`${breadcrumb('Tableau', '/admin/tableau', feed.name)}
     ${pageHeader(feed.name, `${feed.workbook_name} / ${feed.view_name}`, sync)}
     ${settingsCard(feed, columns)} ${card('Last 20 runs', runs)} ${unmatchedCard(db, feed, columns)}
-    ${unmappedCard(db, feed)}`,
+    ${unmappedCard(db, feed)} ${holdingsCard(db, feed.id, columns)}`,
   );
 }

@@ -73,6 +73,10 @@ Journeys:
 5. **Archive** on a product first says how many open deals use it; they keep it, new deals cannot choose it. Managers change products too; only admins get **Edit the families**, since families are a choice list.
 6. The families themselves are a choice list (**Choice lists**, Product families). **Settings**, **Pipelines** lists each pipeline's products.
 
+### Relationship tiers
+
+**Settings**, **Relationship tiers** sets how many days a company of each tier may go without a call, meeting or email before it shows as due for a touch. Rename or add tiers under **Choice lists**, Relationship tiers; the roles on a relationship team are the **Relationship team roles** list.
+
 ## 3. Custom fields
 
 **Goal.** Record something the CRM does not have a place for.
@@ -235,6 +239,7 @@ The CRM refuses account, routing and Social Security numbers and birth dates in 
 - Tableau decides the relationship manager; the company's Owner box then says **Managed by Tableau**. To manage one company in the CRM instead, open the company and choose "manage RM in the CRM".
 - A row that a successful sync no longer finds goes stale: it disappears from pages and reports, and is deleted after 30 days (`CRM_TABLEAU_STALE_DAYS`). The **Drift report** link at the top of the page shows where deals and Tableau disagree.
 - Pick the report's money column that holds deposits as the **Deposits column**: the meeting prep sheet adds it up for its Room to grow flag (`docs/insights.md`). With none marked, that flag is skipped.
+- Under **Product holdings** on a feed's page, pick the product family each column shows the client holds (for example Total deposits as Deposits). The company's share of basket, the Cross-sell gaps report and the prep sheet's "No treasury products" flag read it. Columns left on "Not a product holding" change nothing.
 - Columns you do not keep are never stored; account numbers and tax IDs are kept only as a fingerprint and last four.
 
 ## 9. Audit report and export controls

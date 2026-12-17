@@ -8,6 +8,7 @@ import {
   insightsFor,
   loopInRm,
   noDecisionMaker,
+  noTreasury,
   renewalComing,
   roomToGrow,
   stalledDeal,
@@ -28,6 +29,7 @@ function calm(over: Partial<InsightData> = {}): InsightData {
     officialRm: { id: 'rm', name: 'Priya Nair' },
     meeting: { crmSide: [{ id: 'rm', name: 'Priya Nair' }] },
     people: [{ title: 'Owner', dealRoles: [] }],
+    holdings: { held: ['Deposits'], treasury: true, treasuryDealOpen: false, source: 'Tableau' },
     ...over,
   };
 }
@@ -162,4 +164,14 @@ test('at most five flags, in the fixed priority, and the lowest priorities are t
     shown.map((flag) => flag.title.split(':')[0]),
     ['Renewal coming', 'Room to grow', 'Industry headwinds', 'Stalled deal', 'Loop in the RM'],
   );
+});
+
+test('no treasury products: fires when something is held and no treasury is held or open', () => {
+  const held = { held: ['Deposits'], treasury: false, treasuryDealOpen: false, source: 'Tableau' };
+  const fired = noTreasury(calm({ holdings: held }));
+  assert.match(fired?.title ?? '', /No treasury products/);
+  assert.match(fired?.why ?? '', /hold Deposits with us/);
+  assert.equal(noTreasury(calm({ holdings: { ...held, treasuryDealOpen: true } })), null);
+  assert.equal(noTreasury(calm({ holdings: { ...held, held: [] } })), null);
+  assert.equal(noTreasury(calm()), null);
 });

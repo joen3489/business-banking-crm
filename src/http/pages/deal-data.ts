@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { visibleSql } from '../../auth/scope.ts';
 import { lastTouchSql } from '../../domain/last-contact.ts';
+import { productDealSql } from '../../domain/relationships.ts';
 import { configuredDateOf } from '../../dates.ts';
 import type { Sight } from '../../auth/sight.ts';
 import { ownerFilter } from './filters.ts';
@@ -67,6 +68,8 @@ export type DealFilters = {
   attention: boolean;
   /** `month` or `quarter`: only deals whose expected close falls in the current one; empty for any. */
   close: string;
+  /** Empty: product deals; `relationship`: relationship deals; `all`: both. A chosen pipeline wins. */
+  kind?: string;
 };
 
 /**
@@ -135,6 +138,14 @@ export function productConditions(
   }
 }
 
+/** With no pipeline chosen, a list shows product deals unless it asks for relationships or both. */
+function kindCondition(filters: DealFilters, add: (clause: string) => void): void {
+  if (filters.pipelineId || filters.kind === 'all') {
+    return;
+  }
+  add(filters.kind === 'relationship' ? `NOT ${productDealSql('d')}` : productDealSql('d'));
+}
+
 function conditions(
   filters: DealFilters,
   actorId: string,
@@ -153,6 +164,7 @@ function conditions(
     add('d.stage_id = ?', filters.stageId);
   }
   productConditions(filters, add);
+  kindCondition(filters, add);
   const owner = ownerFilter('d.owner_id', filters.owner, actorId);
   if (owner) {
     add(owner.sql, ...owner.params);
@@ -238,6 +250,7 @@ export type DealDetail = DealTerms & {
   unit_name: string;
   forecast_category: string;
   pipeline_kind: string;
+  relationship_deal_id: string | null;
   relationship_size_cents: number | null;
 };
 

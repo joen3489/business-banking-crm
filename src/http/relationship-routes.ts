@@ -14,6 +14,7 @@ const text = (form: URLSearchParams, name: string): string | null =>
 
 const START_FIELDS: FieldSpec = {
   pipelineId: 'text',
+  name: 'text',
   estimatedSizeCents: 'dollars',
   expectedCloseOn: 'text',
 };

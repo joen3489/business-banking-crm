@@ -55,6 +55,11 @@ const LABEL_GROUPS: [group: string, entries: Entry[]][] = [
     [
       ['deal.create', 'Added a deal'],
       ['deal.startRelationship', 'Started a relationship'],
+      ['company.setTier', "Set a company's relationship tier"],
+      ['companyTeam.add', 'Added someone to a relationship team'],
+      ['companyTeam.remove', 'Removed someone from a relationship team'],
+      ['relationshipTier.setCadence', "Changed a relationship tier's contact cadence"],
+      ['holdingColumn.map', 'Mapped a Tableau column to a product family'],
       ['deal.update', 'Changed a deal'],
       ['deal.setOwner', "Changed a deal's owner"],
       ['deal.move', "Moved a deal's stage"],

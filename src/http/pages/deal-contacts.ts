@@ -213,39 +213,57 @@ type ContactDeal = {
   stage_name: string;
   roles: string | null;
   is_primary: number;
+  kind: string;
+  company_name: string;
 };
 
-/** The deals a contact is on, with their roles, and those where they are primary; open first. */
+function contactDealItem(deal: ContactDeal): SafeHtml {
+  const roles = (deal.roles ?? '').split(',').filter(Boolean);
+  const pills = roles.map((role) => pill(labelOf(DEAL_ROLES, role)));
+  const company = deal.kind === 'relationship' ? `${deal.company_name} · ` : '';
+  return html`<li>
+    <a href="${dealPath(deal.id)}">${deal.name}</a>
+    <span class="sub">${company}${deal.stage_name} · ${deal.status}</span>
+    ${deal.is_primary ? pill('Primary', 'info') : ''}${pills}
+  </li>`;
+}
+
+function contactDealList(title: string, deals: ContactDeal[]): SafeHtml | '' {
+  return deals.length
+    ? html`<h3>${title} (${deals.length})</h3>
+        <ul class="deal-people">
+          ${deals.map(contactDealItem)}
+        </ul>`
+    : '';
+}
+
+/**
+ * The deals a contact is on, with their roles, and those where they are primary; open first. A
+ * person may be part of several relationships: those are listed first, apart from product deals.
+ */
 export function contactDealsPanel(db: DatabaseSync, actor: Actor, contactId: string): SafeHtml {
   const deals = db
     .prepare(
-      `SELECT d.id, d.name, d.status, s.name AS stage_name,
+      `SELECT d.id, d.name, d.status, s.name AS stage_name, p.kind, c.legal_name AS company_name,
               (SELECT group_concat(role) FROM deal_contacts x
                WHERE x.deal_id = d.id AND x.contact_id = ?1) AS roles,
               d.primary_contact_id = ?1 AS is_primary
        FROM deals d JOIN pipeline_stages s ON s.id = d.stage_id
+       JOIN pipelines p ON p.id = d.pipeline_id JOIN companies c ON c.id = d.company_id
        WHERE (d.primary_contact_id = ?1
           OR d.id IN (SELECT deal_id FROM deal_contacts WHERE contact_id = ?1))
           AND ${visibleSql(sightOf(db, actor), 'deals', 'd')}
        ORDER BY d.status <> 'open', d.created_at DESC, d.id`,
     )
     .all(contactId) as ContactDeal[];
-  const items = deals.map((deal) => {
-    const roles = (deal.roles ?? '').split(',').filter(Boolean);
-    const pills = roles.map((role) => pill(labelOf(DEAL_ROLES, role)));
-    return html`<li>
-      <a href="${dealPath(deal.id)}">${deal.name}</a>
-      <span class="sub">${deal.stage_name} · ${deal.status}</span>
-      ${deal.is_primary ? pill('Primary', 'info') : ''}${pills}
-    </li>`;
-  });
-  if (items.length === 0) {
+  if (deals.length === 0) {
     return emptyRow('Not on any deal');
   }
+  const relationships = deals.filter((deal) => deal.kind === 'relationship');
+  const products = deals.filter((deal) => deal.kind !== 'relationship');
   return card(
     'Deals',
-    html`<ul class="deal-people">
-      ${items}
-    </ul>`,
+    html`${contactDealList('Relationships', relationships)}
+    ${contactDealList('Product deals', products)}`,
   );
 }

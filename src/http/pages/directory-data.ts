@@ -6,6 +6,8 @@ import { configuredToday } from '../../dates.ts';
 import { contactDaysFrom, notContactedClause } from '../../domain/last-contact.ts';
 import type { RecordKind } from '../../domain/last-contact.ts';
 import { normalizeName } from '../../domain/normalize.ts';
+import { onTeamSql } from '../../domain/company-team.ts';
+import { dueForTouchClause } from '../../domain/touch.ts';
 
 export type CompanyListRow = {
   id: string;
@@ -19,6 +21,7 @@ export type CompanyListRow = {
   entity_type: string | null;
   industry: string | null;
   archived_at: string | null;
+  tier: string | null;
 };
 
 export type ContactListRow = {
@@ -44,6 +47,10 @@ export type ListFilters = {
   archived: boolean;
   /** `apollo` lists contacts Apollo found who have not been marked met. */
   found: string;
+  /** Companies: a relationship tier; `1` for those due for a touch; `mine` for my relationship team. */
+  tier: string;
+  due: string;
+  team: string;
 };
 
 export function readFilters(url: URL): ListFilters {
@@ -56,6 +63,9 @@ export function readFilters(url: URL): ListFilters {
     days: contactDaysFrom(get('days')),
     archived: get('archived') === '1',
     found: get('found') === 'apollo' ? 'apollo' : '',
+    tier: get('tier'),
+    due: ['1', 'on'].includes(get('due')) ? '1' : '',
+    team: get('team') === 'mine' ? 'mine' : '',
   };
 }
 
@@ -89,6 +99,23 @@ function sharedClauses(
   return where;
 }
 
+/** Tier, "Due for a touch" and "On my team" on the companies list. */
+function coverageClauses(db: DatabaseSync, actor: Actor, filters: ListFilters, where: Where): void {
+  if (filters.tier) {
+    where.clauses.push('t.tier = ?');
+    where.params.push(filters.tier);
+  }
+  if (filters.team) {
+    where.clauses.push(onTeamSql('t'));
+    where.params.push(actor.id);
+  }
+  if (filters.due) {
+    const due = dueForTouchClause(db, 't', configuredToday(), sightOf(db, actor));
+    where.clauses.push(due.sql);
+    where.params.push(...due.params.map(String));
+  }
+}
+
 export function listCompanies(
   db: DatabaseSync,
   actor: Actor,
@@ -111,11 +138,13 @@ export function listCompanies(
     where.clauses.push('t.branch_id = ?');
     where.params.push(filters.branch);
   }
+  coverageClauses(db, actor, filters, where);
   const conditions = where.clauses.length ? `WHERE ${where.clauses.join(' AND ')}` : '';
   return db
     .prepare(
       `SELECT t.id, t.legal_name, t.dba_name, t.lifecycle, u.display_name AS owner_name,
-              b.name AS branch_name, t.city, t.state, t.entity_type, t.industry, t.archived_at
+              b.name AS branch_name, t.city, t.state, t.entity_type, t.industry, t.archived_at,
+              t.tier
        FROM companies t LEFT JOIN users u ON u.id = t.owner_id
        LEFT JOIN branches b ON b.id = t.branch_id ${conditions}
        ORDER BY t.legal_name COLLATE NOCASE, t.id`,

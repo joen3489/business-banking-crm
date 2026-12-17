@@ -27,11 +27,12 @@ The thresholds are one exported constant, `INSIGHT_THRESHOLDS` in `src/insights/
 | --- | --- | --- | --- |
 | 1 | Renewal coming | A loan the viewer may see, or a loan-keyed Tableau row with a date column labelled "maturity", matures from today to 180 days ahead. A Tableau loan that is also a CRM loan counts once, with the CRM date; the source reads "CRM loan record", and when the loan-keyed feed shows another maturity the source adds the feed's date and name, so the sheet never shows two unexplained dates. A Tableau-only loan reads "Tableau loan portfolio, as of <date>" (the feed's own name). | `renewalDays` 180 |
 | 2 | Room to grow | Estimated revenue is at least 3 times deposits with us. Estimated revenue is a provider's figure (Apollo, then RelPro) when one was looked up, else the CRM's annual revenue. Deposits are the sum of the Tableau column an admin marked as deposits. With no column marked, or no live row, the rule is skipped. | `roomToGrowRatio` 3 |
-| 3 | Industry headwinds | Vertical IQ's outlook for the company's NAICS code is declining. It suggests asking about headwinds and reviewing covenants on existing loans. | outlook `declining` |
-| 4 | Stalled deal | An open deal has been in its stage for more than 30 days. | `stalledDays` 30 |
-| 5 | Loop in the RM | The sheet is for a meeting, the company has an official relationship manager, and that person neither logged the meeting nor has it on their own calendar. | none |
-| 6 | Gone quiet | The company has an open deal or an open loan, and the last activity the viewer may see is more than 90 days ago (or there is none). | `quietDays` 90 |
-| 7 | No decision-maker known | None of the company's current contacts has the deal role "Decision maker" on a deal the viewer may see, or a title of owner, president, CEO, CFO or controller. | titles in `DECISION_TITLE` |
+| 3 | No treasury products | The company holds something with us (a mapped Tableau column or a booked loan the viewer sees, see [Tableau](tableau.md#product-holdings)) but nothing in the Treasury and cash management family, and no treasury deal is open. It suggests asking how they collect, pay and move money. | family `treasury` |
+| 4 | Industry headwinds | Vertical IQ's outlook for the company's NAICS code is declining. It suggests asking about headwinds and reviewing covenants on existing loans. | outlook `declining` |
+| 5 | Stalled deal | An open deal has been in its stage for more than 30 days. | `stalledDays` 30 |
+| 6 | Loop in the RM | The sheet is for a meeting, the company has an official relationship manager, and that person neither logged the meeting nor has it on their own calendar. | none |
+| 7 | Gone quiet | The company has an open deal or an open loan, and the last activity the viewer may see is more than 90 days ago (or there is none). | `quietDays` 90 |
+| 8 | No decision-maker known | None of the company's current contacts has the deal role "Decision maker" on a deal the viewer may see, or a title of owner, president, CEO, CFO or controller. | titles in `DECISION_TITLE` |
 
 Each flag shows `Why:` (for example "Estimated revenue $52.0M (Apollo, Dec 11, 2026); deposits with us $14.2M (Tableau commercial book of business, as of Dec 10, 2026). They do about $37.8M of banking elsewhere.") and `Source:`. Money is rounded in the sentence ($52.0M); the figures on the page are exact. "They do about $37.8M of banking elsewhere" is estimated revenue minus deposits with us.
 

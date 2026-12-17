@@ -5,6 +5,7 @@ import { AppError } from '../errors.ts';
 import { FORECAST_CATEGORIES } from '../domain/forecast.ts';
 import { requireProductInPipeline } from '../domain/products.ts';
 import { isRelationshipPipeline, requireProductForKind } from '../domain/relationships.ts';
+import { requireRelationshipOf } from './relationship-deals.ts';
 import { PRODUCTS, labelOf, vocabField } from '../domain/vocab.ts';
 import { dealTermFields, termColumns } from './deal-terms.ts';
 import { dealCloseCommands } from './deal-close.ts';
@@ -93,12 +94,15 @@ const create = defineCommand({
     referredOn: optionalDate,
     // The loan this deal renews; left out for new money.
     renewsLoanId: optionalId,
+    // The relationship this product deal was added from ("Add a product deal").
+    relationshipDealId: optionalId,
     ...dealTermFields,
     custom: customOnCreate,
   }),
   roles: WRITERS,
-  handler: ({ db, actor, input, now }) => {
+  handler: ({ db, actor, input, now, sight }) => {
     const company = requireCreateTargets(db, actor.id, input);
+    requireRelationshipOf(db, sight, input.relationshipDealId, company.id);
     if (input.renewsLoanId) {
       requireRow(db, 'loans', input.renewsLoanId, 'Loan');
     }
@@ -126,6 +130,7 @@ const create = defineCommand({
       referral_source_id: input.referralSourceId,
       referred_on: input.referredOn,
       renews_loan_id: input.renewsLoanId ?? null,
+      relationship_deal_id: input.relationshipDealId,
       ...termColumns(input),
       origin: 'manual',
       created_by: actor.id,

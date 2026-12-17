@@ -60,23 +60,21 @@ test('a relationship deal starts on Target with no product and keeps its estimat
   assert.equal(dealRow(db, started.id).amount_cents, null);
 });
 
-test('a company has one open relationship deal per relationship pipeline', () => {
+test('a company can hold several open relationships, each named', () => {
   const db = freshDatabase();
-  const companyId = addCompany(db);
+  const companyId = addCompany(db, 'Harbor Nets LLC');
   const first = start(db, companyId);
-  assert.match(
-    messageOf(() => start(db, companyId)),
-    /already has an open relationship/,
-  );
+  const second = run(db, BANKER, 'deal.startRelationship', {
+    companyId,
+    name: 'Harbor Nets treasury',
+  });
+  assert.equal(dealRow(db, first.id).name, 'Harbor Nets LLC relationship');
+  assert.equal(dealRow(db, second.id).name, 'Harbor Nets treasury');
   run(db, BANKER, 'deal.lose', { id: first.id, lostReason: 'other' }, 1);
-  const second = start(db, companyId);
   const target = stageId(db, pipelineId(db, 'relationships'), 'target');
-  assert.equal(
-    statusOf(() => run(db, MANAGER, 'deal.reopen', { id: first.id, stageId: target }, 2)),
-    409,
-  );
-  assert.ok(second.id);
-  // A second relationship pipeline takes the same company once more.
+  run(db, MANAGER, 'deal.reopen', { id: first.id, stageId: target }, 2);
+  assert.equal(dealRow(db, first.id).status, 'open');
+  // A second relationship pipeline starts with Target, Banking with us and Not now.
   const other = run(db, MANAGER, 'pipeline.create', {
     name: 'Treasury prospects',
     kind: 'relationship',
@@ -89,6 +87,42 @@ test('a company has one open relationship deal per relationship pipeline', () =>
     ['target', 'banking_with_us', 'not_now'],
   );
   run(db, BANKER, 'deal.startRelationship', { companyId, pipelineId: other.id });
+});
+
+test('a product deal added from a relationship names it and lands back on it', async () => {
+  const db = freshDatabase();
+  const companyId = addCompany(db, 'Two Rel Co');
+  const otherCompany = addCompany(db, 'Elsewhere Co');
+  const first = start(db, companyId);
+  const second = run(db, BANKER, 'deal.startRelationship', { companyId, name: 'Two Rel treasury' });
+  const added = run(db, BANKER, 'deal.create', {
+    companyId,
+    pipelineId: pipelineId(db, 'deposits'),
+    product: 'deposits',
+    relationshipDealId: second.id,
+  });
+  assert.equal(dealRow(db, added.id).relationship_deal_id, second.id);
+  const wrong = () =>
+    run(db, BANKER, 'deal.create', {
+      companyId: otherCompany,
+      pipelineId: pipelineId(db, 'deposits'),
+      product: 'deposits',
+      relationshipDealId: second.id,
+    });
+  assert.match(messageOf(wrong), /relationship of the same company/);
+  const company = `/companies/${companyId}`;
+  const form = `/deals/new?companyId=${companyId}&relationshipDealId=${second.id}`;
+  const pages = await crawl(db, BANKER, [`/deals/${added.id}`, company, form]);
+  const dealPage = textOf(pages, `/deals/${added.id}`);
+  assert.match(dealPage, /Part of the relationship: Two Rel treasury \(Target\)/);
+  const line = /<p class="relationship-line">[\s\S]*?<\/p>/.exec(dealPage)?.[0] ?? '';
+  assert.doesNotMatch(line, /Two Rel Co relationship/);
+  const companyPage = textOf(pages, company);
+  assert.ok(companyPage.includes(`href="/deals/${first.id}"`));
+  assert.ok(companyPage.includes(`href="/deals/${second.id}"`));
+  assert.match(companyPage, /Relationships:<\/strong>/);
+  assert.match(companyPage, /Start relationship/);
+  assert.match(textOf(pages, form), new RegExp(`name="relationshipDealId" value="${second.id}"`));
 });
 
 test('relationship pipelines take no products and no product-only stage rules', () => {
@@ -189,16 +223,15 @@ test('a company shows its pipelines as links and the deals link both ways', asyn
     `/deals/new?companyId=${companyId}&family=deposits`,
   ]);
   const companyPage = textOf(pages, company);
-  assert.match(companyPage, /Relationships:<\/span> Target/);
+  assert.match(companyPage, /Relationships:<\/span> Target · Saltmarsh Test Co relationship/);
   assert.match(companyPage, /Commercial lending:<\/span> Lead/);
-  assert.doesNotMatch(companyPage, /Start relationship/);
   assert.match(companyPage, /Share of basket/);
   assert.match(companyPage, /Not yet discussed/);
   const relationshipPage = textOf(pages, `/deals/${relationship.id}`);
   assert.ok(relationshipPage.includes(`href="/deals/${loan.id}"`));
   assert.match(relationshipPage, /Add a product deal/);
   const loanPage = textOf(pages, `/deals/${loan.id}`);
-  assert.match(loanPage, /Part of the relationship with Saltmarsh Test Co \(Target\)/);
+  assert.match(loanPage, /Part of the relationship: Saltmarsh Test Co relationship \(Target\)/);
   assert.ok(loanPage.includes(`href="/deals/${relationship.id}"`));
   assert.match(textOf(pages, '/boards/relationships'), /1 product · \$1M open/);
   assert.doesNotMatch(textOf(pages, '/reports/pipeline?owner='), /Banking with us|>Target</);
@@ -207,7 +240,7 @@ test('a company shows its pipelines as links and the deals link both ways', asyn
   assert.match(newDeal, /<option value="deposits" selected/);
 });
 
-test('the demo puts Saltmarsh Seafood Co on five pipeline lines: a relationship and four products', () => {
+test('the demo puts Saltmarsh Seafood Co on seven pipeline lines: two relationships and five products', () => {
   const db = openDatabase(':memory:');
   migrate(db);
   seedDemo(db, '2026-12-10');
@@ -219,6 +252,24 @@ test('the demo puts Saltmarsh Seafood Co on five pipeline lines: a relationship 
     .all() as { product: string }[];
   assert.deepEqual(
     rows.map((row) => row.product),
-    ['', 'business_credit_card', 'deposits', 'line_of_credit', 'treasury_management'],
+    [
+      '',
+      '',
+      'business_credit_card',
+      'deposits',
+      'line_of_credit',
+      'payroll_services',
+      'treasury_management',
+    ],
+  );
+  const linked = db
+    .prepare(
+      `SELECT r.name FROM deals d JOIN deals r ON r.id = d.relationship_deal_id
+       WHERE d.product = 'payroll_services' AND d.status = 'open'`,
+    )
+    .all() as { name: string }[];
+  assert.deepEqual(
+    linked.map((row) => row.name),
+    ['Saltmarsh Seafood treasury and payroll'],
   );
 });

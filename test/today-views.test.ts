@@ -8,6 +8,9 @@ import type { Actor } from '../src/auth/actor.ts';
 import { close, emailOf, get, post, signIn, start } from './files-harness.ts';
 import type { Browser, Harness } from './files-harness.ts';
 
+/** The Open deals tile counts product deals; relationships have their own place. */
+const PRODUCT_ONLY = "pipeline_id IN (SELECT id FROM pipelines WHERE kind = 'product')";
+
 async function today(harness: Harness, browser: Browser, query = ''): Promise<string> {
   return (await get(harness, browser, `/${query}`)).text();
 }
@@ -88,7 +91,9 @@ test('item 3: a manager opens on team totals that leave out a walled team', asyn
   const open = (where: string, ...params: string[]) =>
     (
       db
-        .prepare(`SELECT count(*) AS n FROM deals WHERE status = 'open' AND ${where}`)
+        .prepare(
+          `SELECT count(*) AS n FROM deals WHERE status = 'open' AND ${where} AND ${PRODUCT_ONLY}`,
+        )
         .get(...params) as { n: number }
     ).n;
   const walled = open('unit_id = ?', special.id);
@@ -125,7 +130,9 @@ test('item 3: an admin sees the whole organisation and no zero personal tiles', 
   const harness = await start();
   const dana = await signIn(harness, 'dana');
   const all = (
-    harness.db.prepare("SELECT count(*) AS n FROM deals WHERE status = 'open'").get() as {
+    harness.db
+      .prepare(`SELECT count(*) AS n FROM deals WHERE status = 'open' AND ${PRODUCT_ONLY}`)
+      .get() as {
       n: number;
     }
   ).n;

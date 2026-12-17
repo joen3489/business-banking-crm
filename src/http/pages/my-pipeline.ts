@@ -104,6 +104,26 @@ function changesCard(found: WeekChanges): SafeHtml {
   );
 }
 
+/** Relationship deals sit apart: they carry no amount and never count in the deal tiles. */
+function relationshipsCard(relationships: PipelineDeal[], showOwner: boolean): SafeHtml | '' {
+  if (relationships.length === 0) {
+    return '';
+  }
+  const rows = relationships.map(
+    (deal) =>
+      html`<tr>
+        <td><a href="${dealPath(deal.id)}">${deal.name}</a></td>
+        <td><a href="${companyPath(deal.company_id)}">${deal.company_name}</a></td>
+        ${showOwner ? html`<td>${deal.owner_name ?? 'Unassigned'}</td>` : ''}
+        <td>${deal.pipeline_name}: ${deal.stage_name}</td>
+        <td>${deal.last_activity ? recencyTag(deal.last_activity) : 'None yet'}</td>
+      </tr>`,
+  );
+  const owner = showOwner ? ['Owner'] : [];
+  const headers = ['Relationship', 'Company', ...owner, 'Stage', 'Last touch'];
+  return card(`Relationships (${relationships.length})`, table(headers, rows, ''));
+}
+
 function picker(db: DatabaseSync, actor: Actor, ownerId: string | null): SafeHtml {
   const options = [['team', 'Team'] as const, ...seenUserOptions(db, sightOf(db, actor))];
   return html`<form class="filters pipe-pick" method="get" action="/pipeline">
@@ -128,7 +148,9 @@ export function myPipelinePage(
   scope: PipelineScope,
 ): SafeHtml {
   const sight = sightOf(db, actor);
-  const deals = myPipelineDeals(db, sight, scope.ownerId);
+  const all = myPipelineDeals(db, sight, scope.ownerId);
+  const deals = all.filter((deal) => deal.pipeline_kind === 'product');
+  const relationships = all.filter((deal) => deal.pipeline_kind !== 'product');
   const total = totalsOf(deals);
   const showOwner = scope.ownerId === null;
   const stages = groupByStage(deals).map((group) => stageCard(group, today, showOwner));
@@ -139,7 +161,8 @@ export function myPipelinePage(
     html`<div class="mypipe">
       ${pageHeader(scope.title, subtitle)} ${scope.canPick ? picker(db, actor, scope.ownerId) : ''}
       ${tiles(total)} ${changesCard(changesSinceLastWeek(db, sight, scope.ownerId, today))}
-      ${stages}${empty} ${card('Grand total', html`<p class="pipe-sub">${totalsLine(total)}</p>`)}
+      ${stages}${empty} ${relationshipsCard(relationships, showOwner)}
+      ${card('Grand total', html`<p class="pipe-sub">${totalsLine(total)}</p>`)}
       ${glossary(['weighted'])}
     </div>`,
   );

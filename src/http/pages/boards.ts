@@ -52,17 +52,32 @@ function boardUrl(pipeline: BoardPipeline, params: URLSearchParams): string {
   return query ? `${base}?${query}` : base;
 }
 
-function column(stage: StageInfo, deals: BoardDeal[], context: BoardContext): SafeHtml {
+function dealTotals(deals: BoardDeal[]): SafeHtml {
   const total = deals.reduce((sum, deal) => sum + (deal.amount_cents ?? 0), 0);
   const weightedTotal = deals.reduce((sum, deal) => sum + weighted(deal), 0);
+  return html`${dealCount(deals.length)} · ${formatCents(total)}
+    <span class="sub">Weighted ${formatCents(weightedTotal)}</span>`;
+}
+
+/** A relationship column adds up the open product deals (the viewer sees) of its companies. */
+function relationshipTotals(deals: BoardDeal[]): SafeHtml {
+  const open = deals.reduce((sum, deal) => sum + deal.basket_cents, 0);
+  const noun = deals.length === 1 ? 'relationship' : 'relationships';
+  return html`${deals.length} ${noun} · ${formatCents(open)}
+    <span class="sub">Open product deals</span>`;
+}
+
+function column(
+  stage: StageInfo,
+  deals: BoardDeal[],
+  context: BoardContext,
+  relationship: boolean,
+): SafeHtml {
   const cards = deals.map((deal) => boardCard(deal, context));
   return html`<section class="board-column">
     <header class="board-column-head">
       <h2>${stage.name}</h2>
-      <p class="board-totals">
-        ${dealCount(deals.length)} · ${formatCents(total)}
-        <span class="sub">Weighted ${formatCents(weightedTotal)}</span>
-      </p>
+      <p class="board-totals">${relationship ? relationshipTotals(deals) : dealTotals(deals)}</p>
     </header>
     ${cards}
   </section>`;
@@ -162,6 +177,7 @@ export function boardPage(
       stage,
       deals.filter((deal) => deal.stage_id === stage.id),
       context,
+      pipeline.kind === 'relationship',
     ),
   );
   const since = dateDaysBefore(today, RECENT_DAYS);

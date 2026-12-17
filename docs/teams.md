@@ -177,6 +177,8 @@ Commands, all admin only and audited (record types `unit`, `unit_link`, `user`):
 
 `deal.setOwner` moves the deal to the new owner's team, and the deal's open tasks held by the old owner go with the new owner (finished tasks stay). When the new owner's team is one the actor cannot see, the command refuses (409, code `leaves_sight`) unless `confirmLeavesSight` is true. The deal form then shows a second page, "You will no longer see this deal after the change. Only an admin or a manager above that team can move it back.", with Confirm and Cancel; after confirming it returns to the deals list with a notice, never to the hidden deal. A loan stays in the team of its deal whoever is officer, so officer changes never leave sight.
 
+A user handover also offers **Relationship team places** (`company_team` rows of the leaving banker); a place the receiver already holds on that company stays with the leaver. A relationship team place is directory data and grants no sight: a member sees the company's deals, loans and activities only as their own team allows, and the team card and strip leave out members in a team the viewer cannot see.
+
 Owner and officer pickers (deal owner, loan officer, referral source owner, directory owner, report owner and banker filters) list only people whose home team the viewer sees, plus the viewer; admins see everyone. The Banker activity report lists only those people too. The Settings menu shows a link only when its page opens for the viewer's role, and managers read their own line of teams at `/teams`.
 
 ## Where each module applies it

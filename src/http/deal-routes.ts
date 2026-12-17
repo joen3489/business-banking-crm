@@ -13,7 +13,8 @@ import { csvResult } from './pages/widgets.ts';
 import { dealClosePage, offersLoan } from './pages/deal-close.ts';
 import type { CloseOutcome } from './pages/deal-close.ts';
 import { dealPage } from './pages/deal-record.ts';
-import { newDealPage } from './pages/deal-forms.ts';
+import { newDealPage, relationshipIdOf } from './pages/deal-forms.ts';
+import { withSaved } from './return-to.ts';
 import { TERMS_SPEC } from './pages/deal-terms.ts';
 import { dealsCsvRows, dealsPage } from './pages/deals.ts';
 import { dealPath } from './paths.ts';
@@ -156,6 +157,7 @@ const CREATE_FIELDS: FieldSpec = {
   referralSourceId: 'text',
   referredOn: 'text',
   renewsLoanId: 'text',
+  relationshipDealId: 'text',
   ...TERMS_SPEC,
 };
 
@@ -201,7 +203,8 @@ export const dealRoutes: Route[] = [
         CREATE_FIELDS,
         await customCreateInput(context, 'deal'),
       );
-      return redirect(dealPath(created.id));
+      const from = relationshipIdOf((await readForm(context)).get('relationshipDealId'));
+      return redirect(from ? withSaved(dealPath(from), 'productdeal') : dealPath(created.id));
     },
   },
   {

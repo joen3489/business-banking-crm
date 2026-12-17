@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
-import { ENTITY_TYPES, labelOf } from '../../domain/vocab.ts';
+import { ENTITY_TYPES, RELATIONSHIP_TIERS, labelOf } from '../../domain/vocab.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath } from '../paths.ts';
@@ -18,12 +18,12 @@ import { bulkAddForm, bulkEnabled, pickBox } from './prospect-panel.ts';
 import { csvButton, listCard, pageHeader, pill } from './layout-widgets.ts';
 import { recordIdentity } from './record-layout.ts';
 import { branchOptions } from './companies.ts';
-import { csvResult, selectField, table } from './widgets.ts';
+import { checkboxField, csvResult, selectField, table, vocabOptions } from './widgets.ts';
 import { pageOf, pager } from './paging.ts';
 import { listCompanies, readFilters } from './directory-data.ts';
 import { duplicatesLink } from './duplicates.ts';
 import { bulkLookupLink } from './enrichment-bulk.ts';
-import type { CompanyListRow } from './directory-data.ts';
+import type { CompanyListRow, ListFilters } from './directory-data.ts';
 import { savedViewBar } from './saved-view-tabs.ts';
 import { readSort, sortRows } from './sorting.ts';
 import type { SortColumns, SortState } from './sorting.ts';
@@ -43,6 +43,7 @@ export const COMPANY_SORT: SortColumns<CompanyListRow> = {
   owner: (company) => company.owner_name,
   branch: (company) => company.branch_name,
   city: (company) => company.city,
+  tier: (company) => company.tier,
 };
 
 export const COMPANY_DEFAULT_SORT: SortState = { key: 'name', dir: 'asc' };
@@ -53,6 +54,7 @@ const COMPANY_HEADINGS: Array<[string, string]> = [
   ['Relationship manager', 'owner'],
   ['Branch', 'branch'],
   ['City', 'city'],
+  ['Tier', 'tier'],
 ];
 
 function companyRow(company: CompanyListRow, pick: boolean, extra: string[]): SafeHtml {
@@ -67,8 +69,18 @@ function companyRow(company: CompanyListRow, pick: boolean, extra: string[]): Sa
     <td>${company.owner_name ?? ''}</td>
     <td>${company.branch_name ?? ''}</td>
     <td>${company.city ?? ''}</td>
+    <td>${labelOf(RELATIONSHIP_TIERS, company.tier)}</td>
     ${listColumnCells(extra)}
   </tr>`;
+}
+
+/** Tier, "Due for a touch" and "On my team": the relationship coverage filters. */
+function coverageFilters(filters: ListFilters): SafeHtml[] {
+  return [
+    selectField('Tier', 'tier', vocabOptions(RELATIONSHIP_TIERS), filters.tier, 'Any'),
+    checkboxField('Due for a touch', 'due', filters.due === '1'),
+    selectField('Relationship team', 'team', [['mine', 'On my team']], filters.team, 'Anyone'),
+  ];
 }
 
 export function companiesPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtml {
@@ -103,6 +115,7 @@ export function companiesPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtm
         lifecycleFilter(filters),
         branch,
         notContactedFilter(filters),
+        ...coverageFilters(filters),
         ...customFilterInputs(db, 'company', url.searchParams),
       ]),
     )}`,
@@ -123,12 +136,13 @@ export function companiesCsv(db: DatabaseSync, actor: Actor, url: URL) {
     company.branch_name,
     company.city,
     company.state,
+    labelOf(RELATIONSHIP_TIERS, company.tier),
     company.archived_at ? 'archived' : '',
     ...columnTexts(company.id),
   ]);
   const header = ['Name', 'DBA', 'Entity type', 'Industry', 'Lifecycle', 'Relationship manager'];
   return csvResult('companies.csv', [
-    [...header, 'Branch', 'City', 'State', 'Archived', ...listColumnHeaders(columns)],
+    [...header, 'Branch', 'City', 'State', 'Tier', 'Archived', ...listColumnHeaders(columns)],
     ...rows,
   ]);
 }

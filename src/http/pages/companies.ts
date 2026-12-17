@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { companyTeamCard } from './company-team-card.ts';
 import type { Actor } from '../../auth/actor.ts';
-import { COMPANY_ROLES, ENTITY_TYPES, labelOf } from '../../domain/vocab.ts';
+import { COMPANY_ROLES, ENTITY_TYPES, RELATIONSHIP_TIERS, labelOf } from '../../domain/vocab.ts';
 import { AppError } from '../../errors.ts';
 import { formatRate } from '../../money.ts';
 import type { FieldSpec } from '../forms.ts';
@@ -63,6 +64,7 @@ type CompanyRow = {
   legal_name: string;
   dba_name: string | null;
   entity_type: string | null;
+  tier: string | null;
   naics_code: string | null;
   industry: string | null;
   annual_revenue_cents: number | null;
@@ -103,6 +105,7 @@ export const COMPANY_SPEC: FieldSpec = {
   postalCode: 'text',
   branchId: 'text',
   notes: 'text',
+  tier: 'text',
 };
 
 export function branchOptions(db: DatabaseSync): Option[] {
@@ -139,6 +142,13 @@ function companyFields(db: DatabaseSync, existing?: Partial<CompanyRow>): SafeHt
     text('State', 'state', company.state, 40),
     text('Postal code', 'postalCode', company.postal_code, 20),
     selectField('Branch', 'branchId', branchOptions(db), company.branch_id ?? '', 'No branch'),
+    selectField(
+      'Relationship tier',
+      'tier',
+      vocabOptions(RELATIONSHIP_TIERS, company.tier),
+      company.tier ?? '',
+      'No tier',
+    ),
     textAreaField('Notes', 'notes', company.notes, 4000),
   ];
 }
@@ -248,6 +258,7 @@ function detailsCard(company: CompanyRow): SafeHtml {
         { label: 'Phone', value: phoneLink(company.phone) },
         { label: 'Address', value: address.filter(Boolean).join(', ') },
         { label: 'Branch', value: company.branch_name ?? '' },
+        { label: 'Relationship tier', value: labelOf(RELATIONSHIP_TIERS, company.tier) },
         { label: 'Website', value: company.website ?? '' },
         { label: 'Entity type', value: labelOf(ENTITY_TYPES, company.entity_type) },
         { label: 'Industry', value: industry },
@@ -262,7 +273,7 @@ function detailsCard(company: CompanyRow): SafeHtml {
 
 function sideColumn(db: DatabaseSync, actor: Actor, company: CompanyRow): SafeHtml[] {
   const more = customDetailsCard(db, actor, 'company', company.id);
-  const details = detailsCard(company);
+  const details = html`${detailsCard(company)}${companyTeamCard(db, actor, company)}`;
   const exposure = exposureCard(db, actor, company.id);
   if (!canWrite(actor)) {
     return [details, exposure, more];

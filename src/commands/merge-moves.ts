@@ -34,6 +34,7 @@ export const COMPANY_MOVES: readonly Move[] = [
   { table: 'prospect_entries', column: 'company_id', label: 'Prospect list entries' },
   { table: 'sequence_enrollments', column: 'company_id', label: 'Sequence enrollments' },
   { table: 'vendors', column: 'company_id', label: 'Vendor records' },
+  { table: 'company_team', column: 'company_id', label: 'Relationship team' },
   {
     table: 'company_rm_source',
     column: 'company_id',

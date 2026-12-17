@@ -9,6 +9,7 @@ import { missingFieldSections } from './missing-fields.ts';
 import { pipelineSections } from './pipeline.ts';
 import { referralSections } from './referrals.ts';
 import { relationshipSections } from './relationships.ts';
+import { crossSellSections } from './cross-sell.ts';
 import { tableauDriftSections } from './tableau-drift.ts';
 import type { ReportDefinition } from './table.ts';
 
@@ -28,6 +29,14 @@ export const REPORTS: readonly ReportDefinition[] = [
       'Companies by relationship stage: product deals, open and weighted totals, and families covered.',
     controls: ['owner', 'team'],
     build: relationshipSections,
+  },
+  {
+    slug: 'cross-sell',
+    title: 'Cross-sell gaps',
+    summary:
+      'Clients by product family they neither hold nor discuss, with Start a deal. Holdings from Tableau and booked loans.',
+    controls: ['owner', 'family'],
+    build: crossSellSections,
   },
   {
     slug: 'conversion',

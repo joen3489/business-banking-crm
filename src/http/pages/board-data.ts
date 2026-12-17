@@ -29,12 +29,16 @@ export type BoardDeal = {
   last_activity: string | null;
   product: string;
   product_family: string | null;
-  /** On a relationship card: the company's open product deals the viewer sees, and their total. */
+  /**
+   * On a relationship card: the company's open product deals the viewer sees, and their total. A
+   * deal added from a relationship counts on that one; a deal with no stored relationship counts on
+   * the company's oldest open relationship in the column (`basketSql`).
+   */
   basket_count: number;
   basket_cents: number;
 };
 
-export type BoardPipeline = { id: string; key: string; name: string };
+export type BoardPipeline = { id: string; key: string; name: string; kind: string };
 
 export function boardFilters(params: URLSearchParams): BoardFilters {
   return {
@@ -47,7 +51,7 @@ export function boardFilters(params: URLSearchParams): BoardFilters {
 
 export function activePipelines(db: DatabaseSync): BoardPipeline[] {
   return db
-    .prepare('SELECT id, key, name FROM pipelines WHERE archived = 0 ORDER BY position')
+    .prepare('SELECT id, key, name, kind FROM pipelines WHERE archived = 0 ORDER BY position')
     .all() as BoardPipeline[];
 }
 
@@ -77,10 +81,28 @@ function sharedWhere(filters: BoardFilters, actorId: string, sight: Sight) {
   return { sql, params };
 }
 
-/** A figure over the open product deals of the card's company that the viewer sees. */
+/**
+ * The card is the oldest open relationship of its company in its column (same pipeline and stage)
+ * that the viewer sees, so a product deal with no stored relationship counts once per column.
+ */
+function oldestInColumnSql(sight: Sight): string {
+  return `NOT EXISTS (SELECT 1 FROM deals od
+    WHERE od.company_id = d.company_id AND od.pipeline_id = d.pipeline_id AND od.stage_id = d.stage_id
+      AND od.status = 'open' AND od.archived_at IS NULL AND od.product = '' AND od.id <> d.id
+      AND (od.created_at < d.created_at OR (od.created_at = d.created_at AND od.id < d.id))
+      AND ${visibleSql(sight, 'deals', 'od')})`;
+}
+
+/**
+ * A figure over the open product deals of the card's company that the viewer sees: those added from
+ * this relationship, and those with no stored relationship when this card is the company's oldest
+ * relationship in the column.
+ */
 function basketSql(figure: string, sight: Sight): string {
   return `CASE WHEN d.product = '' THEN (SELECT ${figure} FROM deals pd
     WHERE pd.company_id = d.company_id AND pd.status = 'open' AND pd.archived_at IS NULL
+      AND (pd.relationship_deal_id = d.id
+        OR (pd.relationship_deal_id IS NULL AND ${oldestInColumnSql(sight)}))
       AND ${productDealSql('pd')} AND ${visibleSql(sight, 'deals', 'pd')}) ELSE 0 END`;
 }
 

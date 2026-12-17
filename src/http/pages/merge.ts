@@ -5,6 +5,7 @@ import { differingFields, survivorLacks } from '../../commands/merge-fields.ts';
 import type { MergeField } from '../../commands/merge-fields.ts';
 import type { Move } from '../../commands/merge-moves.ts';
 import { countLinks, hasHiddenLinks } from '../../commands/merge-moves.ts';
+import { openRelationshipsOf } from '../../commands/merge-relationships.ts';
 import { AppError } from '../../errors.ts';
 import { formatCents } from '../../money.ts';
 import { html, layout } from '../html.ts';
@@ -95,6 +96,31 @@ function movingCard(kind: MergeKind, loser: Row, db: DatabaseSync): SafeHtml {
   return card(`Moves to the kept record`, html`${body}`);
 }
 
+/** Relationships on both companies: the merge keeps every one open on the kept company. */
+function relationshipNotice(db: DatabaseSync, actor: Actor, kind: MergeKind, ids: string[]) {
+  if (kind.type !== 'company') {
+    return '';
+  }
+  const pair = [ids[0] ?? '', ids[1] ?? ''] as const;
+  const found = openRelationshipsOf(db, sightOf(db, actor), pair);
+  if (found.length < 2) {
+    return '';
+  }
+  const lines = found.map(
+    (deal) =>
+      html`<li>
+        <a href="/deals/${deal.id}">${deal.name}</a> (${deal.pipeline_name}: ${deal.stage_name},
+        ${deal.owner_name ?? 'Unassigned'})
+      </li>`,
+  );
+  return html`<div class="notice" role="status">
+    <p>These relationships all stay open on the kept company:</p>
+    <ul>
+      ${lines}
+    </ul>
+  </div>`;
+}
+
 /** Step 2: every difference, with a choice for each, and what will move. */
 export function mergePreviewPage(
   db: DatabaseSync,
@@ -123,7 +149,7 @@ export function mergePreviewPage(
   return layout(
     title,
     html`${pageHeader(title, `${nameOf(kind, loser)} is archived and points to the kept record. It can be undone for 7 days.`)}
-      ${note}
+      ${note} ${relationshipNotice(db, actor, kind, [ids.survivor, ids.loser])}
       <form method="post" action="${action}">
         ${parts.hidden}<input type="hidden" name="survivorId" value="${ids.survivor}" />
         ${card('Choose what to keep', table(headers, rows, 'The records match in every field.'))}

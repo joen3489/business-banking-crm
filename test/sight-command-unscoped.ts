@@ -115,9 +115,15 @@ export const UNSCOPED_COMMANDS: Record<string, string> = {
   'event.update': adminOnly,
   'event.archive': adminOnly,
   'event.restore': adminOnly,
-  'deal.create': 'new work from shared company and contact ids, stamped to the creator team',
-  'deal.startRelationship':
-    'new work from a shared company id, stamped to the creator team; a refusal never names the hidden deal',
+  'deal.create':
+    'new work from shared company and contact ids, stamped to the creator team; a named relationship must be one the actor sees (test/sight-relationships.test.ts)',
+  'deal.startRelationship': 'new work from a shared company id, stamped to the creator team',
+  'relationshipTier.setCadence': setting,
+  'company.setTier': directory,
+  'companyTeam.add':
+    'directory data on a shared company; grants no sight (test/sight-relationship-view.test.ts)',
+  'companyTeam.remove': directory,
+  'holdingColumn.map': tableau,
   'referralSource.create': directory,
   'referralSource.update': directory,
   'referralSource.deactivate': directory,

@@ -3,10 +3,14 @@ import { requireVisible, visibleSql } from '../../auth/scope.ts';
 import type { Sight } from '../../auth/sight.ts';
 import { configuredDateOf } from '../../dates.ts';
 import { happenedSql, lastContactSql, nextMeetingSql } from '../../domain/last-contact.ts';
-import { COMPANY_ROLES, DEAL_ROLES, labelOf } from '../../domain/vocab.ts';
+import { COMPANY_ROLES, DEAL_ROLES, PRODUCT_FAMILIES, labelOf } from '../../domain/vocab.ts';
 import { AppError } from '../../errors.ts';
 import { sourceLine } from '../../insights/format.ts';
 import { insightsFor } from '../../insights/rules.ts';
+import { TREASURY_FAMILY } from '../../domain/holdings.ts';
+import { teamOf } from '../../domain/company-team.ts';
+import type { TeamMember } from '../../domain/company-team.ts';
+import { basketOf } from './share-of-basket.ts';
 import type { Insight, InsightData } from '../../insights/rules.ts';
 import { daysBetween } from './deal-data.ts';
 import { depositsOf, industryOf, maturitiesOf, profileLines, revenueOf } from './prep-facts.ts';
@@ -82,6 +86,8 @@ export type Prep = {
   industry: IndustryContent | null;
   /** The last call, meeting or email that has happened, and the next meeting still to come. */
   contact: { last: string | null; next: string | null };
+  /** The relationship team beside the manager, as the viewer may see it. */
+  team: TeamMember[];
 };
 
 /** A contact's primary email or phone (the kind is the query's next `?`). */
@@ -276,7 +282,7 @@ function loadRelated(db: DatabaseSync, sight: Sight, companyId: string): PrepRel
   };
 }
 
-type Loaded = Omit<Prep, 'insights' | 'profile' | 'tasks' | 'exposure'> & {
+type Loaded = Omit<Prep, 'insights' | 'profile' | 'tasks' | 'exposure' | 'team'> & {
   openLoans: number;
   maturities: InsightData['maturities'];
   dealRoles: Map<string, string[]>;
@@ -310,6 +316,20 @@ function insightData(db: DatabaseSync, sight: Sight, found: Loaded): InsightData
       title: person.title,
       dealRoles: found.dealRoles.get(person.id) ?? [],
     })),
+    holdings: holdingsData(db, sight, company.id, found.today),
+  };
+}
+
+/** What the "No treasury products" rule reads: held families, and treasury held or open. */
+function holdingsData(db: DatabaseSync, sight: Sight, companyId: string, today: string) {
+  const basket = basketOf(db, sight, companyId, today);
+  const families = [...basket.held.keys()];
+  const sources = new Set([...basket.held.values()].flat().map((holding) => holding.source));
+  return {
+    held: families.map((family) => labelOf(PRODUCT_FAMILIES, family)),
+    treasury: basket.held.has(TREASURY_FAMILY),
+    treasuryDealOpen: basket.deals.some((deal) => deal.family === TREASURY_FAMILY),
+    source: [...sources].join('; ') || 'CRM',
   };
 }
 
@@ -346,5 +366,6 @@ export function loadPrep(
     profile: profileLines(db, companyId, company),
     tasks: openTasksFor(db, sight, 'companyId', companyId),
     exposure: exposureOf(db, sight, companyId),
+    team: teamOf(db, sight, companyId),
   };
 }

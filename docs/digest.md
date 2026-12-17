@@ -18,6 +18,7 @@ Built by `buildDigest` (`src/digest/content.ts`) from the same queries as Today,
 - Today's meetings from the person's own calendar connection.
 - Deals assigned to the person since the start of yesterday: open deals that someone else reassigned to them or created for them (`deal_events`).
 - Stuck deals: the person's own, by the rule in `src/http/pages/today-deals.ts` (`classifyDeal`).
+- Relationships due for a touch: the person's own tiered companies past their tier's cadence, with the reason ("31 days since last contact, tier A is 30"), by the same query as Today (`src/domain/touch.ts`).
 - Maturities in the next 30 days (the Key dates query, maturities only).
 - Ticklers due in the next 30 days (the Key dates query, ticklers only).
 

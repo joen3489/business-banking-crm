@@ -14,6 +14,7 @@ export const HANDOVER_TYPES = [
   'prospectLists',
   'sequences',
   'enrollments',
+  'teamRoles',
 ] as const;
 export type HandoverType = (typeof HANDOVER_TYPES)[number];
 export type HandoverItem = { id: string; label: string; unitId: string | null };
@@ -28,6 +29,7 @@ export const HANDOVER_LABELS: Record<HandoverType, string> = {
   prospectLists: 'Prospect lists',
   sequences: 'Personal sequences',
   enrollments: 'Active sequence enrollments',
+  teamRoles: 'Relationship team places',
 };
 
 function userSight(db: DatabaseSync, userId: string): Sight {
@@ -62,6 +64,10 @@ function queries(sight: Sight): Record<HandoverType, string> {
       JOIN contacts c ON c.id = e.contact_id
       WHERE e.enrolled_by = ? AND e.status IN ('active', 'paused')
         AND ${seen('sequence_enrollments', 'e')} ORDER BY label`,
+    teamRoles: `SELECT t.id, c.legal_name || ' (' || coalesce((SELECT v.label FROM choice_values v
+        WHERE v.list = 'team_role' AND v.value = t.role), t.role) || ')' AS label, NULL AS unitId
+      FROM company_team t JOIN companies c ON c.id = t.company_id
+      WHERE t.user_id = ? AND c.archived_at IS NULL ORDER BY label`,
   };
 }
 
@@ -74,6 +80,19 @@ export function keptForTableau(db: DatabaseSync, fromId: string): number {
     )
     .get(fromId) as { n: number };
   return row.n;
+}
+
+/** The receiver is already on that company's team in the same role: the place cannot move. */
+function holdsSamePlace(db: DatabaseSync, teamRowId: string, toId: string): boolean {
+  return Boolean(
+    db
+      .prepare(
+        `SELECT 1 FROM company_team mine JOIN company_team theirs
+           ON theirs.company_id = mine.company_id AND theirs.role = mine.role
+         WHERE mine.id = ? AND theirs.user_id = ?`,
+      )
+      .get(teamRowId, toId),
+  );
 }
 
 /** Work a manager moves only from a team in their own line (admins: every team). */
@@ -120,7 +139,8 @@ export function handoverItems(
     const rows = db.prepare(sql[type]).all(fromId) as HandoverItem[];
     const reachable = (row: HandoverItem) =>
       (type !== 'tasks' || !receiver || !row.unitId || unitVisible(receiver, row.unitId)) &&
-      (!LINE_TYPES.includes(type) || inLine(sight, row.unitId));
+      (!LINE_TYPES.includes(type) || inLine(sight, row.unitId)) &&
+      (type !== 'teamRoles' || !toId || !holdsSamePlace(db, row.id, toId));
     items[type] = rows.filter(reachable);
   }
   return items as HandoverItems;

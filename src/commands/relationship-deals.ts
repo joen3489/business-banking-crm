@@ -1,7 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import { SIGHT_CHECKED } from '../auth/scope.ts';
-import { isRelationshipPipeline, relationshipPipelines } from '../domain/relationships.ts';
+import { SIGHT_CHECKED, requireVisible } from '../auth/scope.ts';
+import type { Sight } from '../auth/sight.ts';
+import { productDealSql, relationshipPipelines } from '../domain/relationships.ts';
 import { AppError } from '../errors.ts';
 import { firstStageOf, recordDealEvent } from './deal-support.ts';
 import { defineCommand } from './gateway.ts';
@@ -13,27 +14,33 @@ import {
   optionalCount,
   optionalDate,
   optionalId,
+  optionalText,
   reload,
   requireRow,
 } from './shared.ts';
 
 /**
- * A company has at most one open deal on each relationship pipeline. The check reads every team's
- * deals on purpose; the refusal never names a deal, so a hidden one stays hidden.
+ * A product deal added from a relationship names it: an open relationship deal of the same company
+ * that the actor sees. Another team's relationship reads as not found.
  */
-export function requireNoOpenRelationship(
+export function requireRelationshipOf(
   db: DatabaseSync,
+  sight: Sight,
+  relationshipDealId: string | null,
   companyId: string,
-  pipelineId: string,
 ): void {
-  const open = db
+  if (!relationshipDealId) {
+    return;
+  }
+  requireVisible(db, sight, 'deals', relationshipDealId, 'Relationship');
+  const row = db
     .prepare(
-      `SELECT ${SIGHT_CHECKED} 1 FROM deals
-       WHERE company_id = ? AND pipeline_id = ? AND status = 'open' AND archived_at IS NULL`,
+      `SELECT ${SIGHT_CHECKED} d.company_id, d.status FROM deals d
+       WHERE d.id = ? AND NOT ${productDealSql('d')}`,
     )
-    .get(companyId, pipelineId);
-  if (open && isRelationshipPipeline(db, pipelineId)) {
-    throw new AppError(409, 'This company already has an open relationship on this pipeline');
+    .get(relationshipDealId) as { company_id: string; status: string } | undefined;
+  if (!row || row.company_id !== companyId) {
+    throw new AppError(400, 'Choose a relationship of the same company');
   }
 }
 
@@ -51,6 +58,8 @@ const start = defineCommand({
   schema: z.strictObject({
     companyId: idField,
     pipelineId: optionalId,
+    /** Empty: "<company> relationship". A company with several relationships names each one. */
+    name: optionalText(200),
     estimatedSizeCents: optionalCount,
     expectedCloseOn: optionalDate,
     // Left out: the actor owns it. Empty or null: Unassigned.
@@ -68,14 +77,13 @@ const start = defineCommand({
       throw new AppError(409, 'This company is archived');
     }
     const pipelineId = relationshipPipelineOf(db, input.pipelineId);
-    requireNoOpenRelationship(db, company.id, pipelineId);
     const ownerId = input.ownerId === undefined ? actor.id : input.ownerId || null;
     if (ownerId) {
       requireRow(db, 'users', ownerId, 'Owner');
     }
     const stage = firstStageOf(db, pipelineId);
     const id = insertRow(db, 'deals', now, {
-      name: `${company.legal_name} relationship`,
+      name: input.name ?? `${company.legal_name} relationship`,
       company_id: company.id,
       pipeline_id: pipelineId,
       stage_id: stage.id,

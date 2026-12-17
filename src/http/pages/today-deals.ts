@@ -5,6 +5,7 @@ import { sightOf } from '../../auth/sight.ts';
 import type { Sight } from '../../auth/sight.ts';
 import { MANAGERS } from '../../commands/shared.ts';
 import { addDays } from '../../domain/key-dates.ts';
+import { productDealSql } from '../../domain/relationships.ts';
 import { formatWholeDollars } from '../../money.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
@@ -29,13 +30,14 @@ const TOTALS = `count(*) AS count, COALESCE(SUM(amount_cents), 0) AS amount,
   COALESCE(CAST(ROUND(SUM(COALESCE(amount_cents, 0) * probability_bps / 10000.0)) AS INTEGER), 0)
     AS weighted`;
 
-/** Open deals (one user's, or with no owner given every deal the viewer sees): count, amount and weighted amount. */
+/** Open product deals (one user's, or with no owner given every deal the viewer sees): count, amount and weighted amount. */
 export function openDealTotals(db: DatabaseSync, sight: Sight, ownerId?: string): DealTotals {
   const owner = ownerId ? 'AND d.owner_id = ?' : '';
   return db
     .prepare(
       `SELECT ${TOTALS} FROM deals d
-       WHERE d.status = 'open' ${owner} AND ${visibleSql(sight, 'deals', 'd')}`,
+       WHERE d.status = 'open' ${owner} AND ${productDealSql('d')}
+         AND ${visibleSql(sight, 'deals', 'd')}`,
     )
     .get(...(ownerId ? [ownerId] : [])) as DealTotals;
 }
@@ -55,7 +57,7 @@ export function wonThisMonth(
       `SELECT count(*) AS count, COALESCE(SUM(COALESCE(closed_amount_cents, amount_cents)), 0) AS amount
        FROM deals d
        WHERE d.status = 'won' ${owner} AND d.closed_on >= ? AND d.closed_on < ?
-         AND ${visibleSql(sight, 'deals', 'd')}`,
+         AND ${productDealSql('d')} AND ${visibleSql(sight, 'deals', 'd')}`,
     )
     .get(...(ownerId ? [ownerId] : []), monthStart, nextMonthStart) as {
     count: number;
@@ -192,7 +194,8 @@ export function teamPipelineSection(db: DatabaseSync, actor: Actor): SafeHtml | 
     .prepare(
       `SELECT d.owner_id, u.display_name AS owner_name, ${TOTALS}
        FROM deals d LEFT JOIN users u ON u.id = d.owner_id
-       WHERE d.status = 'open' AND ${visibleSql(sightOf(db, actor), 'deals', 'd')}
+       WHERE d.status = 'open' AND ${productDealSql('d')}
+         AND ${visibleSql(sightOf(db, actor), 'deals', 'd')}
        GROUP BY d.owner_id ORDER BY d.owner_id IS NULL, u.display_name COLLATE NOCASE`,
     )
     .all() as OwnerTotals[];

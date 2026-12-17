@@ -1,4 +1,5 @@
 import { activityTitle } from '../../domain/activity-title.ts';
+import { RELATIONSHIP_TIERS, TEAM_ROLES, labelOf } from '../../domain/vocab.ts';
 import { configuredDateOf } from '../../dates.ts';
 import { currentEnrichment } from '../../enrichment/config.ts';
 import { sourceLine } from '../../insights/format.ts';
@@ -76,6 +77,18 @@ function exposureItems(prep: Prep): { label: string; value: SafeHtml }[] {
   ];
 }
 
+/** The relationship team and the tier, when the company has them. */
+function teamItems(prep: Prep): { label: string; value: string }[] {
+  const team = prep.team.map(
+    (member) => `${member.display_name} (${labelOf(TEAM_ROLES, member.role)})`,
+  );
+  const tier = typeof prep.company.tier === 'string' ? prep.company.tier : null;
+  return [
+    ...(team.length ? [{ label: 'Relationship team', value: team.join(', ') }] : []),
+    ...(tier ? [{ label: 'Tier', value: labelOf(RELATIONSHIP_TIERS, tier) }] : []),
+  ];
+}
+
 /** Last contact, and beside it the next meeting when one is booked. */
 function contactItems(prep: Prep): { label: string; value: SafeHtml | string }[] {
   const { last, next } = prep.contact;
@@ -112,6 +125,7 @@ export function headerSection(prep: Prep): SafeHtml {
     ...exposureItems(prep),
     ...addressItems(company),
     { label: 'Relationship manager', value: company.owner_name ?? 'Unassigned' },
+    ...teamItems(prep),
     ...contactItems(prep),
     {
       label: 'Member since',

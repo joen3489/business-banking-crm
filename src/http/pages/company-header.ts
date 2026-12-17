@@ -5,7 +5,10 @@ import { sightOf } from '../../auth/sight.ts';
 import type { Sight } from '../../auth/sight.ts';
 import { configuredDateOf, configuredToday } from '../../dates.ts';
 import { daysSinceContact, lastContactSql, nextMeetingSql } from '../../domain/last-contact.ts';
+import { teamOf } from '../../domain/company-team.ts';
 import { productDealSql } from '../../domain/relationships.ts';
+import { dueForTouchClause, tierCadences } from '../../domain/touch.ts';
+import { RELATIONSHIP_TIERS, TEAM_ROLES, labelOf } from '../../domain/vocab.ts';
 import { dateText } from '../../domain/time-format.ts';
 import { formatWholeDollars } from '../../money.ts';
 import { tip } from './tip.ts';
@@ -18,7 +21,12 @@ import { depositsOf } from './prep-facts.ts';
 import { managerSourceNote } from './tableau-panel.ts';
 
 /** The company fields the strip reads; the page has loaded them already. */
-export type HeaderCompany = { id: string; owner_name: string | null; phone: string | null };
+export type HeaderCompany = {
+  id: string;
+  owner_name: string | null;
+  phone: string | null;
+  tier: string | null;
+};
 
 /**
  * One figure in the relationship strip. Add an entry to `stripItems` to show another (a tier, say);
@@ -43,6 +51,49 @@ function managerItem({ db, company }: Context): StripItem {
     asOf: managerSourceNote(db, company.id) ?? 'Set in the CRM',
     tip: 'Owns the relationship. Tableau sets it when a feed lists the company.',
   };
+}
+
+/** "Tier A", with its cadence and whether the company is due for a touch. */
+function tierItem({ db, sight, company, today }: Context): StripItem[] {
+  if (!company.tier) {
+    return [];
+  }
+  const cadence = tierCadences(db).find((row) => row.tier === company.tier);
+  const due = cadence ? dueNote(db, sight, company.id, today) : '';
+  return [
+    {
+      label: 'Tier',
+      value: `Tier ${labelOf(RELATIONSHIP_TIERS, company.tier)}`,
+      asOf: cadence ? `A call, meeting or email every ${cadence.cadence_days} days${due}` : '',
+      tip: 'Set on the company. Each tier has a contact cadence an admin sets.',
+    },
+  ];
+}
+
+function dueNote(db: DatabaseSync, sight: Sight, companyId: string, today: string): string {
+  const clause = dueForTouchClause(db, 'c', today, sight);
+  const row = db
+    .prepare(`SELECT 1 FROM companies c WHERE c.id = ? AND ${clause.sql}`)
+    .get(companyId, ...clause.params);
+  return row ? '. Due for a touch' : '';
+}
+
+/** The relationship team beside the manager, when there is one: "2 people", names and roles under it. */
+function teamItem({ db, sight, company }: Context): StripItem[] {
+  const members = teamOf(db, sight, company.id);
+  if (members.length === 0) {
+    return [];
+  }
+  return [
+    {
+      label: 'Team',
+      value: `${members.length} ${members.length === 1 ? 'person' : 'people'}`,
+      asOf: members
+        .map((member) => `${member.display_name}, ${labelOf(TEAM_ROLES, member.role)}`)
+        .join('; '),
+      tip: 'Who serves the company beside its relationship manager. Being on the team shows no extra deals or loans.',
+    },
+  ];
 }
 
 function depositsItem({ db, sight, company }: Context): StripItem {
@@ -159,6 +210,8 @@ function phoneItem(context: Context): StripItem[] {
 function stripItems(context: Context): StripItem[] {
   return [
     managerItem(context),
+    ...teamItem(context),
+    ...tierItem(context),
     ...phoneItem(context),
     depositsItem(context),
     loansItem(context),

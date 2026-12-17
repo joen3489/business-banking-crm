@@ -46,6 +46,7 @@ const SIMPLE: Partial<Record<HandoverType, Moved>> = {
     unit: true,
   },
   sequences: { table: 'sequences', type: 'sequence', column: 'owner_user_id', unit: true },
+  teamRoles: { table: 'company_team', type: 'company_team', column: 'user_id', unit: false },
   enrollments: {
     table: 'sequence_enrollments',
     type: 'sequence_enrollment',

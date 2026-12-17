@@ -21,6 +21,7 @@ import { companyReferralPanel, dealReferralPanel } from './referral-panels.ts';
 import { analystDeskSection } from './today-analyst.ts';
 import { closingSoonSection, stuckDealsSection } from './today-attention.ts';
 import { teamPipelineSection } from './today-deals.ts';
+import { touchSection } from './today-touch.ts';
 import { teamKeyDatesSection } from './today-team.ts';
 import { renewalsDueSection } from './today-renewals.ts';
 import {
@@ -170,6 +171,7 @@ export const todaySections: TodayEntry[] = [
   { name: 'outlook', section: connectOutlookSection, for: WORK },
   { name: 'stuck', section: stuckDealsSection, for: WORK },
   { name: 'closing', section: closingSoonSection, for: WORK },
+  { name: 'touch', section: touchSection, for: WORK, teamRank: 4 },
   { name: 'strip', section: figureStripSection, for: WORK },
   { name: 'upcoming', section: upcomingSection, for: WORK },
   { name: 'key-dates', section: keyDatesSection, for: ['mine'] },

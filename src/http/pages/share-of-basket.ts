@@ -5,13 +5,17 @@ import { sightOf } from '../../auth/sight.ts';
 import type { Sight } from '../../auth/sight.ts';
 import { configuredToday } from '../../dates.ts';
 import { activeChoices } from '../../domain/choices.ts';
+import { holdingsOf } from '../../domain/holdings.ts';
+import type { Holding } from '../../domain/holdings.ts';
 import { productDealSql } from '../../domain/relationships.ts';
 import { PRODUCTS, PRODUCT_FAMILIES, labelOf } from '../../domain/vocab.ts';
 import { formatCents } from '../../money.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { dealPath } from '../paths.ts';
+import { holdsCell } from './basket-holdings.ts';
 import { card } from './layout-widgets.ts';
+import { companyRelationshipsLine } from './relationship-links.ts';
 import { table } from './table.ts';
 
 export type BasketDeal = {
@@ -27,7 +31,9 @@ export type BasketDeal = {
 
 export type Basket = {
   deals: BasketDeal[];
-  /** Active families with no open product deal the viewer sees: the whitespace. */
+  /** What the company holds now (Tableau and booked loans), by family. */
+  held: Map<string, Holding[]>;
+  /** Active families neither held nor with an open product deal the viewer sees: the gaps. */
   undiscussed: (readonly [string, string])[];
   openCents: number;
   weightedCents: number;
@@ -63,7 +69,7 @@ function wonThisYear(db: DatabaseSync, sight: Sight, companyId: string, today: s
   return row.cents;
 }
 
-/** The company's open product deals the viewer sees, grouped by family in catalog order, with totals. */
+/** The company's open product deals the viewer sees, by family in catalog order, with holdings and totals. */
 export function basketOf(db: DatabaseSync, sight: Sight, companyId: string, today: string): Basket {
   const families = activeChoices(PRODUCT_FAMILIES);
   const order = (family: string | null) => families.findIndex(([key]) => key === family);
@@ -71,10 +77,12 @@ export function basketOf(db: DatabaseSync, sight: Sight, companyId: string, toda
     (first, second) =>
       order(first.family) - order(second.family) || first.name.localeCompare(second.name),
   );
-  const held = new Set(deals.map((deal) => deal.family));
+  const held = holdingsOf(db, sight, companyId);
+  const discussed = new Set(deals.map((deal) => deal.family));
   return {
     deals,
-    undiscussed: families.filter(([key]) => !held.has(key)),
+    held,
+    undiscussed: families.filter(([key]) => !discussed.has(key) && !held.has(key)),
     openCents: deals.reduce((sum, deal) => sum + (deal.amount_cents ?? 0), 0),
     weightedCents: deals.reduce((sum, deal) => sum + weightedOf(deal), 0),
     wonThisYearCents: wonThisYear(db, sight, companyId, today),
@@ -83,9 +91,27 @@ export function basketOf(db: DatabaseSync, sight: Sight, companyId: string, toda
 
 const cents = (value: number | null) => (value === null ? '' : formatCents(value));
 
-function dealRow(deal: BasketDeal): SafeHtml {
+type RowContext = { companyId: string; writer: boolean; relationshipDealId?: string };
+
+/** The new-deal query; from a relationship deal it names it, so the product deal links to it. */
+function newDealQuery(fields: Record<string, string>, relationshipDealId?: string): string {
+  return new URLSearchParams(
+    relationshipDealId ? { ...fields, relationshipDealId } : fields,
+  ).toString();
+}
+
+function startDeal(family: string, context: RowContext): SafeHtml | '' {
+  const query = newDealQuery({ family, companyId: context.companyId }, context.relationshipDealId);
+  return context.writer ? html`<a href="/deals/new?${query}">Start a deal</a>` : '';
+}
+
+function dealRow(deal: BasketDeal, first: SafeHtml | null): SafeHtml {
+  const lead =
+    first ??
+    html`<td></td>
+      <td></td>`;
   return html`<tr>
-    <td>${labelOf(PRODUCT_FAMILIES, deal.family)}</td>
+    ${lead}
     <td><a href="${dealPath(deal.id)}">${labelOf(PRODUCTS, deal.product)}</a></td>
     <td>${deal.stage_name}</td>
     <td>${cents(deal.amount_cents)}</td>
@@ -94,18 +120,28 @@ function dealRow(deal: BasketDeal): SafeHtml {
   </tr>`;
 }
 
-/** One row of whitespace: the family has no open deal, and a writer starts one in a click. */
-function undiscussedRow(
+/** One family's rows: its open deals, or one line saying it is held with no deal, or a gap. */
+function familyRows(
   family: readonly [string, string],
-  companyId: string,
-  writer: boolean,
-): SafeHtml {
-  const query = new URLSearchParams({ family: family[0], companyId }).toString();
-  const start = writer ? html`<a href="/deals/new?${query}">Start a deal</a>` : '';
-  return html`<tr class="basket-empty">
-    <td>${family[1]}</td>
-    <td colspan="5"><span class="muted">Not yet discussed</span> ${start}</td>
-  </tr>`;
+  basket: Basket,
+  context: RowContext,
+): SafeHtml[] {
+  const [key, label] = family;
+  const held = basket.held.get(key) ?? [];
+  const lead = html`<td>${label}</td>
+    <td>${holdsCell(label, held)}</td>`;
+  const deals = basket.deals.filter((deal) => deal.family === key);
+  if (deals.length) {
+    return deals.map((deal, index) => dealRow(deal, index === 0 ? lead : null));
+  }
+  const note = held.length ? 'No open deal' : 'Not yet discussed';
+  const rowClass = held.length ? 'basket-held' : 'basket-empty';
+  return [
+    html`<tr class="${rowClass}">
+      ${lead}
+      <td colspan="5"><span class="muted">${note}</span> ${startDeal(key, context)}</td>
+    </tr>`,
+  ];
 }
 
 function totalsLine(basket: Basket): SafeHtml {
@@ -115,31 +151,38 @@ function totalsLine(basket: Basket): SafeHtml {
   </p>`;
 }
 
-/** "Share of basket": what the company is discussing with us, family by family, and what it is not. */
+/**
+ * "Share of basket": one grid of product families. Each says whether the company holds it now
+ * (Tableau and booked loans, with each value's source and date in a tip), lists its open product
+ * deals, or marks the gap "Not yet discussed" with Start a deal.
+ */
 export function basketCard(
   db: DatabaseSync,
   actor: Actor,
   companyId: string,
-  offerAdd = false,
+  relationshipDealId?: string,
 ): SafeHtml {
   const basket = basketOf(db, sightOf(db, actor), companyId, configuredToday());
   const writer = actor.role !== 'analyst';
-  const rows = [
-    ...basket.deals.map(dealRow),
-    ...basket.undiscussed.map((family) => undiscussedRow(family, companyId, writer)),
-  ];
-  const headers = ['Family', 'Product', 'Stage', 'Amount', 'Weighted', 'Owner'];
+  const context = { companyId, writer, relationshipDealId };
+  const rows = activeChoices(PRODUCT_FAMILIES).flatMap((family) =>
+    familyRows(family, basket, context),
+  );
+  const headers = ['Family', 'Holds now', 'Open deal', 'Stage', 'Amount', 'Weighted', 'Owner'];
   // The company page has New deal in its action bar; a relationship deal's page offers it here.
   const add =
-    writer && offerAdd
-      ? html`<a class="button small" href="/deals/new?companyId=${encodeURIComponent(companyId)}"
+    writer && relationshipDealId
+      ? html`<a
+          class="button small"
+          href="/deals/new?${newDealQuery({ companyId }, relationshipDealId)}"
           >Add a product deal</a
         >`
       : '';
+  const relationships = relationshipDealId ? '' : companyRelationshipsLine(db, actor, companyId);
   return card(
     'Share of basket',
-    html`${totalsLine(basket)} ${add}
-      <div class="scroll-x">${table(headers, rows, 'No product families yet.', [4, 5])}</div>`,
+    html`${relationships} ${totalsLine(basket)} ${add}
+      <div class="scroll-x">${table(headers, rows, 'No product families yet.', [5, 6])}</div>`,
   );
 }
 
@@ -156,5 +199,5 @@ export function dealBasketPanel(db: DatabaseSync, actor: Actor, dealId: string):
        WHERE d.id = ? AND NOT ${productDealSql('d')}`,
     )
     .get(dealId) as { company_id: string } | undefined;
-  return deal ? basketCard(db, actor, deal.company_id, true) : '';
+  return deal ? basketCard(db, actor, deal.company_id, dealId) : '';
 }

@@ -26,12 +26,13 @@ export const VIEW_WHITELISTS: Record<ViewList, Whitelist> = {
       'attention',
       'terms',
       'close',
+      'kind',
     ],
     sorts: ['name', 'stage', 'amount', 'owner', 'close', 'weighted', 'next', 'status'],
   },
   companies: {
-    filters: DIRECTORY_FILTERS,
-    sorts: ['name', 'lifecycle', 'owner', 'branch', 'city'],
+    filters: [...DIRECTORY_FILTERS, 'tier', 'due', 'team'],
+    sorts: ['name', 'lifecycle', 'owner', 'branch', 'city', 'tier'],
   },
   contacts: { filters: DIRECTORY_FILTERS, sorts: ['name', 'company', 'email', 'phone', 'owner'] },
   loans: {
@@ -113,6 +114,8 @@ export const DEFAULT_VIEWS: Record<ViewList, DefaultView[]> = {
   companies: [
     { name: 'My members', query: 'lifecycle=member&owner=mine' },
     { name: 'My prospects', query: 'lifecycle=prospect&owner=mine' },
+    { name: 'Due for a touch', query: 'due=1&owner=mine' },
+    { name: 'On my team', query: 'team=mine' },
   ],
   contacts: [],
   loans: [],

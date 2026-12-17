@@ -9,20 +9,20 @@ import type { SafeHtml } from '../html.ts';
 import { companyPath, dealPath } from '../paths.ts';
 import { card, pageHeader } from './layout-widgets.ts';
 import { breadcrumb, cancelLink } from './record-layout.ts';
-import { dateField, moneyField, postForm, selectField } from './widgets.ts';
+import { dateField, moneyField, postForm, selectField, textField } from './widgets.ts';
 
 registerSavedNotice(
   'relationship',
   () => html`<p class="notice" role="status">Saved. Relationship started.</p>`,
 );
 
-type OpenRelationship = { id: string; pipeline_id: string; pipeline_name: string; stage: string };
+type OpenRelationship = { id: string; name: string; pipeline_name: string; stage: string };
 
 /** The company's open relationship deals the viewer sees. */
 function openRelationships(db: DatabaseSync, actor: Actor, companyId: string): OpenRelationship[] {
   return db
     .prepare(
-      `SELECT d.id, d.pipeline_id, p.name AS pipeline_name, s.name AS stage
+      `SELECT d.id, d.name, p.name AS pipeline_name, s.name AS stage
        FROM deals d JOIN pipelines p ON p.id = d.pipeline_id
        JOIN pipeline_stages s ON s.id = d.stage_id
        WHERE d.company_id = ? AND d.status = 'open' AND p.kind = 'relationship'
@@ -38,7 +38,8 @@ function alreadyOn(rows: OpenRelationship[]): SafeHtml | '' {
   return html`<p>
     Already on:
     ${rows.map(
-      (row) => html`<a href="${dealPath(row.id)}">${row.pipeline_name} (${row.stage})</a> `,
+      (row) =>
+        html`<a href="${dealPath(row.id)}">${row.name} (${row.pipeline_name}: ${row.stage})</a> `,
     )}
   </p>`;
 }
@@ -52,8 +53,7 @@ export function startRelationshipPage(db: DatabaseSync, actor: Actor, companyId:
     throw new AppError(404, 'Company not found');
   }
   const existing = openRelationships(db, actor, companyId);
-  const taken = new Set(existing.map((row) => row.pipeline_id));
-  const free = relationshipPipelines(db).filter((row) => !taken.has(row.id));
+  const free = relationshipPipelines(db);
   const back = companyPath(companyId);
   const form = postForm(
     companyPath(companyId, '/relationship'),
@@ -65,6 +65,7 @@ export function startRelationshipPage(db: DatabaseSync, actor: Actor, companyId:
         free.map((row) => [row.id, row.name] as const),
         free[0]?.id ?? '',
       ),
+      textField(`Name (default: ${company.legal_name} relationship)`, 'name', '', { max: 200 }),
       moneyField('Estimated relationship size (optional)', 'estimatedSizeDollars', null),
       dateField('Expected to bank with us by (optional)', 'expectedCloseOn'),
     ],
@@ -73,13 +74,13 @@ export function startRelationshipPage(db: DatabaseSync, actor: Actor, companyId:
   );
   const body = free.length
     ? form
-    : html`<p>This company is on every relationship pipeline already.</p>`;
+    : html`<p>No relationship pipeline is set up. An admin adds one in Settings, Pipelines.</p>`;
   return layout(
     'Start relationship',
     html`${breadcrumb(company.legal_name, back, 'Start relationship')}
     ${pageHeader(
       'Start relationship',
-      `${company.legal_name} goes on the relationship pipeline with no product. Add product deals from the relationship as the conversation finds them.`,
+      `${company.legal_name} goes on the relationship pipeline with no product. A company can hold several relationships; give each a name. Add product deals from the relationship as the conversation finds them.`,
     )}
     ${alreadyOn(existing)} ${card('Relationship', body)}`,
   );

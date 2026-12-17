@@ -49,6 +49,10 @@ Tableau wins. The manager of a row on a manager feed becomes `companies.owner_id
 
 The company page has a "Book of business (Tableau)" panel with the latest value of each kept column, labelled with its feed ("Loan portfolio: Outstanding balance"), the change since last time and the as-of date, and an "Open in Tableau" link. The Owner box says "Managed by Tableau (<feed>)" in place of the Set owner form while the lock holds, with a link to the drift report for managers and admins; an admin can still switch the company to the CRM. A contact page shows a one-line summary of its company. Facts from a feed keyed by member number or tax ID are directory data, open to everyone who can see the company, like the company itself. Facts from a loan-keyed feed follow the loan's wall: a viewer who cannot see the loan (it sits in a team they cannot see) sees neither its facts nor its Open in Tableau link, on the company page or the contact page (see `docs/teams.md`).
 
+## Product holdings
+
+Settings, Tableau, a feed's page has a **Product holdings** card: each kept column with a product family picker (`holdingColumn.map`, admins; `holding_columns`, migration 0067, keyed by feed and column key so it survives a feed save). A company holds a family when a mapped column has a value other than empty or zero on a live row, or when it has a booked loan, the viewer sees, whose product is in the family (`src/domain/holdings.ts`). A column with no family changes nothing. Loan-keyed facts follow the loan wall. Holdings feed the Holds now column of share of basket (see [deals](deals.md#relationship-pipelines)), the Cross-sell gaps report and the prep sheet rule "No treasury products".
+
 ## Reports
 
 The report builder offers each feed's kept columns marked "show in reports" on Companies, labelled "Tableau: Total deposits" (with the feed's name added when two feeds keep the same label). A client's value is the sum of its live rows for money and numbers, the average for a percent, and the latest for text and dates. Companies, Deals and Loans also offer "Relationship manager" (the company's official manager, `companies.owner_id`) as a column, filter and grouping.
@@ -81,4 +85,4 @@ The same rule marks a loan wherever it is read: the company's Loans card and the
 
 ## Commands
 
-`tableauFeed.create`, `tableauFeed.update`, `tableauRow.link`, `tableauCompany.manageRm`, `tableauRm.map` and `tableauRm.unmap` are admin only. `tableau.startRun`, `tableau.applyRows`, `tableau.finishRun`, `tableau.abandonRuns` (run at startup) and `tableau.prune` (daily housekeeping) are internal: the sync runs them as `system:tableau`, and the JSON API refuses them.
+`holdingColumn.map`, `tableauFeed.create`, `tableauFeed.update`, `tableauRow.link`, `tableauCompany.manageRm`, `tableauRm.map` and `tableauRm.unmap` are admin only. `tableau.startRun`, `tableau.applyRows`, `tableau.finishRun`, `tableau.abandonRuns` (run at startup) and `tableau.prune` (daily housekeeping) are internal: the sync runs them as `system:tableau`, and the JSON API refuses them.

@@ -41,6 +41,11 @@ export type InsightData = {
   /** The meeting's CRM side (who logged it and whose calendar holds it), when the sheet is for one. */
   meeting: { crmSide: { id: string; name: string }[] } | null;
   people: { title: string | null; dealRoles: string[] }[];
+  /**
+   * Product holdings by family label (Tableau mapped columns and booked loans the viewer sees),
+   * whether one of them is treasury, and whether a treasury deal is open.
+   */
+  holdings: { held: string[]; treasury: boolean; treasuryDealOpen: boolean; source: string };
 };
 
 /** A flag: what to raise, why it fired in numbers, and where the numbers came from. */
@@ -161,10 +166,23 @@ export function noDecisionMaker(data: InsightData): Insight | null {
   };
 }
 
+export function noTreasury(data: InsightData): Insight | null {
+  const { held, treasury, treasuryDealOpen, source } = data.holdings;
+  if (held.length === 0 || treasury || treasuryDealOpen) {
+    return null;
+  }
+  return {
+    title: 'No treasury products: ask how they collect, pay and move money',
+    why: `They hold ${held.join(', ')} with us, but no treasury or cash management product, and no treasury deal is open.`,
+    source,
+  };
+}
+
 /** The rules in their fixed priority: when more than five fire, the later ones are left off. */
 export const INSIGHT_RULES: readonly InsightRule[] = [
   { id: 'renewal_coming', run: renewalComing },
   { id: 'room_to_grow', run: roomToGrow },
+  { id: 'no_treasury', run: noTreasury },
   { id: 'industry_headwinds', run: industryHeadwinds },
   { id: 'stalled_deal', run: stalledDeal },
   { id: 'loop_in_rm', run: loopInRm },

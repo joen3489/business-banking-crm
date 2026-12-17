@@ -4,7 +4,7 @@ import { sightOf } from '../../auth/sight.ts';
 import { FORECAST_CATEGORIES, FORECAST_LABELS } from '../../domain/forecast.ts';
 import { hiddenDealFields } from '../../domain/hidden-fields.ts';
 import { amountLabelOf, isLendingProduct } from '../../domain/products.ts';
-import { html, layout } from '../html.ts';
+import { html, layout, registerSavedNotice } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath, dealPath } from '../paths.ts';
 import { activeStages, pipelineOptions } from './deal-data.ts';
@@ -93,6 +93,31 @@ function contactInputs(db: DatabaseSync, asked: Asked, shows: Shows): SafeHtml[]
   ];
 }
 
+registerSavedNotice(
+  'productdeal',
+  () => html`<p class="notice" role="status">Saved. Product deal added to this relationship.</p>`,
+);
+
+/** The relationship a new product deal is added from (`?relationshipDealId=`), when well formed. */
+export function relationshipIdOf(value: string | null): string | null {
+  return value && /^[0-9a-f-]{36}$/.test(value) ? value : null;
+}
+
+/** Start renewal deal names the maturing loan; a relationship's Add a product deal names itself. */
+function carriedInputs(params: URLSearchParams): SafeHtml {
+  const relationshipId = relationshipIdOf(params.get('relationshipDealId'));
+  const link = relationshipId
+    ? html`<input type="hidden" name="relationshipDealId" value="${relationshipId}" />`
+    : html``;
+  return html`${renewalInput(params)}${link}`;
+}
+
+/** Cancel goes back to the relationship a product deal was being added from, else to Deals. */
+function cancelPath(params: URLSearchParams): string {
+  const relationshipId = relationshipIdOf(params.get('relationshipDealId'));
+  return relationshipId ? dealPath(relationshipId) : '/deals';
+}
+
 /** The new-deal page; `?companyId=` picks the company, `?name=&product=&requestedAmountDollars=&expectedCloseOn=&renewsLoanId=` fill the form. */
 export function newDealPage(db: DatabaseSync, actor: Actor, params: URLSearchParams): SafeHtml {
   const companyId = params.get('companyId') ?? '';
@@ -121,9 +146,9 @@ export function newDealPage(db: DatabaseSync, actor: Actor, params: URLSearchPar
     lending ? loanTermsFold(termInputs()) : html``,
     ...newRecordInputs(db, 'deal', { product, pipelineId }),
   ];
-  const form = postForm('/deals', 'Create deal', [...fields, renewalInput(params)], undefined, {
+  const form = postForm('/deals', 'Create deal', [...fields, carriedInputs(params)], undefined, {
     grid: true,
-    extraButton: cancelLink('/deals'),
+    extraButton: cancelLink(cancelPath(params)),
   });
   return layout(
     'New deal',
