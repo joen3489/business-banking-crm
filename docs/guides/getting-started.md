@@ -11,6 +11,8 @@ Pick your guide:
 - [Admin](admin.md): users, choice lists, custom fields, imports and feature switches.
 - [Analyst](analyst.md): read-only access, reports and exports.
 
+Setting the CRM up or rolling it out to the team? Start with the [onboarding and setup guide](onboarding.md).
+
 ## Signing in
 
 You sign in with your Microsoft work account. There is no separate CRM password. If you are already signed in to Microsoft 365, opening the CRM takes you straight to Today. Otherwise choose **Sign in with Microsoft**. Your session ends after 10 hours, or after 30 minutes with no activity. Sign out from your name at the top right.
@@ -67,5 +69,6 @@ Roles come from Microsoft Entra (see [Admin](admin.md)); they are not changed in
 ## Where to get help
 
 - Ask your manager first, then an admin.
+- The [onboarding and setup guide](onboarding.md) has your first day, step by step, for each role.
 - Each page of the [module documentation](../../README.md) describes what exists today.
 - Something looks wrong with Outlook, files or sending: see the status on your Outlook connection page, then tell an admin. Some features are switched on by your administrator and may not be available yet.

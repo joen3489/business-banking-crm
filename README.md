@@ -12,6 +12,7 @@ The credit union's internal CRM for business banking: companies, contacts and th
 
 **Users**
 
+- [Onboarding and setup](docs/guides/onboarding.md): from install to 25 people using it every day: setup, security, data, the go-live checklist, the rollout plan and training by role.
 - [Getting started](docs/guides/getting-started.md): what the CRM is for, signing in, the layout, Outlook privacy and roles.
 - [Banker guide](docs/guides/banker.md): daily work on deals, contacts, email, files and prospecting.
 - [Manager guide](docs/guides/manager.md): team pipeline, reassigning, reports, pipelines and templates.
@@ -26,6 +27,7 @@ The credit union's internal CRM for business banking: companies, contacts and th
 
 **IT**
 
+- [Onboarding and setup](docs/guides/onboarding.md): part one is the setup checklist for IT and the first admin.
 - [self-hosting](docs/self-hosting.md): running the CRM on an internal VM with Docker or Node, Entra setup, backups, upgrades and monitoring.
 - [deploy](docs/deploy.md): the Railway service and backups.
 - [auth](docs/auth.md): Microsoft Entra ID sign-in, roles and user administration.
