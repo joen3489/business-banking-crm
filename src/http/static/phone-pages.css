@@ -72,8 +72,10 @@
     gap: var(--space-1) var(--space-4);
   }
 
+  /* Stacked: the value sits right under its label even when the row beside it is taller. */
   .summary > div {
     flex-direction: column;
+    justify-content: flex-start;
     gap: 0;
     padding-bottom: 2px;
   }

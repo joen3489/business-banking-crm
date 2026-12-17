@@ -247,7 +247,8 @@ test('Today shows one line of sequences sending today', async () => {
     .prepare("UPDATE sequence_enrollments SET next_send_at = ? WHERE status = 'active'")
     .run(new Date(Date.now() - 3_600_000).toISOString());
   const text = await (await get(harness, priya, '/')).text();
-  assert.match(text, /Sequences sending today: 1/);
+  // The broker whose out-of-office reply did not stop them, and Yara in Priya's own sequence.
+  assert.match(text, /Sequences sending today: 2/);
   await close(harness);
 });
 

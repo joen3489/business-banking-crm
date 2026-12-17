@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { joinSentences } from '../commands/messages.ts';
+import { joinSentences, namedIssue } from '../commands/messages.ts';
 
 /** What a failed form POST leaves behind for the re-rendered page. */
 export type FormState = {
@@ -90,13 +90,24 @@ export function formLabel(path: string, labels: Map<string, string>): string | u
 function labelled(form: FormState): string {
   const named = form.issues.map(({ path, text }) => {
     const label = formLabel(path, form.labels);
-    return path === '' ? text : label && `${label} ${text}`;
+    return path === '' ? text : label && namedIssue(label, text);
   });
   return named.length > 0 && named.every(Boolean) ? joinSentences(named as string[]) : form.message;
 }
 
 const STALE_MESSAGE =
   'This record changed since you opened it. Your edits are kept below. Saving again will replace the newer version.';
+
+/**
+ * "Couldn't save: Amount must be text." or, when the first problem is a whole sentence about a named
+ * field, "Couldn't save Notes: this looks like an account or routing number. ..."
+ */
+function couldNotSave(form: FormState): string {
+  const first = form.issues[0];
+  const label = first && first.path !== '' ? formLabel(first.path, form.labels) : undefined;
+  const namesField = label !== undefined && /^[A-Z]/.test(first?.text ?? '');
+  return `Couldn't save${namesField ? ' ' : ': '}${labelled(form)}`;
+}
 
 export type Banner = {
   message: string;
@@ -116,5 +127,5 @@ export function currentBanner(): Banner | undefined {
     const specific = form.message.startsWith('Stale version') ? STALE_MESSAGE : form.message;
     return { message: specific, discardHref: store.pagePath };
   }
-  return { message: `Couldn't save: ${labelled(form)}`, existing: form.existing };
+  return { message: couldNotSave(form), existing: form.existing };
 }

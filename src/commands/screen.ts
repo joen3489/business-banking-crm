@@ -1,6 +1,6 @@
 import { sensitiveReason } from '../domain/sensitive.ts';
 import { AppError } from '../errors.ts';
-import { fieldLabel } from './messages.ts';
+import { fieldLabel, lowerFirst } from './messages.ts';
 
 /**
  * Commands whose text is not typed by a person, or that run their own screen and skip the item
@@ -49,8 +49,9 @@ const PLAIN_REASON: Record<string, string> = {
 function refusal(key: string, reason: string): AppError {
   const label = fieldLabel([key]);
   const found = PLAIN_REASON[reason] ?? reason;
+  // A whole sentence about the field: the banner shows it as "Notes: this looks like ...".
   const text = `This looks like ${found}. Remove it; the CRM never stores it.`;
-  return new AppError(400, `${label}: ${text}`, undefined, [{ path: key, text }]);
+  return new AppError(400, `${label}: ${lowerFirst(text)}`, undefined, [{ path: key, text }]);
 }
 
 function screenText(key: string, value: string, names: RegExp | null): void {

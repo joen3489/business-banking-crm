@@ -135,7 +135,11 @@ test('the demo seeds a three-touch shared sequence with one broker stopped as re
     [0, 3, 4],
   );
   const rows = w.db
-    .prepare('SELECT status, stop_reason FROM sequence_enrollments ORDER BY created_at, id')
+    .prepare(
+      `SELECT e.status, e.stop_reason FROM sequence_enrollments e
+       JOIN sequences q ON q.id = e.sequence_id
+       WHERE q.name = 'Broker intro, 3 touches' ORDER BY e.created_at, e.id`,
+    )
     .all() as { status: string; stop_reason: string | null }[];
   assert.equal(rows.length, 3);
   assert.equal(rows.filter((row) => row.stop_reason === 'replied').length, 1);

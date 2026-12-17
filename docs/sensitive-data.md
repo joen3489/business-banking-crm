@@ -4,7 +4,7 @@ The CRM never stores account or routing numbers, Social Security numbers or a fu
 
 ## What is refused, and where
 
-`screenInput` (`src/commands/screen.ts`) runs for every command after its input is parsed and before anything is written. Every text value in the input is checked, nested values included. A hit answers 400 with a plain message, for example "Notes: This looks like a Social Security number. Remove it; the CRM never stores it.", and nothing is stored.
+`screenInput` (`src/commands/screen.ts`) runs for every command after its input is parsed and before anything is written. Every text value in the input is checked, nested values included. A hit answers 400 with a plain message, for example "Notes: this looks like a Social Security number. Remove it; the CRM never stores it.", and nothing is stored. On a form the banner reads "Couldn't save Notes: this looks like a Social Security number. ...", naming the field by the form's own label.
 
 This covers every free-text field of every command, among them:
 

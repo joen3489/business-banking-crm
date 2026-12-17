@@ -167,7 +167,10 @@ test('a refused card keeps what the banker typed and shows the usual message', a
   const refusedText = await readCard(harness, priya, 'Pat Lee\nRouting 021000021\npat@lee.example');
   assert.equal(refusedText.status, 400);
   const first = await refusedText.text();
-  assert.match(first, /This looks like an account or routing number/);
+  assert.match(
+    first,
+    /Couldn&#39;t save Or paste the card&#39;s text: this looks like an account or routing number\./,
+  );
   assert.match(first, /Pat Lee/, 'the pasted text is kept');
   const refusedNote = await post(harness, priya, '/cards', {
     ...REVIEWED,
@@ -176,7 +179,10 @@ test('a refused card keeps what the banker typed and shows the usual message', a
   });
   assert.equal(refusedNote.status, 400);
   const second = await refusedNote.text();
-  assert.match(second, /This looks like an account or routing number/);
+  assert.match(
+    second,
+    /Couldn&#39;t save Note[^:]*: this looks like an account or routing number\./,
+  );
   assert.match(second, /value="Kept Name"/);
   assert.equal(count(harness.db, 'contacts'), contacts);
   const empty = await readCard(harness, priya, '   ');

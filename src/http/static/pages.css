@@ -372,14 +372,27 @@ details.technical {
   margin: var(--space-1) 0 0;
 }
 
-/* The Settings heading in the menu links to the Settings index. */
-.nav-label-link {
+/* The Settings heading in the menu links to the Settings index. It stays inline beside its
+   chevron, so the menu-link rules (flex, padding, fills, touch height) are undone here. */
+.nav-group a.nav-label-link {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
   color: inherit;
   text-decoration: none;
 }
 
-.nav-label-link:hover,
-.nav-label-link:focus-visible,
-.nav-label-link[aria-current='page'] {
+.nav-label {
+  white-space: nowrap;
+}
+
+.nav-group a.nav-label-link:hover,
+.nav-group a.nav-label-link:focus-visible,
+.nav-group a.nav-label-link[aria-current='page'] {
+  background: none;
+  box-shadow: none;
+  color: inherit;
   text-decoration: underline;
 }

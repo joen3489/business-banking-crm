@@ -99,6 +99,20 @@ export function fieldIssues(issues: readonly Issue[]): FieldIssue[] {
   });
 }
 
+/** "This looks like" becomes "this looks like"; a leading acronym such as "SBA" is kept. */
+export function lowerFirst(text: string): string {
+  return /^[A-Z][a-z]/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text;
+}
+
+/**
+ * One problem named by its field. A text that reads as a whole sentence ("This looks like an
+ * account number.") follows the label after a colon; a predicate ("must be text.") follows it
+ * directly: "Notes: this looks like an account number." and "Amount must be text."
+ */
+export function namedIssue(label: string, text: string): string {
+  return /^[A-Z]/.test(text) ? `${label}: ${lowerFirst(text)}` : `${label} ${text}`;
+}
+
 /** Joins sentences: the first three, then a count of the rest. */
 export function joinSentences(sentences: readonly string[]): string {
   const shown = sentences.slice(0, MAX_SHOWN).join(' ');
@@ -110,7 +124,7 @@ export function describeIssues(issues: readonly Issue[]): string {
   const found = fieldIssues(issues);
   const sentences = found.map(({ path, text }, index) => {
     const label = fieldLabel(issues[index]?.path ?? []);
-    return path === '' ? text : `${label} ${text}`;
+    return path === '' ? text : namedIssue(label, text);
   });
   return joinSentences(sentences);
 }

@@ -50,6 +50,10 @@ export const GLOSSARY = {
     word: 'Last touch',
     text: 'When the most recent call, meeting, note or email on this deal happened; a meeting still to come does not count.',
   },
+  limitStatus: {
+    word: 'Limit status',
+    text: 'Where a concentration limit is set: Over limit when the booked balance is above it; Over limit with pipeline when booked balance and open lending pipeline together are above it; Near limit when the booked balance is 80% of it or more.',
+  },
   openDeals: {
     word: 'Open deals',
     text: 'Deals not yet won or lost. The figure under the count is their amounts added up.',
@@ -218,6 +222,7 @@ const HEADER_TERMS: Record<string, Term> = {
   'Days in stage': 'daysInStage',
   'Last touch': 'lastTouch',
   Flag: 'stuck',
+  'Limit status': 'limitStatus',
   'Open deals': 'openDeals',
   'Relationship total': 'relationshipTotal',
   Lifecycle: 'member',

@@ -29,6 +29,23 @@ async function assertFits(page: Page, where: string): Promise<void> {
   assert.equal(wide, false, `${where} scrolls sideways`);
 }
 
+/** On a phone every fact's value sits right under its label, however tall the row beside it. */
+async function assertLabelsHoldValues(page: Page): Promise<void> {
+  const gaps = await page.locator('dl.summary > div').evaluateAll((rows) =>
+    rows.map((row) => {
+      const label = row.querySelector('dt')?.getBoundingClientRect();
+      const value = row.querySelector('dd')?.getBoundingClientRect();
+      return {
+        text: row.textContent?.trim().slice(0, 30) ?? '',
+        gap: (value?.top ?? 0) - (label?.bottom ?? 0),
+      };
+    }),
+  );
+  for (const { text, gap } of gaps) {
+    assert.ok(gap < 12, `"${text}" has its value ${Math.round(gap)}px below its label`);
+  }
+}
+
 journey('after the meeting on the phone (Priya, 393px)', async (env) => {
   const { page, assertClean } = await env.signInAs('Priya Nair', PHONE_393);
   await page.goto(`${env.origin}/me/outlook`);
@@ -83,7 +100,7 @@ journey('the meeting page, deal and prep sheet offer the sheet at 393px (Priya)'
   await page.goto(`${env.origin}/me/outlook`);
   await page.getByRole('button', { name: 'Connect Outlook' }).click();
   await expect(page.getByText('Left out in the last 14 days')).toBeVisible();
-  await page.goto(`${env.origin}/activities?type=meeting`);
+  await page.goto(`${env.origin}/activities?kind=meeting`);
   await page.getByRole('link', { name: 'Annual relationship review' }).first().click();
   await expect(page.getByText('From your Outlook calendar')).toBeVisible();
   await shot(page, '06-meeting-page');
@@ -97,6 +114,7 @@ journey('the meeting page, deal and prep sheet offer the sheet at 393px (Priya)'
   await expect(page.locator('a[href^="https://maps.apple.com/?q="]').first()).toBeVisible();
   await expect(page.getByRole('link', { name: 'Log this meeting' })).toBeVisible();
   await assertFits(page, 'the prep sheet');
+  await assertLabelsHoldValues(page);
   await shot(page, '07-prep-sheet', true);
   assertClean();
 });

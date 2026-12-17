@@ -104,10 +104,18 @@ test('a manager or admin sets a limit; a row at 80% or more of it is flagged', (
   assert.equal(after?.[5], null);
 });
 
-test('flags: over the limit, near it, over it with the pipeline, or nothing', () => {
+test('limit status: over it, over it with the pipeline, near it, or nothing', () => {
   assert.equal(limitFlag(101, 0, 100), 'Over limit');
-  assert.equal(limitFlag(80, 0, 100), 'Near limit');
+  assert.equal(
+    limitFlag(101, 500, 100),
+    'Over limit',
+    'booked over the limit stays the most serious',
+  );
+  assert.equal(limitFlag(88, 97, 100), 'Over limit with pipeline', 'outranks Near limit');
   assert.equal(limitFlag(50, 60, 100), 'Over limit with pipeline');
+  assert.equal(limitFlag(80, 20, 100), 'Near limit', 'booked and pipeline exactly at the limit');
+  assert.equal(limitFlag(80, 0, 100), 'Near limit');
+  assert.equal(limitFlag(79, 21, 100), '');
   assert.equal(limitFlag(50, 10, 100), '');
   assert.equal(limitFlag(500, 0, undefined), '');
 });
@@ -168,4 +176,26 @@ test('the limits page saves through its form and says so', async () => {
       { group_key: '31-33', limit_cents: 25_000_000 },
     ],
   );
+});
+
+test('limit status reads each viewer’s own figures: a walled team’s loans never raise it', () => {
+  const world = exposureWorld();
+  const { db, actors, admin } = world;
+  const set = (limitCents: number, version?: number) =>
+    run(
+      db,
+      admin,
+      'concentrationLimit.set',
+      { dimension: 'family', groupKey: 'conventional_lending', limitCents },
+      version,
+    );
+  const statusFor = (actor: Actor) =>
+    rowOf(sections(world, actor)[0]!.rows, 'Conventional lending')?.[7];
+  // North sees 3,300,000 booked and 400,000 pipeline; East's walled 7,000,000 only reaches the admin.
+  set(3_600_000);
+  assert.equal(statusFor(actors.northManager), 'Over limit with pipeline');
+  assert.equal(statusFor(admin), 'Over limit');
+  set(5_000_000, 1);
+  assert.equal(statusFor(actors.northManager), '');
+  assert.equal(statusFor(admin), 'Over limit');
 });

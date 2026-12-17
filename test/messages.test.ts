@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { z } from 'zod';
-import { describeIssues, fieldIssues, fieldLabel } from '../src/commands/messages.ts';
+import {
+  describeIssues,
+  fieldIssues,
+  fieldLabel,
+  lowerFirst,
+  namedIssue,
+} from '../src/commands/messages.ts';
 
 const schema = z
   .object({
@@ -78,4 +84,19 @@ test('an unticked confirm box reads as one plain sentence', () => {
   const other = z.object({ kind: z.enum(['a', 'b']) }).safeParse({ kind: 'c' });
   assert.ok(!other.success);
   assert.match(describeIssues(other.error.issues), /must be one of: a, b/);
+});
+
+test('a whole-sentence problem follows its field after a colon, a predicate follows it directly', () => {
+  assert.equal(
+    namedIssue('Notes', 'This looks like an account or routing number. Remove it.'),
+    'Notes: this looks like an account or routing number. Remove it.',
+  );
+  assert.equal(namedIssue('Amount', 'must be text.'), 'Amount must be text.');
+  assert.equal(lowerFirst('SBA loans only.'), 'SBA loans only.');
+  const refined = z
+    .object({ notes: z.string() })
+    .refine(() => false, { message: 'Add notes or a follow-up', path: ['notes'] });
+  const result = refined.safeParse({ notes: '' });
+  assert.equal(result.success, false);
+  assert.equal(describeIssues(result.error?.issues ?? []), 'Notes: add notes or a follow-up.');
 });

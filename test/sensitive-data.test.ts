@@ -100,7 +100,7 @@ test('free-text commands refuse a Social Security number, an account number and 
         message = (error as Error).message;
       }
       assert.equal(status, 400, `${name} accepted: ${bad}`);
-      assert.match(message, /This looks like .*\. Remove it; the CRM never stores it\./);
+      assert.match(message, /: this looks like .*\. Remove it; the CRM never stores it\./);
     }
   }
 });

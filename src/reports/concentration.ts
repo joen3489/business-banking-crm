@@ -123,7 +123,11 @@ function totals(booked: BookRow[], pipeline: BookRow[], dimension: Dimension): M
   return groups;
 }
 
-/** "Over limit", "Near limit" at 80% or more, "Over limit with pipeline", or nothing. */
+/**
+ * A row's standing against its limit, most serious first: "Over limit" (booked above it), "Over
+ * limit with pipeline" (booked and open lending pipeline together above it), "Near limit" (booked
+ * at 80% of it or more), or nothing.
+ */
 export function limitFlag(booked: number, pipeline: number, limit: number | undefined): string {
   if (limit === undefined) {
     return '';
@@ -131,10 +135,10 @@ export function limitFlag(booked: number, pipeline: number, limit: number | unde
   if (booked > limit) {
     return 'Over limit';
   }
-  if (rateBps(booked, limit) >= NEAR_LIMIT_BPS) {
-    return 'Near limit';
+  if (booked + pipeline > limit) {
+    return 'Over limit with pipeline';
   }
-  return booked + pipeline > limit ? 'Over limit with pipeline' : '';
+  return rateBps(booked, limit) >= NEAR_LIMIT_BPS ? 'Near limit' : '';
 }
 
 function groupRow(group: Group, label: string, bookTotal: number, limit?: number): Cell[] {
@@ -180,14 +184,14 @@ function sectionFor(
       'Booked and pipeline',
       'Limit',
       'Use of limit',
-      'Flag',
+      'Limit status',
     ],
     rows: ordered.map((group) =>
       groupRow(group, labelFor(group.key), bookTotal, limits.get(`${dimension.key}:${group.key}`)),
     ),
     numeric: [2, 3, 4, 5, 6, 7],
-    phone: ['r-title', 'r-sub r-strong', 'r-sub', '', 'r-end', '', 'r-sub', 'r-act'],
-    note: 'Booked balances are the credit union’s share (a participation counts at our share). Pipeline is open deals on lending products; renewals are left out because their loan is already booked. Use of limit compares the booked balance with the limit (Near limit is 80% or more of it), which managers and admins set with Set limits above (Settings, Concentration limits).',
+    phone: ['r-title', 'r-sub r-strong', 'r-sub', '', 'r-end', '', 'r-sub', 'r-act r-line'],
+    note: 'Booked balances are the credit union’s share (a participation counts at our share). Pipeline is open deals on lending products; renewals are left out because their loan is already booked. Use of limit compares the booked balance with the limit. Limit status reads Over limit when booked is above the limit, Over limit with pipeline when booked and pipeline together are, and Near limit at 80% or more of it. Managers and admins set limits with Set limits above (Settings, Concentration limits).',
     empty: 'No booked loans or open lending deals.',
   };
 }

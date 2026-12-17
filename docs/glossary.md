@@ -13,7 +13,7 @@ Styles are in `src/http/static/tip.css`. The text is fixed to the viewport and a
 Where tips appear without page code:
 
 - **Stat tiles** (`statTiles` in `layout-widgets.ts`): a tile whose label the glossary knows (Open deals, Weighted pipeline, Weighted, Won this month, Lost this month, Overdue tasks, Due today, Calls this week, Meetings this week, Booked this month or quarter, Closed this quarter, Closed, Goal, Commit, Pipeline, Stuck deals, Outstanding, Original amount) shows the definition in a tip on its label. A tile's own `hint` is used when the glossary has no line for the label. A linked tile with a tip makes its label the link and stretches it over the tile, so the "?" button is never inside a link.
-- **Table headings** (`table` in `table.ts`): headings the glossary knows (Weighted, Weighted amount, Probability, Stage chance, Days in stage, Last touch, Flag, Open deals, Relationship total, Lifecycle, Ownership, Responsible, Maturity, Loan original amount, Days, Commit, Best case, Omitted, Coverage) get a tip; `options.hint` adds or replaces one by heading text. Below 900px wide a table stacks into cards and hides its heading row, and its heading tips with it.
+- **Table headings** (`table` in `table.ts`): headings the glossary knows (Weighted, Weighted amount, Probability, Stage chance, Days in stage, Last touch, Flag, Limit status, Open deals, Relationship total, Lifecycle, Ownership, Responsible, Maturity, Loan original amount, Days, Commit, Best case, Omitted, Coverage) get a tip; `options.hint` adds or replaces one by heading text. Below 900px wide a table stacks into cards and hides its heading row, and its heading tips with it.
 
 ## Definitions
 
@@ -37,6 +37,7 @@ Where tips appear without page code:
 - **Guarantor**: A person or company that promises to repay the loan if the borrower does not. A limited guarantee has a cap.
 - **Key date**: A date that needs action: a loan maturity, a loan annual review or a membership anniversary.
 - **Last touch**: When the most recent call, meeting, note or email on this deal happened; a meeting still to come does not count.
+- **Limit status**: Where a concentration limit is set: Over limit when the booked balance is above it; Over limit with pipeline when booked balance and open lending pipeline together are above it; Near limit when the booked balance is 80% of it or more.
 - **Loan original amount**: The original amount of loans booked on deals this source referred. Pending loans do not count.
 - **Lost reason**: Record the member's outcome, such as chose another lender or project cancelled. Never a credit decision: those stay in the loan system.
 - **Lost this month**: Deals marked lost with a close date this month. The reason records the member's outcome, never a credit decision.

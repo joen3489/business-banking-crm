@@ -1,3 +1,4 @@
+import { namedIssue } from '../commands/messages.ts';
 import { html } from './html.ts';
 import type { SafeHtml } from './html.ts';
 import { formLabel } from './form-state.ts';
@@ -26,7 +27,7 @@ export function fieldErrorFor(failed: FormState, name: string): FieldError | und
     return undefined;
   }
   const label = formLabel(issue.path, failed.labels);
-  return { text: label ? `${label} ${issue.text}` : issue.text };
+  return { text: label ? namedIssue(label, issue.text) : issue.text };
 }
 
 /** The attributes that tie an input to its error text, and the error text itself. */

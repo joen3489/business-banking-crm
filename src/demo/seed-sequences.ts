@@ -70,7 +70,7 @@ function storeMessage(
   return id;
 }
 
-type Seeding = { db: DatabaseSync; banker: Actor; sequenceId: string; startedAt: Date };
+export type Seeding = { db: DatabaseSync; banker: Actor; sequenceId: string; startedAt: Date };
 
 type FirstStep = { id: string; template_id: string };
 
@@ -127,8 +127,8 @@ function insertEnrollment(
   ).run(randomUUID(), enrollmentId, step.id, stamp, sent, stamp, activityId, stamp, stamp);
 }
 
-/** Step 1 as sent from Priya's mailbox: the stored message, its timeline email and the send record. */
-function seedFirstSend(seeding: Seeding, contactId: string): string {
+/** Step 1 as sent from the banker's mailbox: the stored message, its timeline email and the send record. */
+export function seedFirstSend(seeding: Seeding, contactId: string): string {
   const { db, banker, sequenceId, startedAt } = seeding;
   const stamp = startedAt.toISOString();
   const step = firstStepOf(db, sequenceId);

@@ -1,6 +1,7 @@
 /* Two-line rows on the phone. A list table marked `phone-rows` drops the stacked card layout: the
    title cell (`r-title`) and its corner figure (`r-end`) share the first line; the cells marked
-   `r-sub` follow on the second line joined by " · ", with the row's button (`r-act`) at its end.
+   `r-sub` follow on the second line joined by " · ", with the row's button (`r-act`) at its end,
+   or on a line of its own (`r-act r-line`).
    Cells without one of these classes are hidden on the phone and shown as columns on wide screens. */
 @media (max-width: 899px) {
   table.phone-rows tbody tr {
@@ -99,6 +100,12 @@
     display: inline;
   }
 
+  /* Several figures on the second line (Concentration's booked, share and use of limit) keep their
+     percentages and drop the bars, so none is cut to "...". */
+  table.phone-rows tbody tr:has(> td.r-sub ~ td.r-sub .report-rate-bar) > td.r-sub .report-bar {
+    display: none;
+  }
+
   table.phone-rows tbody tr > td.r-act {
     display: flex;
     order: 5;
@@ -110,6 +117,16 @@
   table.phone-rows tbody tr > td.r-act:has(details[open]) {
     flex-basis: 100%;
     flex-wrap: wrap;
+  }
+
+  /* A status word (`r-act r-line`, such as a limit status) takes a line of its own under the row. */
+  table.phone-rows tbody tr > td.r-act.r-line {
+    flex-basis: 100%;
+    font-weight: 600;
+  }
+
+  table.phone-rows tbody tr > td.r-act.r-line:empty {
+    display: none;
   }
 
   /* Links in a row keep their line; the row itself is the tap target. */

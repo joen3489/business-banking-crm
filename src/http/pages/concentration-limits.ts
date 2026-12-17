@@ -44,8 +44,9 @@ function limitRow(dimension: string, key: string, label: string, stored?: LimitR
 }
 
 /**
- * Settings, Concentration limits (managers and admins): a limit per product family, NAICS sector and collateral
- * type. The concentration report flags a row whose booked balance is over its limit or at 80% of it.
+ * Settings, Concentration limits (managers and admins): a limit per product family, NAICS sector and
+ * collateral type. The concentration report flags a row over its limit, over it with the pipeline,
+ * or with its booked balance at 80% of it or more.
  */
 export function concentrationLimitsPage(db: DatabaseSync): SafeHtml {
   const stored = limitRows(db);

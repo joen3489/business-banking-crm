@@ -277,3 +277,8 @@ body:has(.print-view) .shell {
     grid-column: auto;
   }
 }
+
+/* A report with rate bars (Concentration) is wide: its headings may wrap so the table fits its card. */
+.card-body:has(> table .report-rate-bar) th {
+  white-space: normal;
+}
