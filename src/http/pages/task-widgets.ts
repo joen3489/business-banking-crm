@@ -1,3 +1,4 @@
+import { overdueText } from './when.ts';
 import type { Actor } from '../../auth/actor.ts';
 import { mayManageTask } from '../../commands/tasks.ts';
 import { TASK_TYPES, labelOf } from '../../domain/vocab.ts';
@@ -22,14 +23,14 @@ import type { TaskListRow, TaskTarget } from './task-data.ts';
 registerSavedNotice('taskdone', () => html`<p class="notice" role="status">Task marked done.</p>`);
 registerSavedNotice('snoozed', () => html`<p class="notice" role="status">Task snoozed.</p>`);
 
-/** "3 days overdue", "Today", or the due date; empty for an undated task. */
+/** "3 days overdue" (capped at "Over 90 days overdue"), "Today", or the due date; empty for an undated task. */
 export function dueCell(task: TaskListRow, today: string): SafeHtml | string {
   if (!task.due_on) {
     return '';
   }
   const days = daysUntil(today, task.due_on);
   if (task.status === 'open' && days < 0) {
-    return pill(`${-days} ${days === -1 ? 'day' : 'days'} overdue`, 'bad');
+    return pill(overdueText(-days), 'bad');
   }
   return task.status === 'open' && days === 0 ? pill('Today', 'warn') : longDate(task.due_on);
 }

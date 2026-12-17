@@ -46,6 +46,8 @@ import { seenUserOptionsFor } from './user-pickers.ts';
 import { referralSourcePanels } from './panels.ts';
 import { drawSlots, layoutSections } from './record-sections.ts';
 import { dayTag } from './when.ts';
+import { linkedToValue, referralBar, referralPeopleCard } from './referral-people.ts';
+import { referralSourceLoansPanel } from './loan-panels.ts';
 
 function kindOptions(source: Partial<SourceRow>): Option[] {
   return source.system_key
@@ -78,8 +80,13 @@ export function newReferralSourcePage(db: DatabaseSync, actor: Actor): SafeHtml 
   );
 }
 
+/** A count of loans booked links to the list of them further down the page. */
+function loansBookedCell(count: number): SafeHtml | number {
+  return count > 0 ? html`<a href="#loans-booked">${count}</a>` : count;
+}
+
 function metricsRows(all: Metrics, recent: Metrics): SafeHtml[] {
-  const line = (label: string, pick: (metrics: Metrics) => string | number) =>
+  const line = (label: string, pick: (metrics: Metrics) => string | number | SafeHtml) =>
     html`<tr>
       <td>${label}</td>
       <td>${pick(all)}</td>
@@ -89,7 +96,7 @@ function metricsRows(all: Metrics, recent: Metrics): SafeHtml[] {
     line('Deals referred', (metrics) => metrics.referred),
     line('Deals won', (metrics) => metrics.won),
     line('Won amount', (metrics) => formatWholeDollars(metrics.wonCents)),
-    line('Loans booked', (metrics) => metrics.loans),
+    line('Loans booked', (metrics) => loansBookedCell(metrics.loans)),
     line('Loan original amount', (metrics) => formatWholeDollars(metrics.loanCents)),
   ];
 }
@@ -144,10 +151,6 @@ function companiesCard(db: DatabaseSync, sourceId: string): SafeHtml {
   return card('Companies first referred', table(['Company'], rows, 'No companies yet.'));
 }
 
-function linkedLine(source: SourceRow): string {
-  return source.linked_name ?? '';
-}
-
 function lastContacted(db: DatabaseSync, sight: Sight, id: string): SafeHtml | string {
   const last = lastContactBySource(db, sight).get(id);
   return last ? dayTag(last) : 'Never';
@@ -161,7 +164,7 @@ function summaryCard(db: DatabaseSync, sight: Sight, source: SourceRow): SafeHtm
     'Summary',
     html`${summaryList([
       { label: 'Kind', value: labelOf(REFERRAL_KINDS, source.kind) },
-      { label: 'Linked to', value: linkedLine(source) },
+      { label: 'Linked to', value: linkedToValue(source) },
       { label: 'Owner', value: source.owner_name ?? 'Unassigned' },
       { label: 'Last contacted', value: lastContacted(db, sight, source.id) },
       { label: 'Notes', value: source.notes ?? '' },
@@ -193,6 +196,11 @@ function sidePanel(db: DatabaseSync, actor: Actor, source: SourceRow): SafeHtml 
   return html`${managePanel(db, actor, source)}${customDetailsCard(db, actor, 'referral_source', source.id)}`;
 }
 
+function loansBookedCard(db: DatabaseSync, actor: Actor, id: string): SafeHtml {
+  const loans = referralSourceLoansPanel(db, actor, id);
+  return loans ? html`<div id="loans-booked">${loans}</div>` : html``;
+}
+
 export function referralSourcePage(db: DatabaseSync, actor: Actor, id: string): SafeHtml {
   const source = findSource(db, id);
   if (!source) {
@@ -211,9 +219,16 @@ export function referralSourcePage(db: DatabaseSync, actor: Actor, id: string): 
       badge,
       symbol: 'handshake',
     })}
-    ${nav}
+    ${referralBar(db, actor, source)} ${nav}
     ${recordColumns(
-      [summaryCard(db, sight, source), ...body, dealsCard(db, sight, id), companiesCard(db, id)],
+      [
+        summaryCard(db, sight, source),
+        referralPeopleCard(db, source, actor.role !== 'analyst'),
+        ...body,
+        dealsCard(db, sight, id),
+        loansBookedCard(db, actor, id),
+        companiesCard(db, id),
+      ],
       sidePanel(db, actor, source),
     )}`,
   );

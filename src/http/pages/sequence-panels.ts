@@ -3,11 +3,11 @@ import { whenTag } from './when.ts';
 import { html } from '../html.ts';
 import { card } from './layout-widgets.ts';
 import { dueTodayCount, enrollmentsOfContact } from './sequence-data.ts';
-import { hiddenInput, dealEnrollForm, enrollForm } from './sequence-enroll.ts';
+import { PREVIEW_ACTION, hiddenInput, dealEnrollForm, enrollForm } from './sequence-enroll.ts';
 import { statusCell, stepCell } from './sequence-enrollments.ts';
 import { sequencePath } from './sequences.ts';
 import type { RecordPanel, TodaySection } from './panels.ts';
-import { emptyRow } from './record-layout.ts';
+import { addDetails, emptyRow } from './record-layout.ts';
 import { table } from './widgets.ts';
 
 /** Sequences a contact is in or was in, and the one-click enroll when sending is on. */
@@ -43,7 +43,16 @@ export const dealSequencePanel: RecordPanel = (db, actor, id, extras) => {
     )
     .all(id, id) as { id: string; name: string }[];
   const form = dealEnrollForm(db, actor, id, people);
-  return form ? card('Sequences', form) : '';
+  if (form.value === '') {
+    return '';
+  }
+  const folded = addDetails({
+    id: 'enroll-sequence',
+    summary: 'Enroll people on this deal',
+    formAction: PREVIEW_ACTION,
+    body: form,
+  });
+  return card('Sequences', folded);
 };
 
 /** One quiet line on Today: how many of the banker's sequence emails are due to go today. */

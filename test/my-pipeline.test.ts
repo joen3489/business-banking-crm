@@ -54,7 +54,11 @@ test('open deals group by stage in pipeline order with count, amount and weighte
     title: 'My pipeline',
     canPick: false,
   }).toString();
-  assert.match(html, /2 deals, \$3,000, weighted \$300/);
+  // Each stage's totals are the table's last row: count and amount under their columns, then weighted.
+  assert.match(
+    html,
+    /<tr class="total">\s*<td colspan="2"><strong>Total \(2 deals\)<\/strong><\/td>\s*<td class="r-end"><strong>\$3,000<\/strong>[\s\S]*?Weighted[\s\S]*?<strong>\$300<\/strong>/,
+  );
   assert.match(html, /3 deals, \$6,000, weighted \$900/);
   assert.ok(html.indexOf('Lead') < html.indexOf('Discovery'));
 });

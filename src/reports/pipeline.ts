@@ -1,4 +1,6 @@
+import type { DatabaseSync } from 'node:sqlite';
 import { visibleSql } from '../auth/scope.ts';
+import { productOf, productRows } from '../domain/products.ts';
 import { isRelationshipPipeline } from '../domain/relationships.ts';
 import { sightOf } from '../auth/sight.ts';
 import { activePipelines, boardFilters, openBoardDeals } from '../http/pages/board-data.ts';
@@ -34,6 +36,21 @@ function totalsRow(pipeline: string, label: string, totals: Totals, whole: numbe
     { cents: totals.weighted },
     { bps: rateBps(totals.weighted, whole) },
   ];
+}
+
+/**
+ * Under each pipeline, one row per product its open deals carry (count, amount, weighted), in
+ * catalog order; a product with no open deal is left out.
+ */
+function byProduct(db: DatabaseSync, pipeline: string, deals: BoardDeal[]): Cell[][] {
+  const order = productRows(db).map((row) => row.key);
+  const products = [...new Set(deals.map((deal) => deal.product))].filter(Boolean);
+  products.sort((left, right) => order.indexOf(left) - order.indexOf(right));
+  return products.map((product) => {
+    const totals = totalsOf(deals.filter((deal) => deal.product === product));
+    const label = productOf(db, product)?.label ?? product;
+    return [pipeline, label, totals.count, { cents: totals.cents }, { cents: totals.weighted }];
+  });
 }
 
 /** With a team chosen, the deals (already visible) stamped in it or below it; otherwise null. */
@@ -72,6 +89,7 @@ export function pipelineSections(context: ReportContext): Section[] {
   const { db, actor, today, params, filters } = context;
   const boardParams = boardFilters(params);
   const rows: Cell[][] = [];
+  const productLines: Cell[][] = [];
   const inTeam = teamDealIds(context);
   const choice = renewalChoice(params);
   const renewals = choice ? renewalDealIds(context) : new Set<string>();
@@ -100,6 +118,7 @@ export function pipelineSections(context: ReportContext): Section[] {
       rows.push(totalsRow(pipeline.name, stage.name, inStage, whole));
     }
     rows.push(totalsRow(pipeline.name, 'Total', totalsOf(deals), whole));
+    productLines.push(...byProduct(db, pipeline.name, deals));
   }
   return [
     {
@@ -110,6 +129,14 @@ export function pipelineSections(context: ReportContext): Section[] {
       rows,
       numeric: [3, 4, 5, 6],
       empty: 'There are no pipelines to report on.',
+    },
+    {
+      slug: 'pipeline-products',
+      title: 'Open deals by product',
+      headers: ['Pipeline', 'Product', 'Deals', 'Amount', 'Weighted amount'],
+      rows: productLines,
+      numeric: [3, 4, 5],
+      empty: 'There are no open product deals.',
     },
   ];
 }

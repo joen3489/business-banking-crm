@@ -160,6 +160,16 @@
   color: var(--ink);
 }
 
+/* A long value, such as an open deal's next step, on a row of its own and read left to right. */
+.summary > div.wide {
+  grid-column: 1 / -1;
+  justify-content: flex-start;
+}
+
+.summary > div.wide dd {
+  text-align: left;
+}
+
 /* A record's sections as tabs under its header, and the board's pipeline tabs. */
 nav.record-tabs {
   display: flex;

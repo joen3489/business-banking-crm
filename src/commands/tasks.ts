@@ -165,6 +165,16 @@ function resolveLinks(db: DatabaseSync, input: Links): Links {
   return links;
 }
 
+/** A key date a task was made from: its kind and day, "maturity:2027-02-06". */
+const originKeyDateField = z
+  .string()
+  .regex(
+    /^(maturity|review|tickler|company_review|anniversary):\d{4}-\d{2}-\d{2}$/,
+    'Unknown key date',
+  )
+  .nullish()
+  .transform((value) => value ?? null);
+
 const create = defineCommand({
   schema: z.strictObject({
     title: titleField,
@@ -178,11 +188,16 @@ const create = defineCommand({
     dealId: optionalId,
     loanId: optionalId,
     referralSourceId: optionalId,
+    originEventId: optionalId,
+    originKeyDate: originKeyDateField,
   }),
   roles: ALL_STAFF,
   handler: ({ db, actor, input, now, sight }) => {
     const ownerId = input.ownerId ?? actor.id;
     requireActiveUser(db, ownerId);
+    if (input.originEventId) {
+      requireRow(db, 'events', input.originEventId, 'Event');
+    }
     const links = resolveLinks(db, input);
     const id = insertRow(db, 'tasks', now, {
       title: input.title,
@@ -196,6 +211,8 @@ const create = defineCommand({
       deal_id: links.dealId,
       loan_id: links.loanId,
       referral_source_id: links.referralSourceId,
+      origin_event_id: input.originEventId,
+      origin_key_date: input.originKeyDate,
       created_by: actor.id,
     });
     const placed = db

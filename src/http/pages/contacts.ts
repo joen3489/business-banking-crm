@@ -38,6 +38,7 @@ import {
   vocabOptions,
 } from './widgets.ts';
 import { companiesOfContact } from './directory-data.ts';
+import { colleaguesLines, contactConnections } from './contact-connections.ts';
 import { apolloContactCard, apolloMarker } from './contact-apollo.ts';
 import { doNotEmailForm, doNotEmailLine, doNotEmailMarker } from './contact-do-not-email.ts';
 import {
@@ -172,7 +173,8 @@ function companiesCard(db: DatabaseSync, actor: Actor, contact: ContactRow): Saf
   }
   return card(
     'Companies',
-    table(writable ? [...headers, ''] : headers, rows, 'Not linked to a company.'),
+    html`${table(writable ? [...headers, ''] : headers, rows, 'Not linked to a company.')}
+    ${colleaguesLines(db, contact.id)}`,
   );
 }
 
@@ -214,6 +216,17 @@ function editContact(db: DatabaseSync, contact: ContactRow): SafeHtml {
   });
 }
 
+/** The identity line, then where the person was met and the referral source they stand for. */
+function headerLines(
+  identity: SafeHtml | undefined,
+  connections: SafeHtml | '',
+): SafeHtml | undefined {
+  if (!identity && !connections) {
+    return undefined;
+  }
+  return html`${identity ?? ''}${connections}`;
+}
+
 export function contactPage(
   db: DatabaseSync,
   actor: Actor,
@@ -235,7 +248,7 @@ export function contactPage(
     html`${extras.notice ?? ''}${recordHeader({
       collection: { label: 'Contacts', href: '/contacts' },
       title: contact.display_name,
-      subtitle: identity.subtitle,
+      subtitle: headerLines(identity.subtitle, contactConnections(db, actor, id)),
       badge: html`${badges}${starButton(db, actor, 'contact', id)}`,
       symbol: 'people',
     })}

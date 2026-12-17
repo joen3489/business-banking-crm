@@ -239,6 +239,7 @@ const LABEL_GROUPS: [group: string, entries: Entry[]][] = [
       ['branch.archive', 'Archived a branch'],
       ['branch.restore', 'Restored a branch'],
       ['pipeline.create', 'Added a pipeline'],
+      ['pipeline.copy', 'Copied a pipeline'],
       ['pipeline.rename', 'Renamed a pipeline'],
       ['pipeline.archive', 'Archived a pipeline'],
       ['pipeline.addStage', 'Added a pipeline stage'],

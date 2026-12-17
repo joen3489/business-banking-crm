@@ -11,11 +11,7 @@ import { connectOutlookSection, nextMeetingSection } from './today-meeting.ts';
 import { named } from './record-sections.ts';
 import type { TodayAudience, TodayView } from './today-scope.ts';
 import { keyDatesSection } from './key-dates.ts';
-import {
-  companyProspectPanel,
-  contactProspectPanel,
-  referralSourceProspectPanel,
-} from './prospect-panel.ts';
+import { companyProspectPanel, referralSourceProspectPanel } from './prospect-panel.ts';
 import { prospectingTodaySection, prospectsDueSection } from './prospect-today.ts';
 import { companyReferralPanel, dealReferralPanel } from './referral-panels.ts';
 import { analystDeskSection } from './today-analyst.ts';
@@ -43,11 +39,7 @@ import {
   loanTasksPanel,
   referralSourceTasksPanel,
 } from './task-panels.ts';
-import {
-  contactSequencePanel,
-  dealSequencePanel,
-  sequencesTodaySection,
-} from './sequence-panels.ts';
+import { dealSequencePanel, sequencesTodaySection } from './sequence-panels.ts';
 import { companyVendorPanel } from './vendor-company-panel.ts';
 import { companyEnrichmentPanel } from './enrichment-panel.ts';
 import { companyTableauPanel, contactTableauPanel } from './tableau-panel.ts';
@@ -55,6 +47,7 @@ import { dealVendorsPanel } from './vendor-deal-panel.ts';
 import { vendorOverdueSection } from './vendor-today.ts';
 import { companyRelatedPanel } from './related-panel.ts';
 import { contactBusinessesPanel } from './other-businesses.ts';
+import { contactOutreachPanel } from './contact-outreach.ts';
 import { companyLoansPanel, contactLoansPanel, dealLoansPanel } from './loan-panels.ts';
 import { companyBasketPanel, dealBasketPanel } from './share-of-basket.ts';
 
@@ -91,6 +84,7 @@ const requestsSection = {
 } as const;
 const filesSection = { id: 'files', label: 'Files', nav: true, fold: 'auto' } as const;
 const changesSection = { id: 'changes', label: 'Changes', nav: true, fold: 'auto' } as const;
+const outreachSection = { id: 'outreach', label: 'Outreach', fold: 'auto' } as const;
 const sequencesSection = { id: 'sequences', label: 'Sequences', fold: 'auto' } as const;
 const vendorsSection = { id: 'vendors', label: 'Vendors', fold: 'auto' } as const;
 const relatedSection = { id: 'related', label: 'Related companies', fold: 'auto' } as const;
@@ -134,8 +128,7 @@ export const contactPanels: RecordPanel[] = [
   contactMembershipPanel,
   contactTableauPanel,
   named(filesSection, filesPanel),
-  named(sequencesSection, contactSequencePanel),
-  contactProspectPanel,
+  named(outreachSection, contactOutreachPanel),
   named(changesSection, contactChangesPanel),
 ];
 export const dealPanels: RecordPanel[] = [

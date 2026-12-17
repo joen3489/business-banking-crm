@@ -10,6 +10,7 @@ import { pipelineCommands } from './pipelines.ts';
 import { stageRuleCommands } from './stage-rules.ts';
 import { stageTaskCommands } from './stage-tasks.ts';
 import { pipelineFieldCommands } from './pipeline-fields.ts';
+import { pipelineCopyCommands } from './pipeline-copy.ts';
 import { choiceCommands } from './choices.ts';
 import { productCommands } from './products.ts';
 import { dealCommands } from './deals.ts';
@@ -86,6 +87,7 @@ export const commandRegistry: CommandRegistry = {
   ...stageRuleCommands,
   ...stageTaskCommands,
   ...pipelineFieldCommands,
+  ...pipelineCopyCommands,
   ...choiceCommands,
   ...productCommands,
   ...dealCommands,

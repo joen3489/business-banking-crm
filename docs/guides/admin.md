@@ -90,7 +90,7 @@ Journeys:
 4. A Choice or Several choices field gets its own card on **Choice lists** for its options.
 5. The field now shows in a **More details** card on every record of that type. Bankers click **Edit more details** to fill it in.
 6. **Rename** changes label, help or the required flag; **Up** and **Down** reorder; **Archive** hides it from record pages but keeps its values, history and report column. A field a stage requires cannot be archived; the message names the stage.
-7. **Section on the record page** puts the field under a heading such as "SBA details" or "Treasury setup" in More details and on the forms (any record type; blank: none). **Up** and **Down** move a field within its section.
+7. **Section on the record page** puts the field under a heading such as "SBA details" or "Treasury setup" in More details and on the forms (any record type; blank: none). As you type, the box offers the sections that record type already has, so a field joins an existing section without a spelling slip; type a new name to start one. **Up** and **Down** move a field within its section.
 8. On a deal field, **Show in pipelines** and **Show for products** limit where it appears (none chosen: all deals). The line "Shows on: SBA lending · SBA 7(a), SBA 504" says where it shows. A deal must match both.
 9. **Delete** removes a field nothing uses yet. While a record holds a value, a saved report or saved view uses it, or a stage requires it, the row says why it can't be deleted; archive it instead. The audit report keeps the deleted field's definition and choices, so it can be made again.
 

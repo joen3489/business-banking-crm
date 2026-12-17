@@ -15,7 +15,17 @@ import { card, pageHeader, pill } from './layout-widgets.ts';
 import { addDetails } from './record-layout.ts';
 import { PRODUCTS } from '../../domain/vocab.ts';
 import { pipelineOptions } from './deal-data.ts';
-import { checkboxField, vocabOptions, postForm, selectField, table, textField } from './widgets.ts';
+import { errorNote } from '../field-errors.ts';
+import type { FieldError } from '../field-errors.ts';
+import {
+  FieldHtml,
+  checkboxField,
+  vocabOptions,
+  postForm,
+  selectField,
+  table,
+  textField,
+} from './widgets.ts';
 
 const BASE = '/admin/custom-fields';
 
@@ -65,17 +75,43 @@ function scopeFields(db: DatabaseSync, object: CustomObject, field?: CustomField
   ];
 }
 
-function sectionInput(field?: CustomField): SafeHtml {
-  return textField('Section on the record page (blank: none)', 'section', field?.section ?? '', {
-    max: 40,
-  });
+const sectionListId = (object: CustomObject) => `sections-${object}`;
+
+/** Free text, with the record type's existing section names suggested as the banker types. */
+function sectionInput(object: CustomObject, field?: CustomField): SafeHtml {
+  const label = 'Section on the record page (blank: none)';
+  const draw = (posted?: URLSearchParams, error?: FieldError) => {
+    const { attributes, note } = errorNote('section', error);
+    const value = posted ? (posted.get('section') ?? '') : (field?.section ?? '');
+    return html`<label
+      >${label}
+      <input
+        name="section"
+        type="text"
+        value="${value}"
+        maxlength="40"
+        list="${sectionListId(object)}"
+        autocomplete="off"
+        ${attributes}
+      />${note}</label
+    >`;
+  };
+  return new FieldHtml('section', label, draw);
+}
+
+/** The section names this record type already uses, offered in every section box on its card. */
+function sectionSuggestions(object: CustomObject, fields: readonly CustomField[]): SafeHtml {
+  const names = [...new Set(fields.flatMap((field) => (field.section ? [field.section] : [])))];
+  return html`<datalist id="${sectionListId(object)}">
+    ${names.sort().map((name) => html`<option value="${name}"></option>`)}
+  </datalist>`;
 }
 
 function editFields(db: DatabaseSync, field: CustomField): SafeHtml[] {
   return [
     textField('Label', 'label', field.label, { required: true, max: 60 }),
     textField('Help text', 'helpText', field.help_text ?? '', { max: 300 }),
-    sectionInput(field),
+    sectionInput(field.object, field),
     checkboxField('Flag as required', 'required', field.required === 1),
     ...listFlagFields(field),
     ...scopeFields(db, field.object, field),
@@ -149,7 +185,7 @@ function addForm(db: DatabaseSync, object: CustomObject): SafeHtml {
       textField('Label', 'label', '', { required: true, max: 60 }),
       selectField('Kind', 'kind', [...CUSTOM_KINDS], 'text'),
       textField('Help text', 'helpText', '', { max: 300 }),
-      sectionInput(),
+      sectionInput(object),
       checkboxField('Flag as required', 'required', false),
       ...listFlagFields(),
       ...scopeFields(db, object),
@@ -172,7 +208,7 @@ function objectCard(db: DatabaseSync, object: CustomObject): SafeHtml {
           'No custom fields yet.',
         )}
       </div>
-      ${addForm(db, object)}`,
+      ${addForm(db, object)} ${sectionSuggestions(object, fields)}`,
   );
 }
 

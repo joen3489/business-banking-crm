@@ -6,6 +6,7 @@ import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { card, pageHeader, pill } from './layout-widgets.ts';
 import { addDetails, subline } from './record-layout.ts';
+import { copyPipelineFold } from './pipeline-copy-form.ts';
 import { pipelineFieldsFold } from './pipeline-fields.ts';
 import { requirementsBlock, ruleSummary, stageRuleFields } from './pipeline-stage-rules.ts';
 import { stageTasksBlock } from './pipeline-admin-tasks.ts';
@@ -166,7 +167,7 @@ function pipelineActions(pipeline: PipelineRow, openDeals: number): SafeHtml {
     afterwards: 'It is no longer offered for new deals.',
     blocking: true,
   });
-  return html`<div class="actions">${rename} ${archive}</div>`;
+  return html`<div class="actions">${rename} ${copyPipelineFold(pipeline)} ${archive}</div>`;
 }
 
 /** The products whose deals live in this pipeline; they are changed on Settings, Products. */

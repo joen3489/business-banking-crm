@@ -1,4 +1,5 @@
 import { rememberField } from '../list-defaults.ts';
+import { currentPagePath } from '../form-state.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { sightOf } from '../../auth/sight.ts';
@@ -14,7 +15,7 @@ import { foldCard } from './phone-fold.ts';
 import { daysUntil, emptyRow, longDate } from './record-layout.ts';
 import { filterActions, selectField, table } from './widgets.ts';
 import type { Option } from './widgets.ts';
-import { dateTag } from './when.ts';
+import { dateTag, overdueText } from './when.ts';
 
 export const KIND_LABELS: Record<KeyDateKind, string> = {
   maturity: 'Maturity',
@@ -36,7 +37,7 @@ const TODAY_DAYS = 30;
 export function keyDateWhen(date: KeyDate, today: string): string {
   const days = daysUntil(today, date.on);
   if (days < 0) {
-    return `${-days} ${days === -1 ? 'day' : 'days'} overdue`;
+    return overdueText(-days);
   }
   return days === 0 ? 'Today' : `In ${days} ${days === 1 ? 'day' : 'days'}`;
 }
@@ -48,7 +49,13 @@ export function taskHref(date: KeyDate, today: string): string {
   const query = new URLSearchParams({
     title: `${date.detail}: ${date.title}`,
     dueOn: date.on < today ? today : date.on,
+    originKeyDate: `${date.kind}:${date.on}`,
   });
+  // Create task and Cancel bring the banker back to the list or record the date was on.
+  const back = currentPagePath();
+  if (back) {
+    query.set('returnTo', back);
+  }
   const links = { loanId: date.loanId, companyId: date.companyId, contactId: date.contactId };
   for (const [name, id] of Object.entries(links)) {
     if (id && (name !== 'companyId' || !date.loanId)) {

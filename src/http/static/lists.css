@@ -265,3 +265,10 @@ a.pill-link {
     display: none;
   }
 }
+
+/* Event page: the deals that followed a meeting, one link per line. */
+.deals-since {
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}

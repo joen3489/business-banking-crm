@@ -30,6 +30,23 @@ test('the index lists every report and each page and CSV renders for an analyst'
   }
 });
 
+/** The stage table, then the by-product table, each matching its own CSV row for row. */
+async function sameRowsAsCsv(
+  get: (path: string) => Promise<{ text: string }>,
+  page: string,
+  stageLines: number,
+): Promise<void> {
+  const split = page.indexOf('Open deals by product');
+  assert.ok(split > 0);
+  const rows = page.slice(0, split).match(/<tr/g) ?? [];
+  assert.equal(rows.length - 1, stageLines - 1);
+  const products = csvLines((await get('/reports/pipeline.csv?section=pipeline-products')).text);
+  const productRows = page.slice(split).match(/<tr/g) ?? [];
+  assert.equal(productRows.length - 1, products.length - 1);
+  const term = products.find((row) => row[0] === 'Commercial lending' && row[1] === 'Term loan');
+  assert.equal(term?.[2], '2');
+}
+
 test('pipeline report totals equal the board for the same filters, and the CSV matches', async () => {
   const harness = await start();
   try {
@@ -82,8 +99,7 @@ test('pipeline report totals equal the board for the same filters, and the CSV m
     assert.ok(board.includes(formatWholeDollars(Number(underwriting[3]) * 100)));
     assert.ok(board.includes(formatWholeDollars(Math.round(Number(underwriting[4]) * 100))));
     const page = (await get('/reports/pipeline')).text.replace(/<figure[\s\S]*?<\/figure>/g, '');
-    const rows = page.match(/<tr/g) ?? [];
-    assert.equal(rows.length - 1, all.length - 1);
+    await sameRowsAsCsv(get, page, all.length);
   } finally {
     harness.server.close();
   }

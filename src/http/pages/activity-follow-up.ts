@@ -1,3 +1,4 @@
+import { followUpTitle } from '../../domain/follow-up.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import type { CrumbParent } from './record-layout.ts';
@@ -31,7 +32,7 @@ export function followUpLink(
   subject: string,
   links: LinkedRecord[],
 ): SafeHtml {
-  const query = new URLSearchParams({ title: `Follow up: ${subject}`.slice(0, 200) });
+  const query = new URLSearchParams({ title: followUpTitle(subject) });
   for (const key of TASK_FIELDS) {
     const link = links.find((entry) => entry.key === key);
     if (link) {

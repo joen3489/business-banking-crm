@@ -281,20 +281,17 @@ export function contactTableauPanel(
   if (shown.length === 0) {
     return '';
   }
-  const lines = shown.map(({ company, rows }) => {
-    const values = rows
+  const blocks = shown.map(({ company, rows }) => {
+    const facts = rows
       .slice(0, 3)
-      .map((row) => `${row.feed_name}: ${row.label} ${shownFact(row, row.value_text)}`)
-      .join(', ');
-    return html`<li>
-      <a href="${companyPath(company.company_id)}">${company.legal_name}</a>: relationship manager
-      ${company.manager ?? 'unassigned'}. ${values}
-    </li>`;
+      .map((row) => ({ label: row.label, value: shownFact(row, row.value_text) }));
+    return html`<div class="tableau-company">
+      <h3><a href="${companyPath(company.company_id)}">${company.legal_name}</a></h3>
+      ${summaryList([
+        { label: 'Relationship manager', value: company.manager ?? 'Unassigned' },
+        ...facts,
+      ])}
+    </div>`;
   });
-  return card(
-    'Book of business (Tableau)',
-    html`<ul>
-      ${lines}
-    </ul>`,
-  );
+  return card('Book of business (Tableau)', html`${blocks}`);
 }

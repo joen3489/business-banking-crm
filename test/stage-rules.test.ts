@@ -246,7 +246,7 @@ test('the deal page shows guidance, what the next stage needs and Stuck; the boa
     const page = (await web.get(actors.northBanker, `/deals/${deals.north}`)).text;
     assert.match(page, /Needed for Discovery<\/span>\s*Expected close/);
     assert.match(page, /Lead:<\/strong> Book a first meeting\./);
-    assert.match(page, /title="Stuck: [^"]*\(Lead allows 10\)/);
+    assert.match(page, /role="tooltip"[^>]*>This deal: [^<]*\(Lead allows 10\)/);
     for (const path of ['/boards/commercial?owner=', '/pipeline', '/']) {
       assert.match((await web.get(actors.northBanker, path)).text, /Lead allows 10/, path);
     }

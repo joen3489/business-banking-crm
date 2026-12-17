@@ -8,7 +8,9 @@ import type { SafeHtml } from '../html.ts';
 import { activeStages } from './deal-data.ts';
 import type { DealDetail } from './deal-data.ts';
 import { pill } from './layout-widgets.ts';
-import { STAGE_RULE_COLUMNS, classifyDeal, stuckTip } from './today-deals.ts';
+import { STAGE_RULE_COLUMNS, classifyDeal } from './today-deals.ts';
+import { GLOSSARY } from './terms.ts';
+import { tip } from './tip.ts';
 import type { AttentionDeal } from './today-deals.ts';
 
 /** The deal as Today reads it, so the deal page flags it Stuck exactly when Today does. */
@@ -23,13 +25,17 @@ function attentionDealOf(db: DatabaseSync, sight: Sight, id: string): AttentionD
     .get(id) as AttentionDeal | undefined;
 }
 
+/** The Stuck pill with a tip: this deal's reasons, then the rule. */
+export function stuckPill(reasons: readonly string[]): SafeHtml {
+  const these = reasons.length ? `This deal: ${reasons.join('; ')}. ` : '';
+  return tip(pill('Stuck', 'warn'), `${these}${GLOSSARY.stuck.text}`, 'Stuck');
+}
+
 function stuckLine(db: DatabaseSync, sight: Sight, deal: DealDetail, today: string) {
   const row = attentionDealOf(db, sight, deal.id);
   const { group, reasons } = row ? classifyDeal(row, today) : { group: null, reasons: [] };
   return group === 'stuck'
-    ? html`<p class="needed" title="${stuckTip(reasons)}">
-        ${pill('Stuck', 'warn')} ${reasons.join('; ')}
-      </p>`
+    ? html`<p class="needed">${stuckPill(reasons)} ${reasons.join('; ')}</p>`
     : '';
 }
 

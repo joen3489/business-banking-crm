@@ -4,6 +4,7 @@ import { safeReturnTo } from '../../auth/entra.ts';
 import { currentPagePath, submittedForm } from '../form-state.ts';
 import { icon } from '../icons.ts';
 import { pageHeader } from './layout-widgets.ts';
+import { tip } from './tip.ts';
 import { formatCents, formatWholeDollars } from '../../money.ts';
 import { dateText } from '../../domain/time-format.ts';
 
@@ -104,14 +105,22 @@ export function subline(text: unknown): SafeHtml {
   return html`<div class="sub">${text}</div>`;
 }
 
-export type SummaryItem = { label: string; value: string | SafeHtml; strong?: boolean };
+/** `hint` explains the label in a hover tip; `wide` gives the pair a full row. */
+export type SummaryItem = {
+  label: string;
+  value: string | SafeHtml;
+  strong?: boolean;
+  hint?: string;
+  /** Takes a whole row of the grid, for a long value such as a deal's next step. */
+  wide?: boolean;
+};
 
 /** Label and value pairs in two columns. */
 export function summaryList(items: SummaryItem[]): SafeHtml {
   const rows = items.map(
     (item) =>
-      html`<div class="${item.strong ? 'strong' : ''}">
-        <dt>${item.label}</dt>
+      html`<div class="${[item.strong ? 'strong' : '', item.wide ? 'wide' : ''].join(' ').trim()}">
+        <dt>${item.hint ? tip(item.label, item.hint) : item.label}</dt>
         <dd>${item.value}</dd>
       </div>`,
   );

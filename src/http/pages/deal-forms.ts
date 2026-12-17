@@ -271,7 +271,7 @@ export function editForm(db: DatabaseSync, deal: DealDetail): SafeHtml {
   });
 }
 
-export function ownerForm(db: DatabaseSync, actor: Actor, deal: DealDetail): SafeHtml {
+export function ownerForm(db: DatabaseSync, actor: Actor, deal: DealDetail): SafeHtml | '' {
   if (managesDeal(db, actor, deal)) {
     return postForm(
       action(deal, 'owner'),
@@ -292,7 +292,7 @@ export function ownerForm(db: DatabaseSync, actor: Actor, deal: DealDetail): Saf
     const hidden = html`<input type="hidden" name="ownerId" value="${actor.id}" />`;
     return postForm(action(deal, 'owner'), 'Take this deal', [hidden], deal.version);
   }
-  return html`<p class="note">A manager can reassign this deal.</p>`;
+  return '';
 }
 
 function hiddenStage(stageId: string): SafeHtml {

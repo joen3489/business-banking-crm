@@ -108,7 +108,7 @@ journey('iPhone 17: tab bar, deal, call, card, board (Priya)', async (env) => {
   await page.getByRole('link', { name: 'Larkspur Dental Group Term loan' }).click();
   await expect(page.getByRole('heading', { level: 1, name: /Larkspur/ })).toBeVisible();
   await assertFits(page, 'a deal');
-  await page.locator('summary', { hasText: 'Log a call' }).first().click();
+  await page.getByRole('link', { name: 'Log a call' }).click();
   const callForm = page.locator('form[action="/activities/log/call"]');
   await callForm.locator('input[name="subject"]').fill('Phone check-in');
   await callForm.getByRole('button', { name: 'Log call' }).click();

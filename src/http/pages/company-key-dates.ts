@@ -1,3 +1,4 @@
+import { overdueText } from './when.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { visibleSql } from '../../auth/scope.ts';
 import type { Sight } from '../../auth/sight.ts';
@@ -99,7 +100,7 @@ export function whenFromToday(on: string, today: string): string {
     return 'Today';
   }
   const unit = Math.abs(days) === 1 ? 'day' : 'days';
-  return days > 0 ? `In ${days} ${unit}` : `${-days} ${unit} overdue`;
+  return days > 0 ? `In ${days} ${unit}` : overdueText(-days);
 }
 
 /** The Key dates rows under the company's loans: each date links to its loan. */

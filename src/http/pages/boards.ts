@@ -13,7 +13,8 @@ import { activeStages } from './deal-data.ts';
 import type { StageInfo } from './deal-data.ts';
 import { activePipelines, boardFilters, closedSummary, openBoardDeals } from './board-data.ts';
 import type { BoardDeal, BoardFilters, BoardPipeline } from './board-data.ts';
-import { glossary } from './terms.ts';
+import { glossary, termLabel } from './terms.ts';
+import { tip } from './tip.ts';
 import { boardCard } from './board-card.ts';
 import type { BoardContext } from './board-card.ts';
 import { moveNotice } from './board-notice.ts';
@@ -56,7 +57,9 @@ function dealTotals(deals: BoardDeal[]): SafeHtml {
   const total = deals.reduce((sum, deal) => sum + (deal.amount_cents ?? 0), 0);
   const weightedTotal = deals.reduce((sum, deal) => sum + weighted(deal), 0);
   return html`${dealCount(deals.length)} · ${formatWholeDollars(total)}
-    <span class="sub">Weighted ${formatWholeDollars(weightedTotal)}</span>`;
+    <span class="sub"
+      >${termLabel('weighted', 'Weighted')} ${formatWholeDollars(weightedTotal)}</span
+    >`;
 }
 
 /** A relationship column adds up the open product deals (the viewer sees) of its companies. */
@@ -65,6 +68,15 @@ function relationshipTotals(deals: BoardDeal[]): SafeHtml {
   const noun = deals.length === 1 ? 'relationship' : 'relationships';
   return html`${deals.length} ${noun} · ${formatWholeDollars(open)}
     <span class="sub">Open product deals</span>`;
+}
+
+/** An open product stage's name carries its chance to close in a tip. */
+function stageTitle(stage: StageInfo, relationship: boolean): SafeHtml | string {
+  if (relationship || stage.kind !== 'open') {
+    return stage.name;
+  }
+  const chance = `Chance to close for the ${stage.name} stage: ${stage.chance_bps / 100}%. Set under Settings, Pipelines.`;
+  return tip(stage.name, chance);
 }
 
 function column(
@@ -76,7 +88,7 @@ function column(
   const cards = deals.map((deal) => boardCard(deal, context));
   return html`<section class="board-column">
     <header class="board-column-head">
-      <h2>${stage.name}</h2>
+      <h2>${stageTitle(stage, relationship)}</h2>
       <p class="board-totals">${relationship ? relationshipTotals(deals) : dealTotals(deals)}</p>
     </header>
     ${cards}

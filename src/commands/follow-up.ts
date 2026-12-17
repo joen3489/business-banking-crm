@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import type { Actor } from '../auth/actor.ts';
 import { configuredDateOf } from '../dates.ts';
-import { FOLLOW_UP_CHOICES, followUpDue } from '../domain/follow-up.ts';
+import { FOLLOW_UP_CHOICES, followUpDue, followUpTitle } from '../domain/follow-up.ts';
 import type { FollowUpChoice } from '../domain/follow-up.ts';
 import { AppError } from '../errors.ts';
 import { runNested } from './gateway.ts';
@@ -41,6 +41,8 @@ type Logged = FollowUpInput & {
   dealId: string | null;
   loanId: string | null;
   referralSourceId?: string | null;
+  /** The event the logged meeting was at; the follow-up then says it came from there. */
+  eventId?: string | null;
 };
 
 type Context = { db: DatabaseSync; actor: Actor; now: string; registry?: CommandRegistry };
@@ -65,7 +67,7 @@ function nested(context: Context, command: string, input: unknown, version?: num
 function createFollowUp(context: Context, logged: Logged): AuditEntry[] {
   const fallback = logged.subject ?? `${logged.kind} follow-up`;
   return nested(context, 'task.create', {
-    title: logged.followUpTitle ?? `Follow up: ${fallback}`.slice(0, 200),
+    title: logged.followUpTitle ?? followUpTitle(fallback),
     type: 'follow_up',
     dueOn: dueDate(logged, context.now),
     ownerId: context.actor.id,
@@ -74,6 +76,7 @@ function createFollowUp(context: Context, logged: Logged): AuditEntry[] {
     dealId: logged.dealId,
     loanId: logged.loanId,
     referralSourceId: logged.referralSourceId ?? null,
+    originEventId: logged.eventId ?? null,
   });
 }
 

@@ -13,6 +13,26 @@ export const GLOSSARY = {
     word: 'Weighted',
     text: "Each open deal's amount times its stage's chance to close, added up. A rough guide to what will close.",
   },
+  amount: {
+    word: 'Amount',
+    text: 'What the member asked to borrow on this deal. Closed amount is what was approved and accepted when it was won.',
+  },
+  closedAmount: {
+    word: 'Closed amount',
+    text: 'What was approved and accepted when the deal was won. Amount is what was asked for.',
+  },
+  expectedClose: {
+    word: 'Expected close',
+    text: 'Your best estimate of when the deal will close. It decides which forecast period the deal counts in.',
+  },
+  dealOwner: {
+    word: 'Owner',
+    text: 'The banker who works the deal. A manager can reassign it, and a manager can reopen it once it is won or lost.',
+  },
+  lostReason: {
+    word: 'Lost reason',
+    text: "Record the member's outcome, such as chose another lender or project cancelled. Never a credit decision: those stay in the loan system.",
+  },
   stageChance: {
     word: 'Stage chance',
     text: "The deal's chance to close, set for each stage under Settings, Pipelines. Moving the deal changes it.",

@@ -136,3 +136,20 @@ export function contactLoansPanel(
   );
   return loans.length ? card('Guaranteed loans', loansTable(db, actor, loans, true, '')) : '';
 }
+
+/** Loans booked from won deals a referral source sent: what "Loans booked" on its page counts. */
+export function referralSourceLoansPanel(
+  db: DatabaseSync,
+  actor: Actor,
+  sourceId: string,
+): SafeHtml | '' {
+  const deals = visibleSql(sightOf(db, actor), 'deals', 'd');
+  const loans = loansWhere(
+    db,
+    actor,
+    `l.status <> 'pending' AND l.deal_id IN (SELECT d.id FROM deals d
+       WHERE d.referral_source_id = ? AND d.status = 'won' AND ${deals})`,
+    sourceId,
+  );
+  return loans.length ? card('Loans booked', loansTable(db, actor, loans, true, '')) : '';
+}

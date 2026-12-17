@@ -95,7 +95,12 @@ test('column totals count the viewer own sight only, and the move line hides a w
   try {
     const north = await web.get(actors.northBanker, BOARD);
     assert.match(north.text, /2 deals · \$30,000(?!\.)/);
-    assert.match(north.text, /Weighted \$3,000(?!\.)/);
+    // Weighted carries its tip; the figure follows the tip's label and its "?" button.
+    const northWords = north.text
+      .replaceAll(/<span role="tooltip"[^>]*>[^<]*<\/span>/g, '')
+      .replaceAll(/<[^>]+>/g, ' ')
+      .replaceAll(/\s+/g, ' ');
+    assert.match(northWords, /Weighted \? \$3,000(?!\.)/);
     assert.doesNotMatch(north.text, /East deal|99,000/);
     const east = await web.get(actors.eastBanker, BOARD);
     assert.match(east.text, /1 deal · \$99,000(?!\.)/);

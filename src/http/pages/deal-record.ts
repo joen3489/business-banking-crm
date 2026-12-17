@@ -21,6 +21,9 @@ import { card, pill } from './layout-widgets.ts';
 import { customDetailsCard, missingRequiredLabels } from './custom-details.ts';
 import { dealPanels } from './panels.ts';
 import { stageLines } from './deal-stage-lines.ts';
+import { GLOSSARY } from './terms.ts';
+import type { Term } from './terms.ts';
+import { siblingDealsLine } from './deal-panels.ts';
 import { dealCounts } from './record-counts.ts';
 import { drawSlots, layoutSections } from './record-sections.ts';
 import { dateTag } from './when.ts';
@@ -57,10 +60,18 @@ function weightedCents(deal: DealDetail): number | null {
 function amountItem(deal: DealDetail): SummaryItem {
   return deal.pipeline_kind === 'relationship'
     ? { label: 'Estimated relationship size', value: money(deal.relationship_size_cents) }
-    : { label: 'Amount', value: money(deal.amount_cents), strong: true };
+    : { label: 'Amount', value: money(deal.amount_cents), strong: true, hint: hintOf('amount') };
 }
 
-/** The six things a banker scans a deal for. */
+const hintOf = (term: Term): string => GLOSSARY[term].text;
+
+/** The stage's chance to close, said in the tip on "Stage": "Underwriting: 60% chance to close." */
+function stageHint(deal: DealDetail): string {
+  const chance = `${deal.stage_name}: ${deal.probability_bps / 100}% chance to close.`;
+  return `${chance} ${hintOf('stageChance')}`;
+}
+
+/** The six things a banker scans a deal for; on an open deal Next step takes a full row. */
 function headlineItems(db: DatabaseSync, deal: DealDetail): SummaryItem[] {
   const overdue =
     deal.status === 'open' && deal.next_step_on !== null && deal.next_step_on < configuredToday();
@@ -73,11 +84,15 @@ function headlineItems(db: DatabaseSync, deal: DealDetail): SummaryItem[] {
     : 'None';
   return [
     amountItem(deal),
-    { label: 'Stage', value: stagePosition(db, deal), strong: true },
-    { label: 'Expected close', value: dateTag(deal.expected_close_on) },
-    { label: 'Next step', value: html`${step}${stepOn}` },
+    { label: 'Stage', value: stagePosition(db, deal), strong: true, hint: stageHint(deal) },
+    {
+      label: 'Expected close',
+      value: dateTag(deal.expected_close_on),
+      hint: hintOf('expectedClose'),
+    },
     { label: 'Primary contact', value: contact },
-    { label: 'Owner', value: deal.owner_name ?? 'Unassigned' },
+    { label: 'Owner', value: deal.owner_name ?? 'Unassigned', hint: hintOf('dealOwner') },
+    { label: 'Next step', value: html`${step}${stepOn}`, wide: deal.status === 'open' },
   ];
 }
 
@@ -87,7 +102,11 @@ function closedItems(deal: DealDetail): SummaryItem[] {
   }
   const items: SummaryItem[] = [];
   if (deal.status === 'won') {
-    items.push({ label: 'Closed amount', value: money(deal.closed_amount_cents) });
+    items.push({
+      label: 'Closed amount',
+      value: money(deal.closed_amount_cents),
+      hint: hintOf('closedAmount'),
+    });
   }
   items.push({ label: 'Closed on', value: dateTag(deal.closed_on) });
   if (deal.status === 'lost') {
@@ -95,6 +114,7 @@ function closedItems(deal: DealDetail): SummaryItem[] {
     items.push({
       label: 'Lost reason',
       value: deal.lost_detail ? `${reason}: ${deal.lost_detail}` : reason,
+      hint: hintOf('lostReason'),
     });
     if (deal.lost_competitor) {
       items.push({ label: 'Lost to', value: labelOf(COMPETITORS, deal.lost_competitor) });
@@ -110,8 +130,8 @@ function otherItems(db: DatabaseSync, deal: DealDetail): SummaryItem[] {
     { label: 'Pipeline', value: deal.pipeline_name },
     { label: 'Product', value: productWithFamily(db, deal.product) },
     { label: 'Requested', value: money(deal.requested_amount_cents) },
-    { label: 'Probability', value: `${deal.probability_bps / 100}%` },
-    { label: 'Weighted amount', value: money(weightedCents(deal)) },
+    { label: 'Probability', value: `${deal.probability_bps / 100}%`, hint: hintOf('stageChance') },
+    { label: 'Weighted amount', value: money(weightedCents(deal)), hint: hintOf('weighted') },
     ...termItems(deal),
   ];
 }
@@ -221,10 +241,19 @@ export function dealPage(
     drawSlots(db, actor, id, extras, dealPanels),
     dealCounts(db, actor, id),
   );
-  const ownerBody = html`<p>${deal.owner_name ?? 'Unassigned'}</p>
-    ${canWrite ? ownerForm(db, actor, deal) : ''}`;
+  // A banker sees the owner in Summary, with a tip saying a manager reassigns; the card is for those who can change it.
+  const ownerChange = canWrite ? ownerForm(db, actor, deal) : '';
   const side = html`${canWrite ? card('Details', editForm(db, deal)) : ''}
-  ${customDetailsCard(db, actor, 'deal', id)} ${card('Owner', ownerBody)}`;
+  ${customDetailsCard(db, actor, 'deal', id)}
+  ${
+    ownerChange
+      ? card(
+          'Owner',
+          html`<p>${deal.owner_name ?? 'Unassigned'}</p>
+            ${ownerChange}`,
+        )
+      : ''
+  }`;
   const company = html`<a href="${companyPath(deal.company_id)}">${deal.company_name}</a>`;
   return layout(
     recordTitle('Deal', deal.name),
@@ -237,7 +266,7 @@ export function dealPage(
       title: deal.name,
       subtitle: html`${company} ·
       ${deal.pipeline_kind === 'relationship' ? 'Relationship' : productWithFamily(db, deal.product)}
-      · Owner: ${deal.owner_name ?? 'Unassigned'}`,
+      · Owner: ${deal.owner_name ?? 'Unassigned'}${siblingDealsLine(db, actor, deal)}`,
       badge: html`${statusPill(deal.status)}${starButton(db, actor, 'deal', deal.id)}`,
       symbol: 'briefcase',
     })}

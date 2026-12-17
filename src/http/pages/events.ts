@@ -7,7 +7,8 @@ import { AppError } from '../../errors.ts';
 import { cardActionLabel } from '../card-wording.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
-import { companyPath, contactPath, eventPath } from '../paths.ts';
+import { companyPath, contactPath, eventPath, taskPath } from '../paths.ts';
+import { dealsSince, dealsSinceCell } from './event-deals.ts';
 import { addDetails, breadcrumb, longDate, recordTitle } from './record-layout.ts';
 import { card, listCard, pageHeader, pill } from './layout-widgets.ts';
 import { dateField, postForm, table, textField } from './widgets.ts';
@@ -69,7 +70,7 @@ export type MetRow = {
 };
 
 function metQuery(sight: Sight): string {
-  const task = `SELECT t.status || '|' || COALESCE(t.due_on, '') FROM tasks t
+  const task = `SELECT t.id || '|' || t.status || '|' || COALESCE(t.due_on, '') FROM tasks t
     WHERE t.contact_id = l.contact_id AND t.type = 'follow_up' AND t.created_at >= a.created_at
       AND ${visibleSql(sight, 'tasks', 't')} ORDER BY t.created_at, t.id LIMIT 1`;
   const company = `SELECT cl.company_id FROM activity_links cl
@@ -98,25 +99,30 @@ function addFollowUpForm(eventId: string, row: MetRow): SafeHtml {
 }
 
 function followUpCell(eventId: string, row: MetRow, canWrite: boolean): SafeHtml {
-  const [status, due] = (row.follow ?? '').split('|');
-  if (status === 'open') {
-    return html`${pill('Open', 'info')} due ${longDate(due ?? '')}`;
+  const [taskId, status, due] = (row.follow ?? '').split('|');
+  if (taskId && status === 'open') {
+    return html`${pill('Open', 'info')}
+      <a href="${taskPath(taskId)}">Follow-up due ${longDate(due ?? '')}</a>`;
   }
-  if (status === 'done') {
-    return pill('Done', 'good');
+  if (taskId && status === 'done') {
+    return html`${pill('Done', 'good')} <a href="${taskPath(taskId)}">Follow-up</a>`;
   }
-  return html`${pill('Missing', 'warn')} ${canWrite ? addFollowUpForm(eventId, row) : ''}`;
+  return html`${pill('No follow-up', 'warn')} ${canWrite ? addFollowUpForm(eventId, row) : ''}`;
 }
 
-function metRow(eventId: string, row: MetRow, canWrite: boolean): SafeHtml {
+type MetContext = { db: DatabaseSync; sight: Sight; event: EventRow; canWrite: boolean };
+
+function metRow(context: MetContext, row: MetRow): SafeHtml {
   const company = row.companyId
     ? html`<a href="${companyPath(row.companyId)}">${row.company}</a>`
     : '';
+  const deals = dealsSince(context.db, context.sight, context.event.held_on, row);
   return html`<tr>
     <td><a href="${contactPath(row.contactId)}">${row.name}</a></td>
     <td>${company}</td>
     <td>${row.metBy ?? ''}</td>
-    <td>${followUpCell(eventId, row, canWrite)}</td>
+    <td>${followUpCell(context.event.id, row, context.canWrite)}</td>
+    <td>${dealsSinceCell(deals)}</td>
   </tr>`;
 }
 
@@ -137,7 +143,12 @@ export function loadEvent(db: DatabaseSync, id: string): EventRow {
 export function eventPage(db: DatabaseSync, actor: Actor, id: string): SafeHtml {
   const event = loadEvent(db, id);
   const rows = peopleMet(db, actor, id);
-  const canWrite = WRITE_ROLES.includes(actor.role);
+  const context = {
+    db,
+    sight: sightOf(db, actor),
+    event,
+    canWrite: WRITE_ROLES.includes(actor.role),
+  };
   const where = [longDate(event.held_on), event.location].filter(Boolean).join(' · ');
   const badge = event.archived_at ? pill('Archived', 'warn') : undefined;
   return layout(
@@ -147,8 +158,8 @@ export function eventPage(db: DatabaseSync, actor: Actor, id: string): SafeHtml 
     ${card(
       'People met',
       table(
-        ['Person', 'Company', 'Met by', 'Follow-up'],
-        rows.map((row) => metRow(id, row, canWrite)),
+        ['Person', 'Company', 'Met by', 'Follow-up', 'Deals since'],
+        rows.map((row) => metRow(context, row)),
         'Nobody you can see was met here yet.',
       ),
     )}`,

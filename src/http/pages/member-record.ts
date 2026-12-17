@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { COMPANY_ROLES, labelOf } from '../../domain/vocab.ts';
 import { AppError } from '../../errors.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
@@ -98,7 +99,7 @@ function linkedCard(db: DatabaseSync, member: MemberRecord): SafeHtml {
     (item) =>
       html`<tr>
         <td><a href="${toPath(item.id)}">${item.name}</a></td>
-        <td>${item.role}</td>
+        <td>${labelOf(COMPANY_ROLES, item.role)}</td>
       </tr>`,
   );
   const noun = isCompany ? 'Contact' : 'Company';

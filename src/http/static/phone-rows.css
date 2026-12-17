@@ -130,20 +130,19 @@
     display: none;
   }
 
-  /* Today's task rows: title, one line of links, then the due pill, Done and Snooze. */
+  /* Today's task rows: the title and its links beside Done, then the due pill and Snooze. The row
+     wraps instead of overlapping: when the pill and Snooze cannot share a line, Snooze drops below. */
   .attention li.queue-row {
-    display: grid;
-    grid-template-columns: auto auto minmax(0, 1fr);
-    grid-template-areas:
-      'text text text'
-      'due done snooze';
-    gap: 2px var(--space-2);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-2);
     align-items: center;
-    padding: var(--space-1) var(--space-4) var(--space-2);
+    padding: var(--space-1) 0 var(--space-2);
   }
 
   .queue-row > .attention-text {
-    grid-area: text;
+    flex: 1 1 calc(100% - 5rem);
+    order: 0;
     min-width: 0;
   }
 
@@ -168,17 +167,18 @@
     padding-block: 0;
   }
 
-  .queue-row > .pill {
-    grid-area: due;
+  .queue-row > .task-done {
+    order: 1;
+    margin-left: auto;
   }
 
-  .queue-row > .task-done {
-    grid-area: done;
+  .queue-row > .pill {
+    order: 2;
   }
 
   .queue-row > .snooze-form {
-    grid-area: snooze;
-    justify-self: end;
+    order: 3;
+    margin-left: auto;
   }
 
   .queue-row .snooze-group select {

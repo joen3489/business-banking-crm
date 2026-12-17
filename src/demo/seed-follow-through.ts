@@ -2,13 +2,15 @@
  * Follow-through in the demo: starred records for Priya and Tom, a call Priya logged with Tom and
  * Marcus told about it, document request lists on two SBA deals, referrals out to other
  * departments, and promised relationships on two booked loans (Tallgrass's deposits fall short of
- * the promise, so the 90-day check opens a task once Tableau has synced).
+ * the promise, so the 90-day check opens a task once Tableau has synced), and one referral firm
+ * with its people.
  */
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../auth/actor.ts';
 import { runCommand } from '../commands/index.ts';
 import type { DemoUserKey } from './seed-data.ts';
+import { seedReferralFirm } from './seed-referral-firm.ts';
 
 type Seeded = { companies: string[]; contacts: string[][] };
 type People = Map<DemoUserKey, Actor>;
@@ -147,4 +149,5 @@ export function seedFollowThrough(
   seedRequests(db, people, today);
   seedReferrals(db, people, seed);
   seedPromises(db, people);
+  seedReferralFirm(db, people.get('priya') as Actor);
 }

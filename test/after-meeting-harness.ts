@@ -4,6 +4,8 @@ import { post, signIn } from './files-harness.ts';
 import type { Browser, Harness } from './files-harness.ts';
 
 const PAST = 'Annual relationship review';
+/** The follow-up a save makes is named after the meeting, with one "Follow up:" and no "Meeting:". */
+const FOLLOW_UP = `Follow up: ${PAST}`;
 export const OWN_NOTES = 'Walked the floor. They want a second press.';
 
 export type Meeting = { id: string; body: string; dealId: string; companyId: string };
@@ -105,14 +107,16 @@ export function assertUndone(
   assert.equal(
     one<{ n: number }>(
       harness,
-      "SELECT count(*) AS n FROM tasks WHERE status = 'open' AND title LIKE 'Follow up: Meeting: %'",
+      "SELECT count(*) AS n FROM tasks WHERE status = 'open' AND title = ?",
+      FOLLOW_UP,
     ).n,
     0,
   );
   assert.equal(
     one<{ n: number }>(
       harness,
-      "SELECT count(*) AS n FROM tasks WHERE status = 'cancelled' AND title LIKE 'Follow up: Meeting: %'",
+      "SELECT count(*) AS n FROM tasks WHERE status = 'cancelled' AND title = ?",
+      FOLLOW_UP,
     ).n,
     1,
   );
@@ -151,8 +155,9 @@ export function assertFollowUpAndStage(
   const task = one<{ due_on: string; deal_id: string; type: string }>(
     harness,
     // The follow-up the save made; the seeded deal has another open follow-up of its own.
-    "SELECT due_on, deal_id, type FROM tasks WHERE type = 'follow_up' AND status = 'open' AND deal_id = ? AND title LIKE 'Follow up: Meeting: %'",
+    "SELECT due_on, deal_id, type FROM tasks WHERE type = 'follow_up' AND status = 'open' AND deal_id = ? AND title = ?",
     meeting.dealId,
+    FOLLOW_UP,
   );
   assert.equal(task.due_on, due);
   assert.equal(

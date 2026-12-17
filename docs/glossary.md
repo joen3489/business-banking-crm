@@ -17,10 +17,12 @@ Where tips appear without page code:
 
 ## Definitions
 
+- **Amount**: What the member asked to borrow on this deal. Closed amount is what was approved and accepted when it was won.
 - **Annual review**: The date the loan's yearly review is due, as entered on the loan.
 - **Best case**: Deals that could close in the period if things go well.
 - **Booked**: The closed amount of deals won in the period, against the goal your manager set under Goals.
 - **Calls this week**: Calls logged since Monday. With a goal set, the weekly pace is the goal spread evenly over its weeks.
+- **Closed amount**: What was approved and accepted when the deal was won. Amount is what was asked for.
 - **Closed this quarter**: The closed amount of deals won this quarter.
 - **Closed**: The closed amount of deals won in the chosen period.
 - **Closing soon**: Open deals expected to close in the next 14 days that are not stuck.
@@ -30,11 +32,13 @@ Where tips appear without page code:
 - **Days in stage**: Days since the deal entered its current stage.
 - **Deposits**: The Tableau column marked as deposits, as of the last sync. The core system is the record of truth.
 - **Due today**: Open tasks due today.
+- **Expected close**: Your best estimate of when the deal will close. It decides which forecast period the deal counts in.
 - **Goal**: The team's booked goal for the quarter, set by a manager under Goals.
 - **Guarantor**: A person or company that promises to repay the loan if the borrower does not. A limited guarantee has a cap.
 - **Key date**: A date that needs action: a loan maturity, a loan annual review or a membership anniversary.
 - **Last touch**: When the most recent call, meeting, note or email on this deal happened; a meeting still to come does not count.
 - **Loan original amount**: The original amount of loans booked on deals this source referred. Pending loans do not count.
+- **Lost reason**: Record the member's outcome, such as chose another lender or project cancelled. Never a credit decision: those stay in the loan system.
 - **Lost this month**: Deals marked lost with a close date this month. The reason records the member's outcome, never a credit decision.
 - **Maturity**: The date the loan comes due. Key dates lists it so the renewal starts in time.
 - **Meetings this week**: Meetings logged since Monday. With a goal set, the weekly pace is the goal spread evenly over its weeks.
@@ -45,6 +49,7 @@ Where tips appear without page code:
 - **Original amount**: The amount the loan was booked for.
 - **Outstanding**: The current balance where one has been entered; otherwise the original amount.
 - **Overdue tasks**: Open tasks with a due date before today.
+- **Owner**: The banker who works the deal. A manager can reassign it, and a manager can reopen it once it is won or lost.
 - **Ownership**: Percent of the business this person owns, if known.
 - **Pipeline**: Other open deals expected to close in the period, not yet commit or best case.
 - **Prospect list**: A named list of companies, contacts or referral sources you are trying to reach, each with a status and a next follow-up.

@@ -89,6 +89,7 @@ export const UNSCOPED_COMMANDS: Record<string, string> = {
   'membership.reopen': directory,
   'membership.correct': directory,
   'pipeline.create': setting,
+  'pipeline.copy': setting,
   'pipeline.rename': setting,
   'pipeline.archive': setting,
   'pipeline.addStage': setting,

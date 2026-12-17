@@ -10,6 +10,7 @@ import { contactPath, dealPath } from '../paths.ts';
 import { card, pill } from './layout-widgets.ts';
 import { addDetails, emptyRow } from './record-layout.ts';
 import { createAnywayField } from './directory-widgets.ts';
+import { statusPill } from './deal-list-table.ts';
 import type { PickerOptions } from './picker.ts';
 import {
   checkboxField,
@@ -223,7 +224,7 @@ function contactDealItem(deal: ContactDeal): SafeHtml {
   const company = deal.kind === 'relationship' ? `${deal.company_name} · ` : '';
   return html`<li>
     <a href="${dealPath(deal.id)}">${deal.name}</a>
-    <span class="sub">${company}${deal.stage_name} · ${deal.status}</span>
+    <span class="sub">${company}${deal.stage_name}</span> ${statusPill(deal.status)}
     ${deal.is_primary ? pill('Primary', 'info') : ''}${pills}
   </li>`;
 }

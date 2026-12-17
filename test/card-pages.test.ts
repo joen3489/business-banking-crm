@@ -136,7 +136,7 @@ test('saving a card lands on the contact with the notice, the meeting, the event
   assert.equal(task.due_on, '2026-12-15');
   const event = await (await get(harness, priya, `/events/${chamber}`)).text();
   assert.match(event, /Wes Hartigan/);
-  assert.match(event, /Open<\/span> due Dec 15, 2026/);
+  assert.match(event, /Open<\/span>\s*<a href="\/tasks\/[^"]+">Follow-up due Dec 15, 2026<\/a>/);
   await close(harness);
 });
 

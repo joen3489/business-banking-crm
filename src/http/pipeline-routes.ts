@@ -2,6 +2,7 @@ import { sightOf } from '../auth/sight.ts';
 import { HIDEABLE_DEAL_FIELDS } from '../domain/hidden-fields.ts';
 import { page, readForm, redirect, runForm } from './forms.ts';
 import type { FieldSpec } from './forms.ts';
+import { copiedPath } from './pages/pipeline-copy-form.ts';
 import { pipelineAdminPage } from './pages/pipeline-admin.ts';
 import { stageTaskRoutes } from './stage-task-routes.ts';
 import type { Route, RouteContext } from './router.ts';
@@ -31,6 +32,22 @@ export const pipelineRoutes: Route[] = [
     pattern: '/admin/pipelines/:id/rename',
     access: 'manager',
     handler: stageAction('pipeline.rename', { name: 'text' }),
+  },
+  {
+    method: 'POST',
+    pattern: '/admin/pipelines/:id/copy',
+    access: 'manager',
+    handler: async (context) => {
+      const copied = await runForm(
+        context,
+        'pipeline.copy',
+        { name: 'text' },
+        {
+          id: context.params.id,
+        },
+      );
+      return redirect(copiedPath(copied));
+    },
   },
   {
     method: 'POST',

@@ -372,13 +372,20 @@ export function describeEvent(event: HistoryRow): string {
   return event.kind === 'stage' ? describeStage(event, to) : (words[event.kind] ?? event.kind);
 }
 
-export type StageInfo = { id: string; name: string; kind: string; position: number };
+export type StageInfo = {
+  id: string;
+  name: string;
+  kind: string;
+  position: number;
+  /** The stage's chance to close, which a deal takes when it enters the stage. */
+  chance_bps: number;
+};
 
 /** A pipeline's unarchived stages, in order. */
 export function activeStages(db: DatabaseSync, pipelineId: string): StageInfo[] {
   return db
     .prepare(
-      `SELECT id, name, kind, position FROM pipeline_stages
+      `SELECT id, name, kind, position, default_probability_bps AS chance_bps FROM pipeline_stages
        WHERE pipeline_id = ? AND archived = 0 ORDER BY position, id`,
     )
     .all(pipelineId) as StageInfo[];

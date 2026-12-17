@@ -11,6 +11,7 @@ import { dealPath } from '../paths.ts';
 import { loadDealDetail } from './deal-data.ts';
 import { card, pageHeader } from './layout-widgets.ts';
 import { breadcrumb } from './record-layout.ts';
+import { termLabel } from './terms.ts';
 import {
   dateField,
   moneyField,
@@ -23,6 +24,17 @@ import {
 export type CloseOutcome = 'win' | 'lose';
 
 /** The second page of closing a deal: the figures and the reason, shown before anything is saved. */
+/** The lose page says what a reason records; the win page what the closed amount is. */
+function closeNote(won: boolean): SafeHtml {
+  return html`<p class="sub">
+    ${
+      won
+        ? termLabel('closedAmount', 'Closed amount')
+        : html`${termLabel('lostReason', 'Reason')}: the member's outcome, never a credit decision.`
+    }
+  </p>`;
+}
+
 export function dealClosePage(
   db: DatabaseSync,
   actor: Actor,
@@ -75,7 +87,7 @@ export function dealClosePage(
     title,
     html`${breadcrumb('Deals', '/deals', won ? 'Win' : 'Lose', { label: deal.name, href: dealPath(id) })}
     ${pageHeader(title, deal.company_name)}
-    ${card(won ? 'Confirm the win' : 'Confirm the loss', html`${form}${cancel}`)}`,
+    ${card(won ? 'Confirm the win' : 'Confirm the loss', html`${closeNote(won)}${form}${cancel}`)}`,
   );
 }
 

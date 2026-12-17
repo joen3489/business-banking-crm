@@ -80,10 +80,23 @@ function newTaskFields(db: DatabaseSync, actor: Actor, params: URLSearchParams):
     selectField('Contact', 'contactId', contactOptions(db), link('contactId'), 'None'),
     selectField('Deal', 'dealId', dealOptions(db, sight), link('dealId'), 'None'),
     selectField('Loan', 'loanId', loanOptions(db, sight), link('loanId'), 'None'),
+    ...originFields(params),
   ];
 }
 
-/** The new-task page; `?companyId=&contactId=&dealId=&loanId=` preselect the links, `?title=&dueOn=` the wording and date. */
+/** The event or key date the form was opened from, kept so the task page can say "From: …". */
+function originFields(params: URLSearchParams): SafeHtml[] {
+  return (['originEventId', 'originKeyDate'] as const).flatMap((name) => {
+    const value = params.get(name);
+    return value ? [html`<input type="hidden" name="${name}" value="${value}" />`] : [];
+  });
+}
+
+/**
+ * The new-task page; `?companyId=&contactId=&dealId=&loanId=` preselect the links, `?title=&dueOn=`
+ * the wording and date, `?originEventId=` or `?originKeyDate=` where it came from, and `?returnTo=`
+ * where Create task and Cancel go back to.
+ */
 export function newTaskPage(db: DatabaseSync, actor: Actor, params: URLSearchParams): SafeHtml {
   const form = postForm('/tasks', 'Create task', newTaskFields(db, actor, params), undefined, {
     extraButton: cancelLink('/tasks'),

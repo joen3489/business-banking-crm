@@ -48,7 +48,7 @@ test('the event page and counts show only the meetings the viewer may see', asyn
     '',
   );
   assert.match(priyaPage, /Open<\/span>/);
-  assert.match(priyaPage, /Missing<\/span>/, 'a person with no follow-up task is marked');
+  assert.match(priyaPage, /No follow-up<\/span>/, 'a person with no follow-up task is marked');
   assert.ok(!priyaPage.includes(hidden), 'Special Assets meetings are hidden from Commercial');
   const reneePage = await (await get(harness, renee, page)).text();
   assert.ok(reneePage.includes(hidden));

@@ -1,3 +1,4 @@
+import { stuckPill } from './deal-stage-lines.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { sightOf } from '../../auth/sight.ts';
@@ -16,8 +17,8 @@ import {
   totalsOf,
 } from './my-pipeline-data.ts';
 import type { PipelineDeal, StageGroup, Totals } from './my-pipeline-data.ts';
-import { card, pageHeader, pill, statTiles, tileMoney } from './layout-widgets.ts';
-import { TERMS, glossary } from './terms.ts';
+import { card, pageHeader, statTiles, tileMoney } from './layout-widgets.ts';
+import { TERMS, glossary, termLabel } from './terms.ts';
 import { productTag } from './deal-product.ts';
 import { foldCard } from './phone-fold.ts';
 import { subline } from './record-layout.ts';
@@ -49,7 +50,7 @@ function outstandingNote(deal: PipelineDeal): SafeHtml | '' {
 function dealRow(deal: PipelineDeal, today: string, showOwner: boolean): SafeHtml {
   const reasons = stuckReasonsOf(deal, today);
   const flag = reasons.length
-    ? html`${pill('Stuck', 'warn')}<small class="pipe-why">${reasons.join('; ')}</small>`
+    ? html`${stuckPill(reasons)}<small class="pipe-why">${reasons.join('; ')}</small>`
     : '';
   const touched = deal.last_activity ? recencyTag(deal.last_activity) : 'None yet';
   const owner = showOwner ? html`<td class="r-sub">${deal.owner_name ?? 'Unassigned'}</td>` : '';
@@ -73,16 +74,28 @@ function dealRow(deal: PipelineDeal, today: string, showOwner: boolean): SafeHtm
   </tr>`;
 }
 
+/** The stage's footer row: count and amount under their columns, then the weighted amount. */
+function totalsRow(totals: Totals, showOwner: boolean): SafeHtml {
+  const deals = `${totals.count} deal${totals.count === 1 ? '' : 's'}`;
+  return html`<tr class="total">
+    <td colspan="${showOwner ? 3 : 2}"><strong>Total (${deals})</strong></td>
+    <td class="r-end"><strong>${formatWholeDollars(totals.amount)}</strong></td>
+    <td colspan="5">
+      ${termLabel('weighted', 'Weighted')} <strong>${formatWholeDollars(totals.weighted)}</strong>
+    </td>
+  </tr>`;
+}
+
 function stageCard(group: StageGroup, today: string, showOwner: boolean): SafeHtml {
   const headers = ['Deal', 'Company', 'Amount', 'Expected close', 'Next step', 'Last touch'];
   const owner = showOwner ? ['Owner'] : [];
   const columns = [...headers.slice(0, 2), ...owner, ...headers.slice(2), 'Days in stage', 'Flag'];
   const rows = group.deals.map((deal) => dealRow(deal, today, showOwner));
   const numeric = showOwner ? [4, 8] : [3, 7];
+  const footed = rows.length ? [...rows, totalsRow(group.totals, showOwner)] : rows;
   return card(
     group.title,
-    html`<p class="pipe-sub muted">${totalsLine(group.totals)}</p>
-      ${table(columns, rows, 'No open deals.', numeric, [], { className: 'phone-rows' })}`,
+    table(columns, footed, 'No open deals.', numeric, [], { className: 'phone-rows' }),
   );
 }
 

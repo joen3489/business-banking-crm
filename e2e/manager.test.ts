@@ -120,7 +120,7 @@ journey('Manager (Marcus)', async (env) => {
     await page.goto(url);
     const form = page.locator('form[action="/sequences/enroll/preview"]');
     if (!(await form.locator('select[name="sequenceId"]').isVisible())) {
-      await openFolded(page, 'Sequences');
+      await openFolded(page, 'Outreach');
     }
     await form
       .locator('select[name="sequenceId"]')

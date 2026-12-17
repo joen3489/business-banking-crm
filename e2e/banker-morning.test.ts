@@ -27,7 +27,8 @@ journey('Banker morning (Priya)', async (env) => {
   ).toBeVisible();
   await expect(page.getByText('Lead (stage 1 of 6)')).toBeVisible();
 
-  await openFolded(page, 'Log a call');
+  // The deal's bar holds Log a call; it opens the timeline's call form.
+  await page.getByRole('link', { name: 'Log a call' }).click();
   const callForm = page.locator('form[action="/activities/log/call"]');
   await callForm.locator('input[name="subject"]').fill('Seasonal inventory call');
   await callForm.locator('select[name="direction"]').selectOption({ label: 'Outbound' });
@@ -70,6 +71,7 @@ journey('Banker morning (Priya)', async (env) => {
   await expect(page.getByText('Sent from the CRM').first()).toBeVisible();
 
   await page.goto(foxglove);
+  await openFolded(page, 'Enroll people on this deal');
   const enrollForm = page.locator('form[action="/sequences/enroll/preview"]');
   await enrollForm
     .locator('select[name="sequenceId"]')

@@ -9,10 +9,10 @@ import { formatTileDollars } from '../../money.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { taskPath } from '../paths.ts';
-import { card, isZero, pill, statTiles, tileMoney } from './layout-widgets.ts';
+import { card, isZero, statTiles, tileMoney } from './layout-widgets.ts';
 import type { StatTile } from './layout-widgets.ts';
 import { foldCard } from './phone-fold.ts';
-import { daysUntil, emptyRow } from './record-layout.ts';
+import { emptyRow } from './record-layout.ts';
 import { formParts } from './widgets.ts';
 import type { Option } from './widgets.ts';
 import { openDealTotals, wonThisMonth } from './today-deals.ts';
@@ -166,14 +166,6 @@ export function snoozeForm(task: TaskListRow, actor: Actor): SafeHtml | '' {
   </form>`;
 }
 
-const OVERDUE_CAP_DAYS = 90;
-
-/** The due pill, capped so a very old task reads "Over 90 days overdue" rather than a long count. */
-function queueDue(task: TaskListRow, today: string): SafeHtml | string {
-  const late = task.due_on ? -daysUntil(today, task.due_on) : 0;
-  return late > OVERDUE_CAP_DAYS ? pill('Over 90 days overdue', 'bad') : dueCell(task, today);
-}
-
 function queueRow(task: TaskListRow, actor: Actor, today: string): SafeHtml {
   return html`<li class="queue-row">
     ${completeForm(task, actor)}
@@ -181,7 +173,7 @@ function queueRow(task: TaskListRow, actor: Actor, today: string): SafeHtml {
       ><a class="attention-title" href="${taskPath(task.id)}">${task.title}</a>
       <div class="sub">${relatedLinks(task)}</div></span
     >
-    ${queueDue(task, today)} ${snoozeForm(task, actor)}
+    ${dueCell(task, today)} ${snoozeForm(task, actor)}
   </li>`;
 }
 

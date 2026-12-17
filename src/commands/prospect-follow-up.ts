@@ -1,3 +1,4 @@
+import { followUpTitle } from '../domain/follow-up.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../auth/actor.ts';
 import { AppError } from '../errors.ts';
@@ -84,7 +85,7 @@ export function syncFollowUpTask(
     return { taskId: task.id, entries };
   }
   const entries = nested(context, 'task.create', {
-    title: `Follow up: ${prospectName(context.db, entry)} (${list.name})`.slice(0, 200),
+    title: followUpTitle(`${prospectName(context.db, entry)} (${list.name})`),
     type: 'follow_up',
     dueOn: date,
     ownerId: list.owner_user_id,

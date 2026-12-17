@@ -33,3 +33,17 @@ export function nextBusinessDay(iso: string): string {
 export function followUpDue(choice: FollowUpChoice, today: string): string {
   return nextBusinessDay(addDays(today, DAYS_AHEAD[choice]));
 }
+
+/** Leading words a subject may already carry: "Meeting: ", "Call: ", "Follow up: ", "Re: ". */
+const STACKED_PREFIXES = /^(?:(?:follow[- ]?up|meeting|call|note|re|fwd?)\s*:\s*)+/i;
+
+/**
+ * "Follow up: <subject>" for a generated follow-up task, without stacking prefixes: a subject of
+ * "Meeting: Cobalt Ridge Machining" gives "Follow up: Cobalt Ridge Machining", never
+ * "Follow up: Meeting: …". At most 200 characters.
+ */
+export function followUpTitle(subject: string): string {
+  const trimmed = subject.trim();
+  const core = trimmed.replace(STACKED_PREFIXES, '').trim() || trimmed;
+  return `Follow up: ${core}`.slice(0, 200);
+}

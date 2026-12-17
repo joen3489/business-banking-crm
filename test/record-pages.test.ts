@@ -89,9 +89,17 @@ test('the deal summary leads with six fields and folds the rest into All details
     'Primary contact',
     'Owner',
   ]) {
-    assert.match(top, new RegExp(`<dt>${label}</dt>`), label);
+    // A label may carry its tip: the label text then sits in the tip's own span.
+    assert.match(
+      top,
+      new RegExp(`<dt>(?:<span class="tip"><span class="tip-label">)?${label}<`),
+      label,
+    );
   }
-  assert.doesNotMatch(top, /<dt>(Rate|Term|Collateral|Probability)<\/dt>/);
+  assert.doesNotMatch(
+    top,
+    /<dt>(?:<span class="tip"><span class="tip-label">)?(Rate|Term|Collateral|Probability)</,
+  );
   assert.match(top, /class="needed"[^]*Annual review/);
   const rest = text.slice(fold, fold + 4000);
   assert.match(rest, /<dt>Rate<\/dt>/);

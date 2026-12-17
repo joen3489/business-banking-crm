@@ -19,7 +19,7 @@ function hidden(name: string, value: string): SafeHtml {
   return html`<input type="hidden" name="${name}" value="${value}" />`;
 }
 
-function addForm(
+export function prospectAddForm(
   db: DatabaseSync,
   actor: Actor,
   field: 'contactId' | 'companyId' | 'referralSourceId',
@@ -54,7 +54,7 @@ const PROSPECT_TARGETS = {
 function panelFor(column: keyof typeof PROSPECT_TARGETS): RecordPanel {
   const { field, pathOf } = PROSPECT_TARGETS[column];
   return (db, actor, id) => {
-    const add = canWrite(actor) ? addForm(db, actor, field, id, pathOf(id)) : '';
+    const add = canWrite(actor) ? prospectAddForm(db, actor, field, id, pathOf(id)) : '';
     const rows = listsOfRecord(db, actor, column, id).map(
       (row) =>
         html`<tr>

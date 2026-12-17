@@ -49,3 +49,14 @@ export function recencyTag(stamp: string | null | undefined): SafeHtml {
 export function zoneNote(): SafeHtml {
   return html`<span class="muted zone-note">Times are ${zoneName()}</span>`;
 }
+
+/** Past this many days a late date reads "Over 90 days overdue" rather than a long count. */
+export const OVERDUE_CAP_DAYS = 90;
+
+/** "3 days overdue", "1 day overdue", or "Over 90 days overdue" once past the cap. */
+export function overdueText(daysLate: number): string {
+  if (daysLate > OVERDUE_CAP_DAYS) {
+    return `Over ${OVERDUE_CAP_DAYS} days overdue`;
+  }
+  return `${daysLate} ${daysLate === 1 ? 'day' : 'days'} overdue`;
+}

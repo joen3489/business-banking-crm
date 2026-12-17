@@ -39,6 +39,7 @@ async function addFollowUp(context: RouteContext) {
       type: 'follow_up',
       contactId: person.contactId,
       dueOn: followUpDate(context.db, configuredToday()),
+      originEventId: eventId,
     },
   );
   return redirect(`${eventPath(eventId)}?saved=log`);

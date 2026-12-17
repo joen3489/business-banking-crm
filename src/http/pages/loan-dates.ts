@@ -1,3 +1,4 @@
+import { overdueText } from './when.ts';
 import type { KeyDate } from '../../domain/key-dates.ts';
 import { TASK_TYPES } from '../../domain/vocab.ts';
 import { html } from '../html.ts';
@@ -26,7 +27,7 @@ const WORDING: Record<DateKind, string> = { maturity: 'matures', review: 'annual
 export function daysPill(on: string, today: string): SafeHtml {
   const days = daysUntil(today, on);
   if (days < 0) {
-    return pill(`${-days} ${days === -1 ? 'day' : 'days'} overdue`, 'bad');
+    return pill(overdueText(-days), 'bad');
   }
   const text = days === 0 ? 'Today' : `In ${days} ${days === 1 ? 'day' : 'days'}`;
   return pill(text, days <= 30 ? 'warn' : 'neutral');

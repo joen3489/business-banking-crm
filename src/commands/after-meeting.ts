@@ -183,6 +183,12 @@ function personReceipt(
   };
 }
 
+/** The follow-up is named after the Outlook meeting's subject, else the deal or company. */
+function followUpSubject(db: DatabaseSync, target: Target): string {
+  const subject = target.activity?.subject?.trim();
+  return subject || nameOf(db, target);
+}
+
 const save = defineCommand({
   schema: saveSchema,
   roles: WRITERS,
@@ -198,7 +204,7 @@ const save = defineCommand({
     const logged = {
       ...input,
       kind: 'meeting',
-      subject: `Meeting: ${nameOf(db, target)}`.slice(0, 200),
+      subject: followUpSubject(db, target),
       ...target,
       contactId: null,
       loanId: null,

@@ -309,7 +309,7 @@ function followUps(db: DatabaseSync, contactId: string) {
     .all(contactId) as { title: string; type: string; due_on: string; owner_id: string }[];
 }
 
-test('a Missing follow-up on the event page becomes one click, with the card flow defaults', async () => {
+test('a missing follow-up ("No follow-up") on the event page becomes one click, with the card flow defaults', async () => {
   const { db, actors } = buildTeams();
   const event = run(db, ADMIN, 'event.create', { name: 'Chamber breakfast', heldOn: '2026-12-01' });
   const mine = addContact(db, 'Wes Hartigan');
@@ -319,7 +319,7 @@ test('a Missing follow-up on the event page becomes one click, with the card flo
   await withApp(db, async (client) => {
     const banker = client(actors.northBanker);
     const before = await banker.get(`/events/${event.id}`);
-    assert.match(before.text, /Missing/);
+    assert.match(before.text, /No follow-up/);
     assert.match(before.text, /action="\/events\/[^"]+\/follow-up"/);
     assert.doesNotMatch(before.text, /Eastern Visitor/);
     const added = await banker.post(`/events/${event.id}/follow-up`, { contactId: mine });
@@ -331,7 +331,7 @@ test('a Missing follow-up on the event page becomes one click, with the card flo
     assert.ok((task?.due_on ?? '') > configuredToday());
     const after = await banker.get(added.location ?? '');
     assert.match(after.text, /Saved\./);
-    assert.doesNotMatch(after.text, /Missing/);
+    assert.doesNotMatch(after.text, /No follow-up/);
     assert.doesNotMatch(after.text, /action="\/events\/[^"]+\/follow-up"/);
     const refused = await banker.post(`/events/${event.id}/follow-up`, { contactId: theirs });
     assert.equal(refused.status, 404);
