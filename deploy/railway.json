@@ -2,8 +2,7 @@
   "$schema": "https://railway.com/railway.schema.json",
   "build": {
     "builder": "DOCKERFILE",
-    "dockerfilePath": "deploy/Dockerfile",
-    "watchPatterns": ["/**"]
+    "dockerfilePath": "deploy/Dockerfile"
   },
   "deploy": {
     "numReplicas": 1,
