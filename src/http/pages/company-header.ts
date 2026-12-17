@@ -177,7 +177,7 @@ function keyDateItem({ db, sight, company, today }: Context): StripItem {
     label: 'Next key date',
     value: next ? html`<a href="${next.href}">${dateText(next.on)}</a>` : 'None coming up',
     asOf: next ? `${next.what}, ${whenFromToday(next.on, today).toLowerCase()}` : '',
-    tip: 'Next maturity, annual review or membership anniversary.',
+    tip: 'Next maturity, annual review, relationship review or membership anniversary.',
   };
 }
 

@@ -4,6 +4,8 @@ const perUser =
 const ownView =
   'a saved view is a query string kept per user; sharing is limited to a team on the manager line, and the list it opens applies sight';
 const directory = 'shared directory';
+const dashboards =
+  'a dashboard is a page of saved reports kept per user; each tile runs under the viewer sight and a report the viewer may not open is a gap (test/dashboards.test.ts)';
 const setting = 'setting';
 const adminOnly = 'teams admin, admin only';
 const runner = 'runner, admin and system sight';
@@ -120,6 +122,18 @@ export const UNSCOPED_COMMANDS: Record<string, string> = {
   'choice.restore': setting,
   'relationship.create':
     'creates a company, people and a new deal from shared ids; every nested command is checked',
+  'company.reviewSave':
+    'logs a review note on a shared company, stamped to the actor team; its follow-up tasks run as nested commands under the actor sight',
+  'company.setNextReview': directory,
+  'company.reviewUndo':
+    'undoes the actor own review by its receipt id (test/relationship-review.test.ts)',
+  'dashboard.create': dashboards,
+  'dashboard.rename': dashboards,
+  'dashboard.share': dashboards,
+  'dashboard.archive': dashboards,
+  'dashboard.addTile': dashboards,
+  'dashboard.moveTile': dashboards,
+  'dashboard.removeTile': dashboards,
   'meeting.afterUndo':
     'undoes the actor own save by its receipt id; every change it reverses runs as a nested command under the actor sight (test/after-meeting.test.ts)',
   'card.save':

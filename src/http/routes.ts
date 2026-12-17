@@ -49,6 +49,8 @@ import { cardRoutes } from './card-routes.ts';
 import { eventRoutes } from './event-routes.ts';
 import { enrichmentRoutes } from './enrichment-routes.ts';
 import { prepRoutes } from './prep-routes.ts';
+import { reviewRoutes } from './review-routes.ts';
+import { dashboardRoutes } from './dashboard-routes.ts';
 import { tableauRoutes } from './tableau-routes.ts';
 import type { Route, RouteContext, RouteResult } from './router.ts';
 import { pwaRoutes } from './pwa.ts';
@@ -179,4 +181,6 @@ export const routes: Route[] = [
   ...tableauRoutes,
   ...enrichmentRoutes,
   ...prepRoutes,
+  ...reviewRoutes,
+  ...dashboardRoutes,
 ];

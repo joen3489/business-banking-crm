@@ -55,7 +55,13 @@ export function prepSheetPage(
   const companyPage = html`<a class="button small" href="${companyPath(company.id)}"
     >Company page</a
   >`;
-  const back = html`${logLink(db, actor, company.id, prep.meeting?.id ?? null)} ${companyPage}`;
+  const summary = html`<a
+    class="button small"
+    href="${companyPath(company.id, '/prep?view=summary')}"
+    >Relationship summary</a
+  >`;
+  const back = html`${logLink(db, actor, company.id, prep.meeting?.id ?? null)} ${summary}
+  ${companyPage}`;
   const crumb = breadcrumb('Companies', '/companies', 'Meeting prep', {
     label: company.legal_name,
     href: companyPath(company.id),

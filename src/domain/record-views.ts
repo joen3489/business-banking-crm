@@ -9,11 +9,12 @@ import { loadRetention } from './retention.ts';
 
 /**
  * The pages that show member data and whose opening is logged, by route pattern. A meeting prep
- * sheet is a view of its company; a stored mail message is a view of its activity.
+ * sheet, a relationship summary and a relationship review are views of their company; a stored mail message is a view of its activity.
  */
 const VIEWED_PAGES: Record<string, (typeof VIEWED_TYPES)[number]> = {
   '/companies/:id': 'company',
   '/companies/:id/prep': 'company',
+  '/companies/:id/review': 'company',
   '/contacts/:id': 'contact',
   '/deals/:id': 'deal',
   '/loans/:id': 'loan',

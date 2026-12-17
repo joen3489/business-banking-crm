@@ -68,3 +68,17 @@ Commands: `report.save` (every staff role; the owner is the actor), `report.upda
 Pages: the `/reports` index lists saved reports (mine and shared); `/reports/saved/:id` runs one, with an Edit link for the owner and admins; `/reports/saved/:id.csv` downloads it (money in dollars). Posts: `/reports/saved`, `/reports/saved/:id/update`, `/reports/saved/:id/archive`.
 
 Code: `src/reports/builder-*.ts`, `src/commands/reports.ts`, `src/http/pages/report-builder.ts`. Tests: `test/report-builder.test.ts`.
+
+## Dashboards
+
+`/dashboards` lists the dashboards a person sees, with a form to make one; `/dashboards/:id` shows one. A dashboard is a page of up to 12 saved reports (tiles), each drawn as:
+
+- **Number**: the report's first money total (summed over its rows) with the row count under it, or the grand count when it has no money column (a grouped report's Count column summed).
+- **Bars**: the first grouping as horizontal bars of the first money total, or of the count, with the chart's "Show the numbers" table (`src/http/chart-svg.ts`); a second grouping is summed into the first; at most 15 bars. A report with no grouping is drawn as a table, saying so.
+- **Table**: the first 10 rows as the report page draws them.
+
+Each tile runs its saved report through the builder with the viewer's own sight and `@me`, capped at 1000 rows, and its title links to the full report. A tile whose report was archived, or is private to someone else, reads "This report is no longer available." (the same 404 rule as `/reports/saved/:id`), and a report that no longer runs says why; the page still loads.
+
+Sharing follows the saved-report rule that every staff role may share: the owner picks one team, from their own team and the teams above it (the top team "All teams" is everyone) and, for managers and admins, the teams they manage. A shared dashboard is seen by everyone in that team and the teams below it, admins see all, and only the owner and admins change it. Anyone who sees a dashboard can star it (**☆ Star** beside its name); it is then listed with their starred records, until it is archived or no longer shared with them. Seeing a dashboard grants nothing: a banker on a walled team opening a dashboard shared with All teams sees only their own team's figures.
+
+Commands (`src/commands/dashboards.ts`): `dashboard.create`, `dashboard.rename`, `dashboard.share`, `dashboard.archive` (versioned), `dashboard.addTile` (the owner must be able to open the report; the same report and display only once), `dashboard.moveTile` (up or down, swaps with its neighbour) and `dashboard.removeTile` (positions renumbered). Tables `dashboards` and `dashboard_tiles` (migration 0071). Pages: `src/http/pages/dashboards.ts`, `src/http/pages/dashboard-tiles.ts`, routes in `src/http/dashboard-routes.ts`; the menu link is under Insights. Tests: `test/dashboards.test.ts`.

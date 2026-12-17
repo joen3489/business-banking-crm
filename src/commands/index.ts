@@ -19,6 +19,8 @@ import { dealContactCommands } from './deal-contacts.ts';
 import { dealPersonCommands } from './deal-person.ts';
 import { afterMeetingCommands } from './after-meeting.ts';
 import { afterMeetingUndoCommands } from './after-meeting-undo.ts';
+import { relationshipReviewCommands } from './relationship-review.ts';
+import { dashboardCommands } from './dashboards.ts';
 import { referralCommands } from './referrals.ts';
 import { activityCommands } from './activities.ts';
 import { taskCommands } from './tasks.ts';
@@ -93,6 +95,8 @@ export const commandRegistry: CommandRegistry = {
   ...dealPersonCommands,
   ...afterMeetingCommands,
   ...afterMeetingUndoCommands,
+  ...relationshipReviewCommands,
+  ...dashboardCommands,
   ...referralCommands,
   ...activityCommands,
   ...taskCommands,

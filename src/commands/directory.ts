@@ -12,6 +12,7 @@ import { directoryLinkCommands, emailInput, insertMethod, phoneInput } from './d
 import {
   idField,
   insertRow,
+  isoDate,
   nonNegativeCents,
   optionalId,
   optionalText,
@@ -62,6 +63,8 @@ export const companyFields = {
   notes: optionalText(4000),
   /** The relationship tier. Left out of a request it keeps its stored value; null clears it. */
   tier: vocabField(RELATIONSHIP_TIERS).nullish(),
+  /** The next relationship review. Left out of a request it keeps its stored value; null clears it. */
+  nextReviewOn: isoDate.nullish(),
 };
 type CompanyFields = z.output<z.ZodObject<typeof companyFields>>;
 
@@ -86,6 +89,7 @@ function companyColumns(input: CompanyFields) {
     branch_id: input.branchId,
     notes: input.notes,
     ...(input.tier === undefined ? {} : { tier: input.tier }),
+    ...(input.nextReviewOn === undefined ? {} : { next_review_on: input.nextReviewOn }),
   };
 }
 

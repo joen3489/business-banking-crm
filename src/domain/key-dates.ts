@@ -4,7 +4,7 @@ import type { Sight } from '../auth/sight.ts';
 import { companyPath, contactPath, loanPath } from '../http/paths.ts';
 import { TICKLER_KINDS, labelOf } from './vocab.ts';
 
-export type KeyDateKind = 'maturity' | 'review' | 'tickler' | 'anniversary';
+export type KeyDateKind = 'maturity' | 'review' | 'tickler' | 'company_review' | 'anniversary';
 
 export type KeyDate = {
   kind: KeyDateKind;
@@ -199,7 +199,62 @@ function anniversaryDates(
   return dates;
 }
 
-/** Maturities, annual reviews, ticklers and membership anniversaries, earliest first; overdue ones come first. */
+/**
+ * Companies whose relationship manager the viewer sees (or with none), so a manager's team view
+ * lists only their line. The date itself is directory data on a shared company.
+ */
+function reviewOwnerSql(sight: Sight): string {
+  if (sight.all) {
+    return '1 = 1';
+  }
+  const units = sight.unitIds.map(() => '?').join(', ') || 'NULL';
+  return `(c.owner_id IS NULL OR c.owner_id IN (SELECT id FROM users WHERE unit_id IN (${units})))`;
+}
+
+/** Each company's next relationship review inside the window. */
+function companyReviewDates(db: DatabaseSync, filter: KeyDateFilter, end: string): KeyDate[] {
+  const where = [
+    'c.next_review_on IS NOT NULL',
+    'c.next_review_on <= ?',
+    'c.archived_at IS NULL',
+    'c.merged_into_id IS NULL',
+    reviewOwnerSql(filter.sight),
+  ];
+  const params: string[] = [end, ...(filter.sight.all ? [] : filter.sight.unitIds)];
+  if (filter.mineId) {
+    where.push('c.owner_id = ?');
+    params.push(filter.mineId);
+  }
+  const rows = db
+    .prepare(
+      `SELECT c.id, c.legal_name, c.next_review_on AS "on", c.owner_id, u.display_name AS owner_name
+       FROM companies c LEFT JOIN users u ON u.id = c.owner_id
+       WHERE ${where.join(' AND ')}`,
+    )
+    .all(...params) as {
+    id: string;
+    legal_name: string;
+    on: string;
+    owner_id: string | null;
+    owner_name: string | null;
+  }[];
+  return rows.map((row) => ({
+    kind: 'company_review',
+    on: row.on,
+    title: row.legal_name,
+    detail: 'Relationship review',
+    href: companyPath(row.id),
+    ownerId: row.owner_id,
+    ownerName: row.owner_name,
+    loanId: null,
+    companyId: row.id,
+    contactId: null,
+    product: null,
+    balanceCents: null,
+  }));
+}
+
+/** Maturities, annual reviews, ticklers, relationship reviews and membership anniversaries, earliest first; overdue ones come first. */
 export function listKeyDates(db: DatabaseSync, filter: KeyDateFilter): KeyDate[] {
   const end = addDays(filter.today, filter.days);
   const wants = (kind: KeyDateKind) => !filter.kind || filter.kind === kind;
@@ -207,6 +262,7 @@ export function listKeyDates(db: DatabaseSync, filter: KeyDateFilter): KeyDate[]
     ...(wants('maturity') ? loanDates(db, 'maturity', filter, end) : []),
     ...(wants('review') ? loanDates(db, 'review', filter, end) : []),
     ...(wants('tickler') ? loanDates(db, 'tickler', filter, end) : []),
+    ...(wants('company_review') ? companyReviewDates(db, filter, end) : []),
     ...(wants('anniversary') ? anniversaryDates(db, filter.today, end, filter.mineId) : []),
   ];
   return all

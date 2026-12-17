@@ -50,11 +50,12 @@ The booking form copies the deal's company, product and closed amount. It prefil
 
 ## Key dates
 
-`/key-dates` is computed from loans, ticklers and memberships; there is no table of its own. Writers see **Create task** on every row (`/tasks/new` with the title, a due date that is not past and the loan, company or contact filled in) and **Start renewal deal** on a maturity with a borrower (`/deals/new` with the company, product, current balance, name "Renewal: <borrower>" and the maturity as expected close).
+`/key-dates` is computed from loans, ticklers, companies' next relationship reviews and memberships; there is no table of its own. Writers see **Create task** on every row (`/tasks/new` with the title, a due date that is not past and the loan, company or contact filled in) and **Start renewal deal** on a maturity with a borrower (`/deals/new` with the company, product, current balance, name "Renewal: <borrower>" and the maturity as expected close).
 
 - Loan maturities and annual review dates (`next_review_on`) of loans that are not closed.
 - Ticklers (kind "Tickler") of loans that are not closed, by next due date: "Loan <number>: <kind>", linking to the loan's Ticklers section.
 - A maturity row says where its renewal stands, as on the loan page; **Start renewal deal** shows only when none is started.
+- Relationship reviews (kind "Relationship review"): each company's `next_review_on`, one date for the whole relationship beside the per-loan annual reviews. Rows carry **Start review** instead of a renewal button. They belong to the company's relationship manager and list only companies whose manager is in a team the viewer sees (or that have none), so a manager's team view keeps to their line. See [directory](directory.md#annual-relationship-review).
 - Membership anniversaries from `opened_on` of open memberships, from the first anniversary on. A membership opened on February 29 has its anniversary on February 28 in years that are not leap years.
 - The window is 30, 60, 90 (default) or 180 days. Dates already past (maturities and reviews) are listed first as overdue. Filters: kind and responsible (mine). Loan dates belong to the loan officer; anniversaries to the owner of the member's company or contact.
 - The Today page shows the signed-in user's next 30 days, at most ten, with a link to `/key-dates?owner=mine`.

@@ -1,12 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
+import type { Actor } from '../auth/actor.ts';
+import { loadDashboard } from '../domain/dashboards.ts';
 import { AppError } from '../errors.ts';
 import { defineCommand } from './gateway.ts';
 import type { CommandRegistry } from './gateway.ts';
 import { ALL_STAFF, idField, requireRow } from './shared.ts';
 
-export const FAVORITE_TYPES = ['company', 'contact', 'deal', 'loan'] as const;
+export const FAVORITE_TYPES = ['company', 'contact', 'deal', 'loan', 'dashboard'] as const;
 export type FavoriteType = (typeof FAVORITE_TYPES)[number];
 
 const TABLES: Record<FavoriteType, { table: string; label: string }> = {
@@ -14,6 +16,7 @@ const TABLES: Record<FavoriteType, { table: string; label: string }> = {
   contact: { table: 'contacts', label: 'Contact' },
   deal: { table: 'deals', label: 'Deal' },
   loan: { table: 'loans', label: 'Loan' },
+  dashboard: { table: 'dashboards', label: 'Dashboard' },
 };
 
 type FavoriteRow = {
@@ -32,8 +35,15 @@ function ownFavorite(db: DatabaseSync, userId: string, type: string, recordId: s
     .get(userId, type, recordId) as FavoriteRow | undefined;
 }
 
-/** The record must exist and be in the actor's sight: a hidden deal or loan is "not found". */
-function requireRecord(db: DatabaseSync, type: FavoriteType, recordId: string): void {
+/**
+ * The record must exist and be in the actor's sight: a hidden deal or loan, or a dashboard not
+ * shared with them, is "not found".
+ */
+function requireRecord(db: DatabaseSync, actor: Actor, type: FavoriteType, recordId: string) {
+  if (type === 'dashboard') {
+    loadDashboard(db, actor, recordId);
+    return;
+  }
   const { table, label } = TABLES[type];
   requireRow(db, table, recordId, label);
 }
@@ -43,7 +53,7 @@ const add = defineCommand({
   schema,
   roles: ALL_STAFF,
   handler: ({ db, actor, input, now }) => {
-    requireRecord(db, input.recordType, input.recordId);
+    requireRecord(db, actor, input.recordType, input.recordId);
     const existing = ownFavorite(db, actor.id, input.recordType, input.recordId);
     if (!existing) {
       db.prepare(

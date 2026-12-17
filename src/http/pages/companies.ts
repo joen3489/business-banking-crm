@@ -1,6 +1,7 @@
 import { starButton } from '../favorites.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { companyTeamCard } from './company-team-card.ts';
+import { reviewCard } from './review-card.ts';
 import type { Actor } from '../../auth/actor.ts';
 import { COMPANY_ROLES, ENTITY_TYPES, RELATIONSHIP_TIERS, labelOf } from '../../domain/vocab.ts';
 import { AppError } from '../../errors.ts';
@@ -67,6 +68,7 @@ type CompanyRow = {
   dba_name: string | null;
   entity_type: string | null;
   tier: string | null;
+  next_review_on: string | null;
   naics_code: string | null;
   industry: string | null;
   annual_revenue_cents: number | null;
@@ -108,6 +110,7 @@ export const COMPANY_SPEC: FieldSpec = {
   branchId: 'text',
   notes: 'text',
   tier: 'text',
+  nextReviewOn: 'text',
 };
 
 export function branchOptions(db: DatabaseSync): Option[] {
@@ -151,6 +154,7 @@ function companyFields(db: DatabaseSync, existing?: Partial<CompanyRow>): SafeHt
       company.tier ?? '',
       'No tier',
     ),
+    dateField('Next relationship review', 'nextReviewOn', company.next_review_on ?? ''),
     textAreaField('Notes', 'notes', company.notes, 4000),
   ];
 }
@@ -286,7 +290,8 @@ function detailsCard(company: CompanyRow): SafeHtml {
 
 function sideColumn(db: DatabaseSync, actor: Actor, company: CompanyRow): SafeHtml[] {
   const more = customDetailsCard(db, actor, 'company', company.id);
-  const details = html`${detailsCard(company)}${companyTeamCard(db, actor, company)}`;
+  const details = html`${detailsCard(company)}${companyTeamCard(db, actor, company)}
+  ${reviewCard(db, actor, company)}`;
   const exposure = exposureCard(db, actor, company.id);
   if (!canWrite(actor)) {
     return [details, exposure, more];

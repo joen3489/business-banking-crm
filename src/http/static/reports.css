@@ -235,3 +235,45 @@ body:has(.print-view) .shell {
     border: 0;
   }
 }
+
+/* Dashboards: saved reports as tiles, two or three across on a wide screen, one on a phone. */
+.dash-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.dash-grid .card {
+  margin: 0;
+  min-width: 0;
+}
+
+.dash-table,
+.dash-bars {
+  grid-column: span 2;
+}
+
+.dash-figure {
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-tools {
+  margin-top: var(--space-3);
+  font-size: var(--fs-sm);
+}
+
+.dash-tools form {
+  display: inline-block;
+  margin: var(--space-2) var(--space-2) 0 0;
+}
+
+@media (max-width: 800px) {
+  .dash-table,
+  .dash-bars {
+    grid-column: auto;
+  }
+}

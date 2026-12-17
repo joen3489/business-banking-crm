@@ -24,7 +24,7 @@ import { seedDuplicates } from './seed-duplicates.ts';
 import { seedExposure } from './seed-exposure.ts';
 import { seedDealHistory } from './seed-history.ts';
 import { seedProductDeals, seedRelationshipDeals } from './seed-products.ts';
-import { seedCoverage } from './seed-coverage.ts';
+import { seedCoverageAndReviews } from './seed-reviews.ts';
 import { seedEvents } from './seed-events.ts';
 import { demoLoss, seedCompetitors, seedCompliance } from './seed-compliance.ts';
 import { seedSequences } from './seed-sequences.ts';
@@ -384,7 +384,7 @@ export function seedDemo(db: DatabaseSync, today: string = configuredToday()): D
   seedEvents(db, seeder.people, today, seed);
   seedGoals(db, person(seeder, 'dana'), seeder.people, today);
   seedTableau(db, person(seeder, 'dana'), [person(seeder, 'priya'), person(seeder, 'tom')]);
-  seedCoverage(db, seeder.people, seed);
+  seedCoverageAndReviews(db, seeder.people, seed, today);
   seedDuplicates(db, person(seeder, 'priya'), person(seeder, 'tom'), person(seeder, 'dana'));
   seedCompliance(
     db,

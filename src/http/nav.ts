@@ -141,6 +141,7 @@ const GROUPS: NavGroup[] = [
     links: [
       { ...link('/reports/summary', 'Executive summary', 'gauge'), only: 'leader' },
       link('/reports', 'Reports', 'chart'),
+      link('/dashboards', 'Dashboards', 'grid'),
       link('/reports/forecast', 'Forecast', 'trend'),
       link('/goals', 'Goals', 'flag'),
     ],

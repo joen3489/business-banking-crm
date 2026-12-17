@@ -199,8 +199,13 @@ function loadDeals(db: DatabaseSync, sight: Sight, companyId: string, today: str
   }));
 }
 
-/** The latest past activity on the company, its open deals or its current people, five at most. */
-function loadActivities(db: DatabaseSync, sight: Sight, companyId: string): PrepActivity[] {
+/** The latest past activity on the company, its deals or its current people, `limit` at most. */
+function loadActivities(
+  db: DatabaseSync,
+  sight: Sight,
+  companyId: string,
+  limit: number,
+): PrepActivity[] {
   return db
     .prepare(
       `SELECT a.id, a.kind, a.occurred_at, a.subject, a.body FROM activities a
@@ -213,9 +218,9 @@ function loadActivities(db: DatabaseSync, sight: Sight, companyId: string): Prep
                  WHERE sd.company_id = ? AND ${visibleSql(sight, 'deals', 'sd')})
                OR l.contact_id IN (SELECT cc.contact_id FROM company_contacts cc
                  WHERE cc.company_id = ? AND cc.ended_on IS NULL)))
-       ORDER BY a.occurred_at DESC, a.id LIMIT 5`,
+       ORDER BY a.occurred_at DESC, a.id LIMIT ?`,
     )
-    .all(companyId, companyId, companyId) as PrepActivity[];
+    .all(companyId, companyId, companyId, limit) as PrepActivity[];
 }
 
 function loadPeople(
@@ -333,13 +338,17 @@ function holdingsData(db: DatabaseSync, sight: Sight, companyId: string, today: 
   };
 }
 
-/** Everything the prep sheet shows, read through the viewer's sight; a hidden record is never loaded. */
+/**
+ * Everything the prep sheet shows, read through the viewer's sight; a hidden record is never loaded.
+ * The sheet lists five activities; the relationship summary asks for ten.
+ */
 export function loadPrep(
   db: DatabaseSync,
   sight: Sight,
   companyId: string,
   meetingId: string | null,
   today: string,
+  activityLimit = 5,
 ): Prep {
   const company = loadCompany(db, companyId);
   const meeting = meetingId ? loadMeeting(db, sight, companyId, meetingId) : null;
@@ -351,7 +360,7 @@ export function loadPrep(
     today,
     meeting,
     deals: loadDeals(db, sight, companyId, today),
-    activities: loadActivities(db, sight, companyId),
+    activities: loadActivities(db, sight, companyId, activityLimit),
     people,
     dealRoles,
     industry: industryOf(db, naics),

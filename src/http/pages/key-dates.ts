@@ -7,7 +7,7 @@ import type { KeyDate, KeyDateKind } from '../../domain/key-dates.ts';
 import { renewalText, renewalsOf } from '../../domain/renewals.ts';
 import type { Renewal } from '../../domain/renewals.ts';
 import { html, layout } from '../html.ts';
-import { dealPath } from '../paths.ts';
+import { companyPath, dealPath } from '../paths.ts';
 import type { SafeHtml } from '../html.ts';
 import { listCard, pageHeader, pill } from './layout-widgets.ts';
 import { foldCard } from './phone-fold.ts';
@@ -20,6 +20,7 @@ export const KIND_LABELS: Record<KeyDateKind, string> = {
   maturity: 'Maturity',
   review: 'Annual review',
   tickler: 'Tickler',
+  company_review: 'Relationship review',
   anniversary: 'Anniversary',
 };
 
@@ -74,11 +75,20 @@ export function renewalHref(date: KeyDate): string {
   return `/deals/new?${query.toString()}`;
 }
 
+/** "Start renewal deal" on a maturity with no renewal, "Start review" on a relationship review. */
+function startButton(date: KeyDate, renewal: Renewal | undefined): SafeHtml | '' {
+  if (date.kind === 'company_review' && date.companyId) {
+    return html` <a class="button small" href="${companyPath(date.companyId, '/review')}"
+      >Start review</a
+    >`;
+  }
+  return date.kind === 'maturity' && date.companyId && !renewal
+    ? html` <a class="button small" href="${renewalHref(date)}">Start renewal deal</a>`
+    : '';
+}
+
 function rowActions(date: KeyDate, today: string, renewal: Renewal | undefined): SafeHtml {
-  const start =
-    date.kind === 'maturity' && date.companyId && !renewal
-      ? html` <a class="button small" href="${renewalHref(date)}">Start renewal deal</a>`
-      : '';
+  const start = startButton(date, renewal);
   return html`<a class="button small" href="${taskHref(date, today)}">Create task</a>${start}`;
 }
 
@@ -179,7 +189,7 @@ export function keyDatesPage(
   const empty = 'No key dates in this window.';
   return layout(
     'Key dates',
-    html`${pageHeader('Key dates', 'Loan maturities, annual reviews, ticklers and membership anniversaries.')}
+    html`${pageHeader('Key dates', 'Loan maturities, annual reviews, ticklers, relationship reviews and membership anniversaries.')}
     ${listCard(table(canWrite ? [...headers, ''] : headers, rows, empty, [], [], KEY_DATE_TABLE), filterForm(db, query))}`,
   );
 }

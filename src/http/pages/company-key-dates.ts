@@ -4,7 +4,7 @@ import type { Sight } from '../../auth/sight.ts';
 import { nextAnniversary } from '../../domain/key-dates.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
-import { loanPath } from '../paths.ts';
+import { companyPath, loanPath } from '../paths.ts';
 import { pill } from './layout-widgets.ts';
 import { daysUntil } from './record-layout.ts';
 import { table } from './widgets.ts';
@@ -61,7 +61,22 @@ function anniversaryDate(db: DatabaseSync, companyId: string, today: string): Co
   return [{ on, what, href: `/members/${encodeURIComponent(row.id)}` }];
 }
 
-/** The first key date on or after today, from loans the viewer can see and the membership. */
+/** The company's next relationship review, which is directory data like the company. */
+function reviewDate(db: DatabaseSync, companyId: string): CompanyKeyDate[] {
+  const row = db.prepare('SELECT next_review_on FROM companies WHERE id = ?').get(companyId) as
+    { next_review_on: string | null } | undefined;
+  return row?.next_review_on
+    ? [
+        {
+          on: row.next_review_on,
+          what: 'Relationship review',
+          href: companyPath(companyId, '#review'),
+        },
+      ]
+    : [];
+}
+
+/** The first key date on or after today, from loans the viewer can see, the review and the membership. */
 export function nextCompanyKeyDate(
   db: DatabaseSync,
   sight: Sight,
@@ -70,6 +85,7 @@ export function nextCompanyKeyDate(
 ): CompanyKeyDate | null {
   const upcoming = [
     ...companyLoanDates(db, sight, companyId),
+    ...reviewDate(db, companyId),
     ...anniversaryDate(db, companyId, today),
   ].filter((date) => date.on >= today);
   upcoming.sort((left, right) => left.on.localeCompare(right.on));

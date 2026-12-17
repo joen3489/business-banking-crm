@@ -2,6 +2,7 @@ import { AppError } from '../errors.ts';
 import { refreshIndustry } from '../enrichment/industry.ts';
 import { page, readForm, redirect } from './forms.ts';
 import { prepSheetPage } from './pages/prep-sheet.ts';
+import { relationshipSummaryPage } from './pages/relationship-summary.ts';
 import { companyPath } from './paths.ts';
 import type { Route } from './router.ts';
 
@@ -9,15 +10,15 @@ export const prepRoutes: Route[] = [
   {
     method: 'GET',
     pattern: '/companies/:id/prep',
-    handler: (context) =>
-      page(
-        prepSheetPage(
-          context.db,
-          context.actor,
-          context.params.id ?? '',
-          context.url.searchParams.get('meeting') || null,
-        ),
-      ),
+    handler: (context) => {
+      const id = context.params.id ?? '';
+      if (context.url.searchParams.get('view') === 'summary') {
+        const printedAt = new Date().toISOString();
+        return page(relationshipSummaryPage(context.db, context.actor, id, printedAt));
+      }
+      const meeting = context.url.searchParams.get('meeting') || null;
+      return page(prepSheetPage(context.db, context.actor, id, meeting));
+    },
   },
   {
     method: 'POST',

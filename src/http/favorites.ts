@@ -2,6 +2,8 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../auth/actor.ts';
 import { sightOf } from '../auth/sight.ts';
 import type { FavoriteType } from '../commands/favorites.ts';
+import { listDashboards } from '../domain/dashboards.ts';
+import { dashboardPath } from './paths.ts';
 import { viewedLink } from './recents.ts';
 import type { RecentLink, Touch } from './recents.ts';
 import { html, registerSavedNotice } from './html.ts';
@@ -16,7 +18,8 @@ const STARRED_LIMIT = 50;
 
 /**
  * The records this person starred, newest first. Only their own rows are read; a deal or loan that
- * has since moved behind a wall, and an archived company or contact, is left out.
+ * has since moved behind a wall, an archived company or contact, and a dashboard no longer shared
+ * with them are left out.
  */
 export function starredRecords(db: DatabaseSync, actor: Actor): RecentLink[] {
   const touches = db
@@ -26,7 +29,14 @@ export function starredRecords(db: DatabaseSync, actor: Actor): RecentLink[] {
     )
     .all(actor.id, STARRED_LIMIT) as Touch[];
   const sight = sightOf(db, actor);
-  return touches.flatMap((touch) => viewedLink(db, sight, touch) ?? []);
+  const dashboards = new Map(listDashboards(db, actor).map((board) => [board.id, board.name]));
+  return touches.flatMap((touch) => {
+    if (touch.record_type !== 'dashboard') {
+      return viewedLink(db, sight, touch) ?? [];
+    }
+    const name = dashboards.get(touch.record_id);
+    return name ? { href: dashboardPath(touch.record_id), title: name, kind: 'Dashboard' } : [];
+  });
 }
 
 export function isStarred(db: DatabaseSync, actor: Actor, type: FavoriteType, id: string): boolean {

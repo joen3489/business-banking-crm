@@ -145,4 +145,4 @@ On a lending deal, `deal.setPromise` stores `expected_deposits_cents` and `expec
 
 ## Stars
 
-`favorites` (user, record type company/contact/deal/loan, record id). `favorite.add` 404s a record the user cannot see; `favorite.remove` removes one's own. The record pages show **☆ Star** / **★ Starred** beside the name; Today and the empty search page list them through the viewer's sight.
+`favorites` (user, record type company/contact/deal/loan/dashboard, record id; dashboard added in migration 0071). `favorite.add` 404s a record the user cannot see, and a dashboard not shared with them; `favorite.remove` removes one's own. The record pages and a dashboard's page show **☆ Star** / **★ Starred** beside the name; Today and the empty search page list them through the viewer's sight.

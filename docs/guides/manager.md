@@ -90,6 +90,16 @@ Relationship boards add up, in each column header, the open product deals of the
 - A private saved report is visible only to its owner and admins.
 - Reports hold counts and amounts, never email or message content.
 
+### Dashboards
+
+**Goal.** Put the numbers you check every week on one page.
+
+1. Save the reports you want in the report builder (see above), shared with all staff if your team should open them.
+2. Open **Dashboards** under Insights, type a name (for example "SBA desk"), choose a team under **Share with team** (or Only me) and click **Create dashboard**.
+3. Under **Add a report**, pick a saved report and how to show it: **Number** (its money total, or its count), **Bars** (its first grouping as a chart, with Show the numbers) or **Table** (its first ten rows). Add up to twelve. **Arrange** on each tile moves it or removes it; **Rename, share or delete** is at the foot.
+
+Everyone sees each tile with their own sight, so a banker on a walled team sees only their team's figures, and a report set to "Me" shows each person their own. A report that was deleted, or that is private to someone else, shows "This report is no longer available." Anyone can share with their own team or a team above it; you can also share with the teams you manage.
+
 ## 4. Manage pipelines and stages
 
 **Goal.** Make the pipelines match how the credit union works. Managers and admins change pipelines, stages, stage rules and products (**Settings**, **Products**); every change is in the audit report.
