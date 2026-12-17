@@ -275,6 +275,13 @@ Reports, **Conversion**: under Lost reasons, **Lost to another lender, by lender
 - You only see counts for deals and loans you can see. If either record carries another team's work you are told an admin has to merge it.
 - Undo stops working once something is added to the kept record.
 
+## 14. Referral targets and follow-through
+
+- **Referrals sent.** On **Goals**, set a monthly or quarterly target with the metric **Referrals sent** for a banker or a team. Goals shows the actual against it; the Banker activity report has a **Referrals sent** column that opens the referral deals.
+- **Referrals out pipeline.** Deals filters include **Referrals out**. These deals stay out of product pipeline and booked totals.
+- **For you.** Bankers can notify you about a note when they log it. It shows under **For you** on your Today and clears when you open it.
+- **Promised relationships.** A lending deal can carry the deposits and treasury products the member promised. 90 days after booking the CRM opens one task for the owner if Tableau deposits fall short.
+
 ## Share a saved view with a team
 
 1. On Deals, Companies, Contacts, Loans or Tasks, set the filters and sort, then open **Save this view**.

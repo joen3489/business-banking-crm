@@ -18,6 +18,7 @@ export type TeamWork = {
   loan: string;
   guarantor: string;
   tickler: string;
+  request: string;
   activity: string;
   activityLink: string;
   task: string;
@@ -102,6 +103,7 @@ function dealWork(world: World, team: Team) {
   });
   const values = [{ fieldId, value: `${label} custom` }];
   run(db, banker, 'customValue.setMany', { object: 'deal', recordId: dealId, values });
+  run(db, banker, 'dealRequest.add', { dealId, labels: [`${label} request item`] });
   return { loan, guarantor, tickler, activity, folder, task: run(db, banker, 'task.create', task) };
 }
 
@@ -140,6 +142,7 @@ function teamWork(world: World, team: Team): TeamWork {
     loan: made.loan.id,
     guarantor: made.guarantor.id,
     tickler: made.tickler.id,
+    request: idOf(db, 'SELECT id FROM deal_requests WHERE deal_id = ?', team.dealId),
     activity: made.activity.id,
     activityLink: pick(
       'SELECT id FROM activity_links WHERE activity_id = ? LIMIT 1',
@@ -204,6 +207,7 @@ export function buildWorld(): World {
       'East touch',
       'East folder',
       'East tickler',
+      'East request item',
     ],
   };
   const teams: Record<TeamKey, Team> = {

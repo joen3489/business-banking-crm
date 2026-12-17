@@ -13,6 +13,7 @@ const POLYMORPHIC: Record<string, string> = {
   source_records: 'moved: the move list names it',
   custom_values: 'moved: the move list names it',
   record_folders: 'moved: the move list names it',
+  favorites: 'moved: the move list names it',
   custom_fields: 'a kind of field, not a record link',
   merges: 'the merge record itself',
 };

@@ -1,3 +1,4 @@
+import { noticeEntries, notifyFields } from './activity-notices.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { SIGHT_CHECKED, requireManages } from '../auth/scope.ts';
@@ -128,6 +129,7 @@ const logSchema = z
     referralSourceId: optionalId,
     eventId: optionalId,
     ...followUpFields,
+    ...notifyFields,
   })
   .refine((input) => input.subject || input.body, {
     message: 'Enter a subject or some notes',
@@ -158,7 +160,11 @@ export const activityLog = defineCommand({
     });
     const after = requireRow<Row>(db, 'activities', id, 'Activity');
     const tasks = followUpEntries({ db, actor, now, registry }, input);
-    return { ...outcome('activity', id, null, after), related: [...linkAudit(db, id), ...tasks] };
+    const notices = noticeEntries(db, actor, now, id, input.notifyUserIds);
+    return {
+      ...outcome('activity', id, null, after),
+      related: [...linkAudit(db, id), ...tasks, ...notices],
+    };
   },
 });
 

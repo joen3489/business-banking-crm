@@ -52,6 +52,9 @@ import { prepRoutes } from './prep-routes.ts';
 import { tableauRoutes } from './tableau-routes.ts';
 import type { Route, RouteContext, RouteResult } from './router.ts';
 import { pwaRoutes } from './pwa.ts';
+import { favoriteRoutes } from './favorite-routes.ts';
+import { referralOutRoutes } from './referral-out-routes.ts';
+import { dealRequestRoutes } from './deal-request-routes.ts';
 import { hashedStylesheet, isStylesheetFile, plainStylesheet } from './static-assets.ts';
 
 export function json(status: number, value: unknown): RouteResult {
@@ -136,12 +139,15 @@ export const routes: Route[] = [
   ...bulkOwnerRoutes,
   ...membershipRoutes,
   ...searchRoutes,
+  ...favoriteRoutes,
   ...meetingRoutes,
   ...savedViewRoutes,
   ...pipelineRoutes,
   ...productRoutes,
   ...myPipelineRoutes,
   ...dealRoutes,
+  ...dealRequestRoutes,
+  ...referralOutRoutes,
   ...boardRoutes,
   ...referralRoutes,
   ...activityRoutes,

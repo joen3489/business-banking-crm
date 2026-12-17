@@ -1,3 +1,4 @@
+import { starButton } from '../favorites.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { sightOf } from '../../auth/sight.ts';
@@ -237,7 +238,7 @@ export function dealPage(
       subtitle: html`${company} ·
       ${deal.pipeline_kind === 'relationship' ? 'Relationship' : productWithFamily(db, deal.product)}
       · Owner: ${deal.owner_name ?? 'Unassigned'}`,
-      badge: statusPill(deal.status),
+      badge: html`${statusPill(deal.status)}${starButton(db, actor, 'deal', deal.id)}`,
       symbol: 'briefcase',
     })}
     ${relationshipBanner(db, actor, deal.company_id)} ${dealBar(db, actor, deal, extras.email)}

@@ -5,6 +5,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { openDatabase } from '../db/connection.ts';
 import { migrate } from '../db/migrate.ts';
 import { syncDemoFeeds } from './hosted-sync.ts';
+import { sweepPromises } from '../promises/runner.ts';
 import { demoRuntime } from './runtime.ts';
 import { seedDemo } from './seed.ts';
 
@@ -68,6 +69,7 @@ export async function buildDemoDatabase(path: string): Promise<DemoBuild> {
   const tableau = demoRuntime(db).tableau;
   if (tableau) {
     await syncDemoFeeds(db, tableau);
+    sweepPromises(db);
   }
   db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
   db.close();

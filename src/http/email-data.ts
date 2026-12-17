@@ -1,3 +1,4 @@
+import { outstandingItemsText } from '../domain/deal-requests.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../auth/actor.ts';
 import { SIGHT_CHECKED, requireVisible, visibleSql } from '../auth/scope.ts';
@@ -224,6 +225,7 @@ export function mergeValues(
     'company.name': company?.label ?? null,
     'deal.name': deal.name,
     'deal.amount': deal.amount,
+    'deal.outstanding_items': outstandingItemsText(db, context.dealId),
     'banker.name': banker?.display_name ?? actor.name,
     'banker.email': banker?.email ?? null,
     today: longDate(today),

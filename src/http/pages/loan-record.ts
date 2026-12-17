@@ -1,3 +1,4 @@
+import { starButton } from '../favorites.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { requireVisible, visibleSql } from '../../auth/scope.ts';
@@ -311,7 +312,11 @@ export function loanRecordPage(
   ${customDetailsCard(db, actor, 'loan', loan.id)}`;
   return layout(
     recordTitle('Loan', loan.title),
-    html`${loanHeader(loan, borrowerLink(loan), statusPill(loan.status))}
+    html`${loanHeader(
+      loan,
+      borrowerLink(loan),
+      html`${statusPill(loan.status)}${starButton(db, actor, 'loan', loan.id)}`,
+    )}
     ${loanBar(loan, writable, borrowerEmail(people))} ${nav} ${recordColumns(body, side)}`,
   );
 }

@@ -28,6 +28,16 @@ const SHARED: readonly Template[] = [
     ].join('\n\n'),
   },
   {
+    name: 'Outstanding documents',
+    subject: 'Documents still needed for {{deal.name}}',
+    body: [
+      'Hi {{contact.first_name}},',
+      'Thank you for what you have sent so far. To keep {{deal.name}} moving, we still need:',
+      '{{deal.outstanding_items}}',
+      'Thank you,\n{{banker.name}}',
+    ].join('\n\n'),
+  },
+  {
     name: 'Follow-up after intro',
     subject: 'Following up, {{contact.first_name}}',
     body: [

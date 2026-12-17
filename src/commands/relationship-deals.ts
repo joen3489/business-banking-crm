@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { SIGHT_CHECKED, requireVisible } from '../auth/scope.ts';
 import type { Sight } from '../auth/sight.ts';
-import { productDealSql, relationshipPipelines } from '../domain/relationships.ts';
+import { relationshipDealSql, relationshipPipelines } from '../domain/relationships.ts';
 import { AppError } from '../errors.ts';
 import { firstStageOf, recordDealEvent } from './deal-support.ts';
 import { defineCommand } from './gateway.ts';
@@ -37,7 +37,7 @@ export function requireRelationshipOf(
   const row = db
     .prepare(
       `SELECT ${SIGHT_CHECKED} d.company_id, d.status FROM deals d
-       WHERE d.id = ? AND NOT ${productDealSql('d')}`,
+       WHERE d.id = ? AND ${relationshipDealSql('d')}`,
     )
     .get(relationshipDealId) as { company_id: string; status: string } | undefined;
   if (!row || row.company_id !== companyId) {

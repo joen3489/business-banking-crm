@@ -1,3 +1,4 @@
+import { referralOutDealSql } from '../domain/relationships.ts';
 import { visibleSql } from '../auth/scope.ts';
 import { sightOf } from '../auth/sight.ts';
 import type { Sight } from '../auth/sight.ts';
@@ -21,6 +22,7 @@ type BankerCounts = {
   deals_won: number;
   prospects_worked: number;
   new_pipeline: number;
+  referrals_sent: number;
 };
 
 const MEASURES = [
@@ -33,6 +35,7 @@ const MEASURES = [
   ['deals_won', 'deals_won'],
   ['prospects_worked', 'prospects_worked'],
   ['new_pipeline', 'new_pipeline'],
+  ['referrals_sent', 'referrals_sent'],
 ];
 const MEASURE_COLUMNS = MEASURES.map(
   ([measure, column]) =>
@@ -60,6 +63,7 @@ function countsSql(context: ReportContext, sight: Sight): string {
     seen(context, sight, table),
   );
   const listTeam = teamClause(context.db, context.filters.teamId, 'pl');
+  const referral = referralOutDealSql('deals');
   const prospects = `${visibleSql(sight, 'prospect_entries', 'pe')}${listTeam ? ` AND ${listTeam}` : ''}`;
   return `WITH counts(user_id, measure, total) AS (
     SELECT created_by, kind, count(*) FROM activities
@@ -71,10 +75,15 @@ function countsSql(context: ReportContext, sight: Sight): string {
       GROUP BY owner_id
     UNION ALL
     SELECT created_by, 'deals_created', count(*) FROM deals
-      WHERE created_at >= ?1 AND created_at < ?2 AND ${deals} GROUP BY created_by
+      WHERE created_at >= ?1 AND created_at < ?2 AND ${deals} AND NOT ${referral}
+      GROUP BY created_by
     UNION ALL
     SELECT owner_id, 'deals_won', count(*) FROM deals
-      WHERE status = 'won' AND closed_on >= ?1 AND closed_on < ?2 AND ${deals} GROUP BY owner_id
+      WHERE status = 'won' AND closed_on >= ?1 AND closed_on < ?2 AND ${deals} AND NOT ${referral}
+      GROUP BY owner_id
+    UNION ALL
+    SELECT created_by, 'referrals_sent', count(*) FROM deals
+      WHERE created_at >= ?1 AND created_at < ?2 AND ${deals} AND ${referral} GROUP BY created_by
     UNION ALL
     SELECT pl.owner_user_id, 'prospects_worked', count(*) FROM prospect_entries pe
       JOIN prospect_lists pl ON pl.id = pe.list_id
@@ -82,7 +91,8 @@ function countsSql(context: ReportContext, sight: Sight): string {
       GROUP BY pl.owner_user_id
     UNION ALL
     SELECT created_by, 'new_pipeline', coalesce(sum(amount_cents), 0) FROM deals
-      WHERE created_at >= ?1 AND created_at < ?2 AND ${deals} GROUP BY created_by
+      WHERE created_at >= ?1 AND created_at < ?2 AND ${deals} AND NOT ${referral}
+      GROUP BY created_by
   )
   SELECT u.id, u.display_name,
     ${MEASURE_COLUMNS}
@@ -128,6 +138,10 @@ function activitiesHref(banker: BankerCounts, kind: string, context: ReportConte
   return `/activities?${query.toString()}`;
 }
 
+function referralsHref(banker: BankerCounts): string {
+  return `/deals?${new URLSearchParams({ kind: 'referral', status: 'all', owner: banker.id }).toString()}`;
+}
+
 function bankerRow(banker: BankerCounts, context: ReportContext): Cell[] {
   const tasksHref = `/tasks?${new URLSearchParams({ tab: 'done', owner: banker.id }).toString()}`;
   return [
@@ -141,6 +155,7 @@ function bankerRow(banker: BankerCounts, context: ReportContext): Cell[] {
     banker.deals_won,
     banker.prospects_worked,
     { cents: banker.new_pipeline },
+    counted(banker.referrals_sent, referralsHref(banker)),
   ];
 }
 
@@ -204,9 +219,10 @@ export function activitySections(context: ReportContext): Section[] {
         'Deals won',
         'Prospects worked',
         'New pipeline',
+        'Referrals sent',
       ],
       rows: bankers.map((banker) => bankerRow(banker, context)),
-      numeric: [2, 3, 4, 5, 6, 7, 8, 9, 10],
+      numeric: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
       empty: 'No bankers to report on.',
     },
     callTypeSection(context, bankers),

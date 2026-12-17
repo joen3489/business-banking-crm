@@ -182,6 +182,46 @@ export const DEAL_FOLDER_SUBFOLDERS: Vocabulary = defineList('deal_folder_subfol
   ['correspondence', 'Correspondence'],
 ]);
 
+/**
+ * Starter items for a deal's document request list, one list per lending family (migration 0070).
+ * Admins change them on Settings, Choice lists; the add form offers the deal's family's items.
+ */
+export const REQUEST_STARTERS_SBA: Vocabulary = defineList('request_starters_sba', [
+  ['business_tax_returns', 'Business tax returns, last 3 years'],
+  ['personal_tax_returns', 'Personal tax returns, each guarantor'],
+  ['personal_financial_statement', 'Personal financial statement (SBA 413)'],
+  ['interim_financials', 'Interim financial statements'],
+  ['debt_schedule', 'Business debt schedule'],
+  ['sba_form_1919', 'SBA Form 1919'],
+  ['projections', 'Business plan and projections'],
+]);
+
+export const REQUEST_STARTERS_CONVENTIONAL: Vocabulary = defineList(
+  'request_starters_conventional',
+  [
+    ['business_tax_returns', 'Business tax returns, last 3 years'],
+    ['year_end_financials', 'Year-end financial statements'],
+    ['interim_financials', 'Interim financial statements'],
+    ['receivables_aging', 'Accounts receivable aging'],
+    ['personal_financial_statement', 'Personal financial statement, each guarantor'],
+  ],
+);
+
+export const REQUEST_STARTERS_CRE: Vocabulary = defineList('request_starters_cre', [
+  ['rent_roll', 'Rent roll'],
+  ['operating_statements', 'Property operating statements, 2 years'],
+  ['purchase_contract', 'Purchase contract'],
+  ['environmental_questionnaire', 'Environmental questionnaire'],
+  ['business_tax_returns', 'Business tax returns, last 3 years'],
+]);
+
+/** The starter list for each product family that has one. */
+export const REQUEST_STARTERS_BY_FAMILY: Record<string, Vocabulary> = {
+  sba_lending: REQUEST_STARTERS_SBA,
+  conventional_lending: REQUEST_STARTERS_CONVENTIONAL,
+  commercial_real_estate: REQUEST_STARTERS_CRE,
+};
+
 /** Where a prospect stands. Not now and Converted are named by the code (locked). */
 export const PROSPECT_STATUSES: Vocabulary = defineList('prospect_status', [
   ['new', 'New'],
@@ -317,6 +357,21 @@ export const CHOICE_LISTS: readonly { name: string; title: string; vocabulary: V
     name: 'deal_folder_subfolders',
     title: 'Deal folder subfolders',
     vocabulary: DEAL_FOLDER_SUBFOLDERS,
+  },
+  {
+    name: 'request_starters_sba',
+    title: 'Document requests: SBA lending',
+    vocabulary: REQUEST_STARTERS_SBA,
+  },
+  {
+    name: 'request_starters_conventional',
+    title: 'Document requests: conventional lending',
+    vocabulary: REQUEST_STARTERS_CONVENTIONAL,
+  },
+  {
+    name: 'request_starters_cre',
+    title: 'Document requests: commercial real estate',
+    vocabulary: REQUEST_STARTERS_CRE,
   },
   { name: 'prospect_status', title: 'Prospect statuses', vocabulary: PROSPECT_STATUSES },
   { name: 'vendor_category', title: 'Vendor categories', vocabulary: VENDOR_CATEGORIES },

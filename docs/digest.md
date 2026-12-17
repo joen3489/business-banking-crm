@@ -14,6 +14,7 @@ A banker, manager or admin can ask for one email each weekday morning with what 
 
 Built by `buildDigest` (`src/digest/content.ts`) from the same queries as Today, through the person's own sight, so a deal, task or loan in a team they cannot see never appears:
 
+- For you: notes a colleague told the person about that they have not opened yet (the For you block on Today).
 - Overdue tasks and tasks due today (the Overdue and Due today blocks).
 - Today's meetings from the person's own calendar connection.
 - Deals assigned to the person since the start of yesterday: open deals that someone else reassigned to them or created for them (`deal_events`).

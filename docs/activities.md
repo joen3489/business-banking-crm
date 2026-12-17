@@ -79,3 +79,7 @@ Where the sheet opens: **Log it** on Today's meeting rows and the Next meeting c
 ## Add a person on a deal
 
 "Add a person" on a deal lists this company's people first. Under it, "Not in the list? Add them here" takes a new person (first, last, title, email, phone, role at the company, role on the deal) through `dealContact.addNew`, which creates them at the company through the duplicate guard and puts them on the deal. It returns to the deal with "Person added to this deal."
+
+## Notify a colleague
+
+`activity_notices` (activity, user, sender, `seen_at`). Logging a call, meeting or note accepts `notifyUserIds`; `activity.notify` tells more people later from the note's page (**Notify a colleague** card, showing who opened it and who has not yet). Only active users other than the author whose sight covers the activity's team are offered and accepted; a repeat is ignored, and a request where everyone was already told answers 409. `activityNotice.markSeen` (internal) clears a notice when its reader opens the note or its record. No email is sent beyond the opt-in daily digest.

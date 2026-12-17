@@ -1,3 +1,4 @@
+import { recordLinkList } from './today-starred.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import type { Sight } from '../../auth/sight.ts';
@@ -139,7 +140,7 @@ export function didYouMean(db: DatabaseSync, sight: Sight, text: string): string
 }
 
 /** What the search page knows about the viewer: where they were, and whether they may create. */
-export type SearchContext = { recents: RecentLink[]; canCreate: boolean };
+export type SearchContext = { recents: RecentLink[]; canCreate: boolean; starred?: RecentLink[] };
 
 const ADVICE = html`<p>
   Check the spelling, or try a member number, loan number, phone or email. You only see records your
@@ -161,25 +162,13 @@ function createLinks(text: string): SafeHtml {
   </p>`;
 }
 
-/**
- * Shortcuts for an empty search: the records opened last. A Starred group goes above Recent in
- * the same shape.
- */
-function startCards(recents: RecentLink[]): SafeHtml[] {
-  const groups = [{ label: 'Recent', links: recents }].filter((group) => group.links.length > 0);
-  return groups.map((group) =>
-    card(
-      group.label,
-      html`<ul class="search-hits">
-        ${group.links.map(
-          (item) =>
-            html`<li>
-              <a href="${item.href}">${item.title}</a> <span class="muted">${item.kind}</span>
-            </li>`,
-        )}
-      </ul>`,
-    ),
-  );
+/** Shortcuts for an empty search: the records this person starred, then the records opened last. */
+function startCards(context: SearchContext): SafeHtml[] {
+  const groups = [
+    { label: 'Starred', links: context.starred ?? [] },
+    { label: 'Recent', links: context.recents },
+  ].filter((group) => group.links.length > 0);
+  return groups.map((group) => card(group.label, recordLinkList(group.links)));
 }
 
 function noResults(text: string, suggestion: string | null, context: SearchContext): SafeHtml {
@@ -201,7 +190,7 @@ export function searchPage(
 ): SafeHtml {
   let body: SafeHtml | SafeHtml[] = groups.map((group) => groupCard(group, text));
   if (!text) {
-    body = html`${startCards(context.recents)}
+    body = html`${startCards(context)}
       <p>
         Type in the search box at the top, or press Alt+S. It finds pages and reports by name,
         companies, contacts, member numbers, deals, loans, prospecting lists, referral sources,

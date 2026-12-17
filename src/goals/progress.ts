@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { productDealSql } from '../domain/relationships.ts';
+import { productDealSql, referralOutDealSql } from '../domain/relationships.ts';
 import { visibleSql } from '../auth/scope.ts';
 import { unitVisible } from '../auth/sight.ts';
 import type { Sight } from '../auth/sight.ts';
@@ -85,6 +85,26 @@ function activityMeasure(
   return row.n;
 }
 
+/** Referrals out the owner sent (created) over `window`, optionally to one department. */
+function referralMeasure(
+  db: DatabaseSync,
+  sight: Sight,
+  owner: Owner,
+  product: string | null,
+  window: Window,
+): number {
+  const who = ownerSql(db, owner, 'd.created_by', 'd');
+  const department = product ? 'AND d.product = ?' : '';
+  const row = db
+    .prepare(
+      `SELECT count(*) AS n FROM deals d
+       WHERE ${visibleSql(sight, 'deals', 'd')} AND ${referralOutDealSql('d')} AND ${who.sql}
+         AND substr(d.created_at, 1, 10) >= ? AND substr(d.created_at, 1, 10) < ? ${department}`,
+    )
+    .get(...who.params, window.from, window.to, ...(product ? [product] : [])) as { n: number };
+  return row.n;
+}
+
 /** What the owner has done over `window` (the end day excluded), counting only what the viewer sees. */
 export function measure(
   db: DatabaseSync,
@@ -98,6 +118,9 @@ export function measure(
   }
   if (goal.metric === 'meetings') {
     return activityMeasure(db, sight, owner, 'meeting', window);
+  }
+  if (goal.metric === 'referrals_sent') {
+    return referralMeasure(db, sight, owner, goal.product, window);
   }
   return dealMeasure(db, sight, owner, goal, window);
 }

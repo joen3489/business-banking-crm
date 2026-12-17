@@ -172,7 +172,7 @@ test('Today lists Overdue, Due today, deals, Upcoming and Key dates with counts'
   run(db, BANKER, 'task.create', { title: 'Soon chore', dueOn: addDays(today, 3) });
   run(db, BANKER, 'task.create', { title: 'Far chore', dueOn: addDays(today, 30) });
   run(db, OTHER_BANKER, 'task.create', { title: 'Secret chore', dueOn: addDays(today, -2) });
-  assert.equal(todaySections.length, 20);
+  assert.equal(todaySections.length, 22);
   const body = (await get(db, BANKER, '/')).body;
   const order = ['Overdue (2)', 'Due today (1)', 'Upcoming this week (1)', 'Key dates:'].map(
     (text) => body.indexOf(text),

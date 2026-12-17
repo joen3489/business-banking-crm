@@ -6,6 +6,7 @@ export const MERGE_FIELDS = [
   'company.name',
   'deal.name',
   'deal.amount',
+  'deal.outstanding_items',
   'banker.name',
   'banker.email',
   'today',

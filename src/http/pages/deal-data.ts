@@ -1,7 +1,11 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { visibleSql } from '../../auth/scope.ts';
 import { lastTouchSql } from '../../domain/last-contact.ts';
-import { productDealSql } from '../../domain/relationships.ts';
+import {
+  productDealSql,
+  referralOutDealSql,
+  relationshipDealSql,
+} from '../../domain/relationships.ts';
 import { configuredDateOf } from '../../dates.ts';
 import type { Sight } from '../../auth/sight.ts';
 import { ownerFilter } from './filters.ts';
@@ -143,7 +147,11 @@ function kindCondition(filters: DealFilters, add: (clause: string) => void): voi
   if (filters.pipelineId || filters.kind === 'all') {
     return;
   }
-  add(filters.kind === 'relationship' ? `NOT ${productDealSql('d')}` : productDealSql('d'));
+  const kinds: Record<string, string> = {
+    relationship: relationshipDealSql('d'),
+    referral: referralOutDealSql('d'),
+  };
+  add(kinds[filters.kind ?? ''] ?? productDealSql('d'));
 }
 
 function conditions(
@@ -196,7 +204,7 @@ export function listDeals(
               u.display_name AS owner_name, d.expected_close_on, d.rate_bps, d.term_months,
               d.amortization_months, d.purpose, d.collateral, d.property_address, d.next_step,
               d.next_step_on, d.probability_bps,
-              d.unit_id, d.closed_on, d.forecast_category, p.kind AS pipeline_kind,
+              d.unit_id, d.closed_on, d.forecast_category, CASE WHEN p.referral_out = 1 THEN 'referral' ELSE p.kind END AS pipeline_kind,
               d.stage_entered_at, d.created_at,
               ${STAGE_RULE_COLUMNS},
               ${lastTouchSql('d.id', sight)} AS last_activity,
@@ -259,7 +267,7 @@ export type DealDetail = DealTerms & {
 export function loadDealDetail(db: DatabaseSync, sight: Sight, id: string): DealDetail | undefined {
   return db
     .prepare(
-      `SELECT d.*, c.legal_name AS company_name, p.name AS pipeline_name, p.kind AS pipeline_kind,
+      `SELECT d.*, c.legal_name AS company_name, p.name AS pipeline_name, CASE WHEN p.referral_out = 1 THEN 'referral' ELSE p.kind END AS pipeline_kind,
               s.name AS stage_name, u.display_name AS owner_name, k.display_name AS primary_contact_name,
               r.name AS referral_source_name, t.name AS unit_name
        FROM deals d

@@ -17,7 +17,7 @@ const TABLES: Record<
   loan: { table: 'loans', column: 'loan_number', scoped: true, archivable: false },
 };
 
-type Touch = { record_type: string; record_id: string };
+export type Touch = { record_type: string; record_id: string };
 
 function nameOf(db: DatabaseSync, actor: Actor, touch: Touch): string | null {
   const source = TABLES[touch.record_type];
@@ -110,7 +110,7 @@ const VIEWED: Record<string, Viewed> = {
   },
 };
 
-function viewedLink(db: DatabaseSync, sight: Sight, touch: Touch): RecentLink | null {
+export function viewedLink(db: DatabaseSync, sight: Sight, touch: Touch): RecentLink | null {
   const source = VIEWED[touch.record_type];
   if (!source) {
     return null;

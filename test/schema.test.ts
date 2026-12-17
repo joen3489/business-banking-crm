@@ -29,7 +29,8 @@ test('seeded pipelines each have one first stage, one won and one lost stage', (
     .prepare(
       `SELECT pipeline_id, sum(kind = 'won') AS won, sum(kind = 'lost') AS lost,
          sum(concept_key IS NOT NULL) AS concept FROM pipeline_stages
-       WHERE pipeline_id IN (SELECT id FROM pipelines WHERE kind = 'product') GROUP BY pipeline_id`,
+       WHERE pipeline_id IN (SELECT id FROM pipelines WHERE kind = 'product' AND referral_out = 0)
+       GROUP BY pipeline_id`,
     )
     .all() as { won: number; lost: number; concept: number }[];
   assert.equal(rows.length, 4);
@@ -235,4 +236,18 @@ test('a loan, task, list and sequence take the unit of the person or deal they h
   ] as const) {
     assert.equal(unitOf(db, table, id), 'team-1', table);
   }
+});
+
+test('the seeded Referrals out pipeline runs Sent to Opened or Not pursued', () => {
+  const db = freshDatabase();
+  const rows = db
+    .prepare(
+      `SELECT s.name, s.kind FROM pipeline_stages s JOIN pipelines p ON p.id = s.pipeline_id
+       WHERE p.key = 'referrals_out' AND p.referral_out = 1 ORDER BY s.position`,
+    )
+    .all() as { name: string; kind: string }[];
+  assert.deepEqual(
+    rows.map((row) => `${row.name}:${row.kind}`),
+    ['Sent:open', 'Accepted:open', 'Opened:won', 'Not pursued:lost'],
+  );
 });

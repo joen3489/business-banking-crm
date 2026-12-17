@@ -110,6 +110,28 @@ function insertedLink(context: RouteContext): { name: string; webUrl: string } |
   return isShareableLink(webUrl) && name ? { name, webUrl } : undefined;
 }
 
+/** "Email the outstanding items" from a deal's document requests: a draft the banker reviews. */
+const REQUESTS_OPENING = {
+  subject: 'Documents still needed for {{deal.name}}',
+  body: [
+    'Hello {{contact.first_name}},',
+    '',
+    'To keep {{deal.name}} moving, we still need the following:',
+    '',
+    '{{deal.outstanding_items}}',
+    '',
+    'Reply to this email with any questions.',
+    '',
+    'Thank you,',
+    '{{banker.name}}',
+  ].join('\n'),
+};
+
+function openingDraft(context: RouteContext, compose: ComposeContext) {
+  const asked = context.url.searchParams.get('prefill') === 'requests';
+  return asked && compose.object === 'deal' ? REQUESTS_OPENING : undefined;
+}
+
 async function composeRoute(context: RouteContext, target: Target) {
   requireSending(context);
   const sender = await viewerSender(context.db, context.auth, context.actor);
@@ -126,6 +148,7 @@ async function composeRoute(context: RouteContext, target: Target) {
   const values = submittedForm(target.action)?.values;
   const library = await composeLibrary(context);
   const insert = insertedLink(context);
+  const opening = openingDraft(context, target.context);
   const state = composeState({
     db,
     actor,
@@ -135,6 +158,7 @@ async function composeRoute(context: RouteContext, target: Target) {
     files,
     library: library.files,
     insert,
+    opening,
   });
   const view = {
     ...target,

@@ -24,6 +24,7 @@ const VALUES: MergeValues = {
   'company.name': 'Acme',
   'deal.name': null,
   'deal.amount': null,
+  'deal.outstanding_items': null,
   'banker.name': 'Pat',
   'banker.email': 'pat@cu.test',
   today: 'December 10, 2026',

@@ -61,7 +61,8 @@ const STATUS_OPTIONS: Option[] = [
 
 const KIND_OPTIONS: Option[] = [
   ['relationship', 'Relationships'],
-  ['all', 'Product deals and relationships'],
+  ['referral', 'Referrals out'],
+  ['all', 'Everything'],
 ];
 
 const CLOSE_OPTIONS: Option[] = [
@@ -95,7 +96,7 @@ export function filtersFrom(params: URLSearchParams): DealFilters {
     stageDays: wholeDays(params.get('stageDays')),
     quietDays: wholeDays(params.get('quietDays')),
     attention: ['on', '1'].includes(params.get('attention') ?? ''),
-    kind: ['relationship', 'all'].includes(params.get('kind') ?? '')
+    kind: ['relationship', 'referral', 'all'].includes(params.get('kind') ?? '')
       ? (params.get('kind') ?? '')
       : '',
     close: oneOf(params.get('close'), ['month', 'quarter']),

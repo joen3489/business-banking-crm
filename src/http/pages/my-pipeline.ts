@@ -35,6 +35,17 @@ function totalsLine(totals: Totals): string {
   return `${deals}, ${formatWholeDollars(totals.amount)}, weighted ${formatWholeDollars(totals.weighted)}`;
 }
 
+/** "2 outstanding items": document requests still waiting on the member. */
+function outstandingNote(deal: PipelineDeal): SafeHtml | '' {
+  const count = deal.outstanding_items;
+  if (count === 0) {
+    return '';
+  }
+  return html`<a class="sub" href="${dealPath(deal.id)}#sec-requests"
+    >${count} outstanding item${count === 1 ? '' : 's'}</a
+  >`;
+}
+
 function dealRow(deal: PipelineDeal, today: string, showOwner: boolean): SafeHtml {
   const reasons = stuckReasonsOf(deal, today);
   const flag = reasons.length
@@ -45,7 +56,7 @@ function dealRow(deal: PipelineDeal, today: string, showOwner: boolean): SafeHtm
   return html`<tr>
     <td class="r-title">
       <a href="${dealPath(deal.id)}">${deal.name}</a>
-      ${subline(productTag(deal.product, deal.product_family))}
+      ${subline(productTag(deal.product, deal.product_family))} ${outstandingNote(deal)}
     </td>
     <td><a href="${companyPath(deal.company_id)}">${deal.company_name}</a></td>
     ${owner}
@@ -110,12 +121,15 @@ function changesCard(found: WeekChanges): SafeHtml {
   );
 }
 
-/** Relationship deals sit apart: they carry no amount and never count in the deal tiles. */
-function relationshipsCard(relationships: PipelineDeal[], showOwner: boolean): SafeHtml | '' {
-  if (relationships.length === 0) {
+/**
+ * Relationship deals and referrals out sit apart: they carry no amount and never count in the deal
+ * tiles.
+ */
+function asideCard(title: string, aside: PipelineDeal[], showOwner: boolean): SafeHtml | '' {
+  if (aside.length === 0) {
     return '';
   }
-  const rows = relationships.map(
+  const rows = aside.map(
     (deal) =>
       html`<tr>
         <td><a href="${dealPath(deal.id)}">${deal.name}</a></td>
@@ -126,8 +140,11 @@ function relationshipsCard(relationships: PipelineDeal[], showOwner: boolean): S
       </tr>`,
   );
   const owner = showOwner ? ['Owner'] : [];
-  const headers = ['Relationship', 'Company', ...owner, 'Stage', 'Last touch'];
-  return card(`Relationships (${relationships.length})`, table(headers, rows, ''));
+  const headers = [title, 'Company', ...owner, 'Stage', 'Last touch'];
+  return card(
+    `${title === 'Relationship' ? 'Relationships' : 'Referrals out'} (${aside.length})`,
+    table(headers, rows, ''),
+  );
 }
 
 function picker(db: DatabaseSync, actor: Actor, ownerId: string | null): SafeHtml {
@@ -138,11 +155,16 @@ function picker(db: DatabaseSync, actor: Actor, ownerId: string | null): SafeHtm
   </form>`;
 }
 
-function tiles(totals: Totals): SafeHtml {
+function tiles(totals: Totals, outstanding: number): SafeHtml {
   return statTiles([
     { label: 'Open deals', value: totals.count },
     { label: 'Amount', ...tileMoney(totals.amount) },
     { label: 'Weighted', ...tileMoney(totals.weighted), hint: TERMS.weighted },
+    {
+      label: 'Outstanding items',
+      value: outstanding,
+      hint: 'Documents requested on these deals that have not arrived yet.',
+    },
   ]);
 }
 
@@ -156,7 +178,9 @@ export function myPipelinePage(
   const sight = sightOf(db, actor);
   const all = myPipelineDeals(db, sight, scope.ownerId);
   const deals = all.filter((deal) => deal.pipeline_kind === 'product');
-  const relationships = all.filter((deal) => deal.pipeline_kind !== 'product');
+  const relationships = all.filter((deal) => deal.pipeline_kind === 'relationship');
+  const referrals = all.filter((deal) => deal.pipeline_kind === 'referral');
+  const outstanding = deals.reduce((sum, deal) => sum + deal.outstanding_items, 0);
   const total = totalsOf(deals);
   const showOwner = scope.ownerId === null;
   const stages = groupByStage(deals).map((group) => stageCard(group, today, showOwner));
@@ -166,8 +190,10 @@ export function myPipelinePage(
     scope.title,
     html`<div class="mypipe">
       ${pageHeader(scope.title, subtitle)} ${scope.canPick ? picker(db, actor, scope.ownerId) : ''}
-      ${tiles(total)} ${changesCard(changesSinceLastWeek(db, sight, scope.ownerId, today))}
-      ${stages}${empty} ${relationshipsCard(relationships, showOwner)}
+      ${tiles(total, outstanding)}
+      ${changesCard(changesSinceLastWeek(db, sight, scope.ownerId, today))} ${stages}${empty}
+      ${asideCard('Relationship', relationships, showOwner)}
+      ${asideCard('Referral', referrals, showOwner)}
       ${card('Grand total', html`<p class="pipe-sub">${totalsLine(total)}</p>`)}
       ${glossary(['weighted'])}
     </div>`,

@@ -1,5 +1,6 @@
 import { allowDemoHosts } from '../microsoft/trusted-urls.ts';
 import { seedStageTasks } from './seed-stage-tasks.ts';
+import { seedFollowThrough } from './seed-follow-through.ts';
 /**
  * Builds the demo database through the real commands, so the audit log, versions and receipts are
  * genuine. Dates come from `today`, so the demo always looks current.
@@ -393,5 +394,6 @@ export function seedDemo(db: DatabaseSync, today: string = configuredToday()): D
   );
   seedDealHistory(db, today);
   seedStageTasks(db, person(seeder, 'marcus'));
+  seedFollowThrough(db, seeder.people, seed, today);
   return seed;
 }

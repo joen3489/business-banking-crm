@@ -37,6 +37,27 @@ const east = (world: World) => world.work.east;
 
 /** Every command that names or reaches one team's work, aimed at East's records. */
 export const SCOPED_COMMANDS: Record<string, Make> = {
+  'deal.setPromise': (w) => ({
+    input: { id: east(w).deal, expectedDepositsCents: 25_000_000, expectedTreasury: [] },
+    version: 1,
+  }),
+  'referralOut.setReceiver': (w) => ({
+    input: { id: east(w).deal, referredTo: 'Jane Doe' },
+    version: 1,
+    noControl: true,
+  }),
+  'dealRequest.add': (w) => ({ input: { dealId: east(w).deal, labels: ['Rent roll'] } }),
+  'dealRequest.receive': (w) => ({
+    input: { id: east(w).request, receivedOn: '2026-12-01' },
+    version: 1,
+  }),
+  'dealRequest.waive': (w) => ({ input: { id: east(w).request }, version: 1 }),
+  'dealRequest.reopen': (w) => ({ input: { id: east(w).request }, version: 1, noControl: true }),
+  'dealRequest.remove': (w) => ({ input: { id: east(w).request }, version: 1 }),
+  'activity.notify': (w) => ({
+    input: { activityId: east(w).activity, userIds: [w.actors.eastManager.id] },
+  }),
+  'favorite.add': (w) => ({ input: { recordType: 'deal', recordId: east(w).deal } }),
   'deal.update': (w) => ({
     input: { id: east(w).deal, name: 'x', product: 'term_loan' },
     version: 1,

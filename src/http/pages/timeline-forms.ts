@@ -1,3 +1,4 @@
+import { notifyFieldFor } from './notify-picker.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { visibleSql } from '../../auth/scope.ts';
@@ -99,7 +100,13 @@ function spokeWithField(db: DatabaseSync, actor: Actor, dealId: string): SafeHtm
   return selectField('Spoke with', 'contactId', options, chosen, 'No one in particular');
 }
 
-type LogContext = { db: DatabaseSync; actor: Actor; key: LinkKey; recordId: string };
+type LogContext = {
+  db: DatabaseSync;
+  actor: Actor;
+  key: LinkKey;
+  recordId: string;
+  notify: SafeHtml;
+};
 
 function logForm(kind: LogKind, context: LogContext): SafeHtml {
   const { db, actor, key, recordId } = context;
@@ -129,6 +136,7 @@ function logForm(kind: LogKind, context: LogContext): SafeHtml {
       ...spoke,
       ...activityFields(kind, defaults),
       followUpBlock(prior),
+      context.notify,
     ])}`,
   });
 }
@@ -144,7 +152,7 @@ const BAR_LED: readonly string[] = ['companyId'];
 
 /** The three log forms at the top of a record's timeline, posting with the record prefilled. */
 export function logForms(db: DatabaseSync, actor: Actor, key: LinkKey, recordId: string) {
-  const context = { db, actor, key, recordId };
+  const context = { db, actor, key, recordId, notify: notifyFieldFor(db, actor, key, recordId) };
   const after = AFTER_PARAMS[key as string]
     ? html`<a
         class="button"

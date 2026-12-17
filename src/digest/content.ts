@@ -1,3 +1,4 @@
+import { unseenNotices } from '../http/notices.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../auth/actor.ts';
 import { visibleSql } from '../auth/scope.ts';
@@ -82,6 +83,14 @@ function assignedItems(db: DatabaseSync, actor: Actor, today: string): DigestIte
   }));
 }
 
+/** Notes a colleague asked the person to look at, still unopened, as on Today. */
+function noticeItems(db: DatabaseSync, actor: Actor): DigestItem[] {
+  return unseenNotices(db, actor).map((notice) => ({
+    text: `${notice.sender} mentioned you on ${notice.recordName}: ${notice.title}`,
+    path: notice.path,
+  }));
+}
+
 function stuckItems(db: DatabaseSync, actor: Actor, today: string): DigestItem[] {
   return ownStuckDeals(db, actor, today).map(({ deal, reasons }) => ({
     text: `${deal.name}, ${deal.company_name}: ${reasons.join('; ')}`,
@@ -123,6 +132,7 @@ function loanDateItems(
  */
 export function buildDigest(db: DatabaseSync, actor: Actor, today: string, now: Date): Digest {
   const sections = [
+    ...section('For you', noticeItems(db, actor)),
     ...section('Overdue tasks', taskItems(overdueTasks(db, actor, today), true)),
     ...section('Due today', taskItems(dueTodayTasks(db, actor, today), false)),
     ...section("Today's meetings", meetingItems(db, actor, today, now)),

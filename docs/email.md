@@ -32,11 +32,13 @@ Sharing and Cc:
 
 ## Merge fields
 
-Replaced the same way every time when a template is applied: `{{contact.first_name}}`, `{{contact.last_name}}`, `{{contact.full_name}}`, `{{company.name}}`, `{{deal.name}}`, `{{deal.amount}}`, `{{banker.name}}`, `{{banker.email}}`, `{{today}}`.
+Replaced the same way every time when a template is applied: `{{contact.first_name}}`, `{{contact.last_name}}`, `{{contact.full_name}}`, `{{company.name}}`, `{{deal.name}}`, `{{deal.amount}}`, `{{banker.name}}`, `{{banker.email}}`, `{{today}}`, `{{deal.outstanding_items}}` (the deal's outstanding document requests, one "- item" line each; blank, and so a warning, when none is outstanding).
 
 - The contact is the one whose address is first in To (a shared address names none), else the record's own contact (a contact page, or a deal's primary contact).
 - The company is the record's company, or the contact's one current employer. The deal is the deal page's deal, or the one open deal of the contact or company.
 - An unknown field, or a known field with no value (no deal on a contact email), stays in the text as typed. The compose page lists each one in a warning ("`{{deal.name}}` is blank because there is no single open deal on this email"), and Send refuses until it is filled in or removed.
+
+**Outstanding documents.** **Email the outstanding items** on a deal's Documents card opens Compose at `/deals/:id/email?prefill=requests` with the subject "Documents still needed for {{deal.name}}" and a body holding `{{deal.outstanding_items}}`, applied on first open only. Nothing is sent until Send. The demo's shared template "Outstanding documents" uses the same field.
 
 ## Sending and logging
 

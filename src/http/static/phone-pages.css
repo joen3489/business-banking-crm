@@ -111,7 +111,7 @@
   }
 }
 
-/* Today on a phone: the next meeting, then overdue, due today and stuck, then everything else. */
+/* Today on a phone: the next meeting, then overdue, due today, For you and stuck, then everything else. */
 @media (max-width: 640px) {
   .today-queue {
     display: flex;
@@ -119,23 +119,27 @@
   }
 
   .b-next {
-    order: -4;
+    order: -5;
   }
 
   .b-overdue {
-    order: -3;
+    order: -4;
   }
 
   .b-due {
+    order: -3;
+  }
+
+  .b-prospects {
+    order: -3;
+  }
+
+  .b-for-you {
     order: -2;
   }
 
   .b-stuck {
     order: -1;
-  }
-
-  .b-prospects {
-    order: -2;
   }
 
   /* Upcoming and Key dates fold up under one line each. */

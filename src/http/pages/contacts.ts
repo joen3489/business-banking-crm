@@ -1,3 +1,4 @@
+import { starButton } from '../favorites.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { COMPANY_ROLES, labelOf } from '../../domain/vocab.ts';
@@ -235,7 +236,7 @@ export function contactPage(
       collection: { label: 'Contacts', href: '/contacts' },
       title: contact.display_name,
       subtitle: identity.subtitle,
-      badge: badges,
+      badge: html`${badges}${starButton(db, actor, 'contact', id)}`,
       symbol: 'people',
     })}
     ${contactBar(db, id, canWrite(actor), extras.email)} ${nav}

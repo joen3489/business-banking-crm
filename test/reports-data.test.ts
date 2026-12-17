@@ -172,7 +172,7 @@ test('activity counts per banker, with bankers limited to their own row', async 
     const csv = csvLines((await reader(harness, MANAGER)(`/reports/activity.csv?${range}`)).text);
     const mine = csv.find((cells) => cells[0] === 'Test Banker');
     // calls, meetings, emails, notes, tasks completed, deals created, deals won, prospects worked, new pipeline
-    assert.deepEqual(mine?.slice(1), ['1', '0', '0', '1', '1', '1', '1', '0', '1000.00']);
+    assert.deepEqual(mine?.slice(1), ['1', '0', '0', '1', '1', '1', '1', '0', '1000.00', '0']);
     assert.deepEqual(csv.find((cells) => cells[0] === 'Other Banker')?.slice(1, 3), ['0', '1']);
     const own = csvLines(
       (await reader(harness, OTHER_BANKER)(`/reports/activity.csv?${range}`)).text,
@@ -192,6 +192,7 @@ test('activity counts per banker, with bankers limited to their own row', async 
       '0',
       '0',
       '0.00',
+      '0',
     ]);
   } finally {
     harness.server.close();

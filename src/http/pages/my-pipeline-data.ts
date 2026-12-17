@@ -27,6 +27,8 @@ export type PipelineDeal = {
   last_activity: string | null;
   product: string;
   product_family: string | null;
+  /** Document requests on the deal still outstanding. */
+  outstanding_items: number;
 };
 
 export type Totals = { count: number; amount: number; weighted: number };
@@ -48,10 +50,12 @@ export function myPipelineDeals(
   return db
     .prepare(
       `SELECT d.id, d.name, d.company_id, c.legal_name AS company_name, d.owner_id,
-              u.display_name AS owner_name, p.name AS pipeline_name, p.kind AS pipeline_kind, d.stage_id,
+              u.display_name AS owner_name, p.name AS pipeline_name, CASE WHEN p.referral_out = 1 THEN 'referral' ELSE p.kind END AS pipeline_kind, d.stage_id,
               s.name AS stage_name, d.amount_cents, d.probability_bps, d.expected_close_on,
               d.next_step, d.stage_entered_at, d.created_at, d.product,
               ${PRODUCT_FAMILY_SQL} AS product_family,
+              (SELECT count(*) FROM deal_requests r WHERE r.deal_id = d.id AND r.status = 'requested'
+                 AND ${visibleSql(sight, 'deal_requests', 'r')}) AS outstanding_items,
               ${STAGE_RULE_COLUMNS},
               ${lastTouchSql('d.id', sight)} AS last_activity
        FROM deals d JOIN companies c ON c.id = d.company_id

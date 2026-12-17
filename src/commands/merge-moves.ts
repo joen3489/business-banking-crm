@@ -71,6 +71,7 @@ export const COMPANY_MOVES: readonly Move[] = [
     label: 'Imported rows',
     where: "record_type = 'company'",
   },
+  { table: 'favorites', column: 'record_id', label: 'Stars', where: "record_type = 'company'" },
 ];
 
 export const CONTACT_MOVES: readonly Move[] = [
@@ -106,6 +107,7 @@ export const CONTACT_MOVES: readonly Move[] = [
     label: 'Imported rows',
     where: "record_type = 'contact'",
   },
+  { table: 'favorites', column: 'record_id', label: 'Stars', where: "record_type = 'contact'" },
 ];
 
 export const moveName = (move: Move): string => `${move.table}.${move.column}`;

@@ -2,6 +2,7 @@ import { sightOf } from '../auth/sight.ts';
 import { page, redirect } from './forms.ts';
 import { didYouMean, directJump, searchEverything, searchPage } from './pages/search.ts';
 import { recentRecords } from './recents.ts';
+import { starredRecords } from './favorites.ts';
 import type { Route, RouteContext } from './router.ts';
 
 /** The page for a search that opens no record straight away. */
@@ -16,6 +17,7 @@ function resultsPage(context: RouteContext, text: string, only: string | undefin
   return page(
     searchPage(text, groups, suggestion, {
       recents: text ? [] : recentRecords(context.db, context.actor),
+      starred: text ? [] : starredRecords(context.db, context.actor),
       canCreate: context.actor.role !== 'analyst',
     }),
   );

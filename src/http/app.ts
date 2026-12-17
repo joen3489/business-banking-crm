@@ -1,6 +1,7 @@
 import { logError } from '../ops/log-error.ts';
 import { logRecordView } from '../domain/record-views.ts';
 import { recentsFor } from './recents.ts';
+import { clearNoticesOnView } from './notices.ts';
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -145,6 +146,7 @@ function runRoute(route: Route, context: RouteContext): Promise<RouteResult> {
       const result = gateExport(route, context, await route.handler(context));
       if (route.method === 'GET' && result.status === 200) {
         logRecordView(context.db, context.actor, route.pattern, context.params.id ?? '');
+        clearNoticesOnView(context.db, context.actor, route.pattern, context.params.id ?? '');
       }
       return result;
     };

@@ -24,6 +24,11 @@ import { teamPipelineSection } from './today-deals.ts';
 import { touchSection } from './today-touch.ts';
 import { teamKeyDatesSection } from './today-team.ts';
 import { renewalsDueSection } from './today-renewals.ts';
+import { starredSection } from './today-starred.ts';
+import { dealPromisePanel } from './deal-promise-panel.ts';
+import { companyReferralsOutPanel, dealReferralOutPanel } from './referrals-out.ts';
+import { dealRequestsPanel } from './deal-requests-panel.ts';
+import { forYouSection } from './today-notices.ts';
 import {
   dueTodaySection,
   figureStripSection,
@@ -78,6 +83,12 @@ const timelineSection = { id: 'timeline', label: 'Timeline', nav: true };
 const tasksSection = { id: 'tasks', label: 'Tasks', nav: true };
 const dealsSection = { id: 'deals', label: 'Deals', nav: true };
 const loansSection = { id: 'loans', label: 'Loans', nav: true };
+const requestsSection = {
+  id: 'requests',
+  label: 'Document requests',
+  nav: true,
+  fold: 'auto',
+} as const;
 const filesSection = { id: 'files', label: 'Files', nav: true, fold: 'auto' } as const;
 const changesSection = { id: 'changes', label: 'Changes', nav: true, fold: 'auto' } as const;
 const sequencesSection = { id: 'sequences', label: 'Sequences', fold: 'auto' } as const;
@@ -92,6 +103,7 @@ const tableauSection = {
   fold: 'auto',
 } as const;
 const referralSection = { id: 'referral', label: 'Referral', fold: 'auto' } as const;
+const referralsOutSection = { id: 'referrals-out', label: 'Referrals out', fold: 'auto' } as const;
 const prospectSection = { id: 'prospect-lists', label: 'Prospect lists', fold: 'auto' } as const;
 const lookupSection = { id: 'lookup', label: 'Business profile lookup', fold: 'closed' } as const;
 
@@ -106,6 +118,7 @@ export const companyPanels: RecordPanel[] = [
   named(membershipSection, companyMembershipPanel),
   named(tableauSection, companyTableauPanel),
   named(referralSection, companyReferralPanel),
+  named(referralsOutSection, companyReferralsOutPanel),
   named(filesSection, filesPanel),
   named(prospectSection, companyProspectPanel),
   named(vendorsSection, companyVendorPanel),
@@ -131,9 +144,12 @@ export const dealPanels: RecordPanel[] = [
   named(timelineSection, timeline.dealTimelinePanel),
   named({ id: 'people', label: 'People', nav: true }, dealContactsPanel),
   named(loansSection, dealLoansPanel),
+  named({ id: 'promise', label: 'Promised relationship' }, dealPromisePanel),
+  named(requestsSection, dealRequestsPanel),
   named(filesSection, filesPanel),
   named(sequencesSection, dealSequencePanel),
   dealReferralPanel,
+  dealReferralOutPanel,
   named(vendorsSection, dealVendorsPanel),
   named(changesSection, dealChangesPanel),
 ];
@@ -171,7 +187,9 @@ const EVERYONE: readonly TodayAudience[] = ['mine', 'team', 'analyst'];
 export const todaySections: TodayEntry[] = [
   { name: 'tiles', section: statTilesSection, for: WORK, teamRank: 1 },
   { name: 'desk', section: analystDeskSection, for: ['analyst'] },
+  { name: 'for-you', section: forYouSection, for: EVERYONE },
   { name: 'next', section: nextMeetingSection, for: WORK },
+  { name: 'starred', section: starredSection, for: EVERYONE },
   { name: 'overdue', section: overdueSection, for: EVERYONE },
   { name: 'due', section: dueTodaySection, for: EVERYONE },
   { name: 'prospects', section: prospectsDueSection, for: WORK },

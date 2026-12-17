@@ -96,6 +96,13 @@ export const UNSCOPED_COMMANDS: Record<string, string> = {
   'pipeline.unarchiveStage': setting,
   'pipeline.setStageRule': setting,
   'pipeline.removeStageRule': setting,
+  'favorite.remove':
+    "removes only the actor's own star and reads no record; a star on hidden work is never listed",
+  'activityNotice.markSeen':
+    "the server only, after a page the actor opened; clears only the actor's own notices",
+  'referralOut.create':
+    "creates the referral deal in the sender's own team from a shared company; names no team's work",
+  'deal.promiseSweep': `promised relationship check ${runner}; the server only, never the JSON API`,
   'stageTask.create': setting,
   'stageTask.update': setting,
   'stageTask.move': setting,

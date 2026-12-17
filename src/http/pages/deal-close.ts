@@ -39,7 +39,14 @@ export function dealClosePage(
   }
   const won = outcome === 'win';
   const fields = won
-    ? [moneyField('Closed amount', 'closedAmountDollars', deal.amount_cents, true)]
+    ? [
+        moneyField(
+          'Closed amount',
+          'closedAmountDollars',
+          deal.amount_cents,
+          deal.pipeline_kind === 'product',
+        ),
+      ]
     : [
         selectField('Reason', 'lostReason', vocabOptions(LOST_REASONS), '', 'Choose a reason'),
         selectField(

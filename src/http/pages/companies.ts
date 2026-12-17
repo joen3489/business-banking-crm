@@ -1,3 +1,4 @@
+import { starButton } from '../favorites.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { companyTeamCard } from './company-team-card.ts';
 import type { Actor } from '../../auth/actor.ts';
@@ -326,6 +327,7 @@ function companyBar(actor: Actor, id: string, email: SafeHtml | undefined): Safe
     writer ? openFormLink(base, 'add-task', 'Add task') : '',
     writer ? newDeal : '',
     writer ? after : '',
+    writer ? openFormLink(base, 'refer-out', 'Refer out') : '',
     email ?? '',
     prep,
   ]);
@@ -353,7 +355,7 @@ export function companyPage(
       collection: { label: 'Companies', href: '/companies' },
       title: company.legal_name,
       subtitle: company.dba_name ?? undefined,
-      badge: badges,
+      badge: html`${badges}${starButton(db, actor, 'company', id)}`,
       symbol: 'building',
     })}
     ${relationshipBanner(db, actor, id)} ${relationshipStrip(db, actor, company)}

@@ -9,7 +9,8 @@ import { close, emailOf, get, post, signIn, start } from './files-harness.ts';
 import type { Browser, Harness } from './files-harness.ts';
 
 /** The Open deals tile counts product deals; relationships have their own place. */
-const PRODUCT_ONLY = "pipeline_id IN (SELECT id FROM pipelines WHERE kind = 'product')";
+const PRODUCT_ONLY =
+  "pipeline_id IN (SELECT id FROM pipelines WHERE kind = 'product' AND referral_out = 0)";
 
 async function today(harness: Harness, browser: Browser, query = ''): Promise<string> {
   return (await get(harness, browser, `/${query}`)).text();

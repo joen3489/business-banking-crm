@@ -21,6 +21,7 @@ export const GOAL_METRICS = [
   'calls',
   'meetings',
   'new_pipeline_amount',
+  'referrals_sent',
 ] as const;
 export type GoalMetric = (typeof GOAL_METRICS)[number];
 
@@ -30,6 +31,7 @@ export const METRIC_LABELS: Record<GoalMetric, string> = {
   calls: 'Calls',
   meetings: 'Meetings',
   new_pipeline_amount: 'New pipeline amount',
+  referrals_sent: 'Referrals sent',
 };
 
 /** Metrics counted in cents; the others are counts. */

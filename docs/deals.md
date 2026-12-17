@@ -130,3 +130,19 @@ The deal page opens with "People on this deal": contacts grouped with role pills
 ## Teams
 
 A deal carries the `unit_id` of its owner's team (see [teams](teams.md)). Everyone sees only the deals of teams they see: `/deals`, its CSV and totals, boards and their won and lost summaries, the deal history, the Deals panels on company and contact pages, and the follow-ups offered when logging on a deal all read through `visibleSql`. A deal in another team answers 404 on its page and in every command, exactly like a missing one, and its name, amount and id appear nowhere. The deal summary shows the deal's Team. The owner select on the new deal form lists only people on teams the creator sees; the owner form on a deal appears only to managers whose line includes the deal's team. `test/sight-deals.test.ts` crawls these pages as North viewers while East works and expects identical bytes.
+
+## Document requests
+
+Table `deal_requests` (derived from the deal for sight): label, requested date, status `requested`, `received` (with `received_on`) or `waived`, position, `version`. Commands: `dealRequest.add` (several labels at once, duplicates of an open item skipped, at most 40 per deal), `dealRequest.receive`, `dealRequest.waive`, `dealRequest.reopen`, `dealRequest.remove`. The deal page's **Document requests** card (`deal-requests-panel.ts`) shows "N of M outstanding", one row per item with its actions, the starter list for the deal's product family (choice lists `request_starters_sba`, `request_starters_conventional`, `request_starters_cre`), a free-text item, and **Email the outstanding items** (see [email](email.md#merge-fields)). My pipeline shows each deal's **Outstanding items** count.
+
+## Referrals out
+
+A pipeline with `referral_out = 1` ("Referrals out", key `referrals_out`: Sent, Accepted, Opened (won), Not pursued (lost)) whose products are departments (Mortgage, Wealth management, Insurance, Retail banking, Card services). `referralOut.create` (from a company's **Refer out** form) creates the deal "<Department> referral: <Company>" at Sent, owned by the sender (so it stays in the sender's team), with `deals.referred_to` and a note on the company timeline; `referralOut.setReceiver` changes who received it. These deals need no amount to win and are left out of product totals (`productDealSql`), the forecast and booked figures; Deals has a **Referrals out** filter (`?kind=referral`). They count on the Banker activity report and the Goals metric Referrals sent.
+
+## Promised relationship
+
+On a lending deal, `deal.setPromise` stores `expected_deposits_cents` and `expected_treasury` (treasury product keys). The **Promised relationship** card shows them with Tableau's current deposits. The daily job (`sweepPromises`, `src/promises/runner.ts`, run with the mail prune) runs `deal.promiseSweep` as "Promised relationship check": for each won deal with a promise whose loan was booked 90 or more days ago, when Tableau's mapped deposits for the company are below the promise, it opens one follow-up task for the owner citing the promised and actual figures, the feed and its as-of date, the booking date and the treasury products. Each deal is checked once. With no Tableau column mapped to deposits the check is skipped.
+
+## Stars
+
+`favorites` (user, record type company/contact/deal/loan, record id). `favorite.add` 404s a record the user cannot see; `favorite.remove` removes one's own. The record pages show **☆ Star** / **★ Starred** beside the name; Today and the empty search page list them through the viewer's sight.

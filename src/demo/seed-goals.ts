@@ -38,6 +38,8 @@ const TARGETS: readonly Target[] = [
   { owner: { type: 'user', key: 'priya' }, metric: 'calls', month: 40, quarter: 120 },
   { owner: { type: 'user', key: 'tom' }, metric: 'calls', month: 40, quarter: 120 },
   { owner: { type: 'user', key: 'priya' }, metric: 'meetings', month: 12, quarter: 36 },
+  { owner: { type: 'user', key: 'priya' }, metric: 'referrals_sent', month: 4, quarter: 12 },
+  { owner: { type: 'user', key: 'tom' }, metric: 'referrals_sent', month: 3, quarter: 9 },
   {
     owner: { type: 'unit', name: 'Business Banking' },
     metric: 'booked_amount',

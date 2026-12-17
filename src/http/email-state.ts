@@ -78,6 +78,8 @@ type Inputs = {
   library: FileChoice[];
   /** A link to start the body with on the first visit (a share link from the files panel). */
   insert?: { name: string; webUrl: string };
+  /** A subject and body to start with on the first visit, merge fields not yet filled. */
+  opening?: { subject: string; body: string };
 };
 
 function field(values: URLSearchParams | undefined, name: string): string {
@@ -95,6 +97,12 @@ function pickedLink(inputs: Inputs, state: ComposeState, action: string | null |
   return inputs.values && action !== 'insert' ? undefined : inputs.insert;
 }
 
+/** A prefilled draft (outstanding documents) never starts addressed to a Do not email contact. */
+function openingTo(db: DatabaseSync, context: ComposeContext, prefilled: boolean): string {
+  const to = defaultTo(db, context);
+  return prefilled && to && doNotEmailNames(db, [to]).length > 0 ? '' : to;
+}
+
 /**
  * The fields to draw. The first visit starts with the contact's address; a failed send keeps what
  * was typed; "Apply template" and "Insert link" (a GET carrying the typed values) change only the
@@ -102,7 +110,7 @@ function pickedLink(inputs: Inputs, state: ComposeState, action: string | null |
  */
 export function composeState(inputs: Inputs): ComposeState {
   const { db, actor, context, values } = inputs;
-  const to = values ? field(values, 'to') : defaultTo(db, context);
+  const to = values ? field(values, 'to') : openingTo(db, context, inputs.opening !== undefined);
   const state: ComposeState = {
     to,
     cc: field(values, 'cc'),
@@ -113,6 +121,11 @@ export function composeState(inputs: Inputs): ComposeState {
     libraryId: field(values, 'library'),
     warnings: [],
   };
+  if (!values && inputs.opening) {
+    const merged = mergeValues(db, context, actor, null, inputs.today);
+    state.subject = fillMergeFields(inputs.opening.subject, merged).text;
+    state.body = fillMergeFields(inputs.opening.body, merged).text;
+  }
   const action = values?.get('_find');
   const template = usableTemplates(db, actor).find((row) => row.id === state.templateId);
   if (action === 'template' && template) {

@@ -297,6 +297,13 @@ Give this to an examiner who asks. "Kept until deleted by IT" means the CRM has 
 
 The audit report, the record views and the retention rules are described in `docs/audit.md`.
 
+## Document request starter lists and referral departments
+
+- **Starter lists.** Under **Choice lists**, "Document requests: SBA lending", "Document requests: conventional lending" and "Document requests: commercial real estate" hold the items bankers can tick on a deal's **Document requests** card. Add, rename or archive items there.
+- **Referral departments.** The **Referrals out** pipeline's products are the departments bankers refer to (Mortgage, Wealth management, Insurance, Retail banking, Card services). Edit them with the other products.
+- **Promise check.** The daily job that prunes mail also runs the promised relationship check. It acts as "Promised relationship check" in the audit log.
+- Stars and "For you" notices are private to each user and follow the same team visibility as the records they point to.
+
 ## Concentration limits and collateral types
 
 - Settings, **Concentration limits** lists every product family, NAICS sector and collateral type. Type a limit in dollars beside a row and click **Save**; save an empty amount to remove it. The Concentration report then flags a row whose booked balance is over the limit or at 80% of it, or would pass it with the open pipeline. Every change is in the audit log.

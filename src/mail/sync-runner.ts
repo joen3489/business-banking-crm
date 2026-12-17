@@ -1,3 +1,4 @@
+import { sweepPromises } from '../promises/runner.ts';
 import { logError } from '../ops/log-error.ts';
 import { randomUUID } from 'node:crypto';
 import { snapshotOpenDeals } from '../forecast/snapshot-runner.ts';
@@ -359,6 +360,7 @@ export function startDailyPrune(db: DatabaseSync, sweeps: (() => void)[] = []): 
         input: {},
       });
       sweepVendorReviews(db);
+      sweepPromises(db);
       snapshotOpenDeals(db);
       pruneTableau(db);
       pruneRecordViews(db);

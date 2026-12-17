@@ -3,7 +3,7 @@ import { requireManages } from '../auth/scope.ts';
 import { AppError } from '../errors.ts';
 import { configuredToday } from '../dates.ts';
 import { COMPETITORS, LOST_REASONS, vocabField } from '../domain/vocab.ts';
-import { isRelationshipPipeline } from '../domain/relationships.ts';
+import { needsNoAmount } from '../domain/relationships.ts';
 import { closingStageOf, openStageOf, recordDealEvent, requireOpenDeal } from './deal-support.ts';
 import type { DealRow } from './deal-support.ts';
 import { openReferralThanks } from './referrals.ts';
@@ -40,7 +40,8 @@ const win = defineCommand({
     requireOpenDeal(before);
     const closedAmount = input.closedAmountCents ?? before.amount_cents;
     // A relationship won ("Banking with us") needs no amount; its product deals carry the money.
-    if (closedAmount === null && !isRelationshipPipeline(db, before.pipeline_id)) {
+    // A referral out opened in another department has none of ours either.
+    if (closedAmount === null && !needsNoAmount(db, before.pipeline_id)) {
       throw new AppError(400, 'Enter the closed amount to win this deal');
     }
     const stage = closingStageOf(db, before.pipeline_id, 'won');

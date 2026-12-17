@@ -392,6 +392,23 @@ Every activity from every record is listed at `/activities`, newest first, with 
 - Commit means you expect it to close in its period. Omitted deals count nowhere in the forecast.
 - Won deals count as closed whatever their forecast was.
 
+## 16. Star records, tell a colleague, and follow through
+
+**Goal.** Keep your important records one click away, point a colleague at a note, chase outstanding documents, refer a member to another department and check that a promised relationship arrived.
+
+**Steps.**
+
+1. **Star.** On a company, contact, deal or loan, click **☆ Star** next to its name. It now shows under **Starred** on Today and when you click an empty search box. Click **★ Starred** to remove it. Only you see your stars; a record you can no longer see drops off the list.
+2. **Notify a colleague.** When you log a call, meeting or note, open **Notify a colleague** and tick the people who should read it. The list only offers people who can see the record. They see it under **For you** on Today (and in their daily digest if they chose one); it clears when they open the note or the record. On a note's own page, the **Notify a colleague** card shows who has opened it, and you can notify someone else.
+3. **Document requests.** On a deal, open **Add documents** on the **Document requests** card. Tick items from the starter list for the deal's product or type one under **Other document**, then **Add to the list**. Mark each one **Mark received** or **Not needed** as it comes in; the card says "2 of 3 outstanding". **Email the outstanding items** opens Compose with the list filled in; nothing is sent until you press **Send**. The merge field `{{deal.outstanding_items}}` works in any template. My pipeline shows the count on each deal as **Outstanding items**.
+4. **Refer out.** On a company, click **Refer out**, choose the department (Mortgage, Wealth management, Insurance, Retail banking, Card services), the person and who received it, then **Send referral** (the form is **Refer to another department**). It becomes a deal in the **Referrals out** pipeline (Sent, Accepted, Opened, Not pursued) and a note on the company timeline. Move it as you hear back; mark it won when the account is opened.
+5. **Promised relationship.** On a lending deal, open **Change the promise** on the **Promised relationship** card and enter the expected deposits and treasury products the member promised. 90 days after the loan books, if Tableau shows less in deposits than promised, the CRM opens one task for you citing both figures and the as-of date.
+
+**Tips.**
+
+- Referrals out never count in your booked or pipeline totals. They count in **Referrals sent** on the activity report and on Goals.
+- The promise check runs once per deal. If no Tableau deposits column is mapped, it is skipped.
+
 ## On your iPhone
 
 Open the CRM in Safari and sign in as usual. On a phone the bottom bar holds Today, Deals, Contacts, "+" (New, with Business card first) and More; More opens the whole menu, and Close menu returns you to the page.

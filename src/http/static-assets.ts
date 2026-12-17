@@ -36,6 +36,7 @@ export const STYLESHEET_PARTS = [
   'record.css',
   'tip.css',
   'search.css',
+  'follow-through.css',
   'theme.css',
   'theme-pages.css',
 ];

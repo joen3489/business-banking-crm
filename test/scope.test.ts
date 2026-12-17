@@ -173,7 +173,7 @@ test('the auditor flags a read of a scoped table that carries no sight marker', 
 test('every table of work is listed once, derived tables name a parent that is stamped', () => {
   const stamped = Object.entries(SCOPED).filter(([, scope]) => scope.kind === 'stamped');
   assert.equal(stamped.length, 8);
-  assert.equal(Object.keys(SCOPED).length - stamped.length, 13);
+  assert.equal(Object.keys(SCOPED).length - stamped.length, 15);
   for (const scope of Object.values(SCOPED)) {
     if (scope.kind === 'derived') {
       for (const parent of scope.parents) {

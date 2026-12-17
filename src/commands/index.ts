@@ -64,6 +64,11 @@ import { callTemplateCommands } from './call-templates.ts';
 import { tableauFeedCommands } from './tableau-feeds.ts';
 import { tableauRmCommands } from './tableau-rm.ts';
 import { tableauRunCommands } from './tableau-runs.ts';
+import { favoriteCommands } from './favorites.ts';
+import { dealPromiseCommands } from './deal-promise.ts';
+import { referralOutCommands } from './referrals-out.ts';
+import { dealRequestCommands } from './deal-requests.ts';
+import { activityNoticeCommands } from './activity-notices.ts';
 import { dryRun, execute, executeWithin } from './gateway.ts';
 import type { CommandRegistry, DryRun } from './gateway.ts';
 
@@ -134,6 +139,11 @@ export const commandRegistry: CommandRegistry = {
   ...tableauFeedCommands,
   ...tableauRmCommands,
   ...tableauRunCommands,
+  ...favoriteCommands,
+  ...activityNoticeCommands,
+  ...dealRequestCommands,
+  ...referralOutCommands,
+  ...dealPromiseCommands,
 };
 
 export function runCommand(db: DatabaseSync, actor: Actor, request: unknown): unknown {

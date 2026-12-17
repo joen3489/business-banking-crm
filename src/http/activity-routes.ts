@@ -46,6 +46,7 @@ async function logActivity(context: RouteContext) {
   const { id } = await runForm(context, 'activity.log', LOG_SPEC, {
     kind: context.params.kind,
     completeTaskIds,
+    notifyUserIds: form.getAll('notifyUserIds'),
   });
   const linked = linkedRecords(context.db, sightOf(context.db, context.actor), [id]);
   // Back to the record the form was opened on: the deal, loan or contact it named, in that order.
@@ -68,6 +69,19 @@ function activityAction(command: string, spec: FieldSpec, extra: ExtraInput = ()
     await runForm(context, command, spec, { id, ...extra(context) });
     return redirect(activityPath(id));
   };
+}
+
+/** "Notify a colleague" on an activity already logged; back to the activity with a confirmation. */
+async function notifyColleagues(context: RouteContext) {
+  const id = context.params.id!;
+  const form = await readForm(context);
+  await runForm(
+    context,
+    'activity.notify',
+    {},
+    { activityId: id, userIds: form.getAll('notifyUserIds') },
+  );
+  return redirect(withSaved(activityPath(id), 'notified'));
 }
 
 async function hideActivity(context: RouteContext) {
@@ -149,6 +163,12 @@ export const activityRoutes: Route[] = [
     pattern: '/activities/:id/links/:linkId/unlink-email',
     access: 'writer',
     handler: unlinkEmail,
+  },
+  {
+    method: 'POST',
+    pattern: '/activities/:id/notify',
+    access: 'writer',
+    handler: notifyColleagues,
   },
   { method: 'POST', pattern: '/activities/:id/hide', access: 'writer', handler: hideActivity },
   {

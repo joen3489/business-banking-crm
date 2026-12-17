@@ -1,3 +1,5 @@
+import { unitOfUser } from '../../auth/scope.ts';
+import { notifiablePeople, notifyField } from './notify-picker.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { utcToLocalInput } from '../../domain/time-zone.ts';
@@ -78,6 +80,7 @@ export function newLogPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtml {
       body: template?.body ?? '',
     }),
     followUpBlock([]),
+    notifyField(notifiablePeople(db, actor, unitOfUser(db, actor.id))),
   ];
   const picker = kind === 'note' ? html`` : templatePicker(db, null);
   const form = postForm(action, `Log ${kind}`, fields, undefined, {

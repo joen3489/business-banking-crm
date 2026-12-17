@@ -1,3 +1,4 @@
+import { notifyCard } from './activity-notify.ts';
 import { activityTitle } from '../../domain/activity-title.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
@@ -265,7 +266,7 @@ export function activityPage(db: DatabaseSync, actor: Actor, id: string): SafeHt
     })}
     ${recordColumns(
       [summaryCard(row, calendar), linksCard(db, sight, row, canWrite, links)],
-      manage ? [manage] : [],
+      html`${notifyCard(db, actor, row, canWrite)}${manage}`,
     )}`,
   );
 }

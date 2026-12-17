@@ -7,7 +7,7 @@ import { configuredToday } from '../../dates.ts';
 import { activeChoices } from '../../domain/choices.ts';
 import { holdingsOf } from '../../domain/holdings.ts';
 import type { Holding } from '../../domain/holdings.ts';
-import { productDealSql } from '../../domain/relationships.ts';
+import { productDealSql, relationshipDealSql } from '../../domain/relationships.ts';
 import { PRODUCTS, PRODUCT_FAMILIES, labelOf } from '../../domain/vocab.ts';
 import { formatWholeDollars } from '../../money.ts';
 import { html } from '../html.ts';
@@ -205,7 +205,7 @@ export function dealBasketPanel(db: DatabaseSync, actor: Actor, dealId: string):
   const deal = db
     .prepare(
       `SELECT ${SIGHT_CHECKED} d.company_id FROM deals d
-       WHERE d.id = ? AND NOT ${productDealSql('d')}`,
+       WHERE d.id = ? AND ${relationshipDealSql('d')}`,
     )
     .get(dealId) as { company_id: string } | undefined;
   return deal ? basketCard(db, actor, deal.company_id, dealId) : '';
