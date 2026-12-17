@@ -3,13 +3,14 @@ import { z } from 'zod';
 import type { Actor } from '../auth/actor.ts';
 import { requireManages } from '../auth/scope.ts';
 import type { Sight } from '../auth/sight.ts';
-import { VIEW_LISTS, cleanViewQuery } from '../domain/saved-views.ts';
+import { VIEW_LISTS, cleanViewQuery, splitColumns } from '../domain/saved-views.ts';
 import type { ViewList } from '../domain/saved-views.ts';
 import { AppError } from '../errors.ts';
 import { defineCommand } from './gateway.ts';
 import type { CommandRegistry } from './gateway.ts';
 import {
   ALL_STAFF,
+  MANAGERS,
   idField,
   insertRow,
   refuseIf,
@@ -26,6 +27,8 @@ type SavedViewRow = Row & {
   owner_id: string;
   list_name: ViewList;
   name: string;
+  shared_unit_id: string | null;
+  team_default: number;
   archived_at: string | null;
 };
 
@@ -83,14 +86,15 @@ export const savedViewCreate = defineCommand({
   }),
   roles: ALL_STAFF,
   handler: ({ db, actor, input, now, sight }) => {
-    const query = cleanViewQuery(input.list, input.query);
+    const { filters, columns } = splitColumns(cleanViewQuery(input.list, input.query));
     checkSharing(db, actor, sight, input.sharedUnitId);
     requireFreeName(db, actor.id, input.list, input.name);
     const id = insertRow(db, TABLE, now, {
       owner_id: actor.id,
       list_name: input.list,
       name: input.name,
-      query,
+      query: filters,
+      columns: columns || null,
       shared_unit_id: input.sharedUnitId,
     });
     return reload(db, TABLE, 'saved_view', id, null);
@@ -116,7 +120,11 @@ export const savedViewShare = defineCommand({
   handler: ({ db, actor, input, now, sight }) => {
     const before = ownView(db, actor, input.id);
     checkSharing(db, actor, sight, input.sharedUnitId);
-    updateRow(db, TABLE, input.id, now, { shared_unit_id: input.sharedUnitId });
+    const moved = input.sharedUnitId !== before.shared_unit_id;
+    updateRow(db, TABLE, input.id, now, {
+      shared_unit_id: input.sharedUnitId,
+      team_default: moved ? 0 : before.team_default,
+    });
     return reload(db, TABLE, 'saved_view', input.id, before);
   },
 });
@@ -127,8 +135,61 @@ export const savedViewDelete = defineCommand({
   currentVersion: versionOf(TABLE),
   handler: ({ db, actor, input, now }) => {
     const before = ownView(db, actor, input.id);
-    updateRow(db, TABLE, input.id, now, { archived_at: now });
+    updateRow(db, TABLE, input.id, now, { archived_at: now, team_default: 0 });
     return reload(db, TABLE, 'saved_view', input.id, before);
+  },
+});
+
+/** Keeps the columns the list shows with the view; empty for the list's usual columns. */
+export const savedViewSetColumns = defineCommand({
+  schema: z.strictObject({ id: idField, columns: z.string().max(1000) }),
+  roles: ALL_STAFF,
+  currentVersion: versionOf(TABLE),
+  handler: ({ db, actor, input, now }) => {
+    const before = ownView(db, actor, input.id);
+    const query = cleanViewQuery(before.list_name, `cols=${encodeURIComponent(input.columns)}`);
+    const { columns } = splitColumns(query);
+    updateRow(db, TABLE, input.id, now, { columns: columns || null });
+    return reload(db, TABLE, 'saved_view', input.id, before);
+  },
+});
+
+/** The team's current default for the view's list, if another view holds it. */
+function currentDefault(db: DatabaseSync, row: SavedViewRow): SavedViewRow | undefined {
+  return db
+    .prepare(
+      `SELECT * FROM saved_views WHERE list_name = ? AND shared_unit_id = ? AND team_default = 1
+         AND archived_at IS NULL AND id <> ?`,
+    )
+    .get(row.list_name, row.shared_unit_id, row.id) as SavedViewRow | undefined;
+}
+
+/**
+ * Makes a team view the default its team opens the list on, or stops it being one. Admins, and
+ * managers for a team on their own line, whoever saved the view. The team's previous default for
+ * that list stops being one in the same change.
+ */
+export const savedViewSetTeamDefault = defineCommand({
+  schema: z.strictObject({ id: idField, teamDefault: z.boolean() }),
+  roles: MANAGERS,
+  currentVersion: versionOf(TABLE),
+  handler: ({ db, input, now, sight }) => {
+    const before = requireRow<SavedViewRow>(db, TABLE, input.id, 'Saved view');
+    if (before.archived_at !== null) {
+      throw new AppError(404, 'Saved view not found');
+    }
+    if (before.shared_unit_id === null) {
+      throw new AppError(400, 'Share the view with a team first.');
+    }
+    requireManages(sight, before.shared_unit_id);
+    const previous = input.teamDefault ? currentDefault(db, before) : undefined;
+    if (previous) {
+      updateRow(db, TABLE, previous.id, now, { team_default: 0 });
+    }
+    updateRow(db, TABLE, input.id, now, { team_default: input.teamDefault ? 1 : 0 });
+    const done = reload(db, TABLE, 'saved_view', input.id, before);
+    const cleared = previous ? [reload(db, TABLE, 'saved_view', previous.id, previous)] : [];
+    return { ...done, related: cleared };
   },
 });
 
@@ -137,4 +198,6 @@ export const savedViewCommands: CommandRegistry = {
   'savedView.rename': savedViewRename,
   'savedView.share': savedViewShare,
   'savedView.delete': savedViewDelete,
+  'savedView.setColumns': savedViewSetColumns,
+  'savedView.setTeamDefault': savedViewSetTeamDefault,
 };

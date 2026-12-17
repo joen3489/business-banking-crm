@@ -1,4 +1,5 @@
 import './saved-notices.ts';
+import { bulkFold } from './bulk-owner.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { PROSPECT_STATUSES, labelOf } from '../../domain/vocab.ts';
@@ -98,9 +99,7 @@ export function bulkAddForm(
   const parts = formParts(ADD_ACTION, lists.length > 0 ? [choose] : []);
   const add = lists.length > 0 ? html`<button type="submit">Add to prospect list</button>` : '';
   return html`<form method="post" action="${ADD_ACTION}" class="bulk-add">
-    ${parts.hidden}
-    <div class="bulk-bar">${parts.fields}${add}${enroll}</div>
-    ${body}
+    ${parts.hidden} ${bulkFold(html`${parts.fields}${add}${enroll}`)} ${body}
   </form>`;
 }
 
@@ -109,9 +108,12 @@ export function pickBox(
   name: 'contactId' | 'companyId' | 'referralSourceId',
   id: string,
   label: string,
+  checked = false,
 ): SafeHtml {
+  const which = html`name="${name}" value="${id}"`;
+  const ticked = checked ? html`checked` : '';
   return html`<td class="pick">
-    <input type="checkbox" name="${name}" value="${id}" aria-label="${`Select ${label}`}" />
+    <input type="checkbox" ${which} aria-label="${`Select ${label}`}" ${ticked} />
   </td>`;
 }
 

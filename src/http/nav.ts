@@ -48,6 +48,8 @@ type NavGroup = {
   foldedUnlessManager?: boolean;
   /** On a phone the menu lists this group first for managers and admins. */
   phoneFirstForManagers?: boolean;
+  /** A page of its own: the group's heading links to it (Settings opens its index). */
+  href?: string;
 };
 
 const link = (href: string, label: string, iconName: string, badge?: keyof NavCounts) => ({
@@ -157,7 +159,8 @@ const GROUPS: NavGroup[] = [
       link('/library', 'Team Library', 'folder'),
     ],
   },
-  { label: 'Settings', managersOnly: true, folded: true, links: SETTINGS },
+  { label: 'Settings', managersOnly: true, folded: true, links: SETTINGS, href: '/settings' },
+  { label: 'Help', folded: true, links: [link('/glossary', 'Glossary', 'file')] },
 ];
 
 /** `leader` is a manager or an admin. */
@@ -209,11 +212,15 @@ function navGroup(group: NavGroup, current: string | null, counts: NavCounts | n
   if (!group.label) {
     return html`<div class="nav-group">${links}</div>`;
   }
-  const holdsCurrent = group.links.some((item) => item.href === current);
+  const holdsCurrent = group.href === current || group.links.some((item) => item.href === current);
   const open = !group.folded || holdsCurrent ? html` open` : '';
   const phoneFirst = group.phoneFirstForManagers ? html` data-phone-first` : '';
+  const here = group.href === current ? html` aria-current="page"` : '';
+  const label = group.href
+    ? html`<a class="nav-label-link" href="${group.href}" ${here}>${group.label}</a>`
+    : group.label;
   return html`<details class="nav-group" ${open}${phoneFirst}>
-    <summary class="nav-label">${group.label}</summary>
+    <summary class="nav-label">${label}</summary>
     <div class="nav-links">${links}</div>
   </details>`;
 }
@@ -238,23 +245,33 @@ function groupsFor(role: string): NavGroup[] {
   }));
 }
 
+/** The Settings pages this role's menu lists, in order, each with its sub-heading. */
+export function settingsLinksFor(role: string): { href: string; label: string; section: string }[] {
+  return SETTINGS.filter((item) => !item.only || visibleTo(item.only, role)).map((item) => ({
+    href: item.href,
+    label: item.label,
+    section: item.section ?? '',
+  }));
+}
+
 /** Every page in this role's menu, with the group it sits in, for search's "Go to" group. */
 export function navPagesFor(role: string): { href: string; label: string; words: string }[] {
-  return groupsFor(role).flatMap((group) =>
-    group.links.map((item) => ({
+  return groupsFor(role).flatMap((group) => [
+    ...(group.href ? [{ href: group.href, label: group.label, words: group.label }] : []),
+    ...group.links.map((item) => ({
       href: item.href,
       label: item.label,
       words: [item.label, item.also, item.section].filter(Boolean).join(' '),
     })),
-  );
+  ]);
 }
 
 export function sidebar(session: CurrentSession, path: string, counts: NavCounts | null) {
   const groups = groupsFor(session.actor.role);
-  const current = currentHref(
-    path,
-    groups.flatMap((group) => group.links.map((item) => item.href)),
-  );
+  const current = currentHref(path, [
+    ...groups.flatMap((group) => group.links.map((item) => item.href)),
+    ...groups.flatMap((group) => (group.href ? [group.href] : [])),
+  ]);
   // On a phone the nav folds behind Menu; the checkbox toggles it without script.
   return html`<aside class="sidebar">
       <input type="checkbox" id="nav-toggle" class="nav-toggle" />
@@ -320,7 +337,7 @@ export function staffBar(
   themeChoice: SafeHtml | '' = '',
   recents: Recents = { names: [], links: [] },
 ) {
-  const settings = isManager(session) ? html`<a href="/admin/users">Settings</a>` : '';
+  const settings = isManager(session) ? html`<a href="/settings">Settings</a>` : '';
   const digestLink =
     session.actor.role === 'analyst' ? '' : html`<a href="/me/digest">Daily digest</a>`;
   return html`<header class="topbar">

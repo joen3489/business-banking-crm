@@ -1,3 +1,4 @@
+import { settingsRoutes } from './settings-routes.ts';
 import { isInternalCommand, runCommand } from '../commands/index.ts';
 import { configuredToday } from '../dates.ts';
 import { AppError } from '../errors.ts';
@@ -144,6 +145,7 @@ export const routes: Route[] = [
   ...favoriteRoutes,
   ...meetingRoutes,
   ...savedViewRoutes,
+  ...settingsRoutes,
   ...pipelineRoutes,
   ...productRoutes,
   ...myPipelineRoutes,

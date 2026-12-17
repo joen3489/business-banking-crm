@@ -198,6 +198,9 @@ export const UNSCOPED_COMMANDS: Record<string, string> = {
   'savedView.rename': ownView,
   'savedView.share': ownView,
   'savedView.delete': ownView,
+  'savedView.setColumns': ownView,
+  'savedView.setTeamDefault':
+    'a saved view is a query string; only an admin or a manager on the line of the team it is shared with marks it that team default, and the list it opens applies sight (test/list-columns.test.ts)',
   'record.redact': 'admin only; admins see every team',
   'unit.create': adminOnly,
   'unit.rename': adminOnly,

@@ -3,7 +3,9 @@ import { likePattern, ownerFilter } from './filters.ts';
 import type { Actor } from '../../auth/actor.ts';
 import { sightOf } from '../../auth/sight.ts';
 import { configuredToday } from '../../dates.ts';
-import { contactDaysFrom, notContactedClause } from '../../domain/last-contact.ts';
+import { contactDaysFrom, lastContactSql, notContactedClause } from '../../domain/last-contact.ts';
+import { productDealSql } from '../../domain/relationships.ts';
+import { visibleSql } from '../../auth/scope.ts';
 import type { RecordKind } from '../../domain/last-contact.ts';
 import { normalizeName } from '../../domain/normalize.ts';
 import { onTeamSql } from '../../domain/company-team.ts';
@@ -22,6 +24,10 @@ export type CompanyListRow = {
   industry: string | null;
   archived_at: string | null;
   tier: string | null;
+  /** Open product deals on the company that the viewer's team can see. */
+  open_deals: number;
+  /** The latest call, meeting or email the viewer's team can see; null when none. */
+  last_contact: string | null;
 };
 
 export type ContactListRow = {
@@ -31,6 +37,8 @@ export type ContactListRow = {
   owner_name: string | null;
   archived_at: string | null;
   companies: string | null;
+  /** The current companies as JSON `[{"id","name"}]`, for links; null when none. */
+  company_links: string | null;
   email: string | null;
   phone: string | null;
   found_by: string | null;
@@ -139,12 +147,16 @@ export function listCompanies(
     where.params.push(filters.branch);
   }
   coverageClauses(db, actor, filters, where);
+  const sight = sightOf(db, actor);
   const conditions = where.clauses.length ? `WHERE ${where.clauses.join(' AND ')}` : '';
   return db
     .prepare(
       `SELECT t.id, t.legal_name, t.dba_name, t.lifecycle, u.display_name AS owner_name,
               b.name AS branch_name, t.city, t.state, t.entity_type, t.industry, t.archived_at,
-              t.tier
+              t.tier,
+              (SELECT count(*) FROM deals d WHERE d.company_id = t.id AND d.status = 'open'
+                 AND ${productDealSql('d')} AND ${visibleSql(sight, 'deals', 'd')}) AS open_deals,
+              ${lastContactSql('company', 't.id', sight)} AS last_contact
        FROM companies t LEFT JOIN users u ON u.id = t.owner_id
        LEFT JOIN branches b ON b.id = t.branch_id ${conditions}
        ORDER BY t.legal_name COLLATE NOCASE, t.id`,
@@ -182,6 +194,9 @@ export function listContacts(
         (SELECT group_concat(c.legal_name, ', ') FROM company_contacts l
           JOIN companies c ON c.id = l.company_id
           WHERE l.contact_id = t.id AND l.ended_on IS NULL) AS companies,
+        (SELECT json_group_array(json_object('id', c.id, 'name', c.legal_name))
+          FROM company_contacts l JOIN companies c ON c.id = l.company_id
+          WHERE l.contact_id = t.id AND l.ended_on IS NULL) AS company_links,
         ${PRIMARY_METHOD.replace('%KIND%', 'email')} AS email,
         ${PRIMARY_METHOD.replace('%KIND%', 'phone')} AS phone
        FROM contacts t LEFT JOIN users u ON u.id = t.owner_id ${conditions}

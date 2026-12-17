@@ -1,6 +1,6 @@
 /** List pages on a laptop: readable columns, sortable headers, folded filters and a bulk Set owner. */
 import assert from 'node:assert/strict';
-import { expect, journey } from './support.ts';
+import { expect, journey, openFolded } from './support.ts';
 
 const LAPTOP = { viewport: { width: 1440, height: 900 } };
 
@@ -21,6 +21,7 @@ journey('Lists on a laptop (Marcus)', async (env) => {
 
   const first = page.locator('input[name="dealId"]').first();
   await first.check();
+  await openFolded(page, 'Bulk actions on ticked rows');
   await page.locator('.bulk-bar input[name="ownerId"]').fill('Tom Reyes');
   await page.getByRole('button', { name: 'Set owner' }).click();
   await expect(page.getByText(/Moved 1 deal to Tom Reyes|left as they were/)).toBeVisible();
@@ -33,6 +34,14 @@ journey('Lists on a laptop (Marcus)', async (env) => {
   await expect(
     page.locator('details.filter-fold > summary', { hasText: 'Filters · 1 on' }),
   ).toBeVisible();
+
+  // Columns: tick Product on, untick Owner, and the table follows.
+  await openFolded(page, 'Columns');
+  await page.locator('.column-chooser input[name="cols"][value="product"]').check();
+  await page.locator('.column-chooser input[name="cols"][value="owner"]').uncheck();
+  await page.getByRole('button', { name: 'Show columns' }).click();
+  await expect(page.locator('main table th', { hasText: 'Product' })).toBeVisible();
+  await expect(page.locator('main table th', { hasText: 'Owner' })).toHaveCount(0);
   assertClean();
 });
 

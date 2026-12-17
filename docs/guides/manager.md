@@ -297,6 +297,10 @@ Reports, **Conversion**: under Lost reasons, **Lost to another lender, by lender
 1. On Deals, Companies, Contacts, Loans or Tasks, set the filters and sort, then open **Save this view**.
 2. Name it, choose a team under **Share with team** (the teams you manage; an admin sees every team) and press **Save view**.
 3. Everyone on that team, and on the teams below it, sees the view as a tab. They still see only the rows their own team access allows. Change or stop sharing later from **Rename or delete this view** while on the view.
+4. To make it the list your team opens on, open the view and press **Make it North's default** (with your team's name) under **Rename or delete this view**. Anyone on the team who opens the list plainly lands on it; **Standard** still shows the usual list. Press **Stop being North's default** to undo. One view per list can be a team's default; marking another replaces it.
+5. Choose its columns first with **Columns** (for example untick Weighted and tick Product and Referral source); the view keeps them, and so does its CSV.
+
+Every settings page you may open is listed, with who may use it, when you click the **Settings** heading in the sidebar.
 
 ## On your iPhone
 

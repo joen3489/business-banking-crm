@@ -1,5 +1,5 @@
 /** Prospecting: a list, a company-only entry, its contact, and the deal made from a converted entry. */
-import { expect, journey } from './support.ts';
+import { expect, journey, openFolded } from './support.ts';
 
 journey('Prospecting (Priya)', async (env) => {
   const { page, assertClean } = await env.signInAs('Priya Nair');
@@ -17,6 +17,7 @@ journey('Prospecting (Priya)', async (env) => {
 
   await page.goto(`${env.origin}/companies`);
   await page.getByLabel('Select Greenfield Environmental Services').check();
+  await openFolded(page, 'Bulk actions on ticked rows');
   await page
     .getByLabel('Add the checked rows to')
     .selectOption({ label: 'Environmental firms to call' });

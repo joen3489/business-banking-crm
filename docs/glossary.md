@@ -2,6 +2,8 @@
 
 Every word the CRM explains is defined once, in `GLOSSARY` in `src/http/pages/terms.ts`. This page prints the same list; `test/tips.test.ts` fails when the two differ.
 
+The **Glossary** page (`/glossary`, under **Help** in the menu, every role) lists the same words and definitions alphabetically.
+
 ## Hover tips
 
 `tip(label, text)` in `src/http/pages/tip.ts` draws a word, a small "?" button and the definition. The definition shows on hover, while the button has keyboard focus (Tab) and when it is tapped, with no script. The button is named "What is <word>?" and points at the text with `aria-describedby`; the text has `role="tooltip"`. No element of a tip carries a `title`. `termLabel(term, label)` draws a tip from a glossary entry.

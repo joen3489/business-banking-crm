@@ -38,10 +38,12 @@ export type DealListRow = Pick<
   name: string;
   company_id: string;
   company_name: string;
+  pipeline_id: string;
   pipeline_name: string;
   stage_name: string;
   product: string;
   product_family: string | null;
+  referral_source_name: string | null;
   status: 'open' | 'won' | 'lost';
   amount_cents: number | null;
   owner_id: string | null;
@@ -51,6 +53,7 @@ export type DealListRow = Pick<
   stage_entered_at: string;
   created_at: string;
   last_activity: string | null;
+  next_task_id: string | null;
   next_task_title: string | null;
   next_task_due: string | null;
 };
@@ -198,7 +201,8 @@ export function listDeals(
   const clause = `WHERE ${where.join(' AND ')}`;
   return db
     .prepare(
-      `SELECT d.id, d.name, d.company_id, c.legal_name AS company_name, p.name AS pipeline_name,
+      `SELECT d.id, d.name, d.company_id, c.legal_name AS company_name, d.pipeline_id,
+              p.name AS pipeline_name, rs.name AS referral_source_name,
               s.name AS stage_name, d.product, ${PRODUCT_FAMILY_SQL} AS product_family,
               d.status, ${SHOWN_AMOUNT} AS amount_cents, d.owner_id,
               u.display_name AS owner_name, d.expected_close_on, d.rate_bps, d.term_months,
@@ -208,6 +212,9 @@ export function listDeals(
               d.stage_entered_at, d.created_at,
               ${STAGE_RULE_COLUMNS},
               ${lastTouchSql('d.id', sight)} AS last_activity,
+              (SELECT t.id FROM tasks t WHERE t.deal_id = d.id AND t.status = 'open'
+                  AND ${visibleSql(sight, 'tasks', 't')}
+                ORDER BY t.due_on IS NULL, t.due_on, t.id LIMIT 1) AS next_task_id,
               (SELECT t.title FROM tasks t WHERE t.deal_id = d.id AND t.status = 'open'
                   AND ${visibleSql(sight, 'tasks', 't')}
                 ORDER BY t.due_on IS NULL, t.due_on, t.id LIMIT 1) AS next_task_title,
@@ -219,6 +226,7 @@ export function listDeals(
        JOIN pipelines p ON p.id = d.pipeline_id
        JOIN pipeline_stages s ON s.id = d.stage_id
        LEFT JOIN users u ON u.id = d.owner_id
+       LEFT JOIN referral_sources rs ON rs.id = d.referral_source_id
        ${clause}
        ORDER BY d.expected_close_on IS NULL, d.expected_close_on, d.name COLLATE NOCASE, d.id`,
     )

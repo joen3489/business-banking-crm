@@ -198,3 +198,70 @@ details.filter-fold > summary {
     padding: var(--space-2) 0;
   }
 }
+
+/* The Columns chooser and the view forms sit together beside the tabs. */
+.view-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2) var(--space-4);
+}
+
+.column-form fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: var(--space-1) var(--space-3);
+  max-width: 40rem;
+  margin: 0;
+  padding: var(--space-2) 0;
+  border: 0;
+}
+
+.column-form legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.column-choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 400;
+}
+
+/* Columns past the eighth that hold figures. */
+.num-9 :is(th, td):nth-child(9),
+.num-10 :is(th, td):nth-child(10),
+.num-11 :is(th, td):nth-child(11),
+.num-12 :is(th, td):nth-child(12),
+.num-13 :is(th, td):nth-child(13),
+.num-14 :is(th, td):nth-child(14),
+.num-15 :is(th, td):nth-child(15),
+.num-16 :is(th, td):nth-child(16) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Bulk actions fold behind one line, and a phone, which lists without checkboxes, hides them. */
+details.bulk-fold > summary {
+  padding: var(--space-2) var(--space-4);
+  color: var(--accent);
+  cursor: pointer;
+}
+
+th .select-all {
+  font-size: var(--fs-sm, 0.875rem);
+  font-weight: 600;
+}
+
+a.pill-link {
+  text-decoration: none;
+}
+
+@media (max-width: 899px) {
+  details.bulk-fold,
+  .bulk-hint,
+  table :is(td.pick, th.pick) {
+    display: none;
+  }
+}

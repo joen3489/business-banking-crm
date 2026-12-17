@@ -35,9 +35,7 @@ export function bulkOwnerForm(db: DatabaseSync, actor: Actor, kind: BulkKind, bo
   }
   const parts = formParts(`/owners/bulk/${kind}`, []);
   return html`<form method="post" action="/owners/bulk/${kind}" class="bulk-add">
-    ${parts.hidden}
-    <div class="bulk-bar">${bulkOwnerControls(db, actor, kind)}</div>
-    ${body}
+    ${parts.hidden} ${bulkFold(html`${bulkOwnerControls(db, actor, kind)}`)} ${body}
   </form>`;
 }
 
@@ -89,4 +87,39 @@ export function bulkOwnerNotice(
   return html`<div class="notice" role="status">
     <span>Moved ${ids.length} ${noun} to ${owner.display_name}.</span> ${skipped} ${undo}
   </div>`;
+}
+
+/** Whether the address asks for every row on the page ticked (the select-all link). */
+export function allPicked(params: URLSearchParams): boolean {
+  return params.get('pick') === 'all';
+}
+
+/**
+ * The heading of the checkbox column: a link that redraws the page with every row ticked, or with
+ * none once they are. A link needs no script; its name says what it does.
+ */
+export function selectAllHeading(path: string, params: URLSearchParams): SafeHtml {
+  const next = new URLSearchParams(params);
+  const ticked = allPicked(params);
+  if (ticked) {
+    next.delete('pick');
+  } else {
+    next.set('pick', 'all');
+  }
+  const label = ticked ? 'Clear the ticks on this page' : 'Select every row on this page';
+  const query = next.toString();
+  return html`<a
+    class="select-all"
+    href="${query ? `${path}?${query}` : path}"
+    aria-label="${label}"
+    >${ticked ? 'None' : 'All'}</a
+  >`;
+}
+
+/** The bulk actions, folded by default; a phone hides them, since it lists without checkboxes. */
+export function bulkFold(controls: SafeHtml): SafeHtml {
+  return html`<details class="bulk-fold">
+    <summary>Bulk actions on ticked rows</summary>
+    <div class="bulk-bar">${controls}</div>
+  </details>`;
 }

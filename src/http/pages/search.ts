@@ -18,7 +18,7 @@ import {
   taskQuery,
 } from './search-queries.ts';
 import type { Query, SearchHit } from './search-queries.ts';
-import { goToHits, prospectListQuery, vendorQuery } from './search-more.ts';
+import { goToHits, prospectListQuery, savedHits, vendorQuery } from './search-more.ts';
 import { suggestQuery } from './search-suggest.ts';
 
 export const SEARCH_LIMIT = 15;
@@ -77,7 +77,7 @@ export function groupKey(label: string): string {
   return KEYS[label] ?? label.toLowerCase().replaceAll(' ', '-');
 }
 
-/** Pages and reports by name first, then the records; `only` narrows to one group. */
+/** Pages, reports, saved reports and dashboards by name first, then the records; `only` narrows to one group. */
 export function searchEverything(
   db: DatabaseSync,
   actor: Actor,
@@ -85,7 +85,10 @@ export function searchEverything(
   text: string,
   only?: string,
 ): SearchGroup[] {
-  const pages = only && only !== groupKey(GO_TO) ? [] : goToHits(actor.role, text);
+  const pages =
+    only && only !== groupKey(GO_TO)
+      ? []
+      : [...goToHits(actor.role, text), ...savedHits(db, actor, text)];
   const goTo = { key: groupKey(GO_TO), label: GO_TO, hits: pages, total: pages.length };
   const records = only === goTo.key ? [] : searchAll(db, sight, text, only);
   return pages.length > 0 ? [goTo, ...records] : records;
@@ -192,9 +195,9 @@ export function searchPage(
   if (!text) {
     body = html`${startCards(context)}
       <p>
-        Type in the search box at the top, or press Alt+S. It finds pages and reports by name,
-        companies, contacts, member numbers, deals, loans, prospecting lists, referral sources,
-        vendors, tasks, events, notes and calls.
+        Type in the search box at the top, or press Alt+S. It finds pages, reports, saved reports
+        and dashboards by name, companies, contacts, member numbers, deals, loans, prospecting
+        lists, referral sources, vendors, tasks, events, notes and calls.
       </p>`;
   } else if (groups.length === 0) {
     body = noResults(text, suggestion, context);

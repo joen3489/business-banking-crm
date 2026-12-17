@@ -95,19 +95,3 @@ export function askItPage(): SafeHtml {
     )}`,
   );
 }
-
-/** The Settings home: where an admin starts, with the Ask IT checklist one click away. */
-export function settingsHomePage(): SafeHtml {
-  return layout(
-    'Settings',
-    html`${pageHeader('Settings')}
-    ${card(
-      'Ask IT for',
-      html`<p>
-          Tableau, enrichment keys, mail, files, calendar, sending, backups and the restore drill
-          are set up by IT.
-        </p>
-        <p><a href="/admin/ask-it">See what to ask IT for</a></p>`,
-    )}`,
-  );
-}

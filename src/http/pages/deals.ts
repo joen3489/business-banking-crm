@@ -21,15 +21,18 @@ import {
   listColumnValues,
 } from './custom-list.ts';
 import type { DealFilters, DealListRow } from './deal-data.ts';
-import { bulkOwnerEnabled, bulkOwnerForm, bulkOwnerNotice } from './bulk-owner.ts';
 import {
-  DEAL_DEFAULT_SORT,
-  DEAL_NUMBER_COLUMNS,
-  DEAL_SORT,
-  dealHeaders,
-  dealRowHtml,
-  dealTotalsRow,
-} from './deal-list-table.ts';
+  allPicked,
+  bulkOwnerEnabled,
+  bulkOwnerForm,
+  bulkOwnerNotice,
+  selectAllHeading,
+} from './bulk-owner.ts';
+import { DEAL_DEFAULT_SORT, DEAL_SORT, dealTotalsRow } from './deal-list-table.ts';
+import { dealListColumns } from './deal-list-columns.ts';
+import type { DealListColumns } from './deal-list-columns.ts';
+import { columnChooser, columnsChosen } from './column-chooser.ts';
+import { chosenCsvRows, columnTable } from './table.ts';
 import { csvButton, listCard, pageHeader } from './layout-widgets.ts';
 import { pageOf, pager, csvQuery } from './paging.ts';
 import { readSort, sortRows } from './sorting.ts';
@@ -39,7 +42,6 @@ import {
   checkboxField,
   filterActions,
   selectField,
-  table,
   textField,
   userOptions,
   vocabOptions,
@@ -127,7 +129,7 @@ function filterForm(
     ${selectField('Owner', 'owner', ownerOptions(db), filters.owner, 'Anyone')}
     ${selectField('Status', 'status', STATUS_OPTIONS, filters.status)}
     ${selectField('Expected close', 'close', CLOSE_OPTIONS, filters.close, 'Any time')}
-    ${checkboxField('Show loan terms', 'terms', params.get('terms') === '1')}
+    ${params.get('terms') === '1' ? html`<input type="hidden" name="terms" value="1" />` : ''}
     ${textField('Days in stage at least', 'stageDays', filters.stageDays || '', { max: 4, type: 'number' })}
     ${textField('No activity for days', 'quietDays', filters.quietDays || '', { max: 4, type: 'number' })}
     ${checkboxField('Needs attention', 'attention', filters.attention)}
@@ -145,42 +147,50 @@ function visibleDeals(db: DatabaseSync, actor: Actor, params: URLSearchParams, t
 }
 
 /** Deal rows with a checkbox column for a manager's bulk "Set owner". */
-function dealPickBox(deal: DealListRow): SafeHtml {
+function dealPickBox(deal: DealListRow, checked: boolean): SafeHtml {
+  const ticked = checked ? html`checked` : '';
   return html`<td class="pick">
-    <input type="checkbox" name="dealId" value="${deal.id}" aria-label="${`Select ${deal.name}`}" />
+    <input
+      type="checkbox"
+      name="dealId"
+      value="${deal.id}"
+      aria-label="${`Select ${deal.name}`}"
+      ${ticked}
+    />
   </td>`;
+}
+
+function dealTable(
+  actor: Actor,
+  deals: DealListRow[],
+  params: URLSearchParams,
+  shown: DealListColumns['shown'],
+): SafeHtml {
+  const slice = pageOf(deals, params);
+  const picking = bulkOwnerEnabled(actor);
+  const ticked = allPicked(params);
+  const pick = picking
+    ? {
+        cell: (deal: DealListRow) => dealPickBox(deal, ticked),
+        heading: selectAllHeading('/deals', params),
+      }
+    : undefined;
+  return html`${columnTable(shown, slice.rows, {
+    emptyText: 'No deals match.',
+    sort: { current: readSort(params, DEAL_SORT, DEAL_DEFAULT_SORT), params },
+    pick,
+    rowClass: 'deal-row',
+    className: 'deal-rows',
+    after: [dealTotalsRow(deals, picking, shown)],
+  })}${pager(slice, params)}`;
 }
 
 export function dealsPage(db: DatabaseSync, actor: Actor, params: URLSearchParams): SafeHtml {
   const filters = filtersFrom(params);
   const today = configuredToday();
   const deals = visibleDeals(db, actor, params, today);
-  const slice = pageOf(deals, params);
-  const columns = listColumnFields(db, 'deal');
-  const columnTexts = listColumnValues(db, columns);
-  const show = { status: filters.status === 'all', terms: params.get('terms') === '1' };
-  const pick = bulkOwnerEnabled(actor);
-  const rows = slice.rows.map((deal) =>
-    dealRowHtml(deal, pick ? dealPickBox(deal) : '', show, today, columnTexts(deal.id)),
-  );
-  const heads = dealHeaders(show);
-  const custom = listColumnHeaders(columns);
-  const headers = [...(pick ? [''] : []), ...heads.map(([heading]) => heading), ...custom];
-  const keys = [...(pick ? [undefined] : []), ...heads.map(([, key]) => key)];
-  const sort = { current: readSort(params, DEAL_SORT, DEAL_DEFAULT_SORT), params, keys };
-  const numeric = DEAL_NUMBER_COLUMNS.map((column) => column + (pick ? 1 : 0));
-  const totals = dealTotalsRow(deals, pick, show, columns.length);
-  const body = table(
-    headers,
-    deals.length ? [...rows, totals] : [],
-    'No deals match.',
-    numeric,
-    [],
-    {
-      sort,
-      className: 'deal-rows',
-    },
-  );
+  const columns = dealListColumns(db, filters, params, today);
+  const body = dealTable(actor, deals, params, columns.shown);
   const actions =
     actor.role === 'analyst'
       ? undefined
@@ -190,15 +200,13 @@ export function dealsPage(db: DatabaseSync, actor: Actor, params: URLSearchParam
         The deal was handed over. It now belongs to a team you cannot see.
       </p>`
     : '';
+  const chooser = columnChooser('/deals', params, columns.offers, columns.keys);
   return layout(
     'Deals',
     html`${handedOff}${bulkOwnerNotice(db, actor, 'deals', params)}
     ${pageHeader('Deals', undefined, [csvButton(`/deals.csv${csvQuery(params)}`), html`${actions ?? ''}`])}
-    ${savedViewBar(db, actor, 'deals')}
-    ${listCard(
-      html`${bulkOwnerForm(db, actor, 'deals', body)}${pager(slice, params)}`,
-      filterForm(db, actor, filters, params),
-    )}`,
+    ${savedViewBar(db, actor, 'deals', chooser)}
+    ${listCard(bulkOwnerForm(db, actor, 'deals', body), filterForm(db, actor, filters, params))}`,
   );
 }
 
@@ -240,6 +248,10 @@ export function dealsCsvRows(
 ): Array<Array<string | number | null>> {
   const today = configuredToday();
   const deals = visibleDeals(db, actor, params, today);
+  if (columnsChosen('deals', params)) {
+    const { shown } = dealListColumns(db, filtersFrom(params), params, today);
+    return chosenCsvRows(shown, deals);
+  }
   const columns = listColumnFields(db, 'deal');
   const columnTexts = listColumnValues(db, columns, true);
   const header = [...CSV_HEADERS, ...listColumnHeaders(columns)];

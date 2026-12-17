@@ -8,7 +8,8 @@ import { formatWholeDollars } from '../../money.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import type { RouteResult } from '../router.ts';
-import { referralSourcePath } from '../paths.ts';
+import { companyPath, contactPath, referralSourcePath } from '../paths.ts';
+import { allPicked, selectAllHeading } from './bulk-owner.ts';
 import {
   NO_METRICS,
   lastContactBySource,
@@ -118,13 +119,27 @@ function sortedBy(rows: SourceWithMetrics[], sort: string): SourceWithMetrics[] 
   return rows;
 }
 
-function sourceRow(source: SourceWithMetrics, extra: string[], pick: boolean): SafeHtml {
+/** The contact or company a source is, linked; a staff member is named without a link. */
+function linkedCell(source: SourceRow): SafeHtml | string {
+  const name = source.linked_name ?? '';
+  if (source.contact_id) {
+    return html`<a href="${contactPath(source.contact_id)}">${name}</a>`;
+  }
+  return source.company_id ? html`<a href="${companyPath(source.company_id)}">${name}</a>` : name;
+}
+
+function sourceRow(
+  source: SourceWithMetrics,
+  extra: string[],
+  pick: boolean,
+  ticked = false,
+): SafeHtml {
   const { metrics } = source;
   return html`<tr>
-    ${pick ? pickBox('referralSourceId', source.id, source.name) : ''}
+    ${pick ? pickBox('referralSourceId', source.id, source.name, ticked) : ''}
     <td>${recordIdentity(referralSourcePath(source.id), source.name)}</td>
     <td>${labelOf(REFERRAL_KINDS, source.kind)}</td>
-    <td>${source.linked_name ?? ''}</td>
+    <td>${linkedCell(source)}</td>
     <td>${source.owner_name ?? 'Unassigned'}</td>
     <td>${source.active ? 'Yes' : pill('Inactive', 'warn')}</td>
     <td>${source.last_contact ? dayTag(source.last_contact) : 'Never'}</td>
@@ -178,14 +193,15 @@ export function referralSourcesPage(
   const columns = listColumnFields(db, 'referral_source');
   const columnTexts = listColumnValues(db, columns);
   const pick = bulkEnabled(db, actor);
-  const rows = slice.rows.map((source) => sourceRow(source, columnTexts(source.id), pick));
+  const ticked = allPicked(url.searchParams);
+  const rows = slice.rows.map((source) => sourceRow(source, columnTexts(source.id), pick, ticked));
   const headers = [...HEADERS, ...listColumnHeaders(columns)];
   const numeric = pick ? [8, 9, 10, 11, 12] : [7, 8, 9, 10, 11];
   return layout(
     'Referral sources',
     html`${pageHeader('Referral sources', undefined, [csv, html`${add}`])}
     ${listCard(
-      html`${bulkAddForm(db, actor, table(pick ? ['', ...headers] : headers, rows, 'No referral sources match.', numeric))}${pager(slice, url.searchParams)}`,
+      html`${bulkAddForm(db, actor, table(pick ? ['', ...headers] : headers, rows, 'No referral sources match.', numeric, [], { firstHeading: pick ? selectAllHeading('/referral-sources', url.searchParams) : undefined }))}${pager(slice, url.searchParams)}`,
       filterForm(db, filtersFrom(url.searchParams), url.searchParams),
     )}`,
   );

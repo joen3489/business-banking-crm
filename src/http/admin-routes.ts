@@ -4,7 +4,8 @@ import { page, parseExpectedVersion, readForm, redirect, runForm } from './forms
 import { companyPath, contactPath, dealPath } from './paths.ts';
 import { activityPath } from './pages/timeline.ts';
 import type { FieldSpec } from './forms.ts';
-import { askItPage, settingsHomePage } from './pages/ask-it.ts';
+import { askItPage } from './pages/ask-it.ts';
+import { settingsIndexPage } from './pages/settings-index.ts';
 import { choiceListAnchor } from './pages/custom-fields.ts';
 import { choiceListsPage } from './pages/choices.ts';
 import { handoverPage } from './pages/handover.ts';
@@ -86,7 +87,12 @@ async function handoverAction(context: RouteContext) {
 }
 
 export const adminRoutes: Route[] = [
-  { method: 'GET', pattern: '/admin', access: 'admin', handler: () => page(settingsHomePage()) },
+  {
+    method: 'GET',
+    pattern: '/admin',
+    access: 'admin',
+    handler: (c) => page(settingsIndexPage(c.actor)),
+  },
   { method: 'GET', pattern: '/admin/ask-it', access: 'admin', handler: () => page(askItPage()) },
   { method: 'POST', pattern: '/admin/redact/:type/:id', access: 'admin', handler: redactField },
   {

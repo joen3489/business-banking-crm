@@ -7,10 +7,8 @@ import { PRODUCTS, labelOf } from '../../domain/vocab.ts';
 import { addDays } from '../../domain/key-dates.ts';
 import { formatCents, formatRate } from '../../money.ts';
 import { applyCustomFilters } from '../../domain/custom-filters.ts';
-import { companyPath, loanPath } from '../paths.ts';
 import {
   customFilterInputs,
-  listColumnCells,
   listColumnFields,
   listColumnHeaders,
   listColumnValues,
@@ -18,53 +16,22 @@ import {
 
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
-import { csvButton, listCard, pageHeader, pill, statTiles, words } from './layout-widgets.ts';
-import type { Tone } from './layout-widgets.ts';
+import { csvButton, listCard, pageHeader, statTiles } from './layout-widgets.ts';
 import { pageOf, pager, csvQuery } from './paging.ts';
 import { readSort, sortRows } from './sorting.ts';
 import type { SortColumns, SortState } from './sorting.ts';
-import {
-  csvResult,
-  filterActions,
-  selectField,
-  table,
-  userOptions,
-  vocabOptions,
-} from './widgets.ts';
+import { csvResult, filterActions, selectField, userOptions, vocabOptions } from './widgets.ts';
 import type { Option } from './widgets.ts';
 import type { RouteResult } from '../router.ts';
-import { dateTag } from './when.ts';
 import { savedViewBar } from './saved-view-tabs.ts';
 
-export type LoanListRow = {
-  id: string;
-  loan_number: string | null;
-  borrower_company_id: string | null;
-  legal_name: string | null;
-  product: string;
-  original_amount_cents: number;
-  current_balance_cents: number | null;
-  balance_as_of: string | null;
-  rate_bps: number | null;
-  maturity_on: string | null;
-  status: string;
-  officer_name: string | null;
-};
+import { loanListColumns, outstanding } from './loan-list-columns.ts';
+import type { LoanListRow } from './loan-list-columns.ts';
+import { columnChooser, columnsChosen } from './column-chooser.ts';
+import { chosenCsvRows, columnTable } from './table.ts';
 
-export const STATUS_TONES: Record<string, Tone> = {
-  pending: 'info',
-  booked: 'good',
-  paid_off: 'neutral',
-  charged_off: 'bad',
-};
-
-export function statusPill(status: string): SafeHtml {
-  return pill(words(status), STATUS_TONES[status] ?? 'neutral');
-}
-
-export function unlinkedPill(): SafeHtml {
-  return pill('Borrower not linked', 'warn');
-}
+export { STATUS_TONES, outstanding, statusPill, unlinkedPill } from './loan-list-columns.ts';
+export type { LoanListRow } from './loan-list-columns.ts';
 
 export type LoanFilters = {
   status: string;
@@ -145,18 +112,6 @@ export function listLoans(
     .all(...where.params) as LoanListRow[];
 }
 
-/** The balance on record, or the original amount while none has been entered. */
-export function outstanding(loan: LoanListRow): number {
-  return loan.current_balance_cents ?? loan.original_amount_cents;
-}
-
-function borrowerCell(loan: LoanListRow): SafeHtml {
-  if (loan.borrower_company_id === null) {
-    return unlinkedPill();
-  }
-  return html`<a href="${companyPath(loan.borrower_company_id)}">${loan.legal_name}</a>`;
-}
-
 /** The sort keys of the loans list; the default is maturity, soonest first. */
 export const LOAN_SORT: SortColumns<LoanListRow> = {
   loan: (loan) => loan.loan_number,
@@ -167,36 +122,11 @@ export const LOAN_SORT: SortColumns<LoanListRow> = {
   maturity: (loan) => loan.maturity_on,
   officer: (loan) => loan.officer_name,
   status: (loan) => loan.status,
+  original: (loan) => loan.original_amount_cents,
+  balanceAsOf: (loan) => loan.balance_as_of,
 };
 
 export const LOAN_DEFAULT_SORT: SortState = { key: 'maturity', dir: 'asc' };
-
-const LOAN_HEADINGS: Array<[string, string]> = [
-  ['Loan', 'loan'],
-  ['Borrower', 'borrower'],
-  ['Product', 'product'],
-  ['Balance', 'balance'],
-  ['Rate', 'rate'],
-  ['Maturity', 'maturity'],
-  ['Officer', 'officer'],
-  ['Status', 'status'],
-];
-
-function loanRow(loan: LoanListRow, extra: string[]): SafeHtml {
-  return html`<tr>
-    <td>
-      <a class="record-identity" href="${loanPath(loan.id)}">${loan.loan_number ?? 'No number'}</a>
-    </td>
-    <td>${borrowerCell(loan)}</td>
-    <td>${labelOf(PRODUCTS, loan.product)}</td>
-    <td>${formatCents(outstanding(loan))}</td>
-    <td>${loan.rate_bps === null ? '' : formatRate(loan.rate_bps)}</td>
-    <td>${dateTag(loan.maturity_on)}</td>
-    <td>${loan.officer_name ?? ''}</td>
-    <td>${statusPill(loan.status)}</td>
-    ${listColumnCells(extra)}
-  </tr>`;
-}
 
 function officerOptions(db: DatabaseSync): Option[] {
   return [['mine', 'Mine'], ...userOptions(db)];
@@ -240,17 +170,12 @@ export function loansPage(
   const csv = csvButton(`/loans.csv${csvQuery(url.searchParams)}`);
   const slice = pageOf(loans, url.searchParams);
   const add = canWrite ? html`<a class="button primary" href="/loans/new">New loan</a>` : '';
-  const columns = listColumnFields(db, 'loan');
-  const columnTexts = listColumnValues(db, columns);
-  const headers = [...LOAN_HEADINGS.map(([heading]) => heading), ...listColumnHeaders(columns)];
-  const sort = {
-    current,
-    params: url.searchParams,
-    keys: LOAN_HEADINGS.map(([, key]) => key),
-  };
+  const columns = loanListColumns(db, url.searchParams, canWrite);
+  const chooser = columnChooser('/loans', url.searchParams, columns.offers, columns.keys);
   return layout(
     'Loans',
-    html`${pageHeader('Loans', undefined, [csv, html`${add}`])} ${savedViewBar(db, actor, 'loans')}
+    html`${pageHeader('Loans', undefined, [csv, html`${add}`])}
+    ${savedViewBar(db, actor, 'loans', chooser)}
     ${statTiles([
       { label: 'Loans', value: loans.length },
       { label: 'Original amount', value: formatCents(totals.original) },
@@ -261,14 +186,10 @@ export function loansPage(
       },
     ])}
     ${listCard(
-      html`${table(
-        headers,
-        slice.rows.map((loan) => loanRow(loan, columnTexts(loan.id))),
-        'No loans match.',
-        [4, 5],
-        [],
-        { sort },
-      )}${pager(slice, url.searchParams)}`,
+      html`${columnTable(columns.shown, slice.rows, {
+        emptyText: 'No loans match.',
+        sort: { current, params: url.searchParams },
+      })}${pager(slice, url.searchParams)}`,
       filterForm(db, filters, url.searchParams),
     )}`,
   );
@@ -281,6 +202,10 @@ function dollars(cents: number | null): string {
 export function loansCsv(db: DatabaseSync, actor: Actor, url: URL, today: string): RouteResult {
   const found = listLoans(db, loanFilters(url.searchParams), actor, today);
   const loans = applyCustomFilters(db, 'loan', url.searchParams, found);
+  if (columnsChosen('loans', url.searchParams)) {
+    const { shown } = loanListColumns(db, url.searchParams, false);
+    return csvResult('loans.csv', chosenCsvRows(shown, loans));
+  }
   const columns = listColumnFields(db, 'loan');
   const columnTexts = listColumnValues(db, columns, true);
   const header = [

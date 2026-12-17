@@ -1,4 +1,5 @@
 import { emailExtras } from './email-routes.ts';
+import { teamDefaultRedirect } from './list-defaults.ts';
 import type { CustomObject } from '../domain/custom-fields.ts';
 import { customCreateInput } from './custom-form.ts';
 import { sendEnabled } from '../mail/consent.ts';
@@ -98,7 +99,10 @@ const PERSON_ADD: FieldSpec = {
 const ROLE_EDIT: FieldSpec = { role: 'text', ownershipBps: 'percent', startedOn: 'text' };
 
 export const directoryRoutes: Route[] = [
-  get('/companies', (c) => page(companiesPage(c.db, c.actor, c.url))),
+  get(
+    '/companies',
+    (c) => teamDefaultRedirect(c, 'companies') ?? page(companiesPage(c.db, c.actor, c.url)),
+  ),
   get('/companies.csv', (c) => companiesCsv(c.db, c.actor, c.url)),
   get('/contacts.csv', (c) => contactsCsv(c.db, c.actor, c.url)),
   get('/companies/new', (c) => page(newCompanyPage(c.db, c.url)), 'writer'),
@@ -139,7 +143,12 @@ export const directoryRoutes: Route[] = [
     '/companies/:id/people/:child/update',
     childAction('companyContact.update', ROLE_EDIT, COMPANY_LINK),
   ),
-  get('/contacts', (c) => page(contactsPage(c.db, c.actor, c.url, sendEnabled(c.auth)))),
+  get(
+    '/contacts',
+    (c) =>
+      teamDefaultRedirect(c, 'contacts') ??
+      page(contactsPage(c.db, c.actor, c.url, sendEnabled(c.auth))),
+  ),
   get('/contacts/new', (c) => page(newContactPage(c.db, c.url)), 'writer'),
   get('/contacts/:id', async (c) => {
     const id = c.params.id ?? '';

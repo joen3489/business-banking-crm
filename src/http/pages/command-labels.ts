@@ -200,6 +200,8 @@ const LABEL_GROUPS: [group: string, entries: Entry[]][] = [
       ['dashboard.moveTile', 'Moved a report on a dashboard'],
       ['dashboard.removeTile', 'Removed a report from a dashboard'],
       ['savedView.delete', 'Deleted a list view'],
+      ['savedView.setColumns', 'Chose the columns of a list view'],
+      ['savedView.setTeamDefault', "Changed a team's default list view"],
       ['user.setTheme', 'Changed their colour theme'],
       ['user.setListOwner', 'Changed their list owner choice'],
     ],

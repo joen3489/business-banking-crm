@@ -1,4 +1,5 @@
 import { canSee, requireVisible } from '../auth/scope.ts';
+import { teamDefaultRedirect } from './list-defaults.ts';
 import { sightOf } from '../auth/sight.ts';
 import { listParams } from './list-defaults.ts';
 import { page, readForm, redirect, runForm } from './forms.ts';
@@ -178,6 +179,7 @@ export const dealRoutes: Route[] = [
     method: 'GET',
     pattern: '/deals',
     handler: (context) =>
+      teamDefaultRedirect(context, 'deals') ??
       page(dealsPage(context.db, context.actor, listParams(context, 'deals', 'owner'))),
   },
   {

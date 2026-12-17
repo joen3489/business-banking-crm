@@ -1,4 +1,5 @@
 import { sameSitePath } from '../auth/entra.ts';
+import { teamDefaultRedirect } from './list-defaults.ts';
 import { configuredToday } from '../dates.ts';
 import { page, readForm, redirect, runForm } from './forms.ts';
 import type { FieldSpec } from './forms.ts';
@@ -93,6 +94,7 @@ export const taskRoutes: Route[] = [
     method: 'GET',
     pattern: '/tasks',
     handler: (context) =>
+      teamDefaultRedirect(context, 'tasks') ??
       page(tasksPage(context.db, context.actor, context.url.searchParams, configuredToday())),
   },
   {

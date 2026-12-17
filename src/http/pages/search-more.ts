@@ -1,4 +1,7 @@
+import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
+import { listDashboards } from '../../domain/dashboards.ts';
+import { listSavedReports } from '../../reports/builder-saved.ts';
 import { visibleSql } from '../../auth/scope.ts';
 import type { Sight } from '../../auth/sight.ts';
 import { VENDOR_STATUSES } from '../../domain/vendors.ts';
@@ -92,4 +95,22 @@ export function goToHits(role: Actor['role'], query: string): SearchHit[] {
     }
   }
   return hits;
+}
+
+/**
+ * Saved reports and dashboards by name, only those the viewer may open: their own, the ones shared
+ * with them, and for an admin all. Opening one still runs every figure with the viewer's own sight.
+ */
+export function savedHits(db: DatabaseSync, actor: Actor, query: string): SearchHit[] {
+  const reports = listSavedReports(db, actor).map((report) => ({
+    href: `/reports/saved/${encodeURIComponent(report.id)}`,
+    title: report.name,
+    detail: report.ownerId === actor.id ? 'Saved report' : `Saved report by ${report.ownerName}`,
+  }));
+  const boards = listDashboards(db, actor).map((dashboard) => ({
+    href: `/dashboards/${encodeURIComponent(dashboard.id)}`,
+    title: dashboard.name,
+    detail: dashboard.owner_id === actor.id ? 'Dashboard' : `Dashboard by ${dashboard.owner_name}`,
+  }));
+  return [...reports, ...boards].filter((hit) => pageMatches(hit.title, query));
 }

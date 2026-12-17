@@ -1,11 +1,11 @@
 import { runCommand } from '../commands/index.ts';
-import { cleanViewQuery, isViewList, usableViewQuery } from '../domain/saved-views.ts';
+import { cleanViewQuery, isViewList, joinColumns, usableViewQuery } from '../domain/saved-views.ts';
 import type { ViewList } from '../domain/saved-views.ts';
 import { AppError } from '../errors.ts';
 import { readForm, redirect } from './forms.ts';
 import type { Route, RouteContext } from './router.ts';
 
-type ViewRow = { list_name: string; name: string; query: string };
+type ViewRow = { list_name: string; name: string; query: string; columns: string | null };
 
 function backTo(list: string, query: string, done: string, name: string): string {
   const params = new URLSearchParams(query);
@@ -42,7 +42,7 @@ async function create(context: RouteContext) {
 /** The view a form is about: the command itself refuses another person's, so this only finds the list. */
 function viewOf(context: RouteContext): ViewRow {
   const row = context.db
-    .prepare('SELECT list_name, name, query FROM saved_views WHERE id = ?')
+    .prepare('SELECT list_name, name, query, columns FROM saved_views WHERE id = ?')
     .get(context.params.id ?? '') as ViewRow | undefined;
   if (!row) {
     throw new AppError(404, 'Saved view not found');
@@ -64,7 +64,11 @@ function change(spec: Change) {
     const before = viewOf(context);
     const input = spec.input(form, context.params.id ?? '');
     send(context, form, spec.command, input);
-    const query = spec.keepQuery ? usableViewQuery(before.list_name as ViewList, before.query) : '';
+    const after = viewOf(context);
+    const list = before.list_name as ViewList;
+    const query = spec.keepQuery
+      ? joinColumns(usableViewQuery(list, after.query), after.columns)
+      : '';
     return redirect(backTo(before.list_name, query, spec.done(form), input.name ?? before.name));
   };
 }
@@ -99,6 +103,27 @@ export const savedViewRoutes: Route[] = [
       input: (_form, id) => ({ id }),
       done: () => 'deleted',
       keepQuery: false,
+    }),
+  },
+  {
+    method: 'POST',
+    pattern: '/views/:id/columns',
+    handler: change({
+      command: 'savedView.setColumns',
+      input: (form, id) => ({ id, columns: form.getAll('cols').join(',') }),
+      done: () => 'columns',
+      keepQuery: true,
+    }),
+  },
+  {
+    method: 'POST',
+    pattern: '/views/:id/team-default',
+    access: 'manager',
+    handler: change({
+      command: 'savedView.setTeamDefault',
+      input: (form, id) => ({ id, teamDefault: form.get('teamDefault') === '1' }),
+      done: (form) => (form.get('teamDefault') === '1' ? 'teamDefault' : 'teamDefaultOff'),
+      keepQuery: true,
     }),
   },
 ];

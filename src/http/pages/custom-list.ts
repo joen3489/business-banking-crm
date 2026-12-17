@@ -7,6 +7,8 @@ import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { displayValue, pickerFor } from './custom-details.ts';
 import { dateField, selectField, textField } from './widgets.ts';
+import type { ListColumn } from './table.ts';
+import { CUSTOM_COLUMN_PREFIX } from '../../domain/list-columns.ts';
 
 function rangeInputs(field: CustomField, params: URLSearchParams): SafeHtml[] {
   const name = `${FILTER_PREFIX}${field.id}`;
@@ -90,6 +92,24 @@ export function listColumnValues(
     }
   }
   return (id) => fields.map((field) => held.get(`${field.id}|${id}`) ?? '');
+}
+
+/**
+ * The list's custom-field columns, keyed `cf_<field id>`: shown text on the page, exact amounts in
+ * a CSV. Values are read once per field for the whole list.
+ */
+export function customColumns<Row extends { id: string }>(
+  db: DatabaseSync,
+  fields: readonly CustomField[],
+): ListColumn<Row>[] {
+  const shown = listColumnValues(db, [...fields]);
+  const exact = listColumnValues(db, [...fields], true);
+  return fields.map((field, index) => ({
+    key: `${CUSTOM_COLUMN_PREFIX}${field.id}`,
+    heading: field.label,
+    cell: (row: Row) => html`<td>${shown(row.id)[index]}</td>`,
+    csv: (row: Row) => exact(row.id)[index] ?? '',
+  }));
 }
 
 /** A row's custom columns as table cells. */

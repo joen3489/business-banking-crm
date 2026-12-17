@@ -1,5 +1,6 @@
 import { AppError } from '../errors.ts';
 import { FILTER_PREFIX } from './custom-filters.ts';
+import { COLUMNS_PARAM, columnsText, isColumnList } from './list-columns.ts';
 
 export const VIEW_LISTS = ['deals', 'companies', 'contacts', 'loans', 'tasks'] as const;
 export type ViewList = (typeof VIEW_LISTS)[number];
@@ -28,16 +29,54 @@ export const VIEW_WHITELISTS: Record<ViewList, Whitelist> = {
       'close',
       'kind',
     ],
-    sorts: ['name', 'stage', 'amount', 'owner', 'close', 'weighted', 'next', 'status'],
+    sorts: [
+      'name',
+      'company',
+      'stage',
+      'amount',
+      'owner',
+      'close',
+      'weighted',
+      'next',
+      'status',
+      'product',
+      'pipeline',
+      'referral',
+    ],
   },
   companies: {
     filters: [...DIRECTORY_FILTERS, 'tier', 'due', 'team'],
-    sorts: ['name', 'lifecycle', 'owner', 'branch', 'city', 'tier'],
+    sorts: [
+      'name',
+      'lifecycle',
+      'owner',
+      'openDeals',
+      'lastContact',
+      'branch',
+      'city',
+      'tier',
+      'industry',
+      'state',
+    ],
   },
-  contacts: { filters: DIRECTORY_FILTERS, sorts: ['name', 'company', 'email', 'phone', 'owner'] },
+  contacts: {
+    filters: DIRECTORY_FILTERS,
+    sorts: ['name', 'company', 'email', 'phone', 'owner', 'title'],
+  },
   loans: {
     filters: ['status', 'product', 'officer', 'maturingWithin', 'borrower'],
-    sorts: ['loan', 'borrower', 'product', 'balance', 'rate', 'maturity', 'officer', 'status'],
+    sorts: [
+      'loan',
+      'borrower',
+      'product',
+      'balance',
+      'rate',
+      'maturity',
+      'officer',
+      'status',
+      'original',
+      'balanceAsOf',
+    ],
   },
   tasks: {
     filters: ['tab', 'type', 'priority', 'owner'],
@@ -69,20 +108,33 @@ function refusal(list: ViewList, name: string, value: string): string | null {
 }
 
 /**
+ * The chosen columns: every `cols` value joined, keys the list does not have left out, never an
+ * error. A list without a column chooser drops them.
+ */
+function keepColumns(list: ViewList, all: URLSearchParams, kept: URLSearchParams): void {
+  const text = isColumnList(list) ? columnsText(list, all.getAll(COLUMNS_PARAM)) : '';
+  if (text) {
+    kept.set(COLUMNS_PARAM, text);
+  }
+}
+
+/**
  * The view's query in a fixed order, or a 400 naming the first thing the list does not accept.
- * Empty values are dropped; a leading "?" is ignored.
+ * Empty values are dropped; a leading "?" is ignored. Unknown column keys are left out silently.
  */
 export function cleanViewQuery(list: ViewList, query: string): string {
+  const all = new URLSearchParams(query.replace(/^\?/, ''));
   const kept = new URLSearchParams();
-  for (const [name, value] of new URLSearchParams(query.replace(/^\?/, ''))) {
-    const why = value === '' ? null : refusal(list, name, value);
+  for (const [name, value] of all) {
+    const why = value === '' || name === COLUMNS_PARAM ? null : refusal(list, name, value);
     if (why) {
       throw new AppError(400, why);
     }
-    if (value !== '' && !kept.has(name)) {
+    if (value !== '' && name !== COLUMNS_PARAM && !kept.has(name)) {
       kept.set(name, value);
     }
   }
+  keepColumns(list, all, kept);
   kept.sort();
   return kept.toString();
 }
@@ -92,14 +144,35 @@ export function cleanViewQuery(list: ViewList, query: string): string {
  * view saved before a filter was renamed still opens.
  */
 export function usableViewQuery(list: ViewList, query: string): string {
+  const all = new URLSearchParams(query);
   const kept = new URLSearchParams();
-  for (const [name, value] of new URLSearchParams(query)) {
-    if (value !== '' && refusal(list, name, value) === null && !kept.has(name)) {
+  for (const [name, value] of all) {
+    const usable = name !== COLUMNS_PARAM && refusal(list, name, value) === null;
+    if (value !== '' && usable && !kept.has(name)) {
       kept.set(name, value);
     }
   }
+  keepColumns(list, all, kept);
   kept.sort();
   return kept.toString();
+}
+
+/** The query without its columns, and the columns on their own ('' for the usual ones). */
+export function splitColumns(query: string): { filters: string; columns: string } {
+  const params = new URLSearchParams(query);
+  const columns = params.get(COLUMNS_PARAM) ?? '';
+  params.delete(COLUMNS_PARAM);
+  return { filters: params.toString(), columns };
+}
+
+/** A stored query and stored columns as one address query, in the fixed order. */
+export function joinColumns(query: string, columns: string | null): string {
+  const params = new URLSearchParams(query);
+  if (columns) {
+    params.set(COLUMNS_PARAM, columns);
+  }
+  params.sort();
+  return params.toString();
 }
 
 /** One shipped view: a name and the query it opens. Defaults are code, not rows, so never edited. */

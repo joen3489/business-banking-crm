@@ -1,4 +1,5 @@
 import { configuredToday } from '../dates.ts';
+import { teamDefaultRedirect } from './list-defaults.ts';
 import { SIGHT_CHECKED, requireVisible } from '../auth/scope.ts';
 import { sightOf } from '../auth/sight.ts';
 import { AppError } from '../errors.ts';
@@ -103,6 +104,7 @@ export const loanRoutes: Route[] = [
     method: 'GET',
     pattern: '/loans',
     handler: (context) =>
+      teamDefaultRedirect(context, 'loans') ??
       page(
         loansPage(
           context.db,
