@@ -46,7 +46,9 @@ test('people found by Apollo are marked on the company page, the contact page an
   const other = demo.db
     .prepare('SELECT display_name FROM contacts WHERE found_by IS NULL ORDER BY id LIMIT 1')
     .get() as { display_name: string };
-  assert.doesNotMatch(list, new RegExp(other.display_name), 'only the unmet Apollo contacts');
+  // The list itself, not the New menu's Recent links, which can name any contact opened earlier.
+  const main = list.slice(list.indexOf('<main'));
+  assert.doesNotMatch(main, new RegExp(other.display_name), 'only the unmet Apollo contacts');
 });
 
 test('marking met removes the marker and the filter entry; a banker does the same through the page', async () => {
