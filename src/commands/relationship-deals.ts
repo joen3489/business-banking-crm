@@ -6,6 +6,7 @@ import { productDealSql, relationshipPipelines } from '../domain/relationships.t
 import { AppError } from '../errors.ts';
 import { firstStageOf, recordDealEvent } from './deal-support.ts';
 import { defineCommand } from './gateway.ts';
+import { openStageTasksFor } from './stage-tasks.ts';
 import type { CommandRegistry } from './gateway.ts';
 import {
   WRITERS,
@@ -104,7 +105,8 @@ const start = defineCommand({
       actorId: actor.id,
       at: now,
     });
-    return reload(db, 'deals', 'deal', id, null);
+    const tasks = openStageTasksFor(db, id, { actorId: actor.id, now });
+    return { ...reload(db, 'deals', 'deal', id, null), related: tasks };
   },
 });
 

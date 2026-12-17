@@ -3,7 +3,7 @@ import { SIGHT_CHECKED, visibleSql } from '../../auth/scope.ts';
 import type { Sight } from '../../auth/sight.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
-import { companyPath } from '../paths.ts';
+import { companyPath, dealPath } from '../paths.ts';
 
 type Origin = { label: string; href: string };
 
@@ -33,12 +33,29 @@ function vendorOrigin(db: DatabaseSync, taskId: string): Origin | undefined {
   return row ? { label: 'Vendor review', href: companyPath(row.company_id) } : undefined;
 }
 
+/** A stage task carries `stage:<deal id>:<template id>`; it links to the deal it opened on. */
+function stageOrigin(db: DatabaseSync, sight: Sight, taskId: string): Origin | undefined {
+  const row = db
+    .prepare(
+      `SELECT d.id AS deal_id, s.name AS stage_name FROM tasks t
+       JOIN deals d ON d.id = t.deal_id AND ${visibleSql(sight, 'deals', 'd')}
+       JOIN stage_task_templates st ON t.system_key = 'stage:' || d.id || ':' || st.id
+       JOIN pipeline_stages s ON s.id = st.stage_id
+       WHERE t.id = ?`,
+    )
+    .get(taskId) as { deal_id: string; stage_name: string } | undefined;
+  return row
+    ? { label: `The deal entering ${row.stage_name}`, href: dealPath(row.deal_id) }
+    : undefined;
+}
+
 /**
  * "From: Prospect list: Brokers to reach this quarter": where a task came from, when that is
  * recorded. The caller has already loaded the task through the viewer's sight.
  */
 export function originLine(db: DatabaseSync, sight: Sight, taskId: string): SafeHtml | '' {
-  const origin = prospectOrigin(db, sight, taskId) ?? vendorOrigin(db, taskId);
+  const origin =
+    prospectOrigin(db, sight, taskId) ?? vendorOrigin(db, taskId) ?? stageOrigin(db, sight, taskId);
   return origin
     ? html`<p class="task-origin">From: <a href="${origin.href}">${origin.label}</a></p>`
     : '';

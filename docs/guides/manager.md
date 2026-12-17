@@ -1,6 +1,6 @@
 # Manager guide
 
-Managers do everything bankers do (see the [banker guide](banker.md)) and also see the work of their whole line of teams. Managers can reassign owners, reopen deals, change pipelines, stages, stage rules and products, manage shared email templates, and read every banker's activity report.
+Managers do everything bankers do (see the [banker guide](banker.md)) and also see the work of their whole line of teams. Managers can reassign owners, reopen deals, change pipelines, stages, stage rules, stage tasks and products, manage shared email templates, and read every banker's activity report.
 
 Journeys:
 
@@ -104,6 +104,7 @@ Relationship boards add up, in each column header, the open product deals of the
 6. **Stage rules.** On a stage, open **Required to enter**, choose a field (amount, expected close, rate, the company's NAICS code, a deal custom field and so on), optionally limit it to some products, and click **Require**. A banker moving a deal forward into or past that stage, or winning it when Won requires it, is told what to fill in ("Before Underwriting, fill in: Expected close, Appraised value."); the deal page shows "Needed for Underwriting" beforehand. **Remove** drops a requirement.
 7. **Fields** on a pipeline card hides optional built-in fields from that pipeline's deals: referral source, requested amount (new deal form), loan terms, expected close, primary contact and next step. Values already saved stay, and show in history and CSV exports. A field a stage of the pipeline requires cannot be hidden; the message names the stage. The fold also lists the custom fields limited to that pipeline.
 8. In a stage's **Edit**, **Stuck after (days)** sets how long a deal there may go without activity, or stay in the stage, before Today, boards and My pipeline flag it Stuck (blank keeps 21 days without activity and 30 in the stage). **Guidance for bankers** shows on the deal page under the stage.
+9. **Stage tasks.** On a stage, open **Tasks opened on entering this stage**. Under **Add a task** type the task ("Collect three years of tax returns"), choose its Type, how many business days after entry it is due (0 to 90; weekends and holidays on **Settings**, **Holidays** are skipped), who gets it (the deal owner, or a named person such as your credit analyst) and, optionally, the products it is for, then click **Add task**. Every deal that enters the stage from then on gets the task, once: moving a deal back and forward again adds nothing. Put onboarding checklists on the won stage (Funded, Booked, Opened). **Edit**, **Up**, **Down** and **Archive** change the list; archiving leaves the tasks already opened alone. An unassigned deal's tasks wait with no owner (Tasks, Team, Owner: Unassigned) and pass to whoever is given the deal. Imports and concept intake open none.
 
 ![Pipelines settings with stages and open deal counts](img/pipeline-admin.png)
 

@@ -39,6 +39,7 @@ Journeys:
 - Click a column heading on Deals, Companies, Contacts, Loans or Tasks to sort by it; click again to reverse. Filters sit under a **Filters** line that stays open until you set one.
 - The **Tasks** page has tabs Mine, Team, Created by me and Done (30 days), with filters and a CSV download. The number beside Tasks in the sidebar is how many of your tasks are overdue.
 - Snoozing to a weekend day moves the task to Monday.
+- Moving a deal into some stages adds that stage's checklist to your tasks (for example the needs list and tax returns when an SBA deal enters Application); your manager sets these up. The task page says "From: The deal entering Application". A task with no owner (from an unassigned deal) has **Take this task**.
 - Open a task to see who to contact (name, phone and email of the task's person, or of its deal's primary contact), where it came from (for example its prospect list), and **Log a call**, **Email** and **Snooze**. Logging the call or sending the email brings you back to the task; **Mark done** then returns you to the record you opened the task from.
 - On an activity page, **Add a follow-up task** opens the task form already linked to the same deal, company and person.
 

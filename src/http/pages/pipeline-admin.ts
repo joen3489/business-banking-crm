@@ -8,6 +8,7 @@ import { card, pageHeader, pill } from './layout-widgets.ts';
 import { addDetails, subline } from './record-layout.ts';
 import { pipelineFieldsFold } from './pipeline-fields.ts';
 import { requirementsBlock, ruleSummary, stageRuleFields } from './pipeline-stage-rules.ts';
+import { stageTasksBlock } from './pipeline-admin-tasks.ts';
 import { postForm, selectField, table, textField } from './widgets.ts';
 import type { Option } from './widgets.ts';
 
@@ -29,13 +30,14 @@ type StageRow = {
   stuck_after_days: number | null;
   guidance: string | null;
   pipeline_kind: string;
+  pipeline_id: string;
 };
 
 function stagesOf(db: DatabaseSync, sight: Sight, pipelineId: string): StageRow[] {
   return db
     .prepare(
       `SELECT s.id, s.name, s.kind, s.built_in, s.default_probability_bps, s.version,
-              s.stuck_after_days, s.guidance,
+              s.stuck_after_days, s.guidance, s.pipeline_id,
               (SELECT p.kind FROM pipelines p WHERE p.id = s.pipeline_id) AS pipeline_kind,
               (SELECT count(*) FROM deals d WHERE d.stage_id = s.id AND d.status = 'open'
                  AND ${visibleSql(sight, 'deals', 'd')}) AS open_deals
@@ -141,7 +143,7 @@ function stageRowHtml(db: DatabaseSync, stage: StageRow): SafeHtml {
     </td>
     <td>${percentText(stage.default_probability_bps)}%</td>
     <td>${stage.open_deals}</td>
-    <td>${stageActions(stage)} ${requirementsBlock(db, stage)}</td>
+    <td>${stageActions(stage)} ${requirementsBlock(db, stage)} ${stageTasksBlock(db, stage)}</td>
   </tr>`;
 }
 
@@ -242,7 +244,7 @@ export function pipelineAdminPage(db: DatabaseSync, sight: Sight): SafeHtml {
     'Pipelines',
     html`${pageHeader(
       'Pipelines',
-      'The first stage and the won and lost stages are built in: they can be renamed but not removed or moved. The chance to close must rise as stages advance. A stage can require fields before a deal enters it, and set its own days before a deal there is stuck.',
+      'The first stage and the won and lost stages are built in: they can be renamed but not removed or moved. The chance to close must rise as stages advance. A stage can require fields before a deal enters it, open tasks on every deal that enters it, and set its own days before a deal there is stuck.',
     )}
     ${pipelines.map((pipeline) => pipelineCard(db, sight, pipeline))} ${newPipeline}`,
   );

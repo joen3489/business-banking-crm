@@ -46,7 +46,10 @@ function followOwner(db: DatabaseSync, deal: DealRow, ownerId: string | null): D
   return { ...deal, unit_id: unitId };
 }
 
-/** The deal's open tasks that the old owner held pass to the new owner; finished tasks stay. */
+/**
+ * The deal's open tasks that the old owner held pass to the new owner; finished tasks stay. An
+ * unassigned deal's tasks that wait with no owner (stage tasks) pass to its first owner.
+ */
 function moveOpenTasks(
   db: DatabaseSync,
   sight: Sight,
@@ -54,13 +57,10 @@ function moveOpenTasks(
   ownerId: string,
   now: string,
 ): AuditEntry[] {
-  if (!deal.owner_id) {
-    return [];
-  }
   const tasks = db
     .prepare(
       `SELECT t.* FROM tasks t
-       WHERE t.deal_id = ? AND t.status = 'open' AND t.owner_id = ? AND ${visibleSql(sight, 'tasks', 't')}`,
+       WHERE t.deal_id = ? AND t.status = 'open' AND t.owner_id IS ? AND ${visibleSql(sight, 'tasks', 't')}`,
     )
     .all(deal.id, deal.owner_id) as Row[];
   return tasks.map((before) => {

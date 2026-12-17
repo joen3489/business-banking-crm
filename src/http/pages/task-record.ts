@@ -81,8 +81,12 @@ function ownerChoices(db: DatabaseSync, task: TaskListRow) {
   return userOptions(db).filter(([id]) => userSeesUnit(db, id, task.unit_id));
 }
 
-function reassignSection(db: DatabaseSync, task: TaskListRow): SafeHtml {
+function reassignSection(db: DatabaseSync, task: TaskListRow, actor: Actor): SafeHtml {
   const action = taskPath(task.id, '/reassign');
+  if (task.owner_id === null && actor.role === 'banker') {
+    const mine = html`<input type="hidden" name="ownerId" value="${actor.id}" />`;
+    return postForm(action, 'Take this task', [mine], task.version);
+  }
   return addDetails({
     id: 'reassign',
     summary: 'Reassign',
@@ -103,7 +107,7 @@ function actionsCard(db: DatabaseSync, task: TaskListRow, actor: Actor): SafeHtm
   if (task.status !== 'open') {
     return card('Manage', postForm(taskPath(task.id, '/reopen'), 'Reopen', [], task.version));
   }
-  const reassign = mayReassignTask(actor, task) ? reassignSection(db, task) : '';
+  const reassign = mayReassignTask(actor, task) ? reassignSection(db, task, actor) : '';
   return card('Manage', html`${completeCard(task, actor)} ${editSection(task)} ${reassign}`);
 }
 

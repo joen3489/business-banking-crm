@@ -11,6 +11,7 @@ import { customChangeReader } from './custom-changes.ts';
 import type { CustomChangeReader } from './custom-changes.ts';
 import { card, words } from './layout-widgets.ts';
 import { redactForm } from './redact.ts';
+import { openedTaskLines, writeKey } from './stage-task-changes.ts';
 import type { RecordPanel } from './panels.ts';
 import { changeTabs, mayReadViewers, viewedByCard } from './record-viewers.ts';
 import { whenTag, zoneNote } from './when.ts';
@@ -181,8 +182,13 @@ function summaryOf(row: AuditRow): string {
   return row.after_json ? 'Changed' : 'Removed';
 }
 
-function rowHtml(names: Names, custom: CustomChangeReader, row: AuditRow): SafeHtml {
-  const lines = diffLines(names, custom, row).map((line) => html`<li>${line}</li>`);
+function rowHtml(
+  names: Names,
+  custom: CustomChangeReader,
+  row: AuditRow,
+  extra: string[] = [],
+): SafeHtml {
+  const lines = [...diffLines(names, custom, row), ...extra].map((line) => html`<li>${line}</li>`);
   return html`<li class="change-row">
     <span class="sub">${whenTag(row.at)} · ${actorName(row)}</span>
     <strong>${summaryOf(row)}</strong>
@@ -219,7 +225,13 @@ export function changesCard(
   const shown = rows.slice(0, limit);
   const names = loadNames(db, shown);
   const custom = customChangeReader(db);
-  const items = shown.map((row) => rowHtml(names, custom, row));
+  const opened = record.type === 'deal' ? openedTaskLines(db, record.id) : new Map();
+  // One write can leave two rows on the deal (its fields, then its custom values): list once.
+  const items = shown.map((row) => {
+    const extra = opened.get(writeKey(row));
+    opened.delete(writeKey(row));
+    return rowHtml(names, custom, row, extra);
+  });
   const more =
     !showAll && rows.length > limit
       ? html`<p><a href="${record.path}?changes=all#changes">Show all</a></p>`

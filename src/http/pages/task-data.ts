@@ -14,7 +14,8 @@ export type TaskListRow = {
   type: string;
   priority: string;
   status: string;
-  owner_id: string;
+  owner_id: string | null;
+  /** "Unassigned" for a task with no owner (a stage task on an unassigned deal). */
   owner_name: string;
   created_by: string;
   creator_name: string | null;
@@ -35,17 +36,18 @@ export type TaskListRow = {
 
 /**
  * A task with its owner, creator and the names of the records it links to. Hidden tasks drop out
- * (the sight check rides on the owner join so every caller's WHERE clause stays its own), and a
+ * (the sight check rides on the team join so every caller's WHERE clause stays its own), and a
  * linked deal or loan the viewer cannot see comes back as no link at all.
  */
 export function taskSelect(sight: Sight): string {
   return `SELECT t.id, t.unit_id, t.version, t.title, t.type, t.priority, t.status,
-    t.owner_id, u.display_name AS owner_name, t.created_by, cr.display_name AS creator_name,
+    t.owner_id, coalesce(u.display_name, 'Unassigned') AS owner_name, t.created_by, cr.display_name AS creator_name,
     t.due_on, t.completed_at, t.notes, t.company_id, c.legal_name AS company_name,
     t.contact_id, k.display_name AS contact_name, d.id AS deal_id, d.name AS deal_name,
     l.id AS loan_id, l.loan_number, rs.id AS referral_source_id, rs.name AS referral_source_name
   FROM tasks t
-  JOIN users u ON u.id = t.owner_id AND ${visibleSql(sight, 'tasks', 't')}
+  JOIN units tu ON tu.id = t.unit_id AND ${visibleSql(sight, 'tasks', 't')}
+  LEFT JOIN users u ON u.id = t.owner_id
   LEFT JOIN users cr ON cr.id = t.created_by
   LEFT JOIN companies c ON c.id = t.company_id
   LEFT JOIN contacts k ON k.id = t.contact_id

@@ -36,7 +36,7 @@ export type TaskRow = Row & {
   title: string;
   type: string;
   status: string;
-  owner_id: string;
+  owner_id: string | null;
   created_by: string;
   notes: string | null;
   company_id: string | null;
@@ -48,14 +48,35 @@ export type TaskRow = Row & {
 
 const isManager = (actor: Actor): boolean => (MANAGERS as readonly string[]).includes(actor.role);
 
-/** Who may change, finish, cancel or reopen a task: its owner, its creator, or a manager. */
-export function mayManageTask(actor: Actor, task: { owner_id: string; created_by: string }) {
-  return isManager(actor) || task.owner_id === actor.id || task.created_by === actor.id;
+type Held = { owner_id: string | null; created_by: string };
+
+/** A task with no owner is open to the bankers and managers who can see it; analysts only read. */
+const takeable = (actor: Actor, task: { owner_id: string | null }): boolean =>
+  task.owner_id === null && actor.role !== 'analyst';
+
+/**
+ * Who may change, finish, cancel or reopen a task: its owner, its creator, or a manager. A task
+ * with no owner (opened for an unassigned deal) is open to the team that can see it.
+ */
+export function mayManageTask(actor: Actor, task: Held) {
+  return (
+    isManager(actor) ||
+    takeable(actor, task) ||
+    task.owner_id === actor.id ||
+    task.created_by === actor.id
+  );
 }
 
-/** Who may hand a task to someone else: its owner, or a manager. */
-export function mayReassignTask(actor: Actor, task: { owner_id: string }): boolean {
-  return isManager(actor) || task.owner_id === actor.id;
+/** Who may hand a task to someone else: its owner, or a manager; anyone may take one with no owner. */
+export function mayReassignTask(actor: Actor, task: { owner_id: string | null }): boolean {
+  return isManager(actor) || takeable(actor, task) || task.owner_id === actor.id;
+}
+
+/** A banker takes a task with no owner for themselves; a manager assigns it to someone else. */
+function requireTakesForSelf(actor: Actor, task: TaskRow, ownerId: string): void {
+  if (task.owner_id === null && !isManager(actor) && ownerId !== actor.id) {
+    throw new AppError(403, 'Take this task yourself; a manager assigns it to someone else');
+  }
 }
 
 function requireTask(db: DatabaseSync, id: string): TaskRow {
@@ -330,6 +351,7 @@ const reassign = defineCommand({
       throw new AppError(403, 'Only the owner or a manager can reassign this task');
     }
     requireOpen(before);
+    requireTakesForSelf(actor, before, input.ownerId);
     requireActiveUser(db, input.ownerId);
     requireOwnerSees(db, sight, input.ownerId, before.unit_id);
     if (before.owner_id === input.ownerId) {

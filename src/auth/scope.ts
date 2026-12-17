@@ -268,6 +268,7 @@ export const RECORD_TYPES: Record<string, string | null> = {
   product: null,
   pipeline_stage: null,
   stage_requirement: null,
+  stage_task_template: null,
   referral_source: null,
   saved_report: null,
   saved_view: null,

@@ -54,7 +54,7 @@ function tabLinks(filters: TaskFilters): SafeHtml {
 }
 
 function filterForm(db: DatabaseSync, filters: TaskFilters): SafeHtml {
-  const owners: Option[] = [['mine', 'Mine'], ...userOptions(db)];
+  const owners: Option[] = [['mine', 'Mine'], ['unassigned', 'Unassigned'], ...userOptions(db)];
   return html`<form class="filters" method="get" action="/tasks">
     <input type="hidden" name="tab" value="${filters.tab}" />
     ${selectField('Type', 'type', vocabOptions(TASK_TYPES), filters.type, 'All types')}

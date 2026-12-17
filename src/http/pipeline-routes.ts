@@ -3,6 +3,7 @@ import { HIDEABLE_DEAL_FIELDS } from '../domain/hidden-fields.ts';
 import { page, readForm, redirect, runForm } from './forms.ts';
 import type { FieldSpec } from './forms.ts';
 import { pipelineAdminPage } from './pages/pipeline-admin.ts';
+import { stageTaskRoutes } from './stage-task-routes.ts';
 import type { Route, RouteContext } from './router.ts';
 
 const BACK = '/admin/pipelines';
@@ -123,4 +124,5 @@ export const pipelineRoutes: Route[] = [
     access: 'manager',
     handler: stageAction('pipeline.unarchiveStage', {}),
   },
+  ...stageTaskRoutes,
 ];

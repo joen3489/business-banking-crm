@@ -8,6 +8,7 @@ import { closingStageOf, openStageOf, recordDealEvent, requireOpenDeal } from '.
 import type { DealRow } from './deal-support.ts';
 import { openReferralThanks } from './referrals.ts';
 import { requireStageRules } from './stage-rules.ts';
+import { openStageTasksFor } from './stage-tasks.ts';
 import { defineCommand } from './gateway.ts';
 import type { CommandRegistry } from './gateway.ts';
 import {
@@ -58,8 +59,9 @@ const win = defineCommand({
       at: now,
     });
     const thanks = openReferralThanks(db, input.id, actor.id, now);
+    const tasks = openStageTasksFor(db, input.id, { actorId: actor.id, now });
     const outcome = reload(db, 'deals', 'deal', input.id, before);
-    return thanks ? { ...outcome, related: [thanks] } : outcome;
+    return { ...outcome, related: [...(thanks ? [thanks] : []), ...tasks] };
   },
 });
 

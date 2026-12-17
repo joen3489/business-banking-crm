@@ -14,6 +14,7 @@ import { firstStageOf, openStageOf, recordDealEvent, requireOpenDeal } from './d
 import type { DealRow } from './deal-support.ts';
 import { adoptFirstReferral } from './referrals.ts';
 import { requireStageRules } from './stage-rules.ts';
+import { openStageTasksFor } from './stage-tasks.ts';
 import { customOnCreate, withCustomValues } from './custom-values.ts';
 import { defineCommand } from './gateway.ts';
 import type { CommandRegistry } from './gateway.ts';
@@ -144,8 +145,9 @@ const create = defineCommand({
       at: now,
     });
     const adopted = adoptFirstReferral(db, now, company.id, input.referralSourceId);
+    const tasks = openStageTasksFor(db, id, { actorId: actor.id, now });
     const created = reload(db, 'deals', 'deal', id, null);
-    const withReferral = adopted ? { ...created, related: [adopted] } : created;
+    const withReferral = { ...created, related: [...(adopted ? [adopted] : []), ...tasks] };
     return withCustomValues(db, withReferral, 'deal', input.custom, now, {
       product: input.product,
       pipelineId: input.pipelineId,
@@ -285,7 +287,8 @@ const move = defineCommand({
       actorId: actor.id,
       at: now,
     });
-    return reload(db, 'deals', 'deal', input.id, before);
+    const tasks = openStageTasksFor(db, input.id, { actorId: actor.id, now });
+    return { ...reload(db, 'deals', 'deal', input.id, before), related: tasks };
   },
 });
 

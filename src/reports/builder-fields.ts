@@ -301,7 +301,7 @@ const ACTIVITIES: BuilderObject = {
 const TASKS: BuilderObject = {
   key: 'tasks',
   label: 'Tasks',
-  from: `tasks t JOIN users ou ON ou.id = t.owner_id LEFT JOIN companies c ON c.id = t.company_id
+  from: `tasks t LEFT JOIN users ou ON ou.id = t.owner_id LEFT JOIN companies c ON c.id = t.company_id
     LEFT JOIN deals d ON d.id = t.deal_id AND {visible:deals:d} LEFT JOIN units tu ON tu.id = t.unit_id`,
   scoped: ['tasks', 't'],
   idSql: 't.id',

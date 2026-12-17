@@ -1,10 +1,10 @@
 # Tasks and Today
 
-A task has an owner, a title, a type, a priority, an optional due date and notes, and may link to one company, contact, deal, loan and referral source. Status is `open`, `done` or `cancelled`; `completed_at` is set exactly when a task is not open (cancelling stamps it too). Tasks the system opens carry a `system_key`.
+A task has an owner, a title, a type, a priority, an optional due date and notes, and may link to one company, contact, deal, loan and referral source. Status is `open`, `done` or `cancelled`; `completed_at` is set exactly when a task is not open (cancelling stamps it too). Tasks the system opens carry a `system_key`. A task usually has an owner; a stage task opened on an unassigned deal (see [deals](deals.md#stage-tasks)) has none until someone takes it or the deal gets an owner, who then holds it.
 
 ## Commands
 
-Every staff role may call every task command; the handler decides on the task.
+Every staff role may call every task command; the handler decides on the task. A task with no owner may be changed, finished, snoozed or cancelled by any banker or manager who can see it (not analysts).
 
 | Command | Who | What |
 | --- | --- | --- |
@@ -13,13 +13,13 @@ Every staff role may call every task command; the handler decides on the task.
 | `task.complete` | owner, creator, managers | Versioned. With `logActivity`, a call, email or follow-up task that links a record also inserts a note (`insertActivity`) on the same records with the task title and notes. Analysts cannot log activity; other types or unlinked tasks are refused. |
 | `task.snooze` | owner, creator, managers | Versioned. `until` is `tomorrow` or `next_week`; the due date moves to that business day (a weekend lands on Monday). Open tasks only. |
 | `task.cancel`, `task.reopen` | owner, creator, managers | Versioned. Cancel needs an open task; reopen a done or cancelled one. |
-| `task.reassign` | managers, or the owner handing over their own task | Versioned. Open tasks only, to an active user. |
+| `task.reassign` | managers, or the owner handing over their own task | Versioned. Open tasks only, to an active user. A task with no owner: a banker takes it for themselves (to anyone else, 403); a manager assigns it to anyone who can see it. |
 
 ## Pages
 
-- `GET /tasks`: tabs Mine (default), Team, Created by me and Done (completed in the last 30 days, your own unless another owner is chosen); filters for type, priority and owner. Open tabs group tasks as Overdue, Today, This week (next 7 days), Later and No date. A Done button completes a task in one click for those who may. `GET /tasks.csv` downloads the same filtered list.
+- `GET /tasks`: tabs Mine (default), Team, Created by me and Done (completed in the last 30 days, your own unless another owner is chosen); filters for type, priority and owner (Owner: Unassigned lists the tasks with no owner). Open tabs group tasks as Overdue, Today, This week (next 7 days), Later and No date. A Done button completes a task in one click for those who may. `GET /tasks.csv` downloads the same filtered list.
 - `GET /tasks/new`: the create form; `?companyId=&contactId=&dealId=&loanId=` preselect links.
-- `GET /tasks/:id`: details, links named by kind ("Deal: …", "Company: …", joined with " · "), and edit, complete (with a log-as-note checkbox where allowed), cancel, reassign and reopen for those who may. An open task past its due date carries an overdue pill beside its status. Under the title an action bar holds **Log a call** (the call form of the task's deal, else its contact, loan, company or referral source: `<record>?add=log-call&returnTo=<task>#log-call`), **Email** (the compose page of the person below, else the deal or company, with `returnTo` the task) for writers, and the Today Snooze control (`snoozeForm`) for those who may manage the task. A side card **Who to contact** (`task-contact.ts`) shows the task's contact, else its deal's primary contact, with title, phone (`tel:`) and email (`mailto:`); archived or merged people are never shown, and a deal the viewer cannot see gives no person. **From:** (`task-origin.ts`) links where the task came from when that is recorded: the prospect list whose entry it follows up (only a list the viewer can see), or the vendor review that opened it.
+- `GET /tasks/:id`: details, links named by kind ("Deal: …", "Company: …", joined with " · "), and edit, complete (with a log-as-note checkbox where allowed), cancel, reassign and reopen for those who may. An open task past its due date carries an overdue pill beside its status. Under the title an action bar holds **Log a call** (the call form of the task's deal, else its contact, loan, company or referral source: `<record>?add=log-call&returnTo=<task>#log-call`), **Email** (the compose page of the person below, else the deal or company, with `returnTo` the task) for writers, and the Today Snooze control (`snoozeForm`) for those who may manage the task. A side card **Who to contact** (`task-contact.ts`) shows the task's contact, else its deal's primary contact, with title, phone (`tel:`) and email (`mailto:`); archived or merged people are never shown, and a deal the viewer cannot see gives no person. **From:** (`task-origin.ts`) links where the task came from when that is recorded: the prospect list whose entry it follows up (only a list the viewer can see), the vendor review that opened it, or the deal whose stage move opened it ("The deal entering Application"). A banker sees **Take this task** in place of Reassign on a task with no owner.
 - `POST /tasks` and `POST /tasks/:id/{update,complete,snooze,cancel,reopen,reassign}`. Done returns to the page it was clicked on, or to that page's `returnTo` when it was opened with a safe one (`pageReturnTo` in `src/http/return-to.ts`), which then says "Task marked done."; from Today it adds `?done=<task>`, and for that one view Today shows "Done: <title>" with an Undo form (`reopen`). Snooze returns to its page with "Task snoozed.". Reopen returns to the page it was posted from. A task created from `/tasks/new?…&returnTo=<page>` returns to that page with "Task added.".
 - Returning: a call logged or an email sent from a form opened with `returnTo` (as the task page's buttons do) goes back to that page with "Saved.".
 - Every role may read every task its team can see (see Teams below).
@@ -40,12 +40,16 @@ Sections in `todaySections`, in order: stat tiles; goal tiles; Next meeting; Ove
 
 The sidebar Tasks badge counts the user's open tasks due before today (`navCounts`).
 
+## Stage tasks
+
+A stage's task templates open tasks on every deal that enters it (`openStageTasks`; see [deals](deals.md#stage-tasks)): type and title from the template, due in business days, owned by the deal owner or the template's user. They show on the deal's Open tasks panel and on the owner's Today like any task. When a deal is given its first owner, its open tasks with no owner go to that owner (`deal.setOwner`).
+
 ## Imported tasks
 
 Tasks loaded from a HubSpot file (`docs/import.md`) are made by `task.create` (and `task.complete` when the file says Completed) as `import:<admin id>`, with the file's owner, due date and notes. An import undo archives them (`archived_at`); `visibleSql` leaves archived tasks out of every list, count and badge.
 
 ## Teams
 
-A task is stamped with a unit by trigger: its deal's, else its loan's, else its owner's, else its creator's. Every task read goes through `visibleSql` (`taskSelect(sight)` in `task-data.ts` puts the check on the owner join, so every caller of the select gets it): the lists, the CSV, the record-page panels and Today show only tasks the viewer's sight covers. A task in another team answers 404 on `/tasks/:id`, like a missing one. A visible task whose linked deal or loan is hidden shows no link to it. Its breadcrumb then leads through the next visible parent (company, contact or referral source) and never names the hidden one. The new-task form offers only the deals and loans the viewer can see.
+A task is stamped with a unit by trigger: its deal's, else its loan's, else its owner's, else its creator's. Every task read goes through `visibleSql` (`taskSelect(sight)` in `task-data.ts` puts the check on the team join (the owner join is a left join, so a task with no owner reads "Unassigned"), so every caller of the select gets it): the lists, the CSV, the record-page panels and Today show only tasks the viewer's sight covers. A task in another team answers 404 on `/tasks/:id`, like a missing one. A visible task whose linked deal or loan is hidden shows no link to it. Its breadcrumb then leads through the next visible parent (company, contact or referral source) and never names the hidden one. The new-task form offers only the deals and loans the viewer can see.
 
 A task must stay visible to its owner. `task.create` and `task.reassign` refuse (400) an owner whose sight does not cover the task's unit, and a hand-over to a team the actor cannot see; the Reassign form lists only people who can see the task. Completing a task with "log as a note" skips links to a deal or loan the actor cannot see.
