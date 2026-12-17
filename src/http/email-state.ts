@@ -3,7 +3,7 @@ import type { Actor } from '../auth/actor.ts';
 import type { TemplateRow } from '../commands/email-templates.ts';
 import { MERGE_FIELDS, fillMergeFields, leftoverFields } from '../domain/email-merge.ts';
 import type { MergeValues } from '../domain/email-merge.ts';
-import { parseAddresses } from '../mail/recipients.ts';
+import { doNotEmailNames, doNotEmailSentence, parseAddresses } from '../mail/recipients.ts';
 import { contactAddresses, contactOfAddress, mergeValues } from './email-data.ts';
 import type { ComposeContext } from './email-data.ts';
 
@@ -60,6 +60,12 @@ function applyTemplate(
     subject: fillMergeFields(template.subject, values).text,
     body: fillMergeFields(template.body, values).text,
   };
+}
+
+/** Compose warns, before Send, about any recipient marked Do not email; the send is refused too. */
+function doNotEmailWarning(db: DatabaseSync, state: ComposeState): string[] {
+  const names = doNotEmailNames(db, parseAddresses(`${state.to},${state.cc}`));
+  return names.length > 0 ? [doNotEmailSentence(names)] : [];
 }
 
 type Inputs = {
@@ -119,6 +125,9 @@ export function composeState(inputs: Inputs): ComposeState {
   if (picked) {
     state.body = `${state.body.trimEnd()}${state.body.trim() ? '\n\n' : ''}${picked.name}: ${picked.webUrl}\n`;
   }
-  state.warnings = mergeWarnings(state.subject, state.body, context);
+  state.warnings = [
+    ...doNotEmailWarning(db, state),
+    ...mergeWarnings(state.subject, state.body, context),
+  ];
   return state;
 }

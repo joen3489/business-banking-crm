@@ -3,6 +3,7 @@ import { sightOf } from '../auth/sight.ts';
 import type { Sight } from '../auth/sight.ts';
 import { addDays } from '../domain/key-dates.ts';
 import { activityTrendChart } from '../charts/weeks.ts';
+import { callTypeSection } from './activity-call-types.ts';
 import { teamClause } from './team.ts';
 import { weekStart } from './relative-dates.ts';
 import type { Cell, ReportContext, Section } from './table.ts';
@@ -208,6 +209,7 @@ export function activitySections(context: ReportContext): Section[] {
       numeric: [2, 3, 4, 5, 6, 7, 8, 9, 10],
       empty: 'No bankers to report on.',
     },
+    callTypeSection(context, bankers),
     weeklyTrend(context, bankers),
   ];
 }

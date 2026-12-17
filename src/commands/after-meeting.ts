@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
+import { sightOf } from '../auth/sight.ts';
 import { MEETING_OUTCOMES, bodyWithNotes, noteText } from '../domain/after-meeting.ts';
+import { CALL_TYPE_KEYS, defaultCallType } from '../domain/call-types.ts';
 import { AppError } from '../errors.ts';
 import { insertActivity, linkActivity, linkAudit, linkImplied } from './activity-store.ts';
 import { resolveTarget } from './after-meeting-target.ts';
@@ -41,6 +43,10 @@ const saveSchema = z
     notes: optionalText(20000),
     outcome: z
       .enum(OUTCOME_KEYS)
+      .nullish()
+      .transform((value) => value ?? null),
+    callType: z
+      .enum(CALL_TYPE_KEYS)
       .nullish()
       .transform((value) => value ?? null),
     moveStage: z.boolean().default(false),
@@ -89,12 +95,14 @@ function saveNotes(
   }
   const { activity } = target;
   if (!activity) {
+    const targets = { dealId: target.dealId, companyId: target.companyId, contactId };
     const id = insertActivity(db, actor, now, {
       kind: 'meeting',
       subject: `Meeting: ${nameOf(db, target)}`.slice(0, 200),
       body: text,
+      callType: input.callType ?? defaultCallType(db, sightOf(db, actor), targets),
       linkSource: 'manual',
-      targets: { dealId: target.dealId, companyId: target.companyId, contactId },
+      targets,
     });
     const after = requireRow<Row>(db, 'activities', id, 'Activity');
     steps.entries.push(

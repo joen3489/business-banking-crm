@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { SIGHT_CHECKED, requireManages } from '../auth/scope.ts';
 import { CALL_OUTCOMES, vocabField } from '../domain/vocab.ts';
+import { CALL_TYPE_KEYS, defaultCallType } from '../domain/call-types.ts';
 import { AppError } from '../errors.ts';
 import { unitVisible } from '../auth/sight.ts';
 import { isLinkVisible } from '../mail/message-access.ts';
@@ -84,28 +85,35 @@ const outcomeField = vocabField(CALL_OUTCOMES)
   .nullish()
   .transform((value) => value ?? null);
 
+const callTypeField = z
+  .enum(CALL_TYPE_KEYS)
+  .nullish()
+  .transform((value) => value ?? null);
+
 const detailFields = {
   occurredAt: occurredAtField,
   subject: optionalText(200),
   body: optionalText(20000),
   direction: directionField,
   callOutcome: outcomeField,
+  callType: callTypeField,
   durationMinutes: optionalCount,
 };
 
 type Details = {
   direction: string | null;
   callOutcome: string | null;
+  callType: string | null;
   durationMinutes: number | null;
 };
 
-/** Direction and outcome belong to calls; a duration to calls and meetings. */
+/** Direction and outcome belong to calls; a duration and a call type to calls and meetings. */
 function checkKindFields(kind: string, details: Details): void {
   if (kind !== 'call' && (details.direction || details.callOutcome)) {
     throw new AppError(400, 'Direction and outcome are only for calls');
   }
-  if (kind === 'note' && details.durationMinutes !== null) {
-    throw new AppError(400, 'A note has no duration');
+  if (kind === 'note' && (details.durationMinutes !== null || details.callType !== null)) {
+    throw new AppError(400, 'A note has no duration or call type');
   }
 }
 
@@ -137,10 +145,14 @@ const logSchema = z
 export const activityLog = defineCommand({
   schema: logSchema,
   roles: WRITERS,
-  handler: ({ db, actor, input, now, registry }) => {
+  handler: ({ db, actor, input, now, registry, sight }) => {
     checkKindFields(input.kind, input);
+    // A call or meeting with no type chosen takes the fixed rule from the records it is logged on.
+    const callType =
+      input.kind === 'note' ? null : (input.callType ?? defaultCallType(db, sight, input));
     const id = insertActivity(db, actor, now, {
       ...input,
+      callType,
       targets: input,
       linkSource: 'manual',
     });
@@ -180,6 +192,9 @@ export const activityUpdate = defineCommand({
     };
     if (input.occurredAt) {
       values.occurred_at = input.occurredAt;
+    }
+    if (input.callType) {
+      values.call_type = input.callType;
     }
     updateRow(db, 'activities', input.id, now, values);
     return reload(db, 'activities', 'activity', input.id, before);

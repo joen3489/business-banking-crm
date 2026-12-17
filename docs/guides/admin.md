@@ -46,7 +46,7 @@ Journeys:
 
 **Steps.**
 
-1. Open **Settings**, **Choice lists**. The links at the top jump to a list; each list is one folded section that opens when you jump to it (and after you save a change in it). The lists are: Company types, Roles at a company, Deal roles, Product families, Lost reasons, Referral source kinds, Task types, Call outcomes, Payment frequencies, Deal folder subfolders and Prospect statuses.
+1. Open **Settings**, **Choice lists**. The links at the top jump to a list; each list is one folded section that opens when you jump to it (and after you save a change in it). The lists are: Company types, Roles at a company, Deal roles, Product families, Lost reasons, Referral source kinds, Task types, Call outcomes, Payment frequencies, Deal folder subfolders, Prospect statuses, Vendor categories, Tickler kinds, Collateral types and Competing lenders.
 2. To add an option, click **Add a choice** under the list, type the label and click the add button. It goes last.
 3. To rename, click **Rename**. Records keep their value; only the label changes.
 4. To reorder, click **Up** or **Down**.
@@ -61,6 +61,7 @@ Journeys:
 - Under **Technical name** a choice shows the permanent key it is stored as. It is made once from the first label and never changes when you rename.
 - Lost reasons describe the member's outcome. Do not add a reason that records a credit decision. Credit decisions stay in the loan system.
 - "Vendor" is a company type, while "Broker" and "Borrower" are deal roles.
+- **Competing lenders** is the list bankers pick from under **Which lender** when a deal is lost with "Chose another lender". Add the lenders your bankers meet most. Archiving a lender keeps it on old deals and in the Conversion report.
 
 ### Products
 

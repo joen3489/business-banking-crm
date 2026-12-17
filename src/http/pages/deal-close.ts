@@ -4,7 +4,7 @@ import { sightOf } from '../../auth/sight.ts';
 import { configuredToday } from '../../dates.ts';
 import { AppError } from '../../errors.ts';
 import { isLendingProduct } from '../../domain/products.ts';
-import { LOST_REASONS } from '../../domain/vocab.ts';
+import { COMPETITORS, LOST_REASONS } from '../../domain/vocab.ts';
 import { html, layout, registerSavedNotice } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { dealPath } from '../paths.ts';
@@ -42,6 +42,13 @@ export function dealClosePage(
     ? [moneyField('Closed amount', 'closedAmountDollars', deal.amount_cents, true)]
     : [
         selectField('Reason', 'lostReason', vocabOptions(LOST_REASONS), '', 'Choose a reason'),
+        selectField(
+          'Which lender (if they chose another lender)',
+          'lostCompetitor',
+          vocabOptions(COMPETITORS),
+          '',
+          'Not known',
+        ),
         textField('Detail', 'lostDetail', '', { max: 500 }),
       ];
   const form = postForm(

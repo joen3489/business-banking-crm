@@ -7,6 +7,13 @@ import { utcToLocalInput } from '../../domain/time-zone.ts';
 import { CALL_OUTCOMES } from '../../domain/vocab.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
+import { defaultCallType } from '../../domain/call-types.ts';
+import {
+  callTypeField,
+  requestedLogForm,
+  requestedTemplate,
+  templatePicker,
+} from './call-report-form.ts';
 import { followUpBlock, priorFollowUps } from './follow-up-form.ts';
 import { addDetails } from './record-layout.ts';
 import { postForm, selectField, textAreaField, textField, vocabOptions } from './widgets.ts';
@@ -43,6 +50,7 @@ export function activityFields(
   }
   if (kind !== 'note') {
     fields.push(
+      callTypeField(values.callType as string | null | undefined),
       textField('Minutes', 'durationMinutes', values.durationMinutes ?? '', {
         type: 'number',
         max: 5,
@@ -97,24 +105,31 @@ function logForm(kind: LogKind, context: LogContext): SafeHtml {
   const { db, actor, key, recordId } = context;
   const action = `/activities/log/${kind}`;
   const target = html`<input type="hidden" name="${key}" value="${recordId}" />`;
+  const id = `log-${kind}`;
+  // A template the page was opened with fills the notes of the form it asked for.
+  const template = requestedLogForm() === id ? requestedTemplate(db) : undefined;
   const defaults = {
     occurredAt: utcToLocalInput(new Date().toISOString()),
     callOutcome: commonOutcome(db, actor),
     direction: 'outbound',
+    callType: template?.call_type ?? defaultCallType(db, sightOf(db, actor), { [key]: recordId }),
+    body: template?.body ?? '',
   };
   const isDeal = key === 'dealId';
   const prior = isDeal ? priorFollowUps(db, actor, recordId) : [];
   const spoke = isDeal ? [spokeWithField(db, actor, recordId)] : [];
+  const picker = kind === 'note' ? html`` : templatePicker(db, id);
   return addDetails({
-    id: `log-${kind}`,
+    id,
     summary: `Log a ${kind}`,
     formAction: action,
-    body: postForm(action, `Log ${kind}`, [
+    requested: template !== undefined,
+    body: html`${picker}${postForm(action, `Log ${kind}`, [
       target,
       ...spoke,
       ...activityFields(kind, defaults),
       followUpBlock(prior),
-    ]),
+    ])}`,
   });
 }
 

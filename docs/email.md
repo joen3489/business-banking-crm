@@ -19,6 +19,7 @@ A banker who connected Outlook before the flag was on has a connection without t
 - **Template** and **Apply template** reload the page with a GET that carries the typed values (the same `_find` reload the pickers use): subject and message are replaced by the template with merge fields filled. No script.
 - **OneDrive file** and **Insert OneDrive link** list the files in the record's linked folder and one level of subfolders, read with the banker's own token, and append "`<file name>: <OneDrive address>`" to the message. Nothing is listed when no folder is linked or the banker has no access in OneDrive (the page says why). The link opens only for people who already have access; nothing is shared. (The share-with-recipients action, which does create a link for the people in To, screens the file name first and makes no link when the name looks like an account, routing or Social Security number.)
 - **Send** is refused while a merge field is still in the text.
+- **Do not email.** When any To or Cc address belongs to a contact marked Do not email ([directory](directory.md#do-not-email)), the page warns "<name> is marked Do not email. Remove them from To and Cc before sending." and Send is refused with the same sentence before Microsoft is called.
 
 The message is plain text. It is sent as simple HTML: blank lines make paragraphs, line breaks become `<br />`, everything is escaped, and `https://` addresses become links.
 
@@ -39,7 +40,7 @@ Replaced the same way every time when a template is applied: `{{contact.first_na
 
 ## Sending and logging
 
-1. Refused before any Graph call: empty subject or message, account, routing or Social Security numbers ("Remove account, routing or Social Security numbers before sending", the same filter mail sync uses), a merge field left in the text, a recipient that is not a contact.
+1. Refused before any Graph call: empty subject or message, account, routing or Social Security numbers ("Remove account, routing or Social Security numbers before sending", the same filter mail sync uses), a merge field left in the text, a recipient that is not a contact, a recipient marked Do not email.
 2. `POST /me/messages` creates the message in the banker's mailbox and returns its id and `internetMessageId`; `POST /me/messages/{id}/send` sends it and must answer 202. If the send fails, the draft is deleted, the page shows a plain message ("Outlook could not send this message. Nothing was sent.", busy, or no permission; never Graph's own text) and nothing is logged.
 3. After the 202 the route runs `email.logSent`, which writes in one transaction: a `mail_messages` row keyed by the internet message id with its recipients, and an outbound `email` activity (origin `outlook`) linked to the record the compose started from, to each recipient contact whose address belongs to exactly one contact, to the companies they currently work at, and to the contact's one open deal. If logging fails, the message has gone and the sync of Sent Items logs it later, so the banker is not told it failed.
 4. Mail sync finds the message in Sent Items by the same key it uses for every message (`mail_messages.internet_message_id`), adds only a sighting for that mailbox, and creates no second activity.

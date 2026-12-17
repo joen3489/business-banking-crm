@@ -86,7 +86,11 @@ type Candidate = {
   found_by: string | null;
   met_at: string | null;
   business_purpose: string | null;
+  do_not_email_at: string | null;
 };
+
+/** Why a contact marked Do not email is left out of an enrolment. */
+export const DO_NOT_EMAIL_SKIP = 'Marked Do not email';
 
 /** The sentence a contact found by Apollo gets until a banker has met them or recorded a purpose. */
 export function apolloGuardSentence(name: string): string {
@@ -128,6 +132,9 @@ function skipReason(
   if (contact.archived_at) {
     return 'Contact is archived';
   }
+  if (contact.do_not_email_at) {
+    return DO_NOT_EMAIL_SKIP;
+  }
   if (isGuarded(contact)) {
     return apolloGuardSentence(contact.display_name);
   }
@@ -159,7 +166,8 @@ export function planEnrollment(
   contactIds: string[],
 ): PlanEntry[] {
   const lookup = db.prepare(
-    'SELECT id, display_name, archived_at, found_by, met_at, business_purpose FROM contacts WHERE id = ?',
+    `SELECT id, display_name, archived_at, found_by, met_at, business_purpose, do_not_email_at
+     FROM contacts WHERE id = ?`,
   );
   return [...new Set(contactIds)].flatMap((contactId) => {
     const contact = lookup.get(contactId) as Candidate | undefined;

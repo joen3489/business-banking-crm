@@ -13,6 +13,7 @@ export const STOP_LABELS = {
   unenrolled: 'unenrolled',
   sensitive: 'account or identity numbers in the message',
   contact_archived: 'contact archived',
+  do_not_email: 'contact is marked Do not email',
   no_email: 'no usable email address',
   send_failed: 'send failed',
 } as const;
@@ -113,6 +114,15 @@ function hasMeeting(db: DatabaseSync, enrollment: EnrollmentRow): boolean {
   );
 }
 
+/** The contact asked not to be emailed. */
+export function isDoNotEmail(db: DatabaseSync, contactId: string): boolean {
+  return (
+    db
+      .prepare('SELECT 1 FROM contacts WHERE id = ? AND do_not_email_at IS NOT NULL')
+      .get(contactId) !== undefined
+  );
+}
+
 function isArchived(db: DatabaseSync, contactId: string): boolean {
   const row = db.prepare('SELECT archived_at FROM contacts WHERE id = ?').get(contactId) as
     { archived_at: string | null } | undefined;
@@ -130,6 +140,9 @@ export function stopReasonFor(
 ): StopReason | null {
   if (isArchived(db, enrollment.contact_id)) {
     return 'contact_archived';
+  }
+  if (isDoNotEmail(db, enrollment.contact_id)) {
+    return 'do_not_email';
   }
   const excluded = isExcluded(loadExclusions(db, enrollment.enrolled_by), [enrollment.email]);
   if (excluded || !contactHasAddress(db, enrollment)) {

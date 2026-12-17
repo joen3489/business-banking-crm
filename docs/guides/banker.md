@@ -61,7 +61,9 @@ Journeys:
 
 **Tips.**
 
-- **Log a meeting** and **Log a note** work the same way. Notes have no direction or minutes.
+- **Call report templates.** In the Log a call or Log a meeting form, choose a template under **Call report template** (for example "Prospect discovery") and click **Use template**. The page reloads with the Notes box holding the template's headings; type under each and log as usual. The same picker is on **Log a call or note** and **After the meeting**.
+- **Call type.** Calls and meetings have a **Call type**: Prospect, Existing member, Referral source or Review. It starts on what the record suggests (a member company's call is Existing member, anything else Prospect, a referral source's call is Referral source); change it when it is wrong, and pick Review for an annual review. Managers see your mix on Banker activity.
+- **Log a meeting** and **Log a note** work the same way. Notes have no direction, minutes or call type.
 - **After the meeting** (beside the log buttons on a deal or company, **Log it** on Today, **Add notes and follow-up** on an Outlook meeting, **Log this meeting** on the prep sheet) is one form for what you did when you walk out: notes, how it went, a follow-up (In 3 days is preselected), a tick to move the deal to its next stage, someone new you met, and old tasks to finish. One Save, then "Saved. Follow-up due Tue Dec 15. Undo". Undo puts everything back unless something changed since. Notes on an Outlook meeting go on that meeting, not a second entry.
 - No record open yet? Click **New**, then **Log a call or note**, choose Call, Meeting or Note, pick who it was with (your own contacts come first), and save. You land on that record with "Saved.".
 - On a deal, "Spoke with" starts on the deal's primary contact.
@@ -146,7 +148,7 @@ Before you call a borrower, look at **Total exposure** in the company page's sid
 2. When the deal advances, click **Next stage ›**. One click moves it, resets the days in stage and updates the probability, and the page says "Moved to <stage>".
 3. To jump to any open stage, click **More**, then **Other stage**, choose the stage and click **Move**.
 4. Keep the deal's rate, term, amortization, purpose, collateral and property address under **Loan terms** (edit details), and set the **Next step** and its date; the board card shows both and flags an overdue step. When the member signs, click **More**, then **Win**. A confirmation page shows the closed amount (the deal amount, which you can change) and the closed date (today); press **Win this deal** to close it. The deal then says "Saved. Deal won." and, for a lending product, offers **Add the booked loan**, which opens the loan form filled in from the deal's terms. **Lose** asks for the reason the same way. The deal shows "Won on" and its Loans section offers **Book a loan**.
-5. If it does not go ahead, click **More**, then **Lose**. Choose the **Reason**, add a Detail if useful, check Closed on and click **Mark lost**.
+5. If it does not go ahead, click **More**, then **Lose**. Choose the **Reason**; if they chose another lender, pick it under **Which lender** (leave it on Not known if you do not know). Add a Detail if useful, check Closed on and click **Mark lost**.
 6. The **Changes** card and the timeline's **Deal history** record each step. Both show the same clock time (for example "Dec 12, 10:40 AM", in Eastern time); the Changes card says "Times are Eastern" at its top.
 
 ![A deal's summary and action bar](img/deal-top.png)
@@ -203,6 +205,7 @@ Before you call a borrower, look at **Total exposure** in the company page's sid
 **Tips.**
 
 - The CRM sends only to contacts. If an address is not a contact you will be told to add them first.
+- **Do not email.** When someone asks you to stop emailing them, open their contact page and use **Mark Do not email** in the side panel (add a note such as "Asked on a call"). A red "Do not email" pill shows at the top of their page, their sequences stop before the next send, they are skipped when anyone enrols them, and Compose warns and will not send to them. You can still call or meet them. If they ask to hear from you again, use **Allow email again** and say why.
 - A merge field the CRM cannot fill (for example a deal name on a contact email) is flagged, and Send is refused until you fill it in or delete it.
 - Mail with account, routing or Social Security numbers cannot be sent from here.
 - The OneDrive link opens only for people who already have access to the file. Nothing is shared by inserting it.

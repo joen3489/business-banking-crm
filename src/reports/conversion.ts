@@ -1,5 +1,5 @@
 import { sightOf } from '../auth/sight.ts';
-import { LOST_REASONS, labelOf } from '../domain/vocab.ts';
+import { COMPETITORS, LOST_REASONS, labelOf } from '../domain/vocab.ts';
 import { dealClauses, reportPipelines } from './filters.ts';
 import { average, median, rateBps } from './table.ts';
 import type { Cell, ReportContext, Section } from './table.ts';
@@ -8,6 +8,7 @@ type ClosedDeal = {
   pipeline_id: string;
   status: 'won' | 'lost';
   lost_reason: string | null;
+  lost_competitor: string | null;
   days: number;
 };
 
@@ -30,7 +31,7 @@ function closedDeals(context: ReportContext): ClosedDeal[] {
   const clauses = dealClauses(db, filters, sightOf(db, context.actor));
   return db
     .prepare(
-      `SELECT d.pipeline_id, d.status, d.lost_reason,
+      `SELECT d.pipeline_id, d.status, d.lost_reason, d.lost_competitor,
               max(0, CAST(round(julianday(d.closed_on) - julianday(substr(d.created_at, 1, 10))) AS INTEGER)) AS days
        FROM deals d
        WHERE d.status <> 'open' AND d.closed_on BETWEEN ? AND ?
@@ -63,6 +64,26 @@ function lostReasonRows(closed: ClosedDeal[]): Cell[][] {
   return [...counts.entries()]
     .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))
     .map(([reason, count]) => [reason, count, { bps: rateBps(count, lost.length) }]);
+}
+
+/**
+ * Deals lost because the member chose another lender, by the lender named (archived lenders keep
+ * their label); "Not recorded" when no lender was named.
+ */
+function competitorRows(closed: ClosedDeal[]): Cell[][] {
+  const lost = closed.filter(
+    (deal) => deal.status === 'lost' && deal.lost_reason === 'chose_another_lender',
+  );
+  const counts = new Map<string, number>();
+  for (const deal of lost) {
+    const lender = deal.lost_competitor
+      ? labelOf(COMPETITORS, deal.lost_competitor)
+      : 'Not recorded';
+    counts.set(lender, (counts.get(lender) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))
+    .map(([lender, count]) => [lender, count, { bps: rateBps(count, lost.length) }]);
 }
 
 /**
@@ -103,6 +124,15 @@ export function conversionSections(context: ReportContext): Section[] {
       rows: lostReasonRows(closed),
       numeric: [2, 3],
       empty: 'No deals were lost in this range.',
+    },
+    {
+      slug: 'lost-competitors',
+      title: 'Lost to another lender, by lender',
+      headers: ['Lender', 'Deals', 'Share of deals lost to another lender'],
+      rows: competitorRows(closed),
+      phone: ['r-title', 'r-end', 'r-sub'],
+      numeric: [2, 3],
+      empty: 'No deals were lost to another lender in this range.',
     },
   ];
 }

@@ -90,6 +90,7 @@ const SETTINGS: NavLink[] = [
   ]),
   ...inSection('Outreach', [
     link('/admin/email-templates', 'Email templates', 'mail'),
+    link('/admin/call-templates', 'Call report templates', 'file'),
     link('/admin/sequences', 'Sequences', 'inbox'),
     adminLink('/admin/library', 'Library settings', 'folder'),
   ]),

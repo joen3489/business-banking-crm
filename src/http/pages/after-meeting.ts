@@ -13,6 +13,8 @@ import { companyPath, dealPath } from '../paths.ts';
 import { activeStages, loadDealDetail } from './deal-data.ts';
 import type { DealDetail } from './deal-data.ts';
 import { completeBoxes, priorFollowUps } from './follow-up-form.ts';
+import { callTypeField, requestedTemplate, templatePicker } from './call-report-form.ts';
+import { defaultCallType } from '../../domain/call-types.ts';
 import { breadcrumb } from './record-layout.ts';
 import { card, pageHeader } from './layout-widgets.ts';
 import { linkedRecords } from './timeline-links.ts';
@@ -153,27 +155,47 @@ function personFields(hasDeal: boolean): SafeHtml {
   </details>`;
 }
 
+/** The deal's open tasks as "Mark done" boxes, or nothing. */
+function openTaskFields(db: DatabaseSync, actor: Actor, deal: DealDetail | null): SafeHtml[] {
+  const open = deal ? completeBoxes(priorFollowUps(db, actor, deal.id)) : [];
+  return open.length
+    ? [
+        html`<fieldset>
+          <legend>Open tasks</legend>
+          ${open}
+        </fieldset>`,
+      ]
+    : [];
+}
+
+/** Notes (a call report template fills them) and, for a meeting logged here, its call type. */
+function noteFields(db: DatabaseSync, actor: Actor, context: Context): SafeHtml[] {
+  const template = requestedTemplate(db);
+  const notes = textAreaField('Notes', 'notes', template?.body ?? '', 20000, 5);
+  // An Outlook meeting keeps its own details.
+  if (context.meeting) {
+    return [notes];
+  }
+  const targets = { dealId: context.deal?.id ?? null, companyId: context.companyId };
+  return [
+    notes,
+    callTypeField(template?.call_type ?? defaultCallType(db, sightOf(db, actor), targets)),
+  ];
+}
+
 function formFields(db: DatabaseSync, actor: Actor, context: Context): SafeHtml[] {
   const { meeting, deal, nextStage } = context;
   const outcomes: Option[] = MEETING_OUTCOMES.map(([key, label]) => [key, label] as const);
   const move = nextStage ? [checkboxField(`Move to ${nextStage}`, 'moveStage', false)] : [];
-  const open = deal ? completeBoxes(priorFollowUps(db, actor, deal.id)) : [];
   return [
     hidden('activityId', meeting?.id ?? null),
     hidden('dealId', deal?.id ?? null),
     hidden('companyId', context.companyId),
-    textAreaField('Notes', 'notes', '', 20000, 5),
+    ...noteFields(db, actor, context),
     selectField('How did it go?', 'outcome', outcomes, '', 'Not sure yet'),
     followUpFields(),
     ...move,
-    ...(open.length
-      ? [
-          html`<fieldset>
-            <legend>Open tasks</legend>
-            ${open}
-          </fieldset>`,
-        ]
-      : []),
+    ...openTaskFields(db, actor, deal),
     personFields(deal !== null),
   ];
 }
@@ -202,6 +224,7 @@ export function afterMeetingPage(db: DatabaseSync, actor: Actor, url: URL): Safe
       label: context.companyName,
       href: companyPath(context.companyId),
     })}
-    ${pageHeader('After the meeting', subtitle)} ${card(context.companyName, form)}`,
+    ${pageHeader('After the meeting', subtitle)}
+    ${card(context.companyName, html`${templatePicker(db, null)}${form}`)}`,
   );
 }

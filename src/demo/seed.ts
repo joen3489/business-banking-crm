@@ -25,6 +25,7 @@ import { seedDealHistory } from './seed-history.ts';
 import { seedProductDeals, seedRelationshipDeals } from './seed-products.ts';
 import { seedCoverage } from './seed-coverage.ts';
 import { seedEvents } from './seed-events.ts';
+import { demoLoss, seedCompetitors, seedCompliance } from './seed-compliance.ts';
 import { seedSequences } from './seed-sequences.ts';
 import { seedTableau } from './seed-tableau.ts';
 import { seedTemplates } from './seed-templates.ts';
@@ -188,7 +189,7 @@ function advanceDeal(
   if (entry.stage === 'won') {
     exec(seeder, actor, 'deal.win', { id, closedOn });
   } else if (entry.stage === 'lost') {
-    exec(seeder, actor, 'deal.lose', { id, lostReason: entry.lostReason, closedOn });
+    exec(seeder, actor, 'deal.lose', { id, ...demoLoss(entry.lostReason), closedOn });
   } else if (entry.stage !== 'lead' && stages.has(entry.stage)) {
     exec(seeder, actor, 'deal.move', { id, stageId: stages.get(entry.stage) });
   }
@@ -363,6 +364,7 @@ export function seedDemo(db: DatabaseSync, today: string = configuredToday()): D
   seedDirectory(seeder, seed);
   seedMemberships(seeder, seed);
   seedRelations(seeder, seed);
+  seedCompetitors(db, person(seeder, 'dana'));
   seedDeals(seeder, seed);
   seedProductDeals(db, seeder.people, today, seed);
   seedRelationshipDeals(db, seeder.people, seed);
@@ -383,6 +385,12 @@ export function seedDemo(db: DatabaseSync, today: string = configuredToday()): D
   seedTableau(db, person(seeder, 'dana'), [person(seeder, 'priya'), person(seeder, 'tom')]);
   seedCoverage(db, seeder.people, seed);
   seedDuplicates(db, person(seeder, 'priya'), person(seeder, 'tom'), person(seeder, 'dana'));
+  seedCompliance(
+    db,
+    { banker: person(seeder, 'priya'), manager: person(seeder, 'marcus') },
+    today,
+    seed,
+  );
   seedDealHistory(db, today);
   seedStageTasks(db, person(seeder, 'marcus'));
   return seed;

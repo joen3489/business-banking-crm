@@ -43,7 +43,10 @@ export const CONTACT_FIELDS: readonly MergeField[] = [
   { key: 'notes', label: 'Notes', columns: ['notes'] },
 ];
 
-/** Apollo details the survivor takes from the loser when it has none of its own. */
+/**
+ * Apollo details, and the Do not email flag, that the survivor takes from the loser when it has
+ * none of its own: a merge never drops a contact's request not to be emailed.
+ */
 export const APOLLO_COLUMNS: readonly string[] = [
   'apollo_person_id',
   'found_by',
@@ -54,6 +57,9 @@ export const APOLLO_COLUMNS: readonly string[] = [
   'business_purpose',
   'purpose_by',
   'purpose_at',
+  'do_not_email_at',
+  'do_not_email_by',
+  'do_not_email_note',
 ];
 
 type Values = Record<string, unknown>;

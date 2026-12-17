@@ -227,6 +227,11 @@ export const dealRoutes: Route[] = [
   closeConfirmation('lose'),
   dealAction('deal.setForecast', 'forecast', { forecastCategory: 'text' }),
   winRoute,
-  dealAction('deal.lose', 'lose', { lostReason: 'text', lostDetail: 'text', closedOn: 'text' }),
+  dealAction('deal.lose', 'lose', {
+    lostReason: 'text',
+    lostCompetitor: 'text',
+    lostDetail: 'text',
+    closedOn: 'text',
+  }),
   dealAction('deal.reopen', 'reopen', { stageId: 'text' }, 'manager'),
 ];

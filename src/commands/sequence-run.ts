@@ -259,6 +259,7 @@ export const sequenceEnrollmentAutoStop = defineCommand({
       'bounced',
       'meeting',
       'contact_archived',
+      'do_not_email',
       'no_email',
       'sensitive',
       'send_failed',

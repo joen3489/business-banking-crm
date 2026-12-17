@@ -22,7 +22,7 @@ Sequences are at `/sequences` (mine) and `/admin/sequences` (shared, managers an
 
 A contact Apollo found (`docs/enrichment.md`) is guarded: until someone has marked them as met or recorded a business purpose, `sequence.enroll` refuses with 409 and the sentence "<name> was found by Apollo and has not been met. Mark them as met, or record a business purpose for contacting them, before enrolling them in a sequence." Nothing is enrolled from that request. The preview shows the same sentence as that contact's skip reason and leaves them out of the confirm form. Writing to them one to one is not blocked.
 
-Every route first shows a preview: who will be enrolled, who is skipped and why (archived, no email, excluded address, already in the sequence, company entry), the first send time, and whether the sender's Outlook is connected. Confirming runs `sequence.enroll`. Bankers manage only their own enrollments; managers, admins and analysts see all enrollments in shared sequences. Analysts cannot write. The Today page shows "Sequences sending today: N".
+Every route first shows a preview: who will be enrolled, who is skipped and why (archived, marked Do not email, no email, excluded address, already in the sequence, company entry), the first send time, and whether the sender's Outlook is connected. Confirming runs `sequence.enroll`. Bankers manage only their own enrollments; managers, admins and analysts see all enrollments in shared sequences. Analysts cannot write. The Today page shows "Sequences sending today: N".
 
 ## Running
 
@@ -45,6 +45,7 @@ After each mail sync the runner first sweeps stop rules over all active enrollme
 Checked at the sweep and again inside every claim:
 
 - `archived`: the contact is archived.
+- `do_not_email`: the contact is marked Do not email (`docs/directory.md`). The stopped pill and timeline note read "contact is marked Do not email". Migration 0069 rebuilt `sequence_enrollments` to allow this reason.
 - `no_email`: the address was removed from the contact or is on the sender's mail exclusions.
 - `meeting`: a meeting activity linked to the contact was created after the enrollment started.
 - `replied`: a logged inbound message from the contact's address is dated after the enrollment started, and the next step has `stop_on_reply`. Automatic replies (`auto_reply`) never count.

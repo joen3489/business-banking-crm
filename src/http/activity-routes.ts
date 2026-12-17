@@ -18,6 +18,7 @@ const EDIT_SPEC: FieldSpec = {
   body: 'text',
   direction: 'text',
   callOutcome: 'text',
+  callType: 'text',
   durationMinutes: 'int',
 };
 const LOG_SPEC: FieldSpec = {

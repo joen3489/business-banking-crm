@@ -22,6 +22,7 @@ import {
 } from './record-layout.ts';
 import { activityParent, followUpLink } from './activity-follow-up.ts';
 import { activityFields } from './timeline-forms.ts';
+import { callTypeLabel } from '../../domain/call-types.ts';
 import { activityPath, whenText } from './timeline.ts';
 import { linkedRecords } from './timeline-links.ts';
 import { IMPORTED_FROM, authorLabel } from './timeline-source.ts';
@@ -146,6 +147,7 @@ function editForm(row: ActivityRow): SafeHtml {
     body: row.body,
     direction: row.direction,
     callOutcome: row.call_outcome,
+    callType: row.call_type ?? null,
     durationMinutes: row.duration_minutes,
   });
   return addDetails({
@@ -205,6 +207,9 @@ function summaryCard(row: ActivityRow, calendar: Calendar): SafeHtml {
   }
   if (row.call_outcome) {
     items.push({ label: 'Outcome', value: labelOf(CALL_OUTCOMES, row.call_outcome) });
+  }
+  if (row.call_type) {
+    items.push({ label: 'Call type', value: callTypeLabel(row.call_type) });
   }
   if (row.duration_minutes !== null) {
     items.push({ label: 'Minutes', value: String(row.duration_minutes) });

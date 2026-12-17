@@ -38,6 +38,7 @@ import {
 } from './widgets.ts';
 import { companiesOfContact } from './directory-data.ts';
 import { apolloContactCard, apolloMarker } from './contact-apollo.ts';
+import { doNotEmailForm, doNotEmailLine, doNotEmailMarker } from './contact-do-not-email.ts';
 import {
   archiveForm,
   canWrite,
@@ -59,6 +60,9 @@ type ContactRow = {
   archived_at: string | null;
   found_by: string | null;
   met_at: string | null;
+  do_not_email_at: string | null;
+  do_not_email_by: string | null;
+  do_not_email_note: string | null;
   version: number;
 };
 
@@ -191,7 +195,9 @@ function sideColumn(db: DatabaseSync, actor: Actor, contact: ContactRow): SafeHt
     methods,
     details,
     more,
-    panel(html`${owner}${editContact(db, contact)}${archiveForm(base, contact)}`),
+    panel(
+      html`${owner}${editContact(db, contact)}${doNotEmailForm(contact)}${archiveForm(base, contact)}`,
+    ),
   ];
 }
 
@@ -215,7 +221,7 @@ export function contactPage(
 ): SafeHtml {
   const contact = loadContact(db, id);
   const identity = contactIdentity(db, contact);
-  const badges = html`${identity.lifecycle}${contact.archived_at ? pill('Archived', 'warn') : ''}${apolloMarker(contact)}`;
+  const badges = html`${identity.lifecycle}${contact.archived_at ? pill('Archived', 'warn') : ''}${apolloMarker(contact)}${doNotEmailMarker(contact)}`;
   const slots = drawSlots(db, actor, id, extras, contactPanels);
   const companies = {
     info: { id: 'companies', label: 'Companies' },
@@ -233,6 +239,6 @@ export function contactPage(
       symbol: 'people',
     })}
     ${contactBar(db, id, canWrite(actor), extras.email)} ${nav}
-    ${recordColumns(html`${apolloContactCard(db, actor, id)}${body}`, sideColumn(db, actor, contact))}`,
+    ${recordColumns(html`${doNotEmailLine(db, contact)}${apolloContactCard(db, actor, id)}${body}`, sideColumn(db, actor, contact))}`,
   );
 }

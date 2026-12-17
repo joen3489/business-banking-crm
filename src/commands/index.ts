@@ -59,6 +59,8 @@ import { enrichmentIndustryCommands } from './enrichment-industry.ts';
 import { enrichmentPeopleCommands } from './enrichment-people.ts';
 import { enrichmentRunCommands } from './enrichment-runs.ts';
 import { contactMetCommands } from './contact-met.ts';
+import { contactDoNotEmailCommands } from './contact-do-not-email.ts';
+import { callTemplateCommands } from './call-templates.ts';
 import { tableauFeedCommands } from './tableau-feeds.ts';
 import { tableauRmCommands } from './tableau-rm.ts';
 import { tableauRunCommands } from './tableau-runs.ts';
@@ -127,6 +129,8 @@ export const commandRegistry: CommandRegistry = {
   ...enrichmentPeopleCommands,
   ...enrichmentRunCommands,
   ...contactMetCommands,
+  ...contactDoNotEmailCommands,
+  ...callTemplateCommands,
   ...tableauFeedCommands,
   ...tableauRmCommands,
   ...tableauRunCommands,

@@ -218,6 +218,14 @@ export const TICKLER_KINDS: Vocabulary = defineList('tickler_kind', [
   ['other', 'Other'],
 ]);
 
+/** Which lender a member chose when a deal was lost to another lender. Other is locked. */
+export const COMPETITORS: Vocabulary = defineList('competitor', [
+  ['another_bank', 'Another bank'],
+  ['another_credit_union', 'Another credit union'],
+  ['online_lender', 'Online lender'],
+  ['other', 'Other'],
+]);
+
 /** What secures a loan or a lending deal; the concentration report groups by it. Other is locked. */
 export const COLLATERAL_TYPES: Vocabulary = defineList('collateral_type', [
   ['real_estate_owner', 'Real estate, owner-occupied'],
@@ -316,4 +324,5 @@ export const CHOICE_LISTS: readonly { name: string; title: string; vocabulary: V
   { name: 'collateral_type', title: 'Collateral types', vocabulary: COLLATERAL_TYPES },
   { name: 'relationship_tier', title: 'Relationship tiers', vocabulary: RELATIONSHIP_TIERS },
   { name: 'team_role', title: 'Relationship team roles', vocabulary: TEAM_ROLES },
+  { name: 'competitor', title: 'Competing lenders', vocabulary: COMPETITORS },
 ];

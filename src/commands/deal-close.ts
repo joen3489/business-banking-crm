@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { requireManages } from '../auth/scope.ts';
 import { AppError } from '../errors.ts';
 import { configuredToday } from '../dates.ts';
-import { LOST_REASONS, vocabField } from '../domain/vocab.ts';
+import { COMPETITORS, LOST_REASONS, vocabField } from '../domain/vocab.ts';
 import { isRelationshipPipeline } from '../domain/relationships.ts';
 import { closingStageOf, openStageOf, recordDealEvent, requireOpenDeal } from './deal-support.ts';
 import type { DealRow } from './deal-support.ts';
@@ -23,6 +23,9 @@ import {
   updateRow,
   versionOf,
 } from './shared.ts';
+
+/** The lost reason that may name the lender the member chose. */
+export const CHOSE_ANOTHER_LENDER = 'chose_another_lender';
 
 const win = defineCommand({
   schema: z.strictObject({
@@ -70,6 +73,9 @@ const lose = defineCommand({
     id: idField,
     lostReason: vocabField(LOST_REASONS),
     lostDetail: optionalText(500),
+    lostCompetitor: vocabField(COMPETITORS)
+      .nullish()
+      .transform((value) => value ?? null),
     closedOn: optionalDate,
   }),
   roles: WRITERS,
@@ -77,6 +83,10 @@ const lose = defineCommand({
   handler: ({ db, actor, input, now }) => {
     const before = requireRow<DealRow>(db, 'deals', input.id, 'Deal');
     requireOpenDeal(before);
+    // Which lender is asked only when the member chose another lender.
+    if (input.lostCompetitor && input.lostReason !== CHOSE_ANOTHER_LENDER) {
+      throw new AppError(400, 'Name the lender only when the reason is "Chose another lender"');
+    }
     const stage = closingStageOf(db, before.pipeline_id, 'lost');
     updateRow(db, 'deals', input.id, now, {
       stage_id: stage.id,
@@ -85,6 +95,7 @@ const lose = defineCommand({
       status: 'lost',
       lost_reason: input.lostReason,
       lost_detail: input.lostDetail,
+      lost_competitor: input.lostCompetitor,
       closed_on: input.closedOn ?? configuredToday(),
     });
     recordDealEvent(db, {
@@ -119,6 +130,7 @@ const reopen = defineCommand({
       closed_on: null,
       lost_reason: null,
       lost_detail: null,
+      lost_competitor: null,
     });
     recordDealEvent(db, {
       dealId: input.id,

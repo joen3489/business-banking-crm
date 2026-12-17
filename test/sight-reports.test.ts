@@ -8,7 +8,13 @@ import { addDealFor, buildTeams, crawl, steadyLogClock, unguardedSql } from './s
 import type { Page, TeamsFixture } from './sight-harness.ts';
 
 const RANGE = 'from=2026-01-01&to=2026-12-31';
-const MULTI_SECTION = ['conversion:lost-reasons', 'maturities:loans', 'maturities:reviews'];
+const MULTI_SECTION = [
+  'conversion:lost-reasons',
+  'conversion:lost-competitors',
+  'activity:call-types',
+  'maturities:loans',
+  'maturities:reviews',
+];
 
 type Fixture = TeamsFixture & { savedEast: string };
 
@@ -95,6 +101,17 @@ function eastChanges(fixture: Fixture, actor: Actor, dealName: string, tag: stri
   ).run(dealId);
   work(fixture, actor, dealId, tag);
   run(db, actor, 'deal.win', { id: dealId, closedAmountCents: 9_900_000 }, 1);
+  // A deal lost to a named lender and a review call: the competitor table and the call types.
+  const lostId = addDealFor(db, companyId, actor, `${dealName} lost`);
+  const lost = { id: lostId, lostReason: 'chose_another_lender', lostCompetitor: 'online_lender' };
+  run(db, actor, 'deal.lose', lost, 1);
+  run(db, actor, 'activity.log', {
+    kind: 'call',
+    subject: `${tag} review`,
+    callType: 'review',
+    companyId,
+    dealId,
+  });
 }
 
 test('North viewers see byte-identical reports whatever East does', async () => {

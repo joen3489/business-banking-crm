@@ -3,6 +3,7 @@ import type { Actor } from '../../auth/actor.ts';
 import { utcToLocalInput } from '../../domain/time-zone.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
+import { requestedTemplate, templatePicker } from './call-report-form.ts';
 import { followUpBlock } from './follow-up-form.ts';
 import { breadcrumb, cancelLink } from './record-layout.ts';
 import { card, pageHeader } from './layout-widgets.ts';
@@ -66,18 +67,26 @@ export function newLogPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtml {
   const contacts = withOwnFirst(contactOptions(db), ownedIds(db, 'contacts', actor));
   const companies = withOwnFirst(companyOptions(db), ownedIds(db, 'companies', actor));
   const when = utcToLocalInput(new Date().toISOString());
+  const template = kind === 'note' ? undefined : requestedTemplate(db);
   const fields = [
     selectField('Who with', 'contactId', contacts, '', 'Choose a company instead'),
     selectField('Company (if not a person)', 'companyId', companies, '', 'No company'),
-    ...activityFields(kind, { occurredAt: when, direction: 'outbound' }),
+    ...activityFields(kind, {
+      occurredAt: when,
+      direction: 'outbound',
+      callType: template?.call_type ?? null,
+      body: template?.body ?? '',
+    }),
     followUpBlock([]),
   ];
+  const picker = kind === 'note' ? html`` : templatePicker(db, null);
   const form = postForm(action, `Log ${kind}`, fields, undefined, {
     extraButton: cancelLink('/activities'),
   });
   return layout(
     'Log a call or note',
     html`${breadcrumb('Activities', '/activities', 'Log a call or note')}
-    ${pageHeader('Log a call or note')} ${card('What happened', html`${kindLinks(kind)}${form}`)}`,
+    ${pageHeader('Log a call or note')}
+    ${card('What happened', html`${kindLinks(kind)}${picker}${form}`)}`,
   );
 }

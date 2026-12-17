@@ -67,3 +67,30 @@ export function requireKnownRecipients(db: DatabaseSync, to: string[], cc: strin
 export function unknownCc(db: DatabaseSync, cc: string[]): string[] {
   return cc.filter((address) => !isContactAddress(db, address) && !isStaffAddress(db, address));
 }
+
+/** Contacts marked Do not email who hold one of these addresses, by name, once each. */
+export function doNotEmailNames(db: DatabaseSync, addresses: string[]): string[] {
+  const lookup = db.prepare(
+    `SELECT DISTINCT c.display_name FROM contact_methods cm JOIN contacts c ON c.id = cm.contact_id
+     WHERE cm.kind = 'email' AND cm.value_normalized = ? AND c.do_not_email_at IS NOT NULL`,
+  );
+  const names = addresses.flatMap((address) =>
+    (lookup.all(address) as { display_name: string }[]).map((row) => row.display_name),
+  );
+  return [...new Set(names)];
+}
+
+/** The sentence Compose shows, and refuses a send with, for contacts marked Do not email. */
+export function doNotEmailSentence(names: string[]): string {
+  const who = names.join(', ');
+  const verb = names.length === 1 ? 'is' : 'are';
+  return `${who} ${verb} marked Do not email. Remove them from To and Cc before sending.`;
+}
+
+/** Refuses a send to any contact marked Do not email, before Microsoft is called. */
+export function refuseDoNotEmail(db: DatabaseSync, addresses: string[]): void {
+  const names = doNotEmailNames(db, addresses);
+  if (names.length > 0) {
+    throw new AppError(400, doNotEmailSentence(names));
+  }
+}

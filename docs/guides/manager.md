@@ -132,6 +132,15 @@ Relationship boards add up, in each column header, the open product deals of the
 - A banker cannot change a shared template, only their own on **My email templates**.
 - Do not put account, routing or Social Security numbers in a template.
 
+### Call report templates
+
+**Goal.** Give bankers the same headings for every call report.
+
+1. Open **Settings**, then **Call report templates**.
+2. Under **Add a template**, enter a Name (for example "Prospect discovery"), choose a **Call type** if the template is for one kind of call (an annual review template sets Review), and type the outline, one heading per line ("Business overview:", "Banking today:", "Needs:", "Next step:").
+3. Click **Add template**. Bankers now see it under **Call report template** on Log a call, Log a meeting and After the meeting.
+4. Use **Edit** to change it, or **Archive** to take it off the forms (it can be restored).
+
 ## 6. Reopen a deal
 
 **Goal.** Put a won or lost deal back in play.
@@ -146,6 +155,10 @@ Relationship boards add up, in each column header, the open product deals of the
 
 - A second win of the same referred deal does not add another thank-you task.
 
+### Lost to which lender
+
+Reports, **Conversion**: under Lost reasons, **Lost to another lender, by lender** counts deals lost with "Chose another lender" by the lender the banker named, with "Not recorded" where they named none. Ask your admin to add the lenders you meet most to the **Competing lenders** choice list.
+
 ## 7. Coach with activity reports
 
 **Goal.** Have useful one-to-ones from facts.
@@ -153,7 +166,7 @@ Relationship boards add up, in each column header, the open product deals of the
 **Steps.**
 
 1. Open **Reports**, then **Banker activity**.
-2. Set the dates and, optionally, one banker, then click **Filter**. The table shows each banker's calls, meetings, emails logged, notes, tasks completed, deals created, deals won, prospects worked and new pipeline. Click a call, meeting, email or note count to see those activities; below it, the weekly trend shows the last eight weeks.
+2. Set the dates and, optionally, one banker, then click **Filter**. The table shows each banker's calls, meetings, emails logged, notes, tasks completed, deals created, deals won, prospects worked and new pipeline. Click a call, meeting, email or note count to see those activities. **Calls and meetings by type** splits each banker's calls and meetings into Prospect, Existing member, Referral source and Review, so you can coach the mix of the calling program, not only the volume; below it, the weekly trend shows the last eight weeks.
 3. Compare with the Pipeline and Cycle time reports: where do deals wait, and who has deals needing attention on Today?
 4. Click **Download CSV** to keep the numbers for a review.
 

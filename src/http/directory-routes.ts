@@ -18,6 +18,8 @@ import { clearSavedRow } from './mail-unlogged-routes.ts';
 import type { SafeHtml } from './html.ts';
 import type { Route, RouteContext } from './router.ts';
 
+const NOTE: FieldSpec = { note: 'text' };
+
 type Parent = { table: string; column: string; paramName: string; path: (id: string) => string };
 
 const COMPANY_LINK: Parent = {
@@ -168,6 +170,14 @@ export const directoryRoutes: Route[] = [
   post('/contacts/:id/archive', recordAction('contact.archive', {}, contactPath)),
   post('/contacts/:id/restore', recordAction('contact.restore', {}, contactPath)),
   post('/contacts/:id/met', recordAction('contact.markMet', {}, contactPath)),
+  post(
+    '/contacts/:id/do-not-email',
+    recordAction('contact.setDoNotEmail', NOTE, (id) => contactPath(id, '?saved=do-not-email')),
+  ),
+  post(
+    '/contacts/:id/email-allowed',
+    recordAction('contact.clearDoNotEmail', NOTE, (id) => contactPath(id, '?saved=email-allowed')),
+  ),
   post(
     '/contacts/:id/purpose',
     recordAction('contact.recordBusinessPurpose', { reason: 'text' }, contactPath),

@@ -3,7 +3,7 @@ import type { Actor } from '../../auth/actor.ts';
 import { sightOf } from '../../auth/sight.ts';
 import type { Sight } from '../../auth/sight.ts';
 import { configuredToday } from '../../dates.ts';
-import { LOST_REASONS, labelOf } from '../../domain/vocab.ts';
+import { COMPETITORS, LOST_REASONS, labelOf } from '../../domain/vocab.ts';
 import { productWithFamily } from './deal-product.ts';
 import { AppError } from '../../errors.ts';
 import { currentPagePath } from '../form-state.ts';
@@ -95,6 +95,9 @@ function closedItems(deal: DealDetail): SummaryItem[] {
       label: 'Lost reason',
       value: deal.lost_detail ? `${reason}: ${deal.lost_detail}` : reason,
     });
+    if (deal.lost_competitor) {
+      items.push({ label: 'Lost to', value: labelOf(COMPETITORS, deal.lost_competitor) });
+    }
   }
   return items;
 }

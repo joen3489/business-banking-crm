@@ -44,8 +44,15 @@ const LOOKUPS: Record<string, [table: string, column: string]> = {
   pipeline_id: ['pipelines', 'name'],
   primary_contact_id: ['contacts', 'display_name'],
   referral_source_id: ['referral_sources', 'name'],
+  do_not_email_by: ['users', 'display_name'],
 };
-const LABELS: Record<string, string> = { owner_id: 'Owner', stage_id: 'Stage' };
+const LABELS: Record<string, string> = {
+  owner_id: 'Owner',
+  stage_id: 'Stage',
+  do_not_email_at: 'Do not email since',
+  do_not_email_by: 'Marked Do not email by',
+  do_not_email_note: 'Do not email note',
+};
 const SYSTEM_ACTORS: [prefix: string, name: string][] = [
   ['system:mail', 'Outlook'],
   ['outlook', 'Outlook'],

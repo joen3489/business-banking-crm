@@ -33,6 +33,8 @@ export type NewActivity = {
   body?: string | null;
   direction?: string | null;
   callOutcome?: string | null;
+  /** What a call or meeting was for (`src/domain/call-types.ts`). */
+  callType?: string | null;
   durationMinutes?: number | null;
   origin?: ActivityOrigin;
   /** How the explicit links were made; links added for the company are always `system`. */
@@ -164,6 +166,7 @@ export function insertActivity(
   }
   const values = {
     ...activityValues(actor, now, input),
+    call_type: input.callType ?? null,
     unit_id: input.unitId ?? null,
     event_id: input.eventId || null,
   };

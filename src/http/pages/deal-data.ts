@@ -237,6 +237,7 @@ export type DealDetail = DealTerms & {
   closed_on: string | null;
   lost_reason: string | null;
   lost_detail: string | null;
+  lost_competitor: string | null;
   owner_id: string | null;
   owner_name: string | null;
   primary_contact_id: string | null;

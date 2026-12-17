@@ -46,6 +46,17 @@ A contact created by a people lookup (`docs/enrichment.md`) has `found_by = 'apo
 - Both refuse a contact Apollo did not find (409) and take the contact's version.
 - Possible match: when a person Apollo finds has the work email or Apollo id of an existing contact, that contact's page lists a note with the company and the date. Nothing is created or merged.
 
+## Do not email
+
+A contact who asks not to be emailed is marked **Do not email** (migration `0069_contact_care_and_call_reports.sql`: `contacts.do_not_email_at`, `do_not_email_by`, `do_not_email_note`). The contact page header shows a red "Do not email" pill and a line saying who marked it, when and the note. Calls and meetings are not affected.
+
+- `contact.setDoNotEmail` (admins, managers, bankers; versioned): an optional note of up to 500 characters. A second mark is refused (409). The side panel's **Mark Do not email** fold runs it and the page returns with "Saved. Marked Do not email. Open sequences for this contact stop before their next send."
+- `contact.clearDoNotEmail` (the same roles; versioned): **Allow email again** needs a note of 3 to 500 characters saying why; it returns with "Saved. Email is allowed again."
+- Every change is in the audit log with before and after.
+- Sequences: every step claim and the stop sweep stop an open enrollment with "Sequence stopped: contact is marked Do not email", and enrolling skips the contact ("Marked Do not email"); see [sequences](sequences.md).
+- Compose warns ("<name> is marked Do not email. Remove them from To and Cc before sending.") and refuses to send while any To or Cc address belongs to such a contact; see [email](email.md).
+- A merge keeps the request: the survivor takes the loser's Do not email fields when it has none of its own.
+
 ## New relationship
 
 `GET /relationships/new` and `POST /relationships` (admins, managers, bankers), linked from the header's New menu and from Today. One form takes a company (pick an existing one, or name a new one; the duplicate check and "Create anyway" are the company form's), a main contact (pick or type, with the role at the company and the role on the deal), an optional second person such as a guarantor or the CPA who referred the client, and an optional deal (pipeline, name, product, amount, expected close, referral source). The main contact's role at the company starts as Owner; the second person's starts empty and saves as Other. A second person whose deal role is Referrer, or who is a referral source's contact, never joins the company's People; a referral source's contact becomes the deal's referral source (unless another is chosen) instead of a deal contact. Product is required when the pipeline has more than one; it is filled in only when the pipeline has exactly one.

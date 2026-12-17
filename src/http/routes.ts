@@ -38,6 +38,7 @@ import { filesRoutes } from './files-routes.ts';
 import { prospectingRoutes } from './prospecting-routes.ts';
 import { emailRoutes } from './email-routes.ts';
 import { emailTemplateRoutes } from './email-template-routes.ts';
+import { callTemplateRoutes } from './call-template-routes.ts';
 import { sequenceRoutes } from './sequence-routes.ts';
 import { vendorRoutes } from './vendor-routes.ts';
 import { unitRoutes } from './unit-routes.ts';
@@ -160,6 +161,7 @@ export const routes: Route[] = [
   ...filesRoutes,
   ...emailRoutes,
   ...emailTemplateRoutes,
+  ...callTemplateRoutes,
   ...sequenceRoutes,
   ...vendorRoutes,
   ...unitRoutes,

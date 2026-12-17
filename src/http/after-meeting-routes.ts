@@ -11,6 +11,7 @@ const SAVE_SPEC: FieldSpec = {
   companyId: 'text',
   notes: 'text',
   outcome: 'text',
+  callType: 'text',
   moveStage: 'flag',
   followUpWhen: 'text',
   followUpDate: 'text',

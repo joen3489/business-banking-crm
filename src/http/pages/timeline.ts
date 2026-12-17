@@ -53,6 +53,7 @@ export type TimelineRow = {
   body: string | null;
   direction: string | null;
   call_outcome: string | null;
+  call_type?: string | null;
   duration_minutes: number | null;
   origin: string;
   hidden_at: string | null;

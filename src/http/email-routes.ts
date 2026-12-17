@@ -6,7 +6,12 @@ import { configuredToday } from '../dates.ts';
 import { leftoverFields } from '../domain/email-merge.ts';
 import { AppError } from '../errors.ts';
 import { sendEnabled } from '../mail/consent.ts';
-import { parseAddresses, requireKnownRecipients, unknownCc } from '../mail/recipients.ts';
+import {
+  parseAddresses,
+  refuseDoNotEmail,
+  requireKnownRecipients,
+  unknownCc,
+} from '../mail/recipients.ts';
 import { sensitiveReason } from '../domain/sensitive.ts';
 import { SENDER_MESSAGES, SendError, viewerSender } from '../microsoft/send.ts';
 import { isShareableLink } from '../microsoft/trusted-urls.ts';
@@ -163,6 +168,7 @@ function checkDraft(context: RouteContext, draft: Draft, ccAllowed: boolean): vo
     );
   }
   requireKnownRecipients(context.db, draft.to, ccAllowed ? [] : draft.cc);
+  refuseDoNotEmail(context.db, [...draft.to, ...draft.cc]);
 }
 
 function alreadySent(context: RouteContext, key: string): boolean {
