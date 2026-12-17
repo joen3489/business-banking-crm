@@ -201,7 +201,7 @@ After mail, files, calendar or send is turned on, bankers reconnect Outlook.
 
 - Today opens for admins on the whole organisation: team totals for every deal and activity, with Team pipeline and Team key dates first. **Mine | Team** above the tiles switches to your own work, which hides tiles that read zero.
 - `https://<your CRM address>/healthz` shows whether the CRM is well: `ok`, whether the database answers, whether every migration has run, the time of the last mail sync and the version. It answers 503 when something is wrong. IT's monitor polls it (see [self-hosting](../self-hosting.md), section 10); when you are asked "is the CRM up", open it.
-- Each person picks Light, Dark or System under their name menu. The choice is kept in a browser cookie, so it follows that browser, not the person's account; System follows the computer's own setting.
+- Each person picks Light, Dark or System under their name menu. The choice is saved on the person's account, so it follows them to any browser (a browser cookie covers the sign-in page); System follows the computer's own setting.
 
 ## 8. Teams
 
