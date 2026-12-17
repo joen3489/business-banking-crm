@@ -64,6 +64,8 @@ export type ReportDefinition = {
   defaultTeam?: boolean;
   /** Who may open it: every signed-in role when absent. */
   access?: 'manager';
+  /** A button in the page header for everyone who may open the report, such as Set limits. */
+  action?: { href: string; label: string };
   build: (context: ReportContext) => Section[];
 };
 

@@ -48,7 +48,7 @@ export const SETTING_NOTES: Record<string, Note> = {
   '/admin/loans': { what: 'How far ahead loan renewals show up.', who: MANAGERS_SEE },
   '/admin/concentration': {
     what: 'Board limits the concentration report measures balances against.',
-    who: ADMINS,
+    who: MANAGERS_SEE,
   },
   '/admin/relationship-tiers': {
     what: 'Relationship tiers and how often each should be contacted.',

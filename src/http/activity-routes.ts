@@ -8,6 +8,7 @@ import { newLogPage } from './pages/activity-new.ts';
 import { activityPage } from './pages/activity.ts';
 import { activitiesPage } from './pages/activity-list.ts';
 import { activityPath } from './pages/timeline.ts';
+import { WHEN_SHOWN } from './pages/timeline-forms.ts';
 import { linkedRecords } from './pages/timeline-links.ts';
 import type { Route, RouteContext } from './router.ts';
 import { pageReturnTo, withSaved } from './return-to.ts';
@@ -40,10 +41,20 @@ const LINK_SPEC: FieldSpec = {
   referralSourceId: 'text',
 };
 
+/**
+ * A When left as the form prefilled it (the minute the page opened) is dropped, so the log command
+ * stamps the moment of saving; a When the banker changed is kept.
+ */
+function untouchedWhen(form: URLSearchParams): Record<string, null> {
+  const posted = form.get('occurredAt');
+  return posted && posted === form.get(WHEN_SHOWN) ? { occurredAt: null } : {};
+}
+
 async function logActivity(context: RouteContext) {
   const form = await readForm(context);
   const completeTaskIds = form.getAll('completeTaskId');
   const { id } = await runForm(context, 'activity.log', LOG_SPEC, {
+    ...untouchedWhen(form),
     kind: context.params.kind,
     completeTaskIds,
     notifyUserIds: form.getAll('notifyUserIds'),

@@ -82,6 +82,8 @@ Journeys:
 
 **Goal.** Record something the CRM does not have a place for.
 
+Only admins define, rename, reorder and archive custom fields and choice lists; managers do not see these settings or their links, but they see and fill in the values on records. Each person has one CRM role, the highest of their Entra app roles, so someone given both CRM.Manager and CRM.Admin signs in as an admin and can edit fields (an admin can do everything a manager can).
+
 **Steps.**
 
 1. Open **Settings**, **Custom fields**. There is a card for Contacts, Companies, Deals, Loans and Referral sources.
@@ -306,10 +308,11 @@ The audit report, the record views and the retention rules are described in `doc
 
 ## Concentration limits and collateral types
 
-- Settings, **Concentration limits** lists every product family, NAICS sector and collateral type. Type a limit in dollars beside a row and click **Save**; save an empty amount to remove it. The Concentration report then flags a row whose booked balance is over the limit or at 80% of it, or would pass it with the open pipeline. Every change is in the audit log.
+- Settings, **Concentration limits** (managers and admins; managers also reach it from **Set limits** on the Concentration report) lists every product family, NAICS sector and collateral type. Type a limit in dollars beside a row and click **Save**; save an empty amount to remove it. The Concentration report then flags a row whose booked balance is over the limit or at 80% of it, or would pass it with the open pipeline. Every change is in the audit log.
 - Settings, **Choice lists**, **Collateral types** holds the types bankers pick on loans and on a deal's loan terms. Rename, reorder, add or archive them like any list; Other cannot be archived.
 
 ## Ticklers and renewals
 
 - Settings, **Choice lists**, **Tickler kinds** holds the kinds a banker picks when adding a tickler (annual financial statements, tax returns, insurance certificate and so on). Rename, reorder, add or archive them like any list; Other cannot be archived.
 - Settings, **Loan settings** sets how many days ahead Today warns about loans maturing with no renewal started (default 120). Managers may change it too.
+- **Relationship reviews run on a 12-month cycle.** A company's first review date is the earliest annual review date of its open loans. The CRM fills it in when a company with no review date gets a loan with an annual review date (added, imported, booked from a deal, linked to the company, or its review date changed); a loan held by a walled team never sets it, and a date already there is never replaced. Each time someone saves a review, the next one moves twelve months on from the date that was due, or twelve months from today when that date is more than a year past. Anyone can change the date by hand on the company's Relationship review card.

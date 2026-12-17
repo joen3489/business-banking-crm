@@ -17,7 +17,14 @@ import {
 } from './call-report-form.ts';
 import { followUpBlock, priorFollowUps } from './follow-up-form.ts';
 import { addDetails } from './record-layout.ts';
-import { postForm, selectField, textAreaField, textField, vocabOptions } from './widgets.ts';
+import {
+  FieldHtml,
+  postForm,
+  selectField,
+  textAreaField,
+  textField,
+  vocabOptions,
+} from './widgets.ts';
 import type { Option } from './widgets.ts';
 
 export const DIRECTIONS: Option[] = [
@@ -60,6 +67,23 @@ export function activityFields(
   }
   fields.push(textAreaField('Notes', 'body', values.body ?? '', 20000));
   return fields;
+}
+
+/** The hidden copy of a log form's prefilled When, so the server can tell it was left alone. */
+export const WHEN_SHOWN = 'occurredAtShown';
+
+/**
+ * A new log form's When starts at the minute the page opened. This hidden field carries that same
+ * minute: when the posted When still equals it, the server stamps the moment the form is saved.
+ */
+export function whenShownField(shown: string): SafeHtml {
+  const draw = (posted?: URLSearchParams) =>
+    html`<input
+      type="hidden"
+      name="${WHEN_SHOWN}"
+      value="${posted ? (posted.get(WHEN_SHOWN) ?? '') : shown}"
+    />`;
+  return new FieldHtml(WHEN_SHOWN, 'When', draw);
 }
 
 /** The call outcome the actor records most often; Connected until they have logged one. */
@@ -135,6 +159,7 @@ function logForm(kind: LogKind, context: LogContext): SafeHtml {
       target,
       ...spoke,
       ...activityFields(kind, defaults),
+      whenShownField(defaults.occurredAt),
       followUpBlock(prior),
       context.notify,
     ])}`,

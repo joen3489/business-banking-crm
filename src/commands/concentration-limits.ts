@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { defineCommand } from './gateway.ts';
 import type { CommandRegistry } from './gateway.ts';
-import { ADMIN_ONLY, insertRow, reload, updateRow } from './shared.ts';
+import { MANAGERS, insertRow, reload, updateRow } from './shared.ts';
 import type { Row } from './shared.ts';
 
 type LimitRow = Row & { limit_cents: number | null };
@@ -29,12 +29,12 @@ function existingLimit(
 }
 
 /**
- * An admin sets (or, with no amount, clears) the board limit on one row of the concentration report.
+ * A manager or admin sets (or, with no amount, clears) the board limit on one row of the concentration report.
  * The row is kept when cleared, so the audit log holds every limit it ever had.
  */
 const setLimit = defineCommand({
   schema: limitInput,
-  roles: ADMIN_ONLY,
+  roles: MANAGERS,
   currentVersion: (db, input) => existingLimit(db, input.dimension, input.groupKey)?.version,
   createsWhenMissing: true,
   handler: ({ db, input, now }) => {

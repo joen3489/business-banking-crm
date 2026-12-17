@@ -121,9 +121,11 @@ test('a deal name that already says its company shows no second company link, an
   });
   const client = await startClient(db);
   try {
+    // With the Company column chosen away, the name carries the company only when it does not say it.
+    const named = (await client.get(ANALYST, '/deals?cols=stage&cols=amount')).text;
+    assert.doesNotMatch(named, />Foxglove<\/a>/);
+    assert.match(named, />Hazel Dental<\/a>/);
     const open = (await client.get(ANALYST, '/deals')).text;
-    assert.doesNotMatch(open, />Foxglove<\/a>/);
-    assert.match(open, />Hazel Dental<\/a>/);
     assert.doesNotMatch(open, /<th[^>]*>(<a[^>]*>)?Status/);
     const everything = (await client.get(ANALYST, '/deals?status=all')).text;
     assert.match(everything, /Status/);

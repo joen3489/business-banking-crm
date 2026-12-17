@@ -108,6 +108,7 @@ export const REPORTS: readonly ReportDefinition[] = [
       'Booked balances and open lending pipeline by product family, industry and collateral type, against board limits. Managers and admins only.',
     controls: ['team'],
     access: 'manager',
+    action: { href: '/admin/concentration', label: 'Set limits' },
     build: concentrationSections,
   },
   {

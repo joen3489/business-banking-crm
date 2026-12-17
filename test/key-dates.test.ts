@@ -59,6 +59,8 @@ test('key dates respect the window, overdue first, closed loans and mine', () =>
     'anniversary:2026-12-25',
     'maturity:2027-02-01',
     'review:2027-03-01',
+    // A1's annual review is Acme's first relationship review (seedFirstReview).
+    'company_review:2027-03-01',
   ]);
   assert.deepEqual(titles(30, { upcomingOnly: true }).length, 2);
   assert.deepEqual(titles(90, { kind: 'review' }), ['review:2027-03-01']);
@@ -70,6 +72,7 @@ test('key dates respect the window, overdue first, closed loans and mine', () =>
     'maturity:2026-12-20',
     'anniversary:2026-12-25',
     'review:2027-03-01',
+    'company_review:2027-03-01',
   ]);
 });
 

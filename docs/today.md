@@ -4,6 +4,8 @@ The home page (`GET /`, `src/http/pages/today.ts`). It is a work queue for banke
 
 ## Sections and who sees them
 
+On a phone (640px or narrower) `phone-pages.css` reorders the blocks: the tiles first, then Next meeting, Overdue, Due today and Prospects, For you and Stuck, then the rest in their desktop order. Wider screens keep the order below.
+
 Sections are registered in `todaySections` (`src/http/pages/panels.ts`). Each entry has a `name` (its block's class, `b-<name>`, which the phone style sheet orders by), the section function and `for`: the audiences it is drawn for. The audience is `analyst` for analysts and otherwise the scope (`mine` or `team`, from `today-scope.ts`). On the team view, entries with a `teamRank` come first, lowest rank first. A new section is added by adding an entry; `today.ts` does not change.
 
 In order, for a banker's own view:

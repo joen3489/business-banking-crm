@@ -139,6 +139,11 @@ details.filter-fold > summary {
   margin: 0;
 }
 
+/* The deal's company under its name, for the phone row only, when the Company column is shown. */
+.deal-rows .phone-company {
+  display: none;
+}
+
 @media (max-width: 899px) {
   /* Task tabs: one row that scrolls sideways. */
   .task-tabs {
@@ -176,6 +181,10 @@ details.filter-fold > summary {
 
   table.deal-rows tr.deal-row > td:not(.c-name, .c-stage, .c-amount, .c-close, .c-next) {
     display: none;
+  }
+
+  table.deal-rows tr.deal-row .phone-company {
+    display: block;
   }
 
   table.deal-rows tr.deal-row > td.c-name {

@@ -71,7 +71,7 @@ Settings, Call report templates (`/admin/call-templates`; admins and managers, l
 
 ## Custom fields
 
-Settings, Custom fields (admins only) shows one card per record type: contacts, companies, deals, loans and referral sources. Each field shows its label, kind, stored key and buttons to Rename (label, help text, required flag), move Up or Down, and Archive or Restore. An Add form takes a label, kind, help text and a required flag. A choice field links to its own card on Settings, Choice lists, where its options are added, renamed, moved and archived like any list.
+Settings, Custom fields (admins only; `customField.*` and `choice.*` are admin-only commands, the routes answer 403 to everyone else, and managers see no link to them: the Settings menu, the Settings index and a pipeline's Fields fold leave it out) shows one card per record type: contacts, companies, deals, loans and referral sources. Each field shows its label, kind, stored key and buttons to Rename (label, help text, required flag), move Up or Down, and Archive or Restore. An Add form takes a label, kind, help text and a required flag. A choice field links to its own card on Settings, Choice lists, where its options are added, renamed, moved and archived like any list.
 
 Referral sources are a record type like the others (`object` is `referral_source`). They show "More details" on the referral source page, take the fields on the new source form through the `custom` input of `referralSource.create` (required fields enforced the same way), offer the filter and column flags on the referral sources list and its CSV, appear in the report builder's Referral sources object, and have their own table in Missing required fields (active sources, owner as the source owner).
 
@@ -131,7 +131,7 @@ The connection to Tableau is configured by environment variables, not in Setting
 
 ## Concentration limits
 
-Settings, Concentration limits (`/admin/concentration`; admins only, 403 for others) lists every product family, NAICS sector and collateral type with its current limit and a form to set it in dollars; saving an empty amount removes the limit. Each save ends with "Saved." Stored in `concentration_limits` (migration 0066: dimension `family`, `industry` or `collateral`, the row's key, `limit_cents`, versioned, unique per dimension and key); written by `concentrationLimit.set` (admins; audited as `concentration_limit`; a stored limit needs its version, a new one none). A removed limit keeps its row with no amount, so the audit log holds its history. The [concentration report](reports.md) shows and flags against them.
+Settings, Concentration limits (`/admin/concentration`; managers and admins, 403 for bankers and analysts; in the Settings menu for both, and the Concentration report's **Set limits** button opens it) lists every product family, NAICS sector and collateral type with its current limit and a form to set it in dollars; saving an empty amount removes the limit. Each save ends with "Saved." Stored in `concentration_limits` (migration 0066: dimension `family`, `industry` or `collateral`, the row's key, `limit_cents`, versioned, unique per dimension and key); written by `concentrationLimit.set` (managers and admins; audited with the actor and role as `concentration_limit`; a stored limit needs its version, a new one none). A removed limit keeps its row with no amount, so the audit log holds its history. The [concentration report](reports.md) shows and flags against them.
 
 ## Loan settings
 

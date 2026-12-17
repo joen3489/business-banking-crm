@@ -185,7 +185,7 @@ test('item 4: the next meeting leads the phone Today, with Prep and Log it', asy
   );
   assert.match(card, /href="\/meetings\/after\?activity=[0-9a-f-]+"\s*>Log it/);
   const css = readFileSync(new URL('../src/http/static/phone-pages.css', import.meta.url), 'utf8');
-  const order = ['b-next', 'b-overdue', 'b-due', 'b-stuck'].map((name) =>
+  const order = ['b-tiles', 'b-next', 'b-overdue', 'b-due', 'b-stuck'].map((name) =>
     Number(new RegExp(`\\.${name} \\{\\s*order: (-?\\d+)`).exec(css)?.[1]),
   );
   assert.deepEqual(
@@ -193,6 +193,14 @@ test('item 4: the next meeting leads the phone Today, with Prep and Log it', asy
     [...order].sort((left, right) => left - right),
   );
   assert.match(css, /max-width: 640px/);
+  // The tiles lead the phone Today: their order is below every other block's, and only on a phone.
+  const phoneRules = css.slice(css.indexOf('/* Today on a phone'));
+  const orders = [...phoneRules.matchAll(/order: (-?\d+)/g)].map((match) => Number(match[1]));
+  assert.equal(Math.min(...orders), order[0]);
+  assert.equal(orders.filter((value) => value === order[0]).length, 1);
+  assert.equal(css.indexOf('.b-tiles {'), css.lastIndexOf('.b-tiles {'), 'one phone-only rule');
+  assert.ok(css.indexOf('.b-tiles {') > css.indexOf('/* Today on a phone'));
+  assert.match(page, /class="today-block b-tiles"/);
   assert.match(page, /<details class="phone-fold">\s*<summary>Upcoming this week/);
   assert.match(page, /<details class="phone-fold">\s*<summary>Key dates/);
   await close(harness);

@@ -13,10 +13,14 @@ function ownCustomFields(db: DatabaseSync, pipelineId: string): string[] {
     .map((field) => field.label);
 }
 
-/** Settings, Pipelines, Fields: which optional built-in fields this pipeline's deals show. */
+/**
+ * Settings, Pipelines, Fields: which optional built-in fields this pipeline's deals show. Only
+ * admins define custom fields, so only they get the link to Custom fields settings.
+ */
 export function pipelineFieldsFold(
   db: DatabaseSync,
   pipeline: { id: string; version: number; kind: string },
+  isAdmin: boolean,
 ): SafeHtml {
   const hidden = hiddenDealFields(db, pipeline.id);
   const offered = hideableFor(pipeline.kind);
@@ -26,8 +30,10 @@ export function pipelineFieldsFold(
   );
   const own = ownCustomFields(db, pipeline.id);
   const custom = html`<p class="muted">
-    Custom fields only for this pipeline: ${own.length ? own.join(', ') : 'none'} ·
-    <a href="/admin/custom-fields">Custom fields settings</a>
+    Custom fields only for this pipeline:
+    ${own.length ? own.join(', ') : 'none'}${
+      isAdmin ? html` · <a href="/admin/custom-fields">Custom fields settings</a>` : ''
+    }
   </p>`;
   const shown = offered.filter(([key]) => !hidden.has(key)).length;
   return addDetails({

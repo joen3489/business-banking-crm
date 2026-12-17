@@ -51,6 +51,7 @@ test('an unknown column key is left out of a view, never refused; a list without
 
 const USUAL_DEAL_HEADINGS = [
   'Deal',
+  'Company',
   'Stage',
   'Amount',
   'Owner',

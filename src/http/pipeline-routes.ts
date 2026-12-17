@@ -59,7 +59,13 @@ export const pipelineRoutes: Route[] = [
     method: 'GET',
     pattern: BACK,
     access: 'manager',
-    handler: (context) => page(pipelineAdminPage(context.db, sightOf(context.db, context.actor))),
+    handler: (context) =>
+      page(
+        pipelineAdminPage(context.db, {
+          sight: sightOf(context.db, context.actor),
+          isAdmin: context.actor.role === 'admin',
+        }),
+      ),
   },
   {
     method: 'POST',

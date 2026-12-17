@@ -111,11 +111,15 @@
   }
 }
 
-/* Today on a phone: the next meeting, then overdue, due today, For you and stuck, then everything else. */
+/* Today on a phone: the tiles, the next meeting, then overdue, due today, For you and stuck, then everything else. */
 @media (max-width: 640px) {
   .today-queue {
     display: flex;
     flex-direction: column;
+  }
+
+  .b-tiles {
+    order: -6;
   }
 
   .b-next {

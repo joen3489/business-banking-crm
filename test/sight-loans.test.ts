@@ -116,7 +116,13 @@ test('anniversaries are shown to every team, loan dates only to the loan team', 
     false,
   );
   const all = listKeyDates(db, { sight: SYSTEM_SIGHT, today: '2026-12-10', days: 90 });
-  assert.equal(all.filter((date) => date.kind !== 'anniversary').length, 4);
+  assert.equal(all.filter((date) => date.kind !== 'anniversary').length, 5);
+  // The shared company's first relationship review comes from North's loan, never East's walled one.
+  const reviews = all.filter((date) => date.kind === 'company_review');
+  assert.deepEqual(
+    reviews.map((date) => date.on),
+    ['2026-12-22'],
+  );
 });
 
 test('commands on a walled loan answer 404 and change nothing', () => {

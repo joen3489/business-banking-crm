@@ -195,3 +195,32 @@ for (const person of ['Priya Nair', 'Marcus Oyelaran']) {
     assertClean();
   });
 }
+
+journey(
+  'Phone at 393px: Today opens on its tiles; the desktop keeps its order (Priya)',
+  async (env) => {
+    const phone = { ...IPHONE_17, viewport: { width: 393, height: 852 } };
+    const { page, assertClean } = await env.signInAs('Priya Nair', phone);
+    await expect(page.locator('.b-tiles .tile')).toBeVisible();
+    const tops = await page.evaluate(() =>
+      [...document.querySelectorAll('.today-queue > .today-block')]
+        .filter((block) => block.getBoundingClientRect().height > 0)
+        .map((block) => ({
+          name: [...block.classList].find((name) => name.startsWith('b-')) ?? '',
+          top: block.getBoundingClientRect().top,
+        })),
+    );
+    const tiles = tops.find((block) => block.name === 'b-tiles');
+    assert.ok(tiles, 'the tiles are drawn');
+    for (const block of tops.filter((entry) => entry.name !== 'b-tiles')) {
+      assert.ok(tiles.top < block.top, `the tiles sit above ${block.name}`);
+    }
+    await assertFits(page, 'Today at 393px');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const desktopOrder = await page.evaluate(
+      () => getComputedStyle(document.querySelector('.b-tiles')!).order,
+    );
+    assert.equal(desktopOrder, '0', 'the desktop keeps the markup order');
+    assertClean();
+  },
+);

@@ -219,8 +219,11 @@ export function reportPage(
   const [firstSection] = sections;
   const single = sections.length === 1 && firstSection;
   const csv = single ? csvLink(report, firstSection, true, query) : '';
+  const action = report.action
+    ? html`<a class="button secondary" href="${report.action.href}">${report.action.label}</a>`
+    : '';
   const header = html`${breadcrumb('Reports', '/reports', report.title)}
-  ${pageHeader(report.title, report.summary, [html`${csv}`])}`;
+  ${pageHeader(report.title, report.summary, [html`${action}${csv}`])}`;
   const body = sections.map((section) => {
     const chart = section.chart ? chartFigure(section.chart) : html``;
     if (single) {

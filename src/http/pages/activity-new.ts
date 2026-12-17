@@ -10,7 +10,7 @@ import { followUpBlock } from './follow-up-form.ts';
 import { breadcrumb, cancelLink } from './record-layout.ts';
 import { card, pageHeader } from './layout-widgets.ts';
 import type { PickerOptions } from './picker.ts';
-import { activityFields } from './timeline-forms.ts';
+import { activityFields, whenShownField } from './timeline-forms.ts';
 import { companyOptions, contactOptions, postForm, selectField } from './widgets.ts';
 import type { Option } from './widgets.ts';
 
@@ -79,6 +79,7 @@ export function newLogPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtml {
       callType: template?.call_type ?? null,
       body: template?.body ?? '',
     }),
+    whenShownField(when),
     followUpBlock([]),
     notifyField(notifiablePeople(db, actor, unitOfUser(db, actor.id))),
   ];

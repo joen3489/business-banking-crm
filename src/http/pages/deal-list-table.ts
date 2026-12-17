@@ -71,15 +71,22 @@ function probabilityText(bps: number): string {
 }
 
 /**
- * The deal's name, with its company underneath only when the Company column is not shown and the
- * name does not already say it, and its product unless the Product column is shown.
+ * The deal's company under its name, unless the name already says it. With the Company column
+ * shown it is drawn for the phone only, whose two-line row has no Company column.
  */
+function companyLine(deal: DealListRow, context: DealCellContext): SafeHtml | '' {
+  if (deal.name.toLowerCase().includes(deal.company_name.toLowerCase())) {
+    return '';
+  }
+  const link = html`<a href="${companyPath(deal.company_id)}">${deal.company_name}</a>`;
+  return context.shown.includes('company')
+    ? html`<div class="sub phone-company">${link}</div>`
+    : subline(link);
+}
+
+/** The deal's name, its company line and its product unless the Product column is shown. */
 function nameCell(deal: DealListRow, context: DealCellContext): SafeHtml {
-  const named = deal.name.toLowerCase().includes(deal.company_name.toLowerCase());
-  const company =
-    named || context.shown.includes('company')
-      ? ''
-      : subline(html`<a href="${companyPath(deal.company_id)}">${deal.company_name}</a>`);
+  const company = companyLine(deal, context);
   const product = context.shown.includes('product')
     ? ''
     : subline(productTag(deal.product, deal.product_family));

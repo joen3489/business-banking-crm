@@ -4,6 +4,7 @@ import { COLLATERAL_TYPES, PAYMENT_FREQUENCIES, PRODUCTS, vocabField } from '../
 import { SIGHT_CHECKED } from '../auth/scope.ts';
 import { AppError } from '../errors.ts';
 import { customOnCreate, withCustomValues } from './custom-values.ts';
+import { seedFirstReview } from './first-review.ts';
 import { defineCommand } from './gateway.ts';
 import type { CommandRegistry } from './gateway.ts';
 import {
@@ -30,6 +31,7 @@ type LoanRow = Row & {
   status: string;
   originated_on: string | null;
   maturity_on: string | null;
+  next_review_on: string | null;
 };
 
 const optionalBasisPoints = (max: number) =>
@@ -155,6 +157,7 @@ function insertLoan(
     officer_id: officerId,
     created_by: actor.id,
   });
+  seedFirstReview(db, loan.borrowerCompanyId, now);
   return reload(db, 'loans', 'loan', id, null);
 }
 
@@ -226,6 +229,7 @@ export const loanLinkBorrower = defineCommand({
     }
     requireExisting(db, 'companies', input.borrowerCompanyId, 'Borrower company');
     updateRow(db, 'loans', input.id, now, { borrower_company_id: input.borrowerCompanyId });
+    seedFirstReview(db, input.borrowerCompanyId, now);
     return reload(db, 'loans', 'loan', input.id, before);
   },
 });
@@ -258,6 +262,9 @@ export const loanUpdate = defineCommand({
       status: input.status,
       officer_id: input.officerId,
     });
+    if (input.nextReviewOn !== before.next_review_on) {
+      seedFirstReview(db, before.borrower_company_id, now);
+    }
     return reload(db, 'loans', 'loan', input.id, before);
   },
 });

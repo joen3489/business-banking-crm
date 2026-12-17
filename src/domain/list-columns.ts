@@ -21,7 +21,7 @@ const column = (key: string, label: string, shown = true): ColumnDef => ({ key, 
 export const LIST_COLUMNS: Record<ColumnList, readonly ColumnDef[]> = {
   deals: [
     { key: 'name', label: 'Deal', always: true, shown: true },
-    column('company', 'Company', false),
+    column('company', 'Company'),
     column('stage', 'Stage'),
     column('amount', 'Amount'),
     column('owner', 'Owner'),

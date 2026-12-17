@@ -186,7 +186,10 @@ function relationshipNote(): SafeHtml {
   </p>`;
 }
 
-function pipelineCard(db: DatabaseSync, sight: Sight, pipeline: PipelineRow): SafeHtml {
+type Viewer = { sight: Sight; isAdmin: boolean };
+
+function pipelineCard(db: DatabaseSync, viewer: Viewer, pipeline: PipelineRow): SafeHtml {
+  const { sight } = viewer;
   const stages = stagesOf(db, sight, pipeline.id);
   const headers = ['Stage', 'Probability', 'Open deals', ''];
   const rows = table(
@@ -218,14 +221,14 @@ function pipelineCard(db: DatabaseSync, sight: Sight, pipeline: PipelineRow): Sa
     pipeline.name,
     html`${pipelineActions(pipeline, openDeals)}
       ${pipeline.kind === 'relationship' ? relationshipNote() : productLine(db, pipeline.id)}
-      ${pipelineFieldsFold(db, pipeline)}
+      ${pipelineFieldsFold(db, pipeline, viewer.isAdmin)}
       <div class="scroll-x">${rows}</div>
       ${add} ${archivedStages(db, pipeline.id)}`,
   );
 }
 
 /** Every pipeline's stages and stage rules, for managers and admins to add, change, reorder and archive. */
-export function pipelineAdminPage(db: DatabaseSync, sight: Sight): SafeHtml {
+export function pipelineAdminPage(db: DatabaseSync, viewer: Viewer): SafeHtml {
   const pipelines = db
     .prepare(`SELECT id, name, version, kind FROM pipelines WHERE archived = 0 ORDER BY position`)
     .all() as PipelineRow[];
@@ -247,6 +250,6 @@ export function pipelineAdminPage(db: DatabaseSync, sight: Sight): SafeHtml {
       'Pipelines',
       'The first stage and the won and lost stages are built in: they can be renamed but not removed or moved. The chance to close must rise as stages advance. A stage can require fields before a deal enters it, open tasks on every deal that enters it, and set its own days before a deal there is stuck.',
     )}
-    ${pipelines.map((pipeline) => pipelineCard(db, sight, pipeline))} ${newPipeline}`,
+    ${pipelines.map((pipeline) => pipelineCard(db, viewer, pipeline))} ${newPipeline}`,
   );
 }

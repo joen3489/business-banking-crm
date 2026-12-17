@@ -176,13 +176,18 @@ export async function unguardedSql(db: DatabaseSync, action: () => unknown): Pro
  * A new call, meeting or note form prefills "When" with the current minute
  * (`utcToLocalInput(new Date()...)` in `timeline-forms.ts` and `activity-new.ts`): the wall clock,
  * never record data. Two crawls that straddle a minute boundary must not count it as a change.
- * Only the field inside a form posting to `/activities/log/` is blanked; an edit form shows the
+ * The hidden `occurredAtShown` copy of it is blanked the same way. Only the fields inside a form
+ * posting to `/activities/log/` are blanked; an edit form shows the
  * activity's own stored time and is compared byte for byte.
  */
 const LOG_FORM_WHEN =
   /(action="\/activities\/log\/(?:call|meeting|note)"(?:(?!<\/form>)[^])*?name="occurredAt"[^>]*?value=")\d{4}-\d\d-\d\dT\d\d:\d\d"/g;
 
+/** The hidden copy of that prefilled minute, which tells the server the When was left alone. */
+const LOG_FORM_WHEN_SHOWN =
+  /(action="\/activities\/log\/(?:call|meeting|note)"(?:(?!<\/form>)[^])*?name="occurredAtShown"[^>]*?value=")\d{4}-\d\d-\d\dT\d\d:\d\d"/g;
+
 /** The page with the log forms' prefilled current minute replaced by `NOW`. */
 export function steadyLogClock(text: string): string {
-  return text.replace(LOG_FORM_WHEN, '$1NOW"');
+  return text.replace(LOG_FORM_WHEN, '$1NOW"').replace(LOG_FORM_WHEN_SHOWN, '$1NOW"');
 }

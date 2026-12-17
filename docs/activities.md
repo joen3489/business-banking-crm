@@ -64,7 +64,7 @@ Activities are stamped with a team (`unit_id`; `docs/teams.md`). A timeline, `/a
 
 ## Log a call or note from anywhere
 
-`GET /activities/new` (admins, managers, bankers) is first in the New menu, on desktop and phone. "What kind" links choose Call, Meeting or Note (`?kind=`); the form has a "Who with" contact picker and a Company picker, each listing the viewer's own records first, then the same When, Subject, Notes and Follow up fields as the deal log form. It posts to `POST /activities/log/:kind` (`activity.log`) and lands on the first linked record with `?saved=log`, which every page draws as a "Saved." notice. The same redirect and notice follow the log forms on record pages.
+`GET /activities/new` (admins, managers, bankers) is first in the New menu, on desktop and phone. "What kind" links choose Call, Meeting or Note (`?kind=`); the form has a "Who with" contact picker and a Company picker, each listing the viewer's own records first, then the same When, Subject, Notes and Follow up fields as the deal log form. Every new log form (a record's Log a call, meeting and note, and this page) prefills When with the minute the page opened and carries the same value in a hidden `occurredAtShown` field (`whenShownField` in `timeline-forms.ts`). When the posted When still equals it, the route drops it and `activity.log` stamps the moment of saving; a changed When is kept and validated as before. It posts to `POST /activities/log/:kind` (`activity.log`) and lands on the first linked record with `?saved=log`, which every page draws as a "Saved." notice. The same redirect and notice follow the log forms on record pages.
 
 ## After the meeting
 
