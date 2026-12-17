@@ -201,7 +201,7 @@ export function referralSourcesPage(
     'Referral sources',
     html`${pageHeader('Referral sources', undefined, [csv, html`${add}`])}
     ${listCard(
-      html`${bulkAddForm(db, actor, table(pick ? ['', ...headers] : headers, rows, 'No referral sources match.', numeric, [], { firstHeading: pick ? selectAllHeading('/referral-sources', url.searchParams) : undefined }))}${pager(slice, url.searchParams)}`,
+      html`${bulkAddForm(db, actor, table(pick ? ['', ...headers] : headers, rows, 'No referral sources match.', numeric, [], { firstHeading: pick ? selectAllHeading('/referral-sources', url.searchParams) : undefined, scroll: true }))}${pager(slice, url.searchParams)}`,
       filterForm(db, filtersFrom(url.searchParams), url.searchParams),
     )}`,
   );

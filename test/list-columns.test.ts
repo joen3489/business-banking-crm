@@ -175,6 +175,9 @@ test('a bad column key in the address is ignored and sorting works on a chosen c
     );
     const none = await client.get(actors.northManager, '/deals?cols=bogus');
     assert.ok(headings(none.text).includes('Weighted'), 'unknown keys only: the usual columns');
+    assert.match(page.text, /<summary>Filters<\/summary>/, 'chosen columns are not filters');
+    const filtered = await client.get(actors.northManager, '/deals?cols=amount&status=won');
+    assert.match(filtered.text, /<summary>Filters · 1 on<\/summary>/);
   } finally {
     client.close();
   }

@@ -78,7 +78,7 @@ function groupedTables(
           '',
           [],
           [],
-          { sort, className: 'phone-rows' },
+          { sort, className: 'phone-rows', scroll: true },
         )}`,
   );
   return html`${groups}`;
@@ -105,7 +105,7 @@ export function tasksPage(
           EMPTY_TEXT[filters.tab] ?? '',
           [],
           [],
-          { sort, className: 'phone-rows' },
+          { sort, className: 'phone-rows', scroll: true },
         )
       : groupedTables(tasks, actor, today, sort);
   const csv = new URLSearchParams(params);

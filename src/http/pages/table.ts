@@ -35,6 +35,8 @@ export type TableOptions = {
   hint?: Readonly<Record<string, string>>;
   /** Markup for the first heading in place of its text: the select-all control of a pick column. */
   firstHeading?: SafeHtml;
+  /** Wraps the table in `.scroll-x`, so extra columns scroll inside the card instead of past it. */
+  scroll?: boolean;
 };
 
 /** One `<th>`: the heading (a sort link when the list sorts), its tip and its small note. */
@@ -82,7 +84,7 @@ export function table(
   const marks = [...numericColumns.map((column) => `num-${column}`), options.className ?? '']
     .filter(Boolean)
     .join(' ');
-  return html`<table class="${marks}">
+  const drawn = html`<table class="${marks}">
     <thead>
       <tr>
         ${head}
@@ -92,6 +94,7 @@ export function table(
       ${rows.map((row) => labelCells(row, headers, headerNotes))}
     </tbody>
   </table>`;
+  return options.scroll ? html`<div class="scroll-x">${drawn}</div>` : drawn;
 }
 
 /** One column a list can draw: its key (see src/domain/list-columns.ts), heading, sort key and cell. */
@@ -153,6 +156,7 @@ export function columnTable<Row>(
     sort: { ...options.sort, keys },
     className: options.className,
     firstHeading: options.pick?.heading,
+    scroll: true,
   });
 }
 

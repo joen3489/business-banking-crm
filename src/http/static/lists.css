@@ -1,25 +1,95 @@
-/* List pages. Columns stay readable on a laptop: none narrower than 8rem, no word broken mid-way,
-   and the deal name wide enough to read. A table wider than the page scrolls inside main. */
+/* List pages. Columns stay readable on a laptop: none narrower than 6.5rem, no word broken mid-way,
+   no figure split across lines, and the deal name wide enough to read. The usual columns fit the
+   card at 1280 pixels; extra chosen columns scroll inside .scroll-x, whose edges shade while more
+   of the table lies beyond them. */
 @media (min-width: 900px) {
   .list-card table :is(th, td) {
     box-sizing: border-box;
-    min-width: 8rem;
+    min-width: 6.5rem;
+    padding-inline: var(--space-3);
     overflow-wrap: normal;
     word-break: normal;
   }
 
-  .list-card table :is(th:empty, td.pick, td:has(> .task-done)) {
+  .list-card table :is(th:empty, th.pick, td.pick, td:has(> .task-done)) {
     width: 1px;
     min-width: 0;
   }
 
+  /* A long heading takes a second line rather than widening its column. */
+  .list-card table th {
+    white-space: normal;
+  }
+
   .list-card table td.c-name {
-    min-width: 16rem;
+    min-width: 14rem;
   }
 
   .list-card table td.c-next {
     min-width: 9.5rem;
   }
+}
+
+/* Figure columns may be narrower, since a figure never breaks mid-number: each line stays whole. */
+@media (min-width: 900px) {
+  .list-card
+    :is(
+      .num-1 :is(th, td):nth-child(1),
+      .num-2 :is(th, td):nth-child(2),
+      .num-3 :is(th, td):nth-child(3),
+      .num-4 :is(th, td):nth-child(4),
+      .num-5 :is(th, td):nth-child(5),
+      .num-6 :is(th, td):nth-child(6),
+      .num-7 :is(th, td):nth-child(7),
+      .num-8 :is(th, td):nth-child(8),
+      .num-9 :is(th, td):nth-child(9),
+      .num-10 :is(th, td):nth-child(10),
+      .num-11 :is(th, td):nth-child(11),
+      .num-12 :is(th, td):nth-child(12),
+      .num-13 :is(th, td):nth-child(13),
+      .num-14 :is(th, td):nth-child(14),
+      .num-15 :is(th, td):nth-child(15),
+      .num-16 :is(th, td):nth-child(16)
+    ) {
+    min-width: 5rem;
+  }
+
+  .list-card
+    :is(
+      .num-1 td:nth-child(1),
+      .num-2 td:nth-child(2),
+      .num-3 td:nth-child(3),
+      .num-4 td:nth-child(4),
+      .num-5 td:nth-child(5),
+      .num-6 td:nth-child(6),
+      .num-7 td:nth-child(7),
+      .num-8 td:nth-child(8),
+      .num-9 td:nth-child(9),
+      .num-10 td:nth-child(10),
+      .num-11 td:nth-child(11),
+      .num-12 td:nth-child(12),
+      .num-13 td:nth-child(13),
+      .num-14 td:nth-child(14),
+      .num-15 td:nth-child(15),
+      .num-16 td:nth-child(16)
+    ) {
+    white-space: nowrap;
+  }
+}
+
+.list-card .scroll-x {
+  background:
+    linear-gradient(to right, var(--surface) 40%, transparent) left / 2.5rem 100% no-repeat local,
+    linear-gradient(to left, var(--surface) 40%, transparent) right / 2.5rem 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgb(0 0 0 / 0.2), transparent) left / 0.75rem 100%
+      no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgb(0 0 0 / 0.2), transparent) right / 0.75rem 100%
+      no-repeat scroll;
+  background-color: var(--surface);
+}
+
+.list-card .scroll-x > table {
+  background: transparent;
 }
 
 /* Sortable headings are links that look like the heading, with an arrow on the column in use. */

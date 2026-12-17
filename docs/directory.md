@@ -108,6 +108,8 @@ Bulk actions (Set owner, Add to prospect list, Enroll) sit folded behind one lin
 - Loans: Borrower, Product, Balance, Rate, Maturity, Officer, Status on; Original amount and Balance as of off.
 - Deals: see [deals](deals.md#pages).
 
+On a laptop (900px and wider) list tables follow `src/http/static/lists.css`: text columns at least 6.5rem, figure columns at least 5rem and never broken mid-number, long headings on a second line, and the tick column only as wide as its box. The usual columns of every list fit the card at 1280 and 1440 pixels, except Referral sources at 1280. Every list table sits in `.scroll-x` (the `scroll` option of `table`, always on for `columnTable`), so extra columns scroll inside the card, never the page, and a shaded edge shows while more of the table lies beyond it.
+
 ## Saved views
 
 `/deals`, `/companies`, `/contacts`, `/loans` and `/tasks` show tabs above the table: Standard (the list as it opens), the views shipped for that list, then the person's own views and those shared with their team. Shipped views are code, not rows (`DEFAULT_VIEWS` in `src/domain/saved-views.ts`): deals have My open deals, Closing this quarter (the `close=quarter` filter on expected close) and Stuck (30 or more days in stage); companies have My members and My prospects.

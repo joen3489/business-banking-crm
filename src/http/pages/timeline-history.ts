@@ -1,8 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { visibleSql } from '../../auth/scope.ts';
 import type { Sight } from '../../auth/sight.ts';
-import { CONTACT_DEALS_SQL, describeEvent } from './deal-data.ts';
-import type { HistoryRow } from './deal-data.ts';
+import { CONTACT_DEALS_SQL } from './deal-data.ts';
+import { describeEvent } from './deal-events-data.ts';
+import type { HistoryRow } from './deal-events-data.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { icon } from '../icons.ts';

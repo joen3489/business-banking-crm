@@ -1,4 +1,5 @@
 import { formatTileDollars, formatWholeDollars } from '../../money.ts';
+import { COLUMNS_PARAM } from '../../domain/list-columns.ts';
 import { csvLinksHidden } from '../export-policy.ts';
 import { currentPagePath } from '../form-state.ts';
 import { SafeHtml, html } from '../html.ts';
@@ -155,14 +156,29 @@ export function csvButton(href: string): SafeHtml {
   return html`<a class="button small" href="${href}">Download CSV</a>`;
 }
 
-/** Query parameters that pick a view, not a filter: they survive Clear and do not count as set. */
-const VIEW_PARAMS = ['tab', 'page', 'add', 'remember', 'sort', 'dir', ...NOTICE_PARAMS];
+/**
+ * Address parts that shape the page rather than filter it, such as the sort, columns and ticks.
+ * They do not count as set filters, and nor does `view=standard` (the Standard tab).
+ */
+const VIEW_PARAMS = [
+  'tab',
+  'page',
+  'add',
+  'remember',
+  'sort',
+  'dir',
+  COLUMNS_PARAM,
+  'pick',
+  'terms',
+  ...NOTICE_PARAMS,
+];
 
 /** How many filters the current address sets. */
 export function activeFilterCount(): number {
   const page = new URL(currentPagePath() ?? '/', 'http://local');
   return [...page.searchParams].filter(
-    ([name, value]) => value !== '' && !VIEW_PARAMS.includes(name),
+    ([name, value]) =>
+      value !== '' && !VIEW_PARAMS.includes(name) && `${name}=${value}` !== 'view=standard',
   ).length;
 }
 

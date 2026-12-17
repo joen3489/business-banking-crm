@@ -1,8 +1,29 @@
 /** List pages on a laptop: readable columns, sortable headers, folded filters and a bulk Set owner. */
 import assert from 'node:assert/strict';
+import type { Page } from 'playwright';
 import { expect, journey, openFolded } from './support.ts';
 
 const LAPTOP = { viewport: { width: 1440, height: 900 } };
+const EXTRA_COLUMNS = ['name', 'stage', 'amount', 'owner', 'close', 'weighted', 'next']
+  .concat(['company', 'product', 'referral'])
+  .map((key) => `cols=${key}`)
+  .join('&');
+
+type TableFit = { table: number; card: number; pageOverflow: number };
+
+/** The list table's full width, its card's inner width, and how far main scrolls sideways. */
+async function tableFit(page: Page): Promise<TableFit> {
+  return page.evaluate(() => {
+    const table = document.querySelector('main .list-card table');
+    const card = table?.closest('.list-card');
+    const main = document.querySelector('main');
+    return {
+      table: table?.scrollWidth ?? 0,
+      card: card?.clientWidth ?? 0,
+      pageOverflow: (main?.scrollWidth ?? 0) - (main?.clientWidth ?? 0),
+    };
+  });
+}
 
 journey('Lists on a laptop (Marcus)', async (env) => {
   const { page, assertClean } = await env.signInAs('Marcus Oyelaran', LAPTOP);
@@ -14,6 +35,8 @@ journey('Lists on a laptop (Marcus)', async (env) => {
   );
   assert.ok(widths.length > 0);
   assert.ok(Math.min(...widths) >= 100, `a deals cell is ${Math.min(...widths)}px wide`);
+  const fit = await tableFit(page);
+  assert.ok(fit.table <= fit.card, `the deals table is ${fit.table}px in a ${fit.card}px card`);
   const heading = page.locator('th[aria-sort="ascending"]');
   await expect(heading).toBeVisible();
   await page.locator('th a.sort-link', { hasText: 'Amount' }).click();
@@ -42,6 +65,10 @@ journey('Lists on a laptop (Marcus)', async (env) => {
   await page.getByRole('button', { name: 'Show columns' }).click();
   await expect(page.locator('main table th', { hasText: 'Product' })).toBeVisible();
   await expect(page.locator('main table th', { hasText: 'Owner' })).toHaveCount(0);
+  await page.goto(`${env.origin}/deals?${EXTRA_COLUMNS}`);
+  const wide = await tableFit(page);
+  assert.ok(wide.table > wide.card, 'ten deal columns are wider than the card');
+  assert.equal(wide.pageOverflow, 0, 'the extra columns scroll inside the card, not the page');
   assertClean();
 });
 
