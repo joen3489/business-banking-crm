@@ -84,9 +84,9 @@ test('the deals list shows pace columns, filters and CSV columns', async () => {
   for (const heading of ['Next task', 'Weighted', 'days in stage']) {
     assert.ok(list.includes(heading), heading);
   }
-  assert.match(list, /Chase the appraisal \(2026-12-31\)/);
+  assert.match(list, /Chase the appraisal \(Dec 31, 2026\)/);
   assert.match(list, /10%/);
-  assert.match(list, /\$10,000\.00/);
+  assert.match(list, /\$10,000(?!\.)/);
   assert.match(body('/deals?attention=1'), /North deal[\s\S]*South deal/);
   assert.doesNotMatch(body('/deals?attention=1'), /East deal/);
   assert.match(body('/deals?stageDays=30'), /South deal/);

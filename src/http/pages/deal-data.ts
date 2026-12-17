@@ -5,7 +5,7 @@ import { productDealSql } from '../../domain/relationships.ts';
 import { configuredDateOf } from '../../dates.ts';
 import type { Sight } from '../../auth/sight.ts';
 import { ownerFilter } from './filters.ts';
-import { formatCents } from '../../money.ts';
+import { formatWholeDollars } from '../../money.ts';
 import { closeWindow } from './board-data.ts';
 import { STAGE_RULE_COLUMNS, attentionReasons } from './today-deals.ts';
 
@@ -195,8 +195,8 @@ export function listDeals(
               d.status, ${SHOWN_AMOUNT} AS amount_cents, d.owner_id,
               u.display_name AS owner_name, d.expected_close_on, d.rate_bps, d.term_months,
               d.amortization_months, d.purpose, d.collateral, d.property_address, d.next_step,
-              d.next_step_on,
-                            d.probability_bps,
+              d.next_step_on, d.probability_bps,
+              d.unit_id, d.closed_on, d.forecast_category, p.kind AS pipeline_kind,
               d.stage_entered_at, d.created_at,
               ${STAGE_RULE_COLUMNS},
               ${lastTouchSql('d.id', sight)} AS last_activity,
@@ -333,7 +333,8 @@ export function dealEvents(
 
 function describeStage(event: HistoryRow, to: string): string {
   if (event.status === 'won') {
-    const amount = event.amount_cents === null ? '' : ` for ${formatCents(event.amount_cents)}`;
+    const amount =
+      event.amount_cents === null ? '' : ` for ${formatWholeDollars(event.amount_cents)}`;
     return `Won in ${to}${amount}`;
   }
   return event.status === 'lost'
@@ -344,7 +345,7 @@ function describeStage(event: HistoryRow, to: string): string {
 /** One history event in words. */
 export function describeEvent(event: HistoryRow): string {
   const to = event.to_stage ?? 'a stage';
-  const amount = event.amount_cents === null ? 'none' : formatCents(event.amount_cents);
+  const amount = event.amount_cents === null ? 'none' : formatWholeDollars(event.amount_cents);
   const words: Record<string, string> = {
     created: `Created in ${to}`,
     owner: event.owner_name ? `Owner set to ${event.owner_name}` : 'Owner cleared: Unassigned',

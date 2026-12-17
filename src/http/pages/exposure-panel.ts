@@ -6,8 +6,8 @@ import type { SafeHtml } from '../html.ts';
 import { companyPath } from '../paths.ts';
 import { exposureOf } from './exposure-data.ts';
 import type { Exposure, ExposureLine } from './exposure-data.ts';
-import { card } from './layout-widgets.ts';
-import { money, subline, summaryList } from './record-layout.ts';
+import { foldCard } from './phone-fold.ts';
+import { loanMoney, money, subline, summaryList } from './record-layout.ts';
 
 /** Said when a related loan or deal sits behind a team wall; never with an amount or a name. */
 export const HIDDEN_EXPOSURE = 'Some related exposure is not visible to you.';
@@ -24,7 +24,8 @@ function lineItem(line: ExposureLine, companyId: string): SafeHtml {
       ? line.relation
       : html`<a href="${companyPath(line.companyId)}">${line.companyName}</a>, ${line.relation}`;
   return html`<li>
-    <a href="${line.href}">${line.label}</a> <strong>${money(line.cents)}</strong>
+    <a href="${line.href}">${line.label}</a>
+    <strong>${line.kind === 'loan' ? loanMoney(line.cents) : money(line.cents)}</strong>
     ${subline(html`${KIND_WORDS[line.kind]}: ${company}`)} ${line.note ? subline(line.note) : ''}
   </li>`;
 }
@@ -61,8 +62,13 @@ export function exposureBody(exposure: Exposure, companyId: string): SafeHtml {
 /**
  * The side-column card on a company page: what the credit union lends this company, its related
  * companies and the companies sharing a guarantor with it, at our share, as far as the viewer sees.
+ * Folded on the phone, where its summary line carries the total. Booked loan lines keep cents.
  */
 export function exposureCard(db: DatabaseSync, actor: Actor, companyId: string): SafeHtml {
   const exposure = exposureOf(db, sightOf(db, actor), companyId);
-  return card('Total exposure', exposureBody(exposure, companyId));
+  const title =
+    exposure.lines.length === 0
+      ? 'Total exposure'
+      : `Total exposure · ${money(exposure.totalCents)}`;
+  return foldCard(title, exposureBody(exposure, companyId));
 }

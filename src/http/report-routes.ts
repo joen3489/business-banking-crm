@@ -187,9 +187,10 @@ export const reportRoutes: Route[] = [
     pattern: '/reports/summary',
     access: 'manager',
     handler: ({ db, actor, url }) => {
-      const scope = url.searchParams.get('scope');
-      const wantsAll = scope === 'team' ? false : scope === 'all' ? true : null;
-      return page(summaryPage(buildSummary(db, actor, configuredToday(), wantsAll)));
+      const params = url.searchParams;
+      const choice = { period: params.get('period'), team: params.get('team') };
+      const summary = buildSummary(db, actor, configuredToday(), choice);
+      return page(summaryPage(summary, params.get('view') === 'print'));
     },
   },
   ...builderRoutes,

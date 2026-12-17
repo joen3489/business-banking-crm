@@ -6,7 +6,7 @@ import { AppError } from '../errors.ts';
 import type { MergeValues } from '../domain/email-merge.ts';
 import { normalizeEmail } from '../domain/normalize.ts';
 import { currentCompanies, onlyOpenDeal } from '../mail/match.ts';
-import { formatCents } from '../money.ts';
+import { formatWholeDollars } from '../money.ts';
 import { longDate } from './pages/record-layout.ts';
 
 export type ComposeObject = 'contact' | 'company' | 'deal';
@@ -196,7 +196,7 @@ function dealFacts(db: DatabaseSync, dealId: string | null) {
     : undefined;
   return {
     name: row?.name ?? null,
-    amount: row?.amount_cents == null ? null : formatCents(row.amount_cents),
+    amount: row?.amount_cents == null ? null : formatWholeDollars(row.amount_cents),
   };
 }
 

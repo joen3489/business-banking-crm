@@ -8,6 +8,7 @@ import { defineCommand, runNested } from './gateway.ts';
 import type { AuditEntry, CommandRegistry, HandlerContext } from './gateway.ts';
 import { WRITERS, isoDate, optionalDate, optionalId, optionalText, requireRow } from './shared.ts';
 import type { Row } from './shared.ts';
+import { dateText } from '../domain/time-format.ts';
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 
@@ -178,7 +179,7 @@ function meetingOf(db: DatabaseSync, eventId: string | null) {
   const event = requireRow<EventRow>(db, 'events', eventId, 'Event');
   return {
     kind: 'meeting',
-    subject: `Met at ${event.name} on ${event.held_on}`,
+    subject: `Met at ${event.name} on ${dateText(event.held_on)}`,
     occurredAt: event.held_on,
   };
 }

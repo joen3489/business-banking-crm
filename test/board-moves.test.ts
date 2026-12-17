@@ -94,11 +94,11 @@ test('column totals count the viewer own sight only, and the move line hides a w
   const web = await startClient(db);
   try {
     const north = await web.get(actors.northBanker, BOARD);
-    assert.match(north.text, /2 deals · \$30,000\.00/);
-    assert.match(north.text, /Weighted \$3,000\.00/);
+    assert.match(north.text, /2 deals · \$30,000(?!\.)/);
+    assert.match(north.text, /Weighted \$3,000(?!\.)/);
     assert.doesNotMatch(north.text, /East deal|99,000/);
     const east = await web.get(actors.eastBanker, BOARD);
-    assert.match(east.text, /1 deal · \$99,000\.00/);
+    assert.match(east.text, /1 deal · \$99,000(?!\.)/);
     assert.doesNotMatch(east.text, /North deal|South deal/);
 
     const lead = stageId(db, pipelineId(db), 'lead');

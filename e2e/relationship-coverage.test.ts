@@ -31,8 +31,13 @@ journey(
       await shot(`11-companies-due-${size}`);
       await page.goto(`${env.origin}/companies`);
       await page.getByRole('link', { name: 'Saltmarsh Seafood Co' }).first().click();
-      await expect(page.getByRole('heading', { name: 'Relationship team' })).toBeVisible();
-      await expect(page.getByText('Holds now')).toBeVisible();
+      // On a phone the team card folds to its summary line and the basket grid is two-line rows.
+      await expect(
+        page.locator(':is(h2, summary):visible', { hasText: /^Relationship team/ }).first(),
+      ).toBeVisible();
+      await expect(
+        page.getByText(size === 'phone' ? 'Not yet discussed' : 'Holds now').first(),
+      ).toBeVisible();
       await shot(`12-company-team-${size}`);
       await page.goto(`${env.origin}/reports/cross-sell?family=treasury`);
       await expect(page.getByRole('link', { name: 'Start a deal' })).toBeVisible();

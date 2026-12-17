@@ -65,7 +65,7 @@ journey('Saved views, search and Meetings (Priya)', async (env) => {
   await page.goto(`${env.origin}/search`);
   const recent = page.locator('main a', { hasText: 'Larkspur Dental Group Term loan' });
   await expect(recent).toBeVisible();
-  await page.locator('summary', { hasText: 'New' }).first().click();
+  await page.locator('summary:visible', { hasText: 'New' }).first().click();
   const firstRecent = page.locator('.new-menu .menu-items a').first();
   assert.equal(await firstRecent.getAttribute('href'), new URL(larkspurDeal).pathname);
 

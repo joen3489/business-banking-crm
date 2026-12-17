@@ -10,7 +10,7 @@ Styles are in `src/http/static/tip.css`. The text is fixed to the viewport and a
 
 Where tips appear without page code:
 
-- **Stat tiles** (`statTiles` in `layout-widgets.ts`): a tile whose label the glossary knows (Open deals, Weighted pipeline, Weighted, Won this month, Lost this month, Overdue tasks, Due today, Calls this week, Meetings this week, Booked this month or quarter, Closed this quarter, Goal, Commit, Pipeline, Stuck deals, Outstanding, Original amount) shows the definition in a tip on its label. A tile's own `hint` is used when the glossary has no line for the label. A linked tile with a tip makes its label the link and stretches it over the tile, so the "?" button is never inside a link.
+- **Stat tiles** (`statTiles` in `layout-widgets.ts`): a tile whose label the glossary knows (Open deals, Weighted pipeline, Weighted, Won this month, Lost this month, Overdue tasks, Due today, Calls this week, Meetings this week, Booked this month or quarter, Closed this quarter, Closed, Goal, Commit, Pipeline, Stuck deals, Outstanding, Original amount) shows the definition in a tip on its label. A tile's own `hint` is used when the glossary has no line for the label. A linked tile with a tip makes its label the link and stretches it over the tile, so the "?" button is never inside a link.
 - **Table headings** (`table` in `table.ts`): headings the glossary knows (Weighted, Weighted amount, Probability, Stage chance, Days in stage, Last touch, Flag, Open deals, Relationship total, Lifecycle, Ownership, Responsible, Maturity, Loan original amount, Days, Commit, Best case, Omitted, Coverage) get a tip; `options.hint` adds or replaces one by heading text. Below 900px wide a table stacks into cards and hides its heading row, and its heading tips with it.
 
 ## Definitions
@@ -20,6 +20,7 @@ Where tips appear without page code:
 - **Booked**: The closed amount of deals won in the period, against the goal your manager set under Goals.
 - **Calls this week**: Calls logged since Monday. With a goal set, the weekly pace is the goal spread evenly over its weeks.
 - **Closed this quarter**: The closed amount of deals won this quarter.
+- **Closed**: The closed amount of deals won in the chosen period.
 - **Closing soon**: Open deals expected to close in the next 14 days that are not stuck.
 - **Commit**: Deals you expect to close in the period.
 - **Coverage**: Open deals (commit, best case and pipeline) divided by the part of the goal still to win. 2.0x means twice what is needed.

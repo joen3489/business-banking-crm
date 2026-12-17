@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { formatCents, formatWholeDollars } from '../src/money.ts';
+import { formatWholeDollars } from '../src/money.ts';
 import { sightOf } from '../src/auth/sight.ts';
 import { openBoardDeals } from '../src/http/pages/board-data.ts';
 import { configuredToday } from '../src/dates.ts';
@@ -79,8 +79,8 @@ test('pipeline report totals equal the board for the same filters, and the CSV m
     const underwriting = all.find((row) => row[1] === 'Underwriting') ?? [];
     assert.equal(total[2], '3');
     assert.equal(underwriting[2], '1');
-    assert.ok(board.includes(formatCents(Number(underwriting[3]) * 100)));
-    assert.ok(board.includes(formatCents(Math.round(Number(underwriting[4]) * 100))));
+    assert.ok(board.includes(formatWholeDollars(Number(underwriting[3]) * 100)));
+    assert.ok(board.includes(formatWholeDollars(Math.round(Number(underwriting[4]) * 100))));
     const page = (await get('/reports/pipeline')).text.replace(/<figure[\s\S]*?<\/figure>/g, '');
     const rows = page.match(/<tr/g) ?? [];
     assert.equal(rows.length - 1, all.length - 1);

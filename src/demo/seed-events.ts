@@ -7,6 +7,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../auth/actor.ts';
 import { runCommand } from '../commands/index.ts';
 import type { DemoUserKey } from './seed-data.ts';
+import { dateText } from '../domain/time-format.ts';
 
 type Ids = { id: string };
 type Met = {
@@ -72,7 +73,7 @@ export function seedEvents(
     const contactId = shared.contacts[meeting.company]?.[meeting.contact];
     exec(db, actor, 'activity.log', {
       kind: 'meeting',
-      subject: `Met at ${event.name} on ${addDays(today, -event.daysAgo)}`,
+      subject: `Met at ${event.name} on ${dateText(addDays(today, -event.daysAgo))}`,
       occurredAt: addDays(today, -event.daysAgo),
       companyId: shared.companies[meeting.company],
       contactId,

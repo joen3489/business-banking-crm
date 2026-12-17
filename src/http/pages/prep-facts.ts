@@ -9,7 +9,7 @@ import type { Outlook, ProviderId } from '../../enrichment/types.ts';
 import type { InsightData } from '../../insights/rules.ts';
 import { shortDate, sourceLine } from '../../insights/format.ts';
 import { loanWallSql } from '../../tableau/facts-sql.ts';
-import { formatCents } from '../../money.ts';
+import { formatWholeDollars } from '../../money.ts';
 
 type Fact = {
   provider: ProviderId;
@@ -208,7 +208,7 @@ const SHORT_FIELDS = [
 ];
 
 function shown(value: string | number, cents: boolean): string {
-  return cents ? formatCents(Number(value)) : String(value);
+  return cents ? formatWholeDollars(Number(value)) : String(value);
 }
 
 function providerLine(

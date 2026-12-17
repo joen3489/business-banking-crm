@@ -16,6 +16,7 @@ import { ownerForm } from './directory-widgets.ts';
 import { longDate, summaryList } from './record-layout.ts';
 import { postForm, table } from './widgets.ts';
 import { configuredDateOf } from '../../dates.ts';
+import { factText } from '../../tableau/fact-text.ts';
 
 type Source = {
   feed_id: string;
@@ -155,11 +156,17 @@ function factRows(db: DatabaseSync, sight: Sight, companyId: string): FactRow[] 
     .all(companyId) as FactRow[];
 }
 
+/** A fact as read: written dates, whole dollars except on a loan feed. */
+function shownFact(row: FactRow, text: string): string {
+  return factText(text, row.key_kind === 'loan_number');
+}
+
 function factValue(row: FactRow): SafeHtml {
-  const was = row.previous_text
-    ? html` <span class="muted">was ${row.previous_text} on ${longDate(row.previous_as_of)}</span>`
+  const before = row.previous_text ? shownFact(row, row.previous_text) : '';
+  const was = before
+    ? html` <span class="muted">was ${before} on ${longDate(row.previous_as_of)}</span>`
     : '';
-  return html`${row.value_text}${was}`;
+  return html`${shownFact(row, row.value_text)}${was}`;
 }
 
 /** "Open in Tableau": the view filtered to this client, when the feed has a plain key to filter by. */
@@ -203,10 +210,13 @@ function feedSection(
           [first.key_kind.replace('_', ' '), ...labels],
           keys.map((key) => {
             const mine = rows.filter((row) => row.row_key === key);
-            const cell = (label: string) => mine.find((row) => row.label === label);
+            const cell = (label: string) => {
+              const found = mine.find((row) => row.label === label);
+              return found ? shownFact(found, found.value_text) : '';
+            };
             return html`<tr>
               <td>${mine[0]?.key_display ?? ''}</td>
-              ${labels.map((label) => html`<td>${cell(label)?.value_text ?? ''}</td>`)}
+              ${labels.map((label) => html`<td>${cell(label)}</td>`)}
             </tr>`;
           }),
           '',
@@ -274,7 +284,7 @@ export function contactTableauPanel(
   const lines = shown.map(({ company, rows }) => {
     const values = rows
       .slice(0, 3)
-      .map((row) => `${row.feed_name}: ${row.label} ${row.value_text}`)
+      .map((row) => `${row.feed_name}: ${row.label} ${shownFact(row, row.value_text)}`)
       .join(', ');
     return html`<li>
       <a href="${companyPath(company.company_id)}">${company.legal_name}</a>: relationship manager

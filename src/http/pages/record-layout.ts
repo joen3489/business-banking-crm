@@ -4,7 +4,7 @@ import { safeReturnTo } from '../../auth/entra.ts';
 import { currentPagePath, submittedForm } from '../form-state.ts';
 import { icon } from '../icons.ts';
 import { pageHeader } from './layout-widgets.ts';
-import { formatCents } from '../../money.ts';
+import { formatCents, formatWholeDollars } from '../../money.ts';
 import { dateText } from '../../domain/time-format.ts';
 
 /** "Jan 31, 2027" from an ISO date; anything else is shown as given. */
@@ -118,7 +118,12 @@ export function summaryList(items: SummaryItem[]): SafeHtml {
   return html`<dl class="summary">${rows}</dl>`;
 }
 
+/** Whole dollars on a record page: "$620,000". Loan balances keep their cents (`loanMoney`). */
 export const money = (cents: number | null | undefined): string =>
+  cents === null || cents === undefined ? '' : formatWholeDollars(cents);
+
+/** A loan's amounts keep their cents: "$1,530,000.00". */
+export const loanMoney = (cents: number | null | undefined): string =>
   cents === null || cents === undefined ? '' : formatCents(cents);
 
 type AddDetails = {

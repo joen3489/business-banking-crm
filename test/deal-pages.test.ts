@@ -64,7 +64,7 @@ test('the deals list defaults to open deals, filters, and totals the amount', as
     assert.match(open, /Alpha/);
     assert.match(open, /Bravo/);
     assert.doesNotMatch(open, /Charlie/);
-    assert.match(open, /\$3,500\.00/);
+    assert.match(open, /\$3,500(?!\.)/);
     assert.match(open, /Unassigned/);
     assert.doesNotMatch(open, /New deal/);
     const unassigned = await (await web.get('/deals?owner=unassigned')).text();
@@ -128,8 +128,8 @@ test('the deal page shows the summary, history and actions; analysts get no form
     );
     const page = await (await client(harness, BANKER).get(`/deals/${deal.id}?show=all`)).text();
     assert.match(page, /Application \(stage 3 of 6\)/);
-    assert.match(page, /\$2,000\.00/);
-    assert.match(page, /\$800\.00/);
+    assert.match(page, /\$2,000(?!\.)/);
+    assert.match(page, /\$800(?!\.)/);
     assert.match(page, /Moved from Lead to Application/);
     assert.match(page, /Created in Lead/);
     assert.match(page, /href="\/deals\/[^"]+\/win"/);

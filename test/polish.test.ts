@@ -140,7 +140,7 @@ test('Today task rows keep Done first and group a hidden-labelled snooze select 
   const harness = await start();
   const priya = await signIn(harness, 'priya');
   const page = await (await get(harness, priya, '/')).text();
-  const row = /<li>\s*<div class="task-done">[\s\S]*?<\/li>/.exec(page)?.[0] ?? '';
+  const row = /<li[^>]*>\s*<div class="task-done">[\s\S]*?<\/li>/.exec(page)?.[0] ?? '';
   assert.ok(row);
   assert.ok(row.indexOf('>Done<') < row.indexOf('>Snooze<'));
   assert.match(

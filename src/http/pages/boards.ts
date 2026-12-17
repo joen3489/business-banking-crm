@@ -6,7 +6,7 @@ import { configuredToday } from '../../dates.ts';
 import { pipelineProducts } from '../../domain/products.ts';
 import { PRODUCT_FAMILIES } from '../../domain/vocab.ts';
 import { AppError } from '../../errors.ts';
-import { formatCents } from '../../money.ts';
+import { formatWholeDollars } from '../../money.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { activeStages } from './deal-data.ts';
@@ -55,15 +55,15 @@ function boardUrl(pipeline: BoardPipeline, params: URLSearchParams): string {
 function dealTotals(deals: BoardDeal[]): SafeHtml {
   const total = deals.reduce((sum, deal) => sum + (deal.amount_cents ?? 0), 0);
   const weightedTotal = deals.reduce((sum, deal) => sum + weighted(deal), 0);
-  return html`${dealCount(deals.length)} · ${formatCents(total)}
-    <span class="sub">Weighted ${formatCents(weightedTotal)}</span>`;
+  return html`${dealCount(deals.length)} · ${formatWholeDollars(total)}
+    <span class="sub">Weighted ${formatWholeDollars(weightedTotal)}</span>`;
 }
 
 /** A relationship column adds up the open product deals (the viewer sees) of its companies. */
 function relationshipTotals(deals: BoardDeal[]): SafeHtml {
   const open = deals.reduce((sum, deal) => sum + deal.basket_cents, 0);
   const noun = deals.length === 1 ? 'relationship' : 'relationships';
-  return html`${deals.length} ${noun} · ${formatCents(open)}
+  return html`${deals.length} ${noun} · ${formatWholeDollars(open)}
     <span class="sub">Open product deals</span>`;
 }
 
@@ -92,7 +92,7 @@ function closedLine(
   const href = `/deals?status=${status}&pipelineId=${encodeURIComponent(pipeline.id)}&owner=${encodeURIComponent(owner)}`;
   return html`<span class="board-closed">
     <strong>${status === 'won' ? 'Won' : 'Lost'}, last ${RECENT_DAYS} days:</strong>
-    ${dealCount(summary.count)} · ${formatCents(summary.cents)}
+    ${dealCount(summary.count)} · ${formatWholeDollars(summary.cents)}
     <a href="${href}">See these deals</a>
   </span>`;
 }

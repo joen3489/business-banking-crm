@@ -84,7 +84,15 @@ const sequencesSection = { id: 'sequences', label: 'Sequences', fold: 'auto' } a
 const vendorsSection = { id: 'vendors', label: 'Vendors', fold: 'auto' } as const;
 const relatedSection = { id: 'related', label: 'Related companies', fold: 'auto' } as const;
 const businessesSection = { id: 'businesses', label: 'Other businesses', fold: 'auto' } as const;
-const basketSection = { id: 'basket', label: 'Share of basket', nav: true };
+const basketSection = { id: 'basket', label: 'Share of basket', nav: true, fold: 'auto' } as const;
+const membershipSection = { id: 'membership', label: 'Membership', fold: 'auto' } as const;
+const tableauSection = {
+  id: 'tableau',
+  label: 'Book of business (Tableau)',
+  fold: 'auto',
+} as const;
+const referralSection = { id: 'referral', label: 'Referral', fold: 'auto' } as const;
+const prospectSection = { id: 'prospect-lists', label: 'Prospect lists', fold: 'auto' } as const;
 const lookupSection = { id: 'lookup', label: 'Business profile lookup', fold: 'closed' } as const;
 
 // One entry per line, so slices adding panels in parallel merge cleanly. Entries appear in page order.
@@ -95,11 +103,11 @@ export const companyPanels: RecordPanel[] = [
   named(loansSection, companyLoansPanel),
   named(tasksSection, companyTasksPanel),
   named(relatedSection, companyRelatedPanel),
-  companyMembershipPanel,
-  companyTableauPanel,
-  companyReferralPanel,
+  named(membershipSection, companyMembershipPanel),
+  named(tableauSection, companyTableauPanel),
+  named(referralSection, companyReferralPanel),
   named(filesSection, filesPanel),
-  companyProspectPanel,
+  named(prospectSection, companyProspectPanel),
   named(vendorsSection, companyVendorPanel),
   named(lookupSection, companyEnrichmentPanel),
   named(changesSection, companyChangesPanel),

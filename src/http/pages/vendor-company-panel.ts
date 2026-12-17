@@ -5,7 +5,7 @@ import { categoriesOf } from '../../commands/vendors.ts';
 import { configuredToday } from '../../dates.ts';
 import { VENDOR_STATUSES } from '../../domain/vendors.ts';
 import { VENDOR_CATEGORIES, labelOf } from '../../domain/vocab.ts';
-import { formatCents } from '../../money.ts';
+import { formatWholeDollars } from '../../money.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath, dealPath } from '../paths.ts';
@@ -42,7 +42,7 @@ function engagementRow(entry: Engagement): SafeHtml {
     <td>${labelOf(VENDOR_CATEGORIES, entry.category)}</td>
     <td>${dateTag(entry.ordered_on)}</td>
     <td>${entry.received_on ? longDate(entry.received_on) : entry.status}</td>
-    <td>${entry.fee_cents === null ? '' : formatCents(entry.fee_cents)}</td>
+    <td>${entry.fee_cents === null ? '' : formatWholeDollars(entry.fee_cents)}</td>
   </tr>`;
 }
 

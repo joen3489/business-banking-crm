@@ -7,7 +7,7 @@ import { vendorContactChoices } from '../../commands/vendor-contacts.ts';
 import { configuredToday } from '../../dates.ts';
 import { overdueCutoff } from '../../domain/vendors.ts';
 import { VENDOR_CATEGORIES, labelOf } from '../../domain/vocab.ts';
-import { formatCents } from '../../money.ts';
+import { formatWholeDollars } from '../../money.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath, contactPath, dealPath } from '../paths.ts';
@@ -129,7 +129,7 @@ function entryItem(
     ? html` · <a href="${contactPath(entry.contact_id)}">${entry.contact_name}</a>`
     : '';
   const received = entry.received_on ? ` · received ${longDate(entry.received_on)}` : '';
-  const fee = entry.fee_cents === null ? '' : ` · ${formatCents(entry.fee_cents)}`;
+  const fee = entry.fee_cents === null ? '' : ` · ${formatWholeDollars(entry.fee_cents)}`;
   return html`<li class="deal-person">
     ${labelOf(VENDOR_CATEGORIES, entry.category)}:
     <a href="${companyPath(entry.vendor_company_id)}">${entry.vendor_name}</a> ${watch}${contact}

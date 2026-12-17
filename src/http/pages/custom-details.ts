@@ -16,7 +16,7 @@ import type {
   StoredValue,
 } from '../../domain/custom-fields.ts';
 import { labelOf } from '../../domain/vocab.ts';
-import { formatCents, formatRate } from '../../money.ts';
+import { formatCents, formatRate, formatWholeDollars } from '../../money.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { card, pill } from './layout-widgets.ts';
@@ -45,15 +45,19 @@ function userName(db: DatabaseSync, id: string): string {
   return row?.display_name ?? 'removed user';
 }
 
-/** A stored value as people read it. Archived choices keep their label. */
+/**
+ * A stored value as people read it. Archived choices keep their label. Money is whole dollars
+ * on pages; `exactMoney` keeps the cents for CSV downloads.
+ */
 export function displayValue(
   db: DatabaseSync,
   field: Pick<CustomField, 'kind' | 'choice_list'>,
   value: string,
+  exactMoney = false,
 ): string {
   switch (field.kind) {
     case 'money':
-      return formatCents(Number(value));
+      return exactMoney ? formatCents(Number(value)) : formatWholeDollars(Number(value));
     case 'percent':
       return formatRate(Number(value));
     case 'multi_choice':

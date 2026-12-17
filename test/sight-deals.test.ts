@@ -292,5 +292,5 @@ test('a closed East deal stays out of North board summaries', async () => {
   const after = await crawl(db, actors.northBanker, ['/boards/commercial']);
   assert.deepEqual(stable(after), stable(before));
   const east = await crawl(db, actors.eastBanker, ['/boards/commercial']);
-  assert.ok(east['/boards/commercial']?.text.includes('777,000.00'));
+  assert.ok(east['/boards/commercial']?.text.includes('$777,000'));
 });

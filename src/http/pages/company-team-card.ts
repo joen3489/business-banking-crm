@@ -7,7 +7,7 @@ import { TEAM_ROLES, labelOf } from '../../domain/vocab.ts';
 import { html, registerSavedNotice } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath } from '../paths.ts';
-import { card } from './layout-widgets.ts';
+import { foldCard } from './phone-fold.ts';
 import { addDetails, longDate } from './record-layout.ts';
 import { seenUserOptions } from './user-pickers.ts';
 import { dateField, postForm, selectField, vocabOptions } from './widgets.ts';
@@ -66,8 +66,8 @@ export function companyTeamCard(
   const manager = html`<li>
     <strong>${company.owner_name ?? 'Unassigned'}</strong> · Relationship manager
   </li>`;
-  return card(
-    'Relationship team',
+  return foldCard(
+    `Relationship team (${members.length + 1})`,
     html`<ul class="company-team">
         ${manager}${members.map((member) => memberItem(base, member, writable))}
       </ul>

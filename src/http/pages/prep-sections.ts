@@ -10,7 +10,7 @@ import { card, pill } from './layout-widgets.ts';
 import { HIDDEN_EXPOSURE } from './exposure-panel.ts';
 import type { Tone } from './layout-widgets.ts';
 import type { Prep, PrepActivity, PrepDeal } from './prep-data.ts';
-import { emptyRow, longDate, money, summaryList } from './record-layout.ts';
+import { emptyRow, loanMoney, longDate, money, summaryList } from './record-layout.ts';
 import { whenText } from './timeline.ts';
 import { dayTag } from './when.ts';
 import { postForm, table } from './widgets.ts';
@@ -56,7 +56,7 @@ function relatedItems(prep: Prep): { label: string; value: SafeHtml }[] {
   return [
     {
       label: 'Related companies',
-      value: html`${names}${total > 0 ? html` <span class="muted">Household total ${money(total)}</span>` : ''}`,
+      value: html`${names}${total > 0 ? html` <span class="muted">Household total ${loanMoney(total)}</span>` : ''}`,
     },
   ];
 }

@@ -51,7 +51,7 @@ test('card.save creates the company, contact, event, meeting and follow-up in on
   );
   assert.equal(link[0]?.company_id, saved.companyId);
   const meeting = rows(db, 'SELECT * FROM activities WHERE event_id = ?', saved.eventId!)[0]!;
-  assert.equal(meeting.subject, 'Met at Chamber breakfast on 2026-12-01');
+  assert.equal(meeting.subject, 'Met at Chamber breakfast on Dec 1, 2026');
   assert.equal(meeting.kind, 'meeting');
   assert.equal(meeting.body, 'Fax: 937-555-0100');
   assert.equal(meeting.created_by, BANKER.id);

@@ -21,10 +21,20 @@ export function currentCompany(db: DatabaseSync, contactId: string): CurrentComp
     .get(contactId) as CurrentCompany | undefined;
 }
 
-type HeaderContact = { id: string; title: string | null; lifecycle: string };
+type HeaderContact = {
+  id: string;
+  title: string | null;
+  lifecycle: string;
+  owner_name?: string | null;
+};
+
+/** " · Owner: Priya Nair", so the header says whose contact this is; nothing when unowned. */
+function ownerNote(contact: HeaderContact): SafeHtml | '' {
+  return contact.owner_name ? html` · Owner: ${contact.owner_name}` : '';
+}
 
 /**
- * "Owner at Tallgrass Farm Supply (Member)" under the name, and the tag that goes with it. A person
+ * "Owner at Tallgrass Farm Supply (Member) · Owner: Priya Nair" under the name, and the tag that goes with it. A person
  * at a company takes the company's membership; a person with no company keeps their own lifecycle tag.
  */
 export function contactIdentity(
@@ -34,14 +44,18 @@ export function contactIdentity(
   const company = currentCompany(db, contact.id);
   if (!company) {
     return {
-      subtitle: contact.title ? html`${contact.title}` : undefined,
+      subtitle:
+        contact.title || contact.owner_name
+          ? html`${contact.title ?? ''}${ownerNote(contact)}`
+          : undefined,
       lifecycle: lifecyclePill(contact.lifecycle),
     };
   }
   const role = contact.title ?? labelOf(COMPANY_ROLES, company.role);
   const standing = labelOf(LIFECYCLES, company.lifecycle);
   const subtitle = html`${role} at
-    <a href="${companyPath(company.id)}">${company.legal_name}</a> (${standing})`;
+    <a href="${companyPath(company.id)}">${company.legal_name}</a>
+    (${standing})${ownerNote(contact)}`;
   return { subtitle, lifecycle: '' };
 }
 

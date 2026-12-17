@@ -26,6 +26,9 @@ export const KIND_LABELS: Record<KeyDateKind, string> = {
 const KIND_OPTIONS: Option[] = Object.entries(KIND_LABELS);
 
 const TODAY_LIMIT = 10;
+
+/** Two lines on the phone: the record and when, then the date and the buttons. */
+const KEY_DATE_TABLE = { className: 'phone-rows key-date-rows' };
 const TODAY_DAYS = 30;
 
 /** "3 days overdue", "Today" or "In 12 days". */
@@ -96,16 +99,16 @@ function keyDateRow(date: KeyDate, options: RowOptions): SafeHtml {
   const renewal = date.loanId ? options.renewals.get(date.loanId) : undefined;
   const status = date.kind === 'maturity' ? renewalLine(renewal) : '';
   return html`<tr>
-    <td>${dateTag(date.on)}</td>
-    <td>${pill(keyDateWhen(date, today), overdue ? 'bad' : 'neutral')}</td>
+    <td class="r-sub r-strong">${dateTag(date.on)}</td>
+    <td class="r-end">${pill(keyDateWhen(date, today), overdue ? 'bad' : 'neutral')}</td>
     <td>${pill(KIND_LABELS[date.kind])}</td>
-    <td>
+    <td class="r-title r-sub-below">
       <a href="${date.href}">${date.title}</a>
       <div class="sub">${date.detail}</div>
       ${status}
     </td>
     <td>${date.ownerName ?? ''}</td>
-    ${canWrite ? html`<td class="actions">${rowActions(date, today, renewal)}</td>` : ''}
+    ${canWrite ? html`<td class="actions r-act">${rowActions(date, today, renewal)}</td>` : ''}
   </tr>`;
 }
 
@@ -177,7 +180,7 @@ export function keyDatesPage(
   return layout(
     'Key dates',
     html`${pageHeader('Key dates', 'Loan maturities, annual reviews, ticklers and membership anniversaries.')}
-    ${listCard(table(canWrite ? [...headers, ''] : headers, rows, empty), filterForm(db, query))}`,
+    ${listCard(table(canWrite ? [...headers, ''] : headers, rows, empty, [], [], KEY_DATE_TABLE), filterForm(db, query))}`,
   );
 }
 

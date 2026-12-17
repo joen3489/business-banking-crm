@@ -21,6 +21,12 @@ export type Section = {
   /** 1-based columns to right-align. */
   numeric: number[];
   empty: string;
+  /**
+   * The phone's two-line row, by column: classes from `phone-rows.css` (`r-title`, `r-end`,
+   * `r-sub`, `r-sub r-strong`, `r-act`), '' to hide the column on the phone. Without it the table
+   * stacks into cards.
+   */
+  phone?: string[];
 };
 
 export type ReportContext = {

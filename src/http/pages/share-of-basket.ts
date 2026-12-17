@@ -9,7 +9,7 @@ import { holdingsOf } from '../../domain/holdings.ts';
 import type { Holding } from '../../domain/holdings.ts';
 import { productDealSql } from '../../domain/relationships.ts';
 import { PRODUCTS, PRODUCT_FAMILIES, labelOf } from '../../domain/vocab.ts';
-import { formatCents } from '../../money.ts';
+import { formatWholeDollars } from '../../money.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { dealPath } from '../paths.ts';
@@ -89,7 +89,7 @@ export function basketOf(db: DatabaseSync, sight: Sight, companyId: string, toda
   };
 }
 
-const cents = (value: number | null) => (value === null ? '' : formatCents(value));
+const cents = (value: number | null) => (value === null ? '' : formatWholeDollars(value));
 
 type RowContext = { companyId: string; writer: boolean; relationshipDealId?: string };
 
@@ -108,15 +108,17 @@ function startDeal(family: string, context: RowContext): SafeHtml | '' {
 function dealRow(deal: BasketDeal, first: SafeHtml | null): SafeHtml {
   const lead =
     first ??
-    html`<td></td>
-      <td></td>`;
+    html`<td class="r-title"></td>
+      <td class="r-end"></td>`;
   return html`<tr>
     ${lead}
-    <td><a href="${dealPath(deal.id)}">${labelOf(PRODUCTS, deal.product)}</a></td>
-    <td>${deal.stage_name}</td>
-    <td>${cents(deal.amount_cents)}</td>
-    <td>${formatCents(weightedOf(deal))}</td>
-    <td>${deal.owner_name ?? 'Unassigned'}</td>
+    <td class="r-sub r-strong">
+      <a href="${dealPath(deal.id)}">${labelOf(PRODUCTS, deal.product)}</a>
+    </td>
+    <td class="r-sub">${deal.stage_name}</td>
+    <td class="r-sub">${cents(deal.amount_cents)}</td>
+    <td>${formatWholeDollars(weightedOf(deal))}</td>
+    <td class="r-sub">${deal.owner_name ?? 'Unassigned'}</td>
   </tr>`;
 }
 
@@ -128,8 +130,8 @@ function familyRows(
 ): SafeHtml[] {
   const [key, label] = family;
   const held = basket.held.get(key) ?? [];
-  const lead = html`<td>${label}</td>
-    <td>${holdsCell(label, held)}</td>`;
+  const lead = html`<td class="r-title">${label}</td>
+    <td class="r-end">${holdsCell(label, held)}</td>`;
   const deals = basket.deals.filter((deal) => deal.family === key);
   if (deals.length) {
     return deals.map((deal, index) => dealRow(deal, index === 0 ? lead : null));
@@ -139,15 +141,18 @@ function familyRows(
   return [
     html`<tr class="${rowClass}">
       ${lead}
-      <td colspan="5"><span class="muted">${note}</span> ${startDeal(key, context)}</td>
+      <td class="r-sub" colspan="5">
+        <span class="muted">${note}</span> ${startDeal(key, context)}
+      </td>
     </tr>`,
   ];
 }
 
 function totalsLine(basket: Basket): SafeHtml {
   return html`<p>
-    <strong>Open: ${formatCents(basket.openCents)}</strong> · Weighted:
-    ${formatCents(basket.weightedCents)} · Won this year: ${formatCents(basket.wonThisYearCents)}
+    <strong>Open: ${formatWholeDollars(basket.openCents)}</strong> · Weighted:
+    ${formatWholeDollars(basket.weightedCents)} · Won this year:
+    ${formatWholeDollars(basket.wonThisYearCents)}
   </p>`;
 }
 
@@ -182,7 +187,11 @@ export function basketCard(
   return card(
     'Share of basket',
     html`${relationships} ${totalsLine(basket)} ${add}
-      <div class="scroll-x">${table(headers, rows, 'No product families yet.', [5, 6])}</div>`,
+      <div class="scroll-x">
+        ${table(headers, rows, 'No product families yet.', [5, 6], [], {
+          className: 'phone-rows',
+        })}
+      </div>`,
   );
 }
 

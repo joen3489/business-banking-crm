@@ -2,7 +2,8 @@ import { ACTOR_JOIN_SQL, ACTOR_NAME_SQL } from '../audit-actor-sql.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { canSee } from '../../auth/scope.ts';
 import { sightOf } from '../../auth/sight.ts';
-import { formatCents } from '../../money.ts';
+import { stampText } from '../../domain/time-format.ts';
+import { formatCents, formatWholeDollars } from '../../money.ts';
 import { currentPagePath } from '../form-state.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
@@ -131,9 +132,17 @@ export function loadNames(db: DatabaseSync, rows: AuditRow[]): Names {
   return names;
 }
 
+/** An ISO date or UTC timestamp as stored; nothing looser, so "Term 2" stays text. */
+const STORED_DATE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/;
+
 function plainValue(field: string, value: unknown): string {
   if (typeof value === 'number' && field.endsWith('_cents')) {
-    return formatCents(value);
+    // Loan balances keep their cents; every other amount is whole dollars.
+    return field.includes('balance') ? formatCents(value) : formatWholeDollars(value);
+  }
+  if (typeof value === 'string' && STORED_DATE.test(value)) {
+    // A date or time reads as everywhere else: "Dec 9, 2026" or "Dec 16, 8:59 PM".
+    return stampText(value);
   }
   if (typeof value === 'number' && field.endsWith('_bps')) {
     return `${value / 100}%`;

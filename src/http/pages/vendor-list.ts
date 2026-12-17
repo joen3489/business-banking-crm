@@ -3,7 +3,7 @@ import type { Actor } from '../../auth/actor.ts';
 import { sightOf } from '../../auth/sight.ts';
 import { VENDOR_STATUSES } from '../../domain/vendors.ts';
 import { VENDOR_CATEGORIES, labelOf } from '../../domain/vocab.ts';
-import { formatCents } from '../../money.ts';
+import { formatWholeDollars } from '../../money.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath, dealPath } from '../paths.ts';
@@ -105,7 +105,7 @@ function orderRow(order: Engagement, today: string): SafeHtml {
     <td>${dateTag(order.ordered_on)}</td>
     <td>${order.received_on ? longDate(order.received_on) : waiting}</td>
     <td>${order.status}</td>
-    <td>${order.fee_cents === null ? '' : formatCents(order.fee_cents)}</td>
+    <td>${order.fee_cents === null ? '' : formatWholeDollars(order.fee_cents)}</td>
   </tr>`;
 }
 

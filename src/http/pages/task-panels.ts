@@ -35,7 +35,8 @@ function panelFor(target: TaskTarget): RecordPanel {
     if (rows.length === 0) {
       return emptyRow('No open tasks', add);
     }
-    return card('Open tasks', html`${table(headers, rows, 'No open tasks.')} ${add}`);
+    const list = table(headers, rows, 'No open tasks.', [], [], { className: 'phone-rows' });
+    return card('Open tasks', html`${list} ${add}`);
   };
 }
 

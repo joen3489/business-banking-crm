@@ -1,7 +1,7 @@
 import { productTag } from './deal-product.ts';
 import type { SafeHtml } from '../html.ts';
 import { html } from '../html.ts';
-import { formatCents, formatTileDollars } from '../../money.ts';
+import { formatWholeDollars, formatTileDollars } from '../../money.ts';
 import { dealPath } from '../paths.ts';
 import type { StageInfo } from './deal-data.ts';
 import type { BoardDeal } from './board-data.ts';
@@ -137,7 +137,7 @@ function productLine(deal: BoardDeal): SafeHtml {
 /** The compact card: name, amount, owner, close date, stuck flag, next step and the controls. */
 export function boardCard(deal: BoardDeal, context: BoardContext): SafeHtml {
   const pastClose = deal.expected_close_on !== null && deal.expected_close_on < context.today;
-  const amount = deal.amount_cents === null ? 'No amount' : formatCents(deal.amount_cents);
+  const amount = deal.amount_cents === null ? 'No amount' : formatWholeDollars(deal.amount_cents);
   const shown = deal.product === '' ? 'Relationship' : amount;
   const close = deal.expected_close_on
     ? `Close ${longDate(deal.expected_close_on)}`

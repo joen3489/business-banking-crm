@@ -3,11 +3,11 @@ import type { Actor } from '../auth/actor.ts';
 import { visibleSql } from '../auth/scope.ts';
 import { sightOf } from '../auth/sight.ts';
 import type { CurrentSession } from '../auth/sessions.ts';
-import { cardActionLabel } from './card-wording.ts';
 import { html } from './html.ts';
 import type { SafeHtml } from './html.ts';
 import { icon } from './icons.ts';
 import type { RecentLink, Recents } from './recents.ts';
+import { NEW_ITEMS, tabBar, tabHrefs } from './tab-bar.ts';
 
 export { icon } from './icons.ts';
 
@@ -225,35 +225,6 @@ export const BRAND = html`<div class="brand">
   <span class="brand-name">Business CRM</span>
 </div>`;
 
-type Tab = { href: string; label: string; icon: string; badge?: keyof NavCounts };
-
-/** The phone's bottom bar; More opens the same menu as the top Menu button. */
-const TABS: Tab[] = [
-  { href: '/', label: 'Today', icon: 'home', badge: 'overdueTasks' },
-  { href: '/deals', label: 'Deals', icon: 'briefcase' },
-  { href: '/contacts', label: 'Contacts', icon: 'people' },
-  { href: '/cards/new', label: 'Add a card', icon: 'camera' },
-];
-
-function tabBar(path: string, counts: NavCounts | null): SafeHtml {
-  const currentTab = currentHref(
-    path,
-    TABS.map((tab) => tab.href),
-  );
-  const tabs = TABS.map((tab) => {
-    const label = tab.href === '/cards/new' ? cardActionLabel() : tab.label;
-    const count = tab.badge && counts ? counts[tab.badge] : 0;
-    const badge = count ? html`<span class="badge">${count}</span>` : '';
-    const current = tab.href === currentTab ? html` aria-current="page"` : '';
-    return html`<a href="${tab.href}" ${current}
-      >${icon(tab.icon)}<span>${label}</span>${badge}</a
-    >`;
-  });
-  return html`<nav class="tabbar" aria-label="Quick">
-    ${tabs}<label for="nav-toggle" class="tab-more">${icon('list')}<span>More</span></label>
-  </nav>`;
-}
-
 /** The groups and links this role is shown. */
 function groupsFor(role: string): NavGroup[] {
   const manager = role === 'admin' || role === 'manager';
@@ -293,20 +264,8 @@ export function sidebar(session: CurrentSession, path: string, counts: NavCounts
         ${groups.map((group) => navGroup(group, current, counts))}
       </nav>
     </aside>
-    ${tabBar(path, counts)}`;
+    ${tabBar(session.actor.role, currentHref(path, tabHrefs(session.actor.role)), counts?.overdueTasks ?? 0)}`;
 }
-
-const NEW_ITEMS: [href: string, label: string][] = [
-  ['/activities/new', 'Log a call or note'],
-  ['/relationships/new', 'Relationship'],
-  ['/cards/new', 'Business card'],
-  ['/deals/new', 'Deal'],
-  ['/companies/new', 'Company'],
-  ['/contacts/new', 'Contact'],
-  ['/tasks/new', 'Task'],
-  ['/loans/new', 'Loan'],
-  ['/referral-sources/new', 'Referral source'],
-];
 
 const ROLE_LABELS: Record<string, string> = {
   admin: 'Admin',

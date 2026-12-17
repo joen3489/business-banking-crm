@@ -272,12 +272,15 @@ export function builderPage(
   return layout(
     'Report builder',
     html`${header}${card('Definition', builderForm(db, definition, object, saved?.id ?? ''))}
-    ${card('Preview', preview ? sectionTable(preview, false) : noticeList(notices))}
+    ${card('Preview', preview ? sectionTable(preview, object.key !== 'loans') : noticeList(notices))}
     ${card(saved ? 'Saved report' : 'Save this report', saveForms(definition, actor, saved))}`,
   );
 }
 
-/** A saved report run: its table, a CSV link and, for the owner and admins, an edit link. */
+/**
+ * A saved report run: its table, a CSV link and, for the owner and admins, an edit link. Money is
+ * whole dollars, except on loans, whose balances keep their cents.
+ */
 export function savedReportPage(report: SavedReport, section: Section, actor: Actor): SafeHtml {
   const base = `/reports/saved/${encodeURIComponent(report.id)}`;
   const editQuery = definitionQuery(report.definition);
@@ -293,7 +296,8 @@ export function savedReportPage(report: SavedReport, section: Section, actor: Ac
   return layout(
     recordTitle('Report', report.name),
     html`${breadcrumb('Reports', '/reports', report.name)}
-    ${pageHeader(report.name, subtitle, actions)} ${card(report.name, sectionTable(section, false))}`,
+    ${pageHeader(report.name, subtitle, actions)}
+    ${card(report.name, sectionTable(section, report.definition.object !== 'loans'))}`,
   );
 }
 

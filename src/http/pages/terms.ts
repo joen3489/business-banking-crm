@@ -76,6 +76,10 @@ export const GLOSSARY = {
     word: 'Closed this quarter',
     text: 'The closed amount of deals won this quarter.',
   },
+  closed: {
+    word: 'Closed',
+    text: 'The closed amount of deals won in the chosen period.',
+  },
   keyDate: {
     word: 'Key date',
     text: 'A date that needs action: a loan maturity, a loan annual review or a membership anniversary.',
@@ -176,6 +180,7 @@ const TILE_TERMS: Record<string, Term> = {
   'Booked this month': 'booked',
   'Booked this quarter': 'booked',
   'Closed this quarter': 'closedThisQuarter',
+  Closed: 'closed',
   Goal: 'quarterGoal',
   Commit: 'commit',
   Pipeline: 'pipeline',

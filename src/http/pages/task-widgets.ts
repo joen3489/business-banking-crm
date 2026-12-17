@@ -102,7 +102,11 @@ export function completeForm(task: TaskListRow, actor: Actor): SafeHtml | '' {
 /** How a record page draws its task table: without itself in Related to, and Priority only when used. */
 export type TaskRowOptions = { omit?: TaskTarget; priority?: boolean; returnTo?: string };
 
-/** One table row: Done button, title and type, due, priority, owner and related records. */
+/**
+ * One table row: Done button, title and type, due, priority, owner and related records. On a phone
+ * (`phone-rows`) it is two lines: title and due, then "Unassigned" when no one owns it, the related
+ * records and Done.
+ */
 export function taskRow(
   task: TaskListRow,
   actor: Actor,
@@ -112,15 +116,15 @@ export function taskRow(
   const back = options.returnTo ? `?returnTo=${encodeURIComponent(options.returnTo)}` : '';
   const priority = options.priority === false ? '' : html`<td>${priorityPill(task.priority)}</td>`;
   return html`<tr>
-    <td>${completeForm(task, actor)}</td>
-    <td>
+    <td class="r-act">${completeForm(task, actor)}</td>
+    <td class="r-title">
       <a class="record-identity" href="${taskPath(task.id)}${back}">${task.title}</a>
       <div class="sub">${typeLabel(task.type)}</div>
     </td>
-    <td>${dueCell(task, today)}</td>
+    <td class="r-end">${dueCell(task, today)}</td>
     ${priority}
-    <td>${task.owner_name}</td>
-    <td>${relatedLinks(task, options.omit)}</td>
+    <td class="${task.owner_id === null ? 'r-sub r-strong' : ''}">${task.owner_name}</td>
+    <td class="r-sub">${relatedLinks(task, options.omit)}</td>
   </tr>`;
 }
 

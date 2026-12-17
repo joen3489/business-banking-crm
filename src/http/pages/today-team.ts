@@ -11,7 +11,7 @@ import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath } from '../paths.ts';
 import { KIND_LABELS, keyDateWhen } from './key-dates.ts';
-import { card, pill } from './layout-widgets.ts';
+import { card, pill, tileMoney } from './layout-widgets.ts';
 import type { StatTile } from './layout-widgets.ts';
 import { emptyRow, longDate } from './record-layout.ts';
 import { openDealTotals, wonThisMonth } from './today-deals.ts';
@@ -51,7 +51,7 @@ export function teamTiles(db: DatabaseSync, actor: Actor, today: string): TeamTi
     },
     weighted: {
       label: 'Weighted pipeline',
-      value: formatTileDollars(open.weighted),
+      ...tileMoney(open.weighted),
       hint: WEIGHTED_HINT,
     },
     won: {

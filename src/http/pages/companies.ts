@@ -21,13 +21,14 @@ import { relationshipBanner } from './prospect-flag.ts';
 import { pipelinesStrip } from './relationship-links.ts';
 import type { PanelExtras } from './panels.ts';
 import { card, pageHeader, pill } from './layout-widgets.ts';
+import { foldCard } from './phone-fold.ts';
+import { dateTag } from './when.ts';
 import {
   addDetails,
   breadcrumb,
   cancelLink,
   emptyRow,
   money,
-  panel,
   recordColumns,
   recordHeader,
   recordIdentity,
@@ -193,17 +194,19 @@ function personRow(company: CompanyRow, person: PersonRow, writable: boolean): S
   const end =
     writable && !person.ended_on ? postForm(`${base}/end`, 'End role', [], person.version) : '';
   const edit = writable ? roleEditForm(`${base}/update`, person) : '';
-  const period = person.ended_on ? `Ended ${person.ended_on}` : (person.started_on ?? '');
+  const period = person.ended_on
+    ? html`Ended ${dateTag(person.ended_on)}`
+    : dateTag(person.started_on);
   return html`<tr>
-    <td>
+    <td class="r-title">
       ${recordIdentity(contactPath(person.contact_id), person.display_name)}${apolloMarker(person)}
     </td>
-    <td>${labelOf(COMPANY_ROLES, person.role)}</td>
+    <td class="r-end">${labelOf(COMPANY_ROLES, person.role)}</td>
     <td>${person.ownership_bps === null ? '' : formatRate(person.ownership_bps)}</td>
     <td>${period}</td>
-    <td>${emailLink(person.email)}</td>
-    <td>${phoneLink(person.phone)}</td>
-    ${writable ? html`<td>${edit}${end}</td>` : ''}
+    <td class="r-sub">${emailLink(person.email)}</td>
+    <td class="r-sub r-strong">${phoneLink(person.phone)}</td>
+    ${writable ? html`<td class="r-act">${edit}${end}</td>` : ''}
   </tr>`;
 }
 
@@ -239,7 +242,16 @@ function peopleCard(db: DatabaseSync, actor: Actor, company: CompanyRow): SafeHt
   if (rows.length === 0) {
     return emptyRow('No people recorded yet', add);
   }
-  const body = table(writable ? [...headers, ''] : headers, rows, 'No people recorded yet.');
+  const body = table(
+    writable ? [...headers, ''] : headers,
+    rows,
+    'No people recorded yet.',
+    [],
+    [],
+    {
+      className: 'phone-rows',
+    },
+  );
   return card('People', html`${body}${add}`);
 }
 
@@ -251,7 +263,7 @@ function filled(items: SummaryItem[]): SummaryItem[] {
 function detailsCard(company: CompanyRow): SafeHtml {
   const address = [company.street, company.city, company.state, company.postal_code];
   const industry = [company.industry, company.naics_code].filter(Boolean).join(' / ');
-  return card(
+  return foldCard(
     'Details',
     summaryList(
       filled([
@@ -286,7 +298,8 @@ function sideColumn(db: DatabaseSync, actor: Actor, company: CompanyRow): SafeHt
     body: postForm(`${base}/update`, 'Save', companyFields(db, company), company.version),
   });
   const owner = companyManagerControl(db, actor, company);
-  return [details, exposure, more, panel(html`${owner}${edit}${archiveForm(base, company)}`)];
+  const manage = foldCard('Manage company', html`${owner}${edit}${archiveForm(base, company)}`);
+  return [details, exposure, more, manage];
 }
 
 function companyBar(actor: Actor, id: string, email: SafeHtml | undefined): SafeHtml {

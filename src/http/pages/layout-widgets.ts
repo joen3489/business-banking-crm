@@ -1,3 +1,4 @@
+import { formatTileDollars, formatWholeDollars } from '../../money.ts';
 import { csvLinksHidden } from '../export-policy.ts';
 import { currentPagePath } from '../form-state.ts';
 import { SafeHtml, html } from '../html.ts';
@@ -21,7 +22,16 @@ export type StatTile = {
   /** A tile that opens a report links to it; `current` marks the open one. */
   href?: string;
   current?: boolean;
+  /** The exact figure behind a short one ("$17,632,600" behind "$17.6M"), shown in the label's tip. */
+  exact?: string;
 };
+
+/** A money tile's figure: short on the tile, the exact whole dollars in its tip. */
+export function tileMoney(cents: number): Pick<StatTile, 'value' | 'exact'> {
+  const value = formatTileDollars(cents);
+  const exact = formatWholeDollars(cents);
+  return value === exact ? { value } : { value, exact };
+}
 
 /** The page title row: a heading with an optional badge, an optional subtitle and an optional group of buttons. */
 export function pageHeader(
@@ -64,7 +74,9 @@ function tileClass(tile: StatTile): string {
 
 /** What the tile's figure means: the glossary's line for its label, else the tile's own hint. */
 function tileDefinitionOf(tile: StatTile): string | undefined {
-  return tileDefinition(tile.label) ?? tile.hint;
+  const meaning = tileDefinition(tile.label) ?? tile.hint;
+  const exact = tile.exact ? `Exactly ${tile.exact}.` : undefined;
+  return meaning && exact ? `${meaning} ${exact}` : (meaning ?? exact);
 }
 
 /**

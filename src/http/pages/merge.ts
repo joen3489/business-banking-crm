@@ -7,7 +7,7 @@ import type { Move } from '../../commands/merge-moves.ts';
 import { countLinks, hasHiddenLinks } from '../../commands/merge-moves.ts';
 import { openRelationshipsOf } from '../../commands/merge-relationships.ts';
 import { AppError } from '../../errors.ts';
-import { formatCents } from '../../money.ts';
+import { formatWholeDollars } from '../../money.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { configuredDateOf } from '../../dates.ts';
@@ -60,7 +60,7 @@ function shownValue(db: DatabaseSync, field: MergeField, row: Row): string {
   if (field.ref) {
     return lookup(db, field, value);
   }
-  return field.key === 'revenue' ? formatCents(Number(value)) : String(value);
+  return field.key === 'revenue' ? formatWholeDollars(Number(value)) : String(value);
 }
 
 function radio(name: string, value: string, checked: boolean, text: string): SafeHtml {

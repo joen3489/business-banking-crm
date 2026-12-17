@@ -11,7 +11,7 @@ import { termItems } from './deal-terms.ts';
 import { seenUserOptionsFor } from './user-pickers.ts';
 import { loanFormFields, termFields } from './loan-forms.ts';
 import { card, pageHeader } from './layout-widgets.ts';
-import { breadcrumb, cancelLink, money, summaryList } from './record-layout.ts';
+import { breadcrumb, cancelLink, loanMoney, summaryList } from './record-layout.ts';
 import { postForm } from './widgets.ts';
 
 type DealRow = {
@@ -50,7 +50,7 @@ function bookForm(db: DatabaseSync, actor: Actor, deal: DealRow): SafeHtml {
     { label: 'Deal', value: deal.name },
     { label: 'Borrower', value: deal.legal_name },
     { label: 'Product', value: labelOf(PRODUCTS, deal.product) },
-    { label: 'Original amount', value: money(deal.closed_amount_cents) },
+    { label: 'Original amount', value: loanMoney(deal.closed_amount_cents) },
     ...termItems({ ...deal, property_address: null, next_step: null, next_step_on: null }).filter(
       (item) => ['Term', 'Amortization', 'Purpose'].includes(item.label),
     ),

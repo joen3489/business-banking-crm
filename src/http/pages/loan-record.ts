@@ -25,7 +25,7 @@ import { loanPanels } from './panels.ts';
 import {
   addDetails,
   longDate,
-  money,
+  loanMoney,
   panel,
   recordColumns,
   recordTitle,
@@ -149,7 +149,7 @@ function summary(loan: LoanRecord, marker: SafeHtml | '', options: PageOptions):
       <div class="loan-summary">
         ${summaryList([
           { label: 'Product', value: labelOf(PRODUCTS, loan.product ?? null) },
-          { label: 'Original amount', value: money(loan.original_amount_cents) },
+          { label: 'Original amount', value: loanMoney(loan.original_amount_cents) },
           { label: 'Current balance', value: balanceValue(loan, options), strong: true },
           { label: 'Rate', value: rateText(loan) },
           { label: 'Originated', value: longDate(loan.originated_on ?? null) },

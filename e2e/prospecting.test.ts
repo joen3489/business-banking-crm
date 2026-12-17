@@ -24,6 +24,7 @@ journey('Prospecting (Priya)', async (env) => {
   const row = page.locator('tr', { hasText: 'Greenfield Environmental Services' });
   await expect(row.getByText('No contact yet')).toBeVisible();
 
+  await row.locator('summary', { hasText: 'Actions' }).click();
   await row.locator('summary', { hasText: 'Add contact' }).click();
   const contactForm = row.locator('form[action$="/contact"]');
   await contactForm.locator('input[name="firstName"]').fill('Imogen');
@@ -49,6 +50,6 @@ journey('Prospecting (Priya)', async (env) => {
     page.getByRole('heading', { name: 'Greenfield Environmental Services Term loan', level: 1 }),
   ).toBeVisible();
   await expect(page.getByText('Lead (stage 1 of 6)')).toBeVisible();
-  await expect(page.getByText('$250,000.00').first()).toBeVisible();
+  await expect(page.getByText('$250,000', { exact: true }).first()).toBeVisible();
   assertClean();
 });

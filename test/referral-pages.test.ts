@@ -66,7 +66,7 @@ test('the list shows metrics, sorts by won amount, filters, and exports CSV', as
     const web = client(harness, ANALYST);
     const byName = await (await web.get('/referral-sources')).text();
     assert.ok(byName.indexOf('Ann Law') < byName.indexOf('Zed CPA'));
-    assert.match(byName, /\$9,000\.00/);
+    assert.match(byName, /\$9,000(?!\.)/);
     assert.doesNotMatch(byName, /New source/);
     const byWon = await (await web.get('/referral-sources?sort=won')).text();
     assert.ok(byWon.indexOf('Zed CPA') < byWon.indexOf('Ann Law'));
@@ -89,7 +89,7 @@ test('a source page shows its figures and deals; forms create, edit and deactiva
     const page = await (await web.get(`/referral-sources/${big.id}`)).text();
     assert.match(page, /Deals referred/);
     assert.match(page, /Big deal/);
-    assert.match(page, /\$9,000\.00/);
+    assert.match(page, /\$9,000(?!\.)/);
     assert.match(page, /Last 12 months/);
     const readOnly = await (
       await client(harness, ANALYST).get(`/referral-sources/${big.id}`)

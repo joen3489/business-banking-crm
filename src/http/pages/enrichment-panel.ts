@@ -10,7 +10,7 @@ import { companyQuery, monthOf, unitsUsed } from '../../enrichment/query.ts';
 import { outboundRefusal } from '../../enrichment/screen.ts';
 import { PROVIDER_IDS, PROVIDER_LABELS } from '../../enrichment/types.ts';
 import type { ProviderId } from '../../enrichment/types.ts';
-import { formatCents } from '../../money.ts';
+import { formatWholeDollars } from '../../money.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath } from '../paths.ts';
@@ -44,7 +44,7 @@ function rawValue(fact: Fact): string | number {
 
 function shown(fact: Fact): string {
   if (fact.value_cents !== null) {
-    return formatCents(fact.value_cents);
+    return formatWholeDollars(fact.value_cents);
   }
   return String(fact.value_int ?? fact.value_text ?? '');
 }
@@ -76,7 +76,7 @@ function crmText(fact: Fact, crm: string | number | null): string {
   if (crm === null || crm === '') {
     return '';
   }
-  return fact.value_cents !== null ? formatCents(Number(crm)) : String(crm);
+  return fact.value_cents !== null ? formatWholeDollars(Number(crm)) : String(crm);
 }
 
 function crmNote(fact: Fact, crm: string | number | null, same: boolean): string {

@@ -252,7 +252,7 @@ test('the pipeline, forecast and activity reports draw their chart above the tab
 });
 
 test('the summary is for managers and admins and counts only what the viewer sees', async () => {
-  const { db, actors } = buildTeams();
+  const { db, actors, units } = buildTeams();
   const commit = "forecast_category = 'commit', expected_close_on = '2026-12-20'";
   db.prepare(`UPDATE deals SET amount_cents = 7777700, ${commit} WHERE name = 'East deal'`).run();
   db.prepare(`UPDATE deals SET amount_cents = 1234500, ${commit} WHERE name = 'North deal'`).run();
@@ -260,21 +260,29 @@ test('the summary is for managers and admins and counts only what the viewer see
   const path = '/reports/summary';
   const stuck = (text: string) =>
     Number(/What is Stuck deals\?[\s\S]*?<div class="value">(\d+)/.exec(text)?.[1]);
-  const north = (await crawl(db, actors.northManager, [path, `${path}?scope=all`]))!;
-  for (const key of [path, `${path}?scope=all`]) {
+  // Every team, and a walled team asked for by id, still show only what the manager sees.
+  const asked = [
+    path,
+    `${path}?team=`,
+    `${path}?team=${units.east}`,
+    `${path}?team=${units.north}`,
+  ];
+  const north = (await crawl(db, actors.northManager, asked))!;
+  for (const key of asked) {
     const text = bodyOf(north, key);
     assert.equal(north[key]?.status, 200);
     assert.match(text, /North deal/);
     assert.doesNotMatch(text, /East deal|77,777|\$78K/);
     assert.doesNotMatch(
       text,
-      /href="\/reports\/summary\?scope=all"/,
-      'no All switch without sight of every team',
+      new RegExp(`<option value="${units.east}"`),
+      'no walled team offered',
     );
+    assert.doesNotMatch(text, new RegExp(`team=${units.east}`), 'no tile links to a walled team');
   }
   const admin = (await crawl(db, ADMIN, [path]))!;
   assert.match(bodyOf(admin, path), /East deal/);
-  assert.match(bodyOf(admin, path), /href="\/reports\/summary\?scope=all"/);
+  assert.match(bodyOf(admin, path), new RegExp(`<option value="${units.east}"`));
   assert.match(bodyOf(admin, path), /<svg/);
   assert.ok(stuck(bodyOf(admin, path)) > stuck(bodyOf(north, path)), 'stuck count follows sight');
   for (const actor of [actors.northBanker, actors.northAnalyst]) {

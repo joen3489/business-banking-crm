@@ -30,6 +30,7 @@ export const STYLESHEET_PARTS = [
   'phone.css',
   'phone-pages.css',
   'lists.css',
+  'phone-rows.css',
   'prep.css',
   'pipeline-page.css',
   'record.css',

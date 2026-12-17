@@ -47,6 +47,8 @@ import {
 import { PRODUCTS, PRODUCT_FAMILIES, labelOf } from '../../domain/vocab.ts';
 import type { Option } from './widgets.ts';
 import { configuredDateOf } from '../../dates.ts';
+import { applyDrill, drillFields, drillFrom } from './deal-drill.ts';
+import type { DrillRow } from './deal-drill.ts';
 
 export { statusPill } from './deal-list-table.ts';
 
@@ -110,7 +112,12 @@ function ownerOptions(db: DatabaseSync): Option[] {
   return [['mine', 'Mine'], ['unassigned', 'Unassigned'], ...userOptions(db)];
 }
 
-function filterForm(db: DatabaseSync, filters: DealFilters, params: URLSearchParams): SafeHtml {
+function filterForm(
+  db: DatabaseSync,
+  actor: Actor,
+  filters: DealFilters,
+  params: URLSearchParams,
+): SafeHtml {
   return html`<form class="filters" method="get" action="/deals">
     ${rememberField} ${textField('Search', 'q', filters.text, { max: 100 })}
     ${selectField('Show', 'kind', KIND_OPTIONS, filters.kind, 'Product deals')}
@@ -123,14 +130,16 @@ function filterForm(db: DatabaseSync, filters: DealFilters, params: URLSearchPar
     ${textField('Days in stage at least', 'stageDays', filters.stageDays || '', { max: 4, type: 'number' })}
     ${textField('No activity for days', 'quietDays', filters.quietDays || '', { max: 4, type: 'number' })}
     ${checkboxField('Needs attention', 'attention', filters.attention)}
+    ${drillFields(db, sightOf(db, actor), drillFrom(params), configuredToday())}
     ${customFilterInputs(db, 'deal', params)} ${filterActions()}
   </form>`;
 }
 
 function visibleDeals(db: DatabaseSync, actor: Actor, params: URLSearchParams, today: string) {
   const filters = filtersFrom(params);
-  const listed = listDeals(db, filters, actor.id, sightOf(db, actor));
-  const found = applyCustomFilters(db, 'deal', params, filterByPace(listed, filters, today));
+  const listed = listDeals(db, filters, actor.id, sightOf(db, actor)) as DrillRow[];
+  const drilled = applyDrill(db, listed, drillFrom(params), today);
+  const found = applyCustomFilters(db, 'deal', params, filterByPace(drilled, filters, today));
   return sortRows(found, DEAL_SORT, readSort(params, DEAL_SORT, DEAL_DEFAULT_SORT));
 }
 
@@ -187,7 +196,7 @@ export function dealsPage(db: DatabaseSync, actor: Actor, params: URLSearchParam
     ${savedViewBar(db, actor, 'deals')}
     ${listCard(
       html`${bulkOwnerForm(db, actor, 'deals', body)}${pager(slice, params)}`,
-      filterForm(db, filters, params),
+      filterForm(db, actor, filters, params),
     )}`,
   );
 }
@@ -231,7 +240,7 @@ export function dealsCsvRows(
   const today = configuredToday();
   const deals = visibleDeals(db, actor, params, today);
   const columns = listColumnFields(db, 'deal');
-  const columnTexts = listColumnValues(db, columns);
+  const columnTexts = listColumnValues(db, columns, true);
   const header = [...CSV_HEADERS, ...listColumnHeaders(columns)];
   const body = deals.map((deal) => [
     deal.name,

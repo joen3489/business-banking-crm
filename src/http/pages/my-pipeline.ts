@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { sightOf } from '../../auth/sight.ts';
 import { shortDate } from '../../insights/format.ts';
-import { formatTileDollars, formatWholeDollars } from '../../money.ts';
+import { formatWholeDollars } from '../../money.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath, dealPath } from '../paths.ts';
@@ -16,9 +16,10 @@ import {
   totalsOf,
 } from './my-pipeline-data.ts';
 import type { PipelineDeal, StageGroup, Totals } from './my-pipeline-data.ts';
-import { card, pageHeader, pill, statTiles } from './layout-widgets.ts';
+import { card, pageHeader, pill, statTiles, tileMoney } from './layout-widgets.ts';
 import { TERMS, glossary } from './terms.ts';
 import { productTag } from './deal-product.ts';
+import { foldCard } from './phone-fold.ts';
 import { subline } from './record-layout.ts';
 import { seenUserOptions } from './user-pickers.ts';
 import { selectField, table } from './widgets.ts';
@@ -40,20 +41,24 @@ function dealRow(deal: PipelineDeal, today: string, showOwner: boolean): SafeHtm
     ? html`${pill('Stuck', 'warn')}<small class="pipe-why">${reasons.join('; ')}</small>`
     : '';
   const touched = deal.last_activity ? recencyTag(deal.last_activity) : 'None yet';
-  const owner = showOwner ? html`<td>${deal.owner_name ?? 'Unassigned'}</td>` : '';
+  const owner = showOwner ? html`<td class="r-sub">${deal.owner_name ?? 'Unassigned'}</td>` : '';
   return html`<tr>
-    <td>
+    <td class="r-title">
       <a href="${dealPath(deal.id)}">${deal.name}</a>
       ${subline(productTag(deal.product, deal.product_family))}
     </td>
     <td><a href="${companyPath(deal.company_id)}">${deal.company_name}</a></td>
     ${owner}
-    <td>${deal.amount_cents === null ? 'No amount' : formatWholeDollars(deal.amount_cents)}</td>
-    <td>${deal.expected_close_on ? shortDate(deal.expected_close_on) : ''}</td>
-    <td>${deal.next_step ?? ''}</td>
+    <td class="r-end">
+      ${deal.amount_cents === null ? 'No amount' : formatWholeDollars(deal.amount_cents)}
+    </td>
+    <td class="r-sub r-strong">
+      ${deal.expected_close_on ? shortDate(deal.expected_close_on) : ''}
+    </td>
+    <td class="r-sub">${deal.next_step ?? ''}</td>
     <td>${touched}</td>
     <td>${daysInStageOf(deal, today)}</td>
-    <td>${flag}</td>
+    <td class="r-act">${flag}</td>
   </tr>`;
 }
 
@@ -66,7 +71,7 @@ function stageCard(group: StageGroup, today: string, showOwner: boolean): SafeHt
   return card(
     group.title,
     html`<p class="pipe-sub muted">${totalsLine(group.totals)}</p>
-      ${table(columns, rows, 'No open deals.', numeric)}`,
+      ${table(columns, rows, 'No open deals.', numeric, [], { className: 'phone-rows' })}`,
   );
 }
 
@@ -95,8 +100,9 @@ function changesCard(found: WeekChanges): SafeHtml {
   const body = blocks.length
     ? html`${blocks}`
     : html`<p class="muted">Nothing has changed in these deals.</p>`;
-  return card(
-    WEEK_LABEL,
+  // On the phone the week's changes fold under one line, so the stages come first.
+  return foldCard(
+    `${WEEK_LABEL} (${found.changes.length})`,
     html`<p class="muted">
         Compared with the saved forecast of the week of ${shortDate(found.week)}.
       </p>
@@ -135,8 +141,8 @@ function picker(db: DatabaseSync, actor: Actor, ownerId: string | null): SafeHtm
 function tiles(totals: Totals): SafeHtml {
   return statTiles([
     { label: 'Open deals', value: totals.count },
-    { label: 'Amount', value: formatTileDollars(totals.amount) },
-    { label: 'Weighted', value: formatTileDollars(totals.weighted), hint: TERMS.weighted },
+    { label: 'Amount', ...tileMoney(totals.amount) },
+    { label: 'Weighted', ...tileMoney(totals.weighted), hint: TERMS.weighted },
   ]);
 }
 

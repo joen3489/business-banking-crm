@@ -23,7 +23,9 @@ journey(
     await expect(links).toHaveCount(7);
     await expect(strip.getByRole('link', { name: /Relationships: Proposing/ })).toBeVisible();
     await expect(strip.getByRole('link', { name: /treasury and payroll/ })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Share of basket' })).toBeVisible();
+    await expect(
+      page.locator('#sec-basket[open] > summary', { hasText: 'Share of basket' }),
+    ).toBeVisible();
     await expect(page.getByText('Not yet discussed').first()).toBeVisible();
     await expect(page.getByText('Holds now')).toBeVisible();
     await shot('1-company-desktop');

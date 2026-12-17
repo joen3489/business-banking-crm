@@ -18,6 +18,7 @@ import { glossary } from './terms.ts';
 import type { Term } from './terms.ts';
 import { dateField, filterActions, selectField, table, vocabOptions } from './widgets.ts';
 import type { Option } from './widgets.ts';
+import { dateText } from '../../domain/time-format.ts';
 
 const RENEWAL_OPTIONS: Option[] = [
   ['new', 'New money'],
@@ -40,7 +41,7 @@ function forecastControl(db: DatabaseSync, sight: Sight, control: Control, chose
   if (control === 'renewal') {
     return [selectField('Deals', 'renewal', RENEWAL_OPTIONS, chosen, 'All')];
   }
-  const weeks = snapshotWeeks(db, sight).map((week) => [week, week] as const);
+  const weeks = snapshotWeeks(db, sight).map((week) => [week, dateText(week)] as const);
   return [selectField('Compare with week of', 'compare', weeks, chosen, 'No comparison')];
 }
 
@@ -129,6 +130,10 @@ function cellHtml(cell: Cell, whole: boolean): SafeHtml | string | number {
   if (cell === null) {
     return '';
   }
+  if (typeof cell === 'string') {
+    // One written date everywhere: a plain ISO date reads "Dec 13, 2026" on screen (CSV keeps ISO).
+    return dateText(cell);
+  }
   if (typeof cell !== 'object') {
     return cell;
   }
@@ -138,11 +143,16 @@ function cellHtml(cell: Cell, whole: boolean): SafeHtml | string | number {
   return 'bps' in cell ? rateCell(cell.bps) : html`<a href="${cell.href}">${cell.text}</a>`;
 }
 
-/** A section as a table: whole dollars on the built-in reports, cents in the report builder. */
+/** A section as a table: whole dollars, or cents where `whole` is false (the builder's loan reports). */
 export function sectionTable(section: Section, whole = true): SafeHtml {
   const rows = section.rows.map((row) => {
     const total = row[1] === 'Total';
-    const cells = row.map((cell) => html`<td>${cellHtml(cell, whole)}</td>`);
+    const cells = row.map((cell, index) => {
+      const phone = section.phone?.[index];
+      return phone
+        ? html`<td class="${phone}">${cellHtml(cell, whole)}</td>`
+        : html`<td>${cellHtml(cell, whole)}</td>`;
+    });
     return total
       ? html`<tr class="report-total">
           ${cells}
@@ -151,7 +161,15 @@ export function sectionTable(section: Section, whole = true): SafeHtml {
           ${cells}
         </tr>`;
   });
-  const grid = table(section.headers, rows, section.empty, section.numeric, section.headerNotes);
+  const options = section.phone ? { className: 'phone-rows' } : {};
+  const grid = table(
+    section.headers,
+    rows,
+    section.empty,
+    section.numeric,
+    section.headerNotes,
+    options,
+  );
   return section.note
     ? html`${grid}
         <p class="muted report-note">${section.note}</p>`

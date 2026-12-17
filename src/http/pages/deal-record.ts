@@ -232,7 +232,8 @@ export function dealPage(
       },
       title: deal.name,
       subtitle: html`${company} ·
-      ${deal.pipeline_kind === 'relationship' ? 'Relationship' : productWithFamily(db, deal.product)}`,
+      ${deal.pipeline_kind === 'relationship' ? 'Relationship' : productWithFamily(db, deal.product)}
+      · Owner: ${deal.owner_name ?? 'Unassigned'}`,
       badge: statusPill(deal.status),
       symbol: 'briefcase',
     })}

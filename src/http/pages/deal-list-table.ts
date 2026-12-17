@@ -1,4 +1,5 @@
-import { formatCents } from '../../money.ts';
+import { dateText } from '../../domain/time-format.ts';
+import { formatWholeDollars } from '../../money.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath, dealPath } from '../paths.ts';
@@ -63,13 +64,13 @@ export const DEAL_NUMBER_COLUMNS = [3, 6];
 function nextStepText(deal: DealListRow): string {
   if (deal.next_task_title) {
     return deal.next_task_due
-      ? `${deal.next_task_title} (${deal.next_task_due})`
+      ? `${deal.next_task_title} (${dateText(deal.next_task_due)})`
       : deal.next_task_title;
   }
   if (!deal.next_step) {
     return '';
   }
-  return deal.next_step_on ? `${deal.next_step} (${deal.next_step_on})` : deal.next_step;
+  return deal.next_step_on ? `${deal.next_step} (${dateText(deal.next_step_on)})` : deal.next_step;
 }
 
 /** The last logged activity, as a small second line under the next step. */
@@ -102,7 +103,7 @@ function stageCell(deal: DealListRow, today: string): SafeHtml {
 
 function weightedCell(deal: DealListRow): SafeHtml {
   const weighted = weightedCents(deal);
-  const text = weighted === null ? '' : formatCents(weighted);
+  const text = weighted === null ? '' : formatWholeDollars(weighted);
   return html`<td>${text}${subline(probabilityText(deal.probability_bps))}</td>`;
 }
 
@@ -117,13 +118,15 @@ export function dealRowHtml(
   const term = deal.term_months === null ? '' : `${deal.term_months} mo`;
   return html`<tr class="deal-row">
     ${pick}${nameCell(deal)}${stageCell(deal, today)}
-    <td class="c-amount">${deal.amount_cents === null ? '' : formatCents(deal.amount_cents)}</td>
+    <td class="c-amount">
+      ${deal.amount_cents === null ? '' : formatWholeDollars(deal.amount_cents)}
+    </td>
     <td>${deal.owner_name ?? 'Unassigned'}</td>
     <td class="c-close">${dateTag(deal.expected_close_on)}</td>
     ${weightedCell(deal)}
     <td class="c-next">${nextStepText(deal)}${lastActivityLine(deal)}</td>
     ${show.status ? html`<td>${statusPill(deal.status)}</td>` : ''}
-    ${show.terms ? listColumnCells([rate, term, deal.next_step ?? '', deal.next_step_on ?? '']) : ''}
+    ${show.terms ? listColumnCells([rate, term, deal.next_step ?? '', dateText(deal.next_step_on)]) : ''}
     ${listColumnCells(extra)}
   </tr>`;
 }
@@ -145,10 +148,10 @@ export function dealTotalsRow(
     ${pick ? html`<td class="pick"></td>` : ''}
     <td><strong>Total (${deals.length})</strong></td>
     <td></td>
-    <td><strong>${formatCents(sum(deals, (deal) => deal.amount_cents))}</strong></td>
+    <td><strong>${formatWholeDollars(sum(deals, (deal) => deal.amount_cents))}</strong></td>
     <td></td>
     <td></td>
-    <td><strong>${formatCents(sum(deals, weightedCents))}</strong></td>
+    <td><strong>${formatWholeDollars(sum(deals, weightedCents))}</strong></td>
     ${cells(trailing - 1 + customColumns)}
   </tr>`;
 }

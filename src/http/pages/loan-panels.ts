@@ -44,18 +44,18 @@ function panelRow(
   showBorrower: boolean,
   differences: Map<string, LoanDifference>,
 ): SafeHtml {
-  const borrower = showBorrower ? html`<td>${borrowerLink(loan)}</td>` : '';
+  const borrower = showBorrower ? html`<td class="r-sub">${borrowerLink(loan)}</td>` : '';
   const difference = differences.get(loan.id);
   return html`<tr>
-    <td>
+    <td class="r-title">
       <a href="${loanPath(loan.id)}">${loan.loan_number ?? 'No number'}</a
       >${difference ? differsMarker(difference) : ''}
     </td>
     ${borrower}
-    <td>${labelOf(PRODUCTS, loan.product)}</td>
-    <td>${formatCents(outstanding(loan))}</td>
-    <td>${dateTag(loan.maturity_on)}</td>
-    <td>${statusPill(loan.status)}</td>
+    <td class="r-sub">${labelOf(PRODUCTS, loan.product)}</td>
+    <td class="r-end">${formatCents(outstanding(loan))}</td>
+    <td class="r-sub r-strong">${dateTag(loan.maturity_on)}</td>
+    <td class="r-act">${statusPill(loan.status)}</td>
   </tr>`;
 }
 
@@ -85,7 +85,8 @@ function loansTable(
   const footer = open.length
     ? html`<p class="loans-note">Open loans: ${formatCents(total)} outstanding</p>`
     : '';
-  return html`${table(headers, rows, empty, [showBorrower ? 4 : 3])}${footer}`;
+  const numeric = [showBorrower ? 4 : 3];
+  return html`${table(headers, rows, empty, numeric, [], { className: 'phone-rows' })}${footer}`;
 }
 
 /** The company's loans as borrower, with the open total and the open loans' key dates. */

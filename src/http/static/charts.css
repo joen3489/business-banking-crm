@@ -158,7 +158,9 @@
 @media print {
   .chart-data,
   .page-head .actions,
-  .scope-switch {
+  .scope-switch,
+  .summary-pick,
+  .print-bar {
     display: none;
   }
 }
@@ -226,8 +228,12 @@
   }
 
   .exec-summary .tiles {
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(7, 1fr);
     gap: 4pt;
+  }
+
+  .exec-summary .tiles .value {
+    white-space: nowrap;
   }
 
   .exec-summary .summary-deals td:not(:first-child),

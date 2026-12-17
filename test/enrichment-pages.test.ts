@@ -59,7 +59,7 @@ test('a banker gets 403 on a lookup; a manager looks up and bankers then see the
     const page = await (await app.get(priya, `/companies/${company}`)).text();
     assert.match(page, /Business profile/);
     assert.match(page, /Apollo, [A-Z][a-z]{2} \d{1,2}, \d{4}/);
-    assert.match(page, /\$52,000,000\.00/);
+    assert.match(page, /\$52,000,000(?!\.)/);
     assert.match(page, /data-label="Apollo says"/);
     assert.doesNotMatch(page, /name="provider"/);
     assert.match(page, /\/profile-facts\/[0-9a-f-]+\/accept/, 'a banker may accept');
@@ -72,7 +72,7 @@ test('the panel puts the CRM value next to the provider value, and Accept change
     await app.post(marcus, `/companies/${company}/enrich`, { provider: 'apollo' });
     const page = await (await app.get(marcus, `/companies/${company}`)).text();
     assert.match(page, /Annual revenue/);
-    assert.match(page, /\$14,200,000\.00/, 'the CRM figure is shown beside the suggestion');
+    assert.match(page, /\$14,200,000(?!\.)/, 'the CRM figure is shown beside the suggestion');
     const fact = demo.db
       .prepare("SELECT id, version FROM company_profile_facts WHERE field = 'annual_revenue'")
       .get() as { id: string; version: number };

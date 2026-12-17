@@ -33,7 +33,7 @@ test('hidden exposure is counted nowhere and never named; only a notice says som
   for (const path of paths) {
     const text = pages[path]?.text ?? '';
     assert.match(text, /Total exposure/, path);
-    assert.match(text, /\$32,000\.00/, path);
+    assert.match(text, /\$32,000(?!\.)/, path);
     assert.match(text, /Some related exposure is not visible to you\./, path);
     assert.doesNotMatch(text, /EASTLOAN|East deal|\$70,000|\$9,990/, path);
   }

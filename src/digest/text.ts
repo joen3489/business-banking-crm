@@ -32,7 +32,7 @@ function dollars(cents: number): string {
 export function summaryMessage(summary: Summary, origin: string, today: string): Message {
   const { totals, goal } = summary;
   const figures = [
-    `${summary.scopeName}, ${summary.quarter.label}`,
+    `${summary.scopeName}, ${summary.period.label}`,
     `Goal: ${goal === null ? 'none set' : dollars(goal)}`,
     `Closed this quarter: ${dollars(totals.won)}`,
     `Commit: ${dollars(totals.commit)}`,

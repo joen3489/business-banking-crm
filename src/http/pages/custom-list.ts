@@ -73,10 +73,11 @@ export function listColumnHeaders(fields: CustomField[]): string[] {
   return fields.map((field) => field.label);
 }
 
-/** A function giving a record's column texts. */
+/** A function giving a record's column texts; `exactMoney` keeps cents for CSV downloads. */
 export function listColumnValues(
   db: DatabaseSync,
   fields: CustomField[],
+  exactMoney = false,
 ): (id: string) => string[] {
   const held = new Map<string, string>();
   for (const field of fields) {
@@ -85,7 +86,7 @@ export function listColumnValues(
       .prepare(`SELECT ${SIGHT_CHECKED} record_id, value FROM custom_values WHERE field_id = ?`)
       .all(field.id) as { record_id: string; value: string }[];
     for (const row of rows) {
-      held.set(`${field.id}|${row.record_id}`, displayValue(db, field, row.value));
+      held.set(`${field.id}|${row.record_id}`, displayValue(db, field, row.value, exactMoney));
     }
   }
   return (id) => fields.map((field) => held.get(`${field.id}|${id}`) ?? '');

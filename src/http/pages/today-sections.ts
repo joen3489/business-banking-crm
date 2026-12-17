@@ -9,7 +9,7 @@ import { formatTileDollars } from '../../money.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { taskPath } from '../paths.ts';
-import { card, isZero, pill, statTiles } from './layout-widgets.ts';
+import { card, isZero, pill, statTiles, tileMoney } from './layout-widgets.ts';
 import type { StatTile } from './layout-widgets.ts';
 import { foldCard } from './phone-fold.ts';
 import { daysUntil, emptyRow } from './record-layout.ts';
@@ -74,7 +74,7 @@ function personalTiles(db: DatabaseSync, actor: Actor, today: string): StatTile[
       hint: OPEN_HINT,
       href: '/deals?owner=mine',
     },
-    { label: 'Weighted pipeline', value: formatTileDollars(open.weighted), hint: WEIGHTED_HINT },
+    { label: 'Weighted pipeline', ...tileMoney(open.weighted), hint: WEIGHTED_HINT },
     ...withWon(goals, wonTile),
   ];
 }
@@ -175,7 +175,7 @@ function queueDue(task: TaskListRow, today: string): SafeHtml | string {
 }
 
 function queueRow(task: TaskListRow, actor: Actor, today: string): SafeHtml {
-  return html`<li>
+  return html`<li class="queue-row">
     ${completeForm(task, actor)}
     <span class="attention-text"
       ><a class="attention-title" href="${taskPath(task.id)}">${task.title}</a>

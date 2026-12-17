@@ -3,7 +3,7 @@ import { visibleSql } from '../../auth/scope.ts';
 import type { Sight } from '../../auth/sight.ts';
 import { addMonths } from '../../dates.ts';
 import { OVERDUE_AFTER_DAYS } from '../../domain/vendors.ts';
-import { formatCents } from '../../money.ts';
+import { formatWholeDollars } from '../../money.ts';
 
 export type Scorecard = {
   engagements: number;
@@ -103,5 +103,5 @@ export function daysText(days: number | null): string {
 }
 
 export function feeText(cents: number | null): string {
-  return cents === null ? DASH : formatCents(Math.round(cents));
+  return cents === null ? DASH : formatWholeDollars(Math.round(cents));
 }

@@ -186,6 +186,7 @@ function sectionFor(
       groupRow(group, labelFor(group.key), bookTotal, limits.get(`${dimension.key}:${group.key}`)),
     ),
     numeric: [2, 3, 4, 5, 6, 7],
+    phone: ['r-title', 'r-sub r-strong', 'r-sub', '', 'r-end', '', 'r-sub', 'r-act'],
     note: 'Booked balances are the credit union’s share (a participation counts at our share). Pipeline is open deals on lending products; renewals are left out because their loan is already booked. Use of limit compares the booked balance with the limit (Near limit is 80% or more of it), which admins set at Settings, Concentration limits.',
     empty: 'No booked loans or open lending deals.',
   };

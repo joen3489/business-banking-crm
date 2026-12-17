@@ -181,7 +181,7 @@ test('plumbing fields are hidden and changed fields read as Label: before → af
   const client = await startClient(db);
   try {
     const text = (await client.get(ADMIN, '/admin/audit')).text;
-    assert.match(text, /Amount: \$1,200,000\.00 → \$1,400,000\.00/);
+    assert.match(text, /Amount: \$1,200,000 → \$1,400,000(?!\.)/);
     assert.doesNotMatch(text, /Lease token|ddae0d6b|Version/i);
     const csv = (await client.get(ADMIN, '/admin/audit.csv')).text;
     assert.doesNotMatch(csv, /ddae0d6b/);

@@ -125,7 +125,7 @@ export function companiesPage(db: DatabaseSync, actor: Actor, url: URL): SafeHtm
 export function companiesCsv(db: DatabaseSync, actor: Actor, url: URL) {
   const found = listCompanies(db, actor, readFilters(url));
   const columns = listColumnFields(db, 'company');
-  const columnTexts = listColumnValues(db, columns);
+  const columnTexts = listColumnValues(db, columns, true);
   const rows = applyCustomFilters(db, 'company', url.searchParams, found).map((company) => [
     company.legal_name,
     company.dba_name,

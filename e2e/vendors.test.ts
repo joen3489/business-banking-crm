@@ -35,7 +35,7 @@ journey('Vendors (Priya)', async (env) => {
   await orderForm.locator('input[name="feeDollars"]').fill('1850');
   await orderForm.getByRole('button', { name: 'Add vendor' }).click();
   await expect(page.getByText('Tri-County Appraisal Group').first()).toBeVisible();
-  await expect(page.getByText('$1,850.00')).toBeVisible();
+  await expect(page.getByText(/\$1,850(?!\.)/)).toBeVisible();
 
   await page.locator('summary', { hasText: 'Update' }).click();
   await page.locator('input[name="receivedOn"]').fill(daysAgo(0));

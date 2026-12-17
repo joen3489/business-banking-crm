@@ -62,7 +62,7 @@ test('the audit report filters by field, text and view, and shows before and aft
   );
   const all = await get(db, ADMIN, '/admin/audit');
   assert.equal(all.status, 200);
-  assert.match(all.text, /\$1,000\.00 → \$2,500\.00/);
+  assert.match(all.text, /\$1,000 → \$2,500(?!\.)/);
   assert.match(all.text, /Walled Special Assets/);
   const amount = await get(db, ADMIN, '/admin/audit?field=amount');
   assert.match(amount.text, /Bakery loan/);

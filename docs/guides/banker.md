@@ -391,10 +391,10 @@ Every activity from every record is listed at `/activities`, newest first, with 
 
 ## On your iPhone
 
-Open the CRM in Safari and sign in as usual. On a phone the bottom bar holds Today, Deals, Contacts, Add a card and More; More opens the whole menu, and Close menu returns you to the page.
+Open the CRM in Safari and sign in as usual. On a phone the bottom bar holds Today, Deals, Contacts, "+" (New, with Business card first) and More; More opens the whole menu, and Close menu returns you to the page.
 
 - **Add it to your Home Screen.** In Safari tap Share, then Add to Home Screen. The CRM then opens full screen like an app.
-- **Scan a card.** On Add a card, tap the big Add a card button, or use Live Text on the card, copy, and paste the text in the box below it.
+- **Scan a card.** Tap "+", then Business card. On Add a card, tap the big Add a card button, or use Live Text on the card, copy, and paste the text in the box below it.
 - **Filters.** On a list, tap the Filters line to open the filters in place; it says how many are on, for example Filters · 2 on. The list stays first on the screen when they are closed.
 - **The top bar** is one row: search, New and your account. More in the bottom bar opens the menu.
 - **Call or email.** A phone number on a contact or company calls when you tap it, and an email address opens Mail.

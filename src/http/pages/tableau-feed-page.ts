@@ -17,6 +17,7 @@ import { card, pageHeader } from './layout-widgets.ts';
 import { runPill } from './tableau-run-pill.ts';
 import { breadcrumb, summaryList } from './record-layout.ts';
 import { companyOptions, postForm, selectField, table, userOptions } from './widgets.ts';
+import { factText } from '../../tableau/fact-text.ts';
 
 function runRow(run: RunRow): SafeHtml {
   const cells = [
@@ -55,7 +56,10 @@ function unmatchedCard(db: DatabaseSync, feed: FeedRow, columns: ColumnRow[]): S
   const body = rows.map((row) => {
     const kept = (JSON.parse(row.payload) as { columns: Record<string, string> }).columns;
     const text = Object.entries(kept)
-      .map(([key, value]) => `${labels.get(key) ?? key}: ${value}`)
+      .map(
+        ([key, value]) =>
+          `${labels.get(key) ?? key}: ${factText(value, feed.key_kind === 'loan_number')}`,
+      )
       .join(' · ');
     const link = postForm(
       `/admin/tableau/rows/${encodeURIComponent(row.id)}/link`,

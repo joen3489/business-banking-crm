@@ -59,13 +59,13 @@ function contactRow(contact: ContactListRow, pick: boolean, extra: string[]): Sa
   const found = apolloMarker(contact);
   return html`<tr>
     ${pick ? pickBox('contactId', contact.id, contact.display_name) : ''}
-    <td>
+    <td class="r-title r-keep-sub">
       ${recordIdentity(contactPath(contact.id), contact.display_name, contact.title ?? '')}
       ${archived}${found}
     </td>
-    <td>${contact.companies ?? ''}</td>
-    <td>${emailLink(contact.email)}</td>
-    <td>${phoneLink(contact.phone)}</td>
+    <td class="r-sub r-strong">${contact.companies ?? ''}</td>
+    <td class="r-sub">${emailLink(contact.email)}</td>
+    <td class="r-end">${phoneLink(contact.phone)}</td>
     <td>${contact.owner_name ?? ''}</td>
     ${listColumnCells(extra)}
   </tr>`;
@@ -103,7 +103,7 @@ export function contactsPage(
     html`${bulkOwnerNotice(db, actor, 'contacts', url.searchParams)}${pageHeader('Contacts', undefined, [csvButton(`/contacts.csv?${filterQuery(filters)}${customQuery(url.searchParams)}`), duplicatesLink(db, actor, 'contact'), add])}
     ${savedViewBar(db, actor, 'contacts')}
     ${listCard(
-      html`${bulkAddForm(db, actor, table(pick ? ['', ...headers] : headers, rows, 'No contacts match.', [], [], { sort }), enroll)}${pager(slice, url.searchParams)}`,
+      html`${bulkAddForm(db, actor, table(pick ? ['', ...headers] : headers, rows, 'No contacts match.', [], [], { sort, className: 'phone-rows' }), enroll)}${pager(slice, url.searchParams)}`,
       filterForm(db, filters, [
         notContactedFilter(filters),
         foundFilter(filters),
@@ -116,7 +116,7 @@ export function contactsPage(
 export function contactsCsv(db: DatabaseSync, actor: Actor, url: URL) {
   const found = listContacts(db, actor, readFilters(url));
   const columns = listColumnFields(db, 'contact');
-  const columnTexts = listColumnValues(db, columns);
+  const columnTexts = listColumnValues(db, columns, true);
   const rows = applyCustomFilters(db, 'contact', url.searchParams, found).map((contact) => [
     contact.display_name,
     contact.title,

@@ -282,7 +282,7 @@ export function loansCsv(db: DatabaseSync, actor: Actor, url: URL, today: string
   const found = listLoans(db, loanFilters(url.searchParams), actor, today);
   const loans = applyCustomFilters(db, 'loan', url.searchParams, found);
   const columns = listColumnFields(db, 'loan');
-  const columnTexts = listColumnValues(db, columns);
+  const columnTexts = listColumnValues(db, columns, true);
   const header = [
     'Loan number',
     'Borrower',

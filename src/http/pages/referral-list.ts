@@ -4,7 +4,7 @@ import { sightOf } from '../../auth/sight.ts';
 import { configuredDateOf, configuredToday } from '../../dates.ts';
 import { contactCutoff, contactDaysFrom } from '../../domain/last-contact.ts';
 import { REFERRAL_KINDS, labelOf } from '../../domain/vocab.ts';
-import { formatCents } from '../../money.ts';
+import { formatWholeDollars } from '../../money.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import type { RouteResult } from '../router.ts';
@@ -130,9 +130,9 @@ function sourceRow(source: SourceWithMetrics, extra: string[], pick: boolean): S
     <td>${source.last_contact ? dayTag(source.last_contact) : 'Never'}</td>
     <td>${metrics.referred}</td>
     <td>${metrics.won}</td>
-    <td>${formatCents(metrics.wonCents)}</td>
+    <td>${formatWholeDollars(metrics.wonCents)}</td>
     <td>${metrics.loans}</td>
-    <td>${formatCents(metrics.loanCents)}</td>
+    <td>${formatWholeDollars(metrics.loanCents)}</td>
     ${listColumnCells(extra)}
   </tr>`;
 }
@@ -210,7 +210,7 @@ export function referralSourcesCsv(db: DatabaseSync, actor: Actor, url: URL): Ro
     'Loan original amount',
   ];
   const columns = listColumnFields(db, 'referral_source');
-  const columnTexts = listColumnValues(db, columns);
+  const columnTexts = listColumnValues(db, columns, true);
   const rows = sourcesFor(db, actor, url.searchParams).map((source) => [
     source.name,
     labelOf(REFERRAL_KINDS, source.kind),

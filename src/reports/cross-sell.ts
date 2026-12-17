@@ -76,6 +76,7 @@ export function crossSellSections(context: ReportContext): Section[] {
       slug: `gap-${family}`,
       title: `No ${label} (${gaps.length})`,
       headers: ['Company', 'Relationship manager', 'Holds now', 'Open deals in', 'Next step'],
+      phone: ['r-title', 'r-sub', 'r-sub', '', 'r-act'],
       rows,
       numeric: [],
       empty: `Every client holds or is discussing ${label}.`,

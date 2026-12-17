@@ -94,11 +94,13 @@ export function loanDatesTable(dates: CompanyKeyDate[], today: string): SafeHtml
   const rows = dates.map(
     (date) =>
       html`<tr>
-        <td>${dateTag(date.on)}</td>
-        <td><a href="${date.href}">${date.what}</a></td>
-        <td>${pill(whenFromToday(date.on, today), date.on < today ? 'bad' : 'neutral')}</td>
+        <td class="r-sub r-strong">${dateTag(date.on)}</td>
+        <td class="r-title"><a href="${date.href}">${date.what}</a></td>
+        <td class="r-end">
+          ${pill(whenFromToday(date.on, today), date.on < today ? 'bad' : 'neutral')}
+        </td>
       </tr>`,
   );
   return html`<h3>Key dates</h3>
-    ${table(['Date', 'Key date', 'When'], rows, '')}`;
+    ${table(['Date', 'Key date', 'When'], rows, '', [], [], { className: 'phone-rows' })}`;
 }

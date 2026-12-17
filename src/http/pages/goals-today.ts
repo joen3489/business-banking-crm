@@ -16,6 +16,7 @@ import { bookedGoalsByOwner } from '../../reports/forecast-data.ts';
 import type { GoalRow, Owner } from '../../goals/progress.ts';
 import { formatTileDollars } from '../../money.ts';
 import { percentOf } from './goal-bar.ts';
+import { tileMoney } from './layout-widgets.ts';
 import type { StatTile } from './layout-widgets.ts';
 import { MINE_VIEW } from './today-scope.ts';
 import type { TodayView } from './today-scope.ts';
@@ -49,7 +50,7 @@ function bookedTile(
   return [
     {
       label: bucket.kind === 'month' ? 'Booked this month' : 'Booked this quarter',
-      value: formatTileDollars(actual),
+      ...tileMoney(actual),
       note: `of ${formatTileDollars(goal.cents)} goal for ${whose}${percent(actual, goal.cents)}${partial ? ` ${partial}` : ''}`,
       progress: goal.cents === 0 ? undefined : percentOf(actual, goal.cents),
       hint: BOOKED_HINT,

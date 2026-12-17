@@ -86,7 +86,7 @@ function messageFor(
   const actor: Actor = { id: person.id, name: person.display_name, role: person.role };
   const { db, deps, now, today } = context;
   if (kind === 'monday') {
-    const summary = buildSummary(db, actor, today, null);
+    const summary = buildSummary(db, actor, today);
     return { message: summaryMessage(summary, deps.origin, today), count: summary.topDeals.length };
   }
   const digest = buildDigest(db, actor, today, now);

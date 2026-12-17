@@ -97,9 +97,28 @@ test('the bottom tab bar is a labelled landmark that marks the current tab', () 
   assert.match(bar, /<nav class="tabbar" aria-label="Quick">/);
   assert.match(bar, /<a href="\/deals"\s+aria-current="page"/);
   assert.doesNotMatch(bar, /<a href="\/contacts"\s+aria-current/);
-  for (const label of ['Today', 'Deals', 'Contacts', 'Add a card', 'More']) {
+  for (const label of ['Today', 'Deals', 'Contacts', 'New', 'More']) {
     assert.ok(bar.includes(`<span>${label}</span>`), label);
   }
+});
+
+test('the bottom bar "+" opens the New menu with the business card first; analysts get Tasks', () => {
+  const session = (role: string) =>
+    ({
+      actor: { id: 'u', name: 'Pat', role },
+      csrfToken: 't',
+      tokenHash: null,
+    }) as unknown as Parameters<typeof sidebar>[0];
+  const bar = sidebar(session('banker'), '/', null).value.split('<nav class="tabbar"')[1] ?? '';
+  assert.match(bar, /<details class="tab-new">\s*<summary>/);
+  const items =
+    [...bar.matchAll(/<div class="tab-new-items"[^>]*>([\s\S]*?)<\/div>/g)][0]?.[1] ?? '';
+  const hrefs = [...items.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
+  assert.equal(hrefs[0], '/cards/new');
+  assert.ok(hrefs.includes('/deals/new') && hrefs.includes('/tasks/new'));
+  const analyst = sidebar(session('analyst'), '/tasks', null).value.split('<nav class="tabbar"')[1];
+  assert.doesNotMatch(analyst ?? '', /tab-new/);
+  assert.match(analyst ?? '', /<a href="\/tasks"\s+aria-current="page"/);
 });
 
 test('table cells carry their escaped column heading for the phone card layout', () => {

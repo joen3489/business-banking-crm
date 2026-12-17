@@ -1,0 +1,334 @@
+/* Two-line rows on the phone. A list table marked `phone-rows` drops the stacked card layout: the
+   title cell (`r-title`) and its corner figure (`r-end`) share the first line; the cells marked
+   `r-sub` follow on the second line joined by " · ", with the row's button (`r-act`) at its end.
+   Cells without one of these classes are hidden on the phone and shown as columns on wide screens. */
+@media (max-width: 899px) {
+  table.phone-rows tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px var(--space-3);
+    padding: var(--space-2) var(--space-4);
+  }
+
+  table.phone-rows tbody tr::after {
+    content: '';
+    order: 3;
+    flex-basis: 100%;
+    height: 0;
+  }
+
+  table.phone-rows tbody tr > td {
+    display: none;
+    min-width: 0;
+    padding: 0;
+    font-size: var(--fs-md);
+    font-weight: 400;
+  }
+
+  table.phone-rows tbody tr > td::before {
+    content: none;
+  }
+
+  table.phone-rows tbody tr > td.r-title {
+    display: block;
+    order: 1;
+    flex: 1 1 0;
+    font-weight: 600;
+  }
+
+  table.phone-rows tbody tr > td.r-title .sub,
+  table.phone-rows .pipe-why {
+    display: none;
+  }
+
+  table.phone-rows tbody tr > td.r-title.r-keep-sub .sub {
+    display: inline;
+    margin-left: var(--space-1);
+    color: var(--muted);
+    font-size: var(--fs-sm);
+    font-weight: 400;
+  }
+
+  table.phone-rows tbody tr > td.r-title.r-sub-below .sub {
+    display: block;
+    color: var(--muted);
+    font-size: var(--fs-sm);
+    font-weight: 400;
+  }
+
+  table.phone-rows tbody tr > td.r-end {
+    display: block;
+    order: 2;
+    flex: 0 0 auto;
+    text-align: right;
+  }
+
+  table.phone-rows tbody tr > td.r-sub {
+    display: block;
+    order: 4;
+    flex: 1 1 0;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: var(--fs-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  table.phone-rows tbody tr > td.r-sub:empty {
+    display: none;
+  }
+
+  table.phone-rows tbody tr > td.r-sub.r-strong {
+    flex: 0 1 auto;
+    max-width: 60%;
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  table.phone-rows tbody tr > td.r-sub ~ td.r-sub:not(:empty)::before {
+    content: '· ';
+    position: static;
+    display: inline;
+    width: auto;
+    color: var(--muted);
+    font-weight: 400;
+  }
+
+  table.phone-rows tbody tr > td.r-sub .sub {
+    display: inline;
+  }
+
+  table.phone-rows tbody tr > td.r-act {
+    display: flex;
+    order: 5;
+    flex: 0 0 auto;
+    gap: var(--space-2);
+    margin-left: auto;
+  }
+
+  table.phone-rows tbody tr > td.r-act:has(details[open]) {
+    flex-basis: 100%;
+    flex-wrap: wrap;
+  }
+
+  /* Links in a row keep their line; the row itself is the tap target. */
+  table.phone-rows .task-related a,
+  table.phone-rows td a:not([class]) {
+    display: inline;
+    min-height: 0;
+    margin-right: 0;
+    padding-block: 0;
+  }
+
+  /* Bulk actions need a wide screen: the phone lists without check boxes. */
+  table.phone-rows :is(td.pick, th:first-child:empty) {
+    display: none;
+  }
+
+  .bulk-add:has(table.phone-rows) > :is(.bulk-bar, .bulk-hint) {
+    display: none;
+  }
+
+  /* Today's task rows: title, one line of links, then the due pill, Done and Snooze. */
+  .attention li.queue-row {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    grid-template-areas:
+      'text text text'
+      'due done snooze';
+    gap: 2px var(--space-2);
+    align-items: center;
+    padding: var(--space-1) var(--space-4) var(--space-2);
+  }
+
+  .queue-row > .attention-text {
+    grid-area: text;
+    min-width: 0;
+  }
+
+  .queue-row .attention-title {
+    display: block;
+    min-height: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .queue-row .attention-text .sub {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .queue-row .task-related a {
+    display: inline;
+    min-height: 0;
+    margin-right: 0;
+    padding-block: 0;
+  }
+
+  .queue-row > .pill {
+    grid-area: due;
+  }
+
+  .queue-row > .task-done {
+    grid-area: done;
+  }
+
+  .queue-row > .snooze-form {
+    grid-area: snooze;
+    justify-self: end;
+  }
+
+  .queue-row .snooze-group select {
+    width: auto;
+  }
+}
+
+/* Key dates: each row's buttons stay on one line at every width. */
+table.key-date-rows td.actions {
+  white-space: nowrap;
+}
+
+table.key-date-rows td.actions .button {
+  white-space: nowrap;
+}
+
+/* Scrollable bars fade at their right edge, so a cut-off button reads as "more to the side". The
+   spacer keeps the last item clear of the fade once the bar is scrolled to its end. */
+@media (max-width: 899px) {
+  :is(.record-bar, nav.section-nav, .task-tabs, .view-tabs) {
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  }
+
+  :is(.record-bar, nav.section-nav, .task-tabs, .view-tabs)::after {
+    content: '';
+    flex: 0 0 20px;
+  }
+}
+
+/* The bottom bar's "+": the New menu opens as a sheet above the bar, card first. */
+@media (max-width: 559px) {
+  .tabbar > .tab-new {
+    display: flex;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .tab-new > summary {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: var(--tabbar-h);
+    color: var(--tab-ink);
+    font-size: 11px;
+    font-weight: 600;
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .tab-new > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .tab-new[open] > summary {
+    color: var(--accent);
+  }
+
+  .tab-new-items {
+    position: fixed;
+    right: 0;
+    bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+    left: 0;
+    z-index: 45;
+    display: flex;
+    flex-direction: column;
+    max-height: 70vh;
+    padding: var(--space-2) max(var(--space-4), env(safe-area-inset-right)) var(--space-2)
+      max(var(--space-4), env(safe-area-inset-left));
+    overflow-y: auto;
+    border-top: 1px solid var(--line);
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
+    background: var(--surface);
+    box-shadow: var(--shadow-pop);
+  }
+
+  .tab-new-items a {
+    display: flex;
+    align-items: center;
+    min-height: var(--control-h-touch);
+    border-bottom: 1px solid var(--row-line);
+    color: var(--ink);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .tab-new-items a:first-child {
+    color: var(--accent);
+  }
+}
+
+/* A company's strip on the phone: each figure's source fits one line; the panels below give it in full. */
+@media (max-width: 559px) {
+  .relationship-strip :is(.strip-item, dd) {
+    min-width: 0;
+  }
+
+  .relationship-strip .strip-as-of {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* Folded panels on a phone record page sit closer together. */
+@media (max-width: 559px) {
+  details.fold,
+  .phone-fold:not([open]) > summary {
+    margin-bottom: var(--space-2);
+  }
+
+  /* A timeline entry's linked records fit one line. */
+  .timeline-links {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* A prospect row's actions fold under "Actions"; opened, they drop below as a small panel. */
+.row-more {
+  position: relative;
+}
+
+.row-more > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h-small);
+  color: var(--accent);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.row-more[open] > .row-actions {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 15;
+  flex-direction: column;
+  align-items: stretch;
+  width: max-content;
+  max-width: min(22rem, 90vw);
+  padding: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  white-space: normal;
+}

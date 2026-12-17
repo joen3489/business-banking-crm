@@ -83,7 +83,7 @@ test('the builder previews a definition from the query string', async () => {
     );
     assert.equal(page.status, 200);
     assert.match(page.text, /Preview/);
-    assert.match(page.text, /\$1,000\.00/);
+    assert.match(page.text, /\$1,000(?!\.)/);
     assert.equal((await get('/reports/builder?object=deals&col=password')).status, 400);
   } finally {
     harness.server.close();

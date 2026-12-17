@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from '../../auth/actor.ts';
 import { visibleSql } from '../../auth/scope.ts';
 import { sightOf } from '../../auth/sight.ts';
-import { formatCents } from '../../money.ts';
+import { formatWholeDollars } from '../../money.ts';
 import { html } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { dealPath } from '../paths.ts';
@@ -32,14 +32,17 @@ export function companyDealsPanel(db: DatabaseSync, actor: Actor, companyId: str
   const rows = deals.map(
     (deal) =>
       html`<tr>
-        <td>${recordIdentity(dealPath(deal.id), deal.name)}</td>
-        <td>${deal.stage_name}</td>
-        <td>${deal.amount_cents === null ? '' : formatCents(deal.amount_cents)}</td>
-        <td>${statusPill(deal.status)}</td>
+        <td class="r-title">${recordIdentity(dealPath(deal.id), deal.name)}</td>
+        <td class="r-sub">${deal.stage_name}</td>
+        <td class="r-end">
+          ${deal.amount_cents === null ? '' : formatWholeDollars(deal.amount_cents)}
+        </td>
+        <td class="r-act">${statusPill(deal.status)}</td>
       </tr>`,
   );
   if (deals.length === 0) {
     return emptyRow('No deals yet');
   }
-  return card('Deals', table(['Deal', 'Stage', 'Amount', 'Status'], rows, 'No deals yet.', [3]));
+  const headers = ['Deal', 'Stage', 'Amount', 'Status'];
+  return card('Deals', table(headers, rows, 'No deals yet.', [3], [], { className: 'phone-rows' }));
 }

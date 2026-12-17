@@ -37,7 +37,10 @@ function addContactFold(list: ProspectListRow, entry: EntryRow): SafeHtml {
   });
 }
 
-/** Email, one small Edit (follow-up date and note) and Remove for one entry. */
+/**
+ * Email, one small Edit (follow-up date and note), Add contact and Remove for one entry, folded
+ * under one Actions disclosure so the row stays narrow at every width.
+ */
 export function prospectActions(
   list: ProspectListRow,
   entry: EntryRow,
@@ -72,5 +75,11 @@ export function prospectActions(
     small: true,
     confirm: true,
   });
-  return html`<div class="row-actions">${email}${edit}${addContact}${remove}</div>`;
+  const actions = html`${email}${edit}${addContact}${remove}`;
+  // A form that came back with an error stays in view: its fold opens the Actions fold too.
+  const open = /<details class="add"[^>]*\sopen[\s>]/.test(actions.value);
+  return html`<details class="row-more" ${open ? 'open' : ''}>
+    <summary>Actions</summary>
+    <div class="row-actions">${actions}</div>
+  </details>`;
 }

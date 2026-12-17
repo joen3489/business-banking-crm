@@ -110,7 +110,7 @@ test('a banker fills a custom field on a contact page; history shows the change;
     assert.equal((await save('ok', '1')).status, 303);
     const filled = await (await banker.get(`/contacts/${contact}`)).text();
     assert.match(filled, /OK/);
-    assert.match(filled, /\$1,250\.00/);
+    assert.match(filled, /\$1,250(?!\.)/);
     assert.match(filled, /Broker license state: TX → OK/);
     const stale = await save('tx', '1');
     assert.equal(stale.status, 409);

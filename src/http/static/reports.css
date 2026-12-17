@@ -184,3 +184,54 @@ tr.report-total td {
 .report-note {
   margin-top: var(--space-2);
 }
+
+/* Executive summary: the period and team pickers sit on one line above the tiles. */
+.summary-pick {
+  margin-bottom: var(--space-4);
+}
+
+/* The summary's print layout on screen: the sheet alone, as it will print, with a note on how. */
+body:has(.print-view) :is(.sidebar, .topbar, .tabbar, .demo-banner) {
+  display: none;
+}
+
+body:has(.print-view) .shell {
+  display: block;
+}
+
+.print-view {
+  max-width: 8.5in;
+  margin: 0 auto;
+  padding: 0.4in;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.print-view .tiles {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.print-view .tiles .value {
+  white-space: nowrap;
+}
+
+.print-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--accent-soft);
+  font-size: var(--fs-sm);
+}
+
+@media print {
+  .print-view {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+}

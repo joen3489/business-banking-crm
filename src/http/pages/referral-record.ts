@@ -6,7 +6,7 @@ import type { Sight } from '../../auth/sight.ts';
 import { AppError } from '../../errors.ts';
 import { configuredToday } from '../../dates.ts';
 import { REFERRAL_KINDS, labelOf } from '../../domain/vocab.ts';
-import { formatCents } from '../../money.ts';
+import { formatWholeDollars } from '../../money.ts';
 import { html, layout } from '../html.ts';
 import type { SafeHtml } from '../html.ts';
 import { companyPath, dealPath, referralSourcePath } from '../paths.ts';
@@ -88,9 +88,9 @@ function metricsRows(all: Metrics, recent: Metrics): SafeHtml[] {
   return [
     line('Deals referred', (metrics) => metrics.referred),
     line('Deals won', (metrics) => metrics.won),
-    line('Won amount', (metrics) => formatCents(metrics.wonCents)),
+    line('Won amount', (metrics) => formatWholeDollars(metrics.wonCents)),
     line('Loans booked', (metrics) => metrics.loans),
-    line('Loan original amount', (metrics) => formatCents(metrics.loanCents)),
+    line('Loan original amount', (metrics) => formatWholeDollars(metrics.loanCents)),
   ];
 }
 
@@ -119,7 +119,7 @@ function dealsCard(db: DatabaseSync, sight: Sight, sourceId: string): SafeHtml {
         <td><a href="${dealPath(deal.id)}">${deal.name}</a></td>
         <td><a href="${companyPath(deal.company_id)}">${deal.legal_name}</a></td>
         <td>${statusPill(deal.status)}</td>
-        <td>${deal.amount === null ? '' : formatCents(deal.amount)}</td>
+        <td>${deal.amount === null ? '' : formatWholeDollars(deal.amount)}</td>
       </tr>`,
   );
   return card(

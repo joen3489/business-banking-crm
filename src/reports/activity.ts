@@ -6,6 +6,7 @@ import { activityTrendChart } from '../charts/weeks.ts';
 import { teamClause } from './team.ts';
 import { weekStart } from './relative-dates.ts';
 import type { Cell, ReportContext, Section } from './table.ts';
+import { dateText } from '../domain/time-format.ts';
 
 type BankerCounts = {
   id: string;
@@ -171,7 +172,7 @@ function weeklyTrend(context: ReportContext, bankers: BankerCounts[]): Section {
       teamId: context.filters.teamId,
       userIds: bankers.map((banker) => banker.id),
     }),
-    headers: ['Banker', ...weeks.map((week) => `Week of ${week}`)],
+    headers: ['Banker', ...weeks.map((week) => `Week of ${dateText(week)}`)],
     rows: bankers.map((banker): Cell[] => [
       banker.display_name,
       ...weeks.map((_week, index) =>
